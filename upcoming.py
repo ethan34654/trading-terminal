@@ -224,6 +224,6 @@ def upcoming_router(connect, portfolio):
         except HTTPException as e:
             problem = e.detail    # earnings dates don't need prices, so show those of every stock traded so far
         today = datetime.now(MARKET_TIME).date()
-        return {**upcoming(holdings, versions, held, watched, today), "problem": problem}
+        return {**upcoming(holdings, versions, held, watched, today), "watchlist": watched, "problem": problem}
 
     return router

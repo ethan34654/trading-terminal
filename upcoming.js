@@ -124,12 +124,13 @@
     ]);
   }
 
-  let latest = 0, updated = 0, listed = null;    // latest: so an older, slower reply can't replace a newer one
+  let latest = 0, updated = 0;    // latest: so an older, slower reply can't replace a newer one
+  let listed = null, changed = false;    // the watchlist in the last reply, and whether it changed while waiting for one
   const onWatchlist = () => watched.map(w => w.symbol).join();
 
   async function update() {
     const id = ++latest;
-    const asked = onWatchlist();
+    listed = null;
     try {
       const r = await api("/api/upcoming");
       if (id !== latest) return;
@@ -137,7 +138,8 @@
       drawDividends(r);
       $("earnMsg").textContent = "";
       updated = r.problem ? 0 : Date.now();
-      listed = asked;
+      listed = r.watchlist.join();
+      if (changed) onChange();
     } catch (e) {
       if (id !== latest) return;
       for (const name of ["earn", "div"]) {
@@ -148,10 +150,15 @@
     }
   }
 
+  function onChange() {
+    changed = listed === null;
+    if (!changed && onWatchlist() !== listed) update();
+  }
+
   // These hardly change, so every hour is enough. After a problem the next refresh tries again.
   document.addEventListener("autorefresh", () => { if (Date.now() - updated >= HOUR) update(); });
   document.addEventListener("traded", update);
-  document.addEventListener("watchlistchanged", () => { if (listed !== null && onWatchlist() !== listed) update(); });
+  document.addEventListener("watchlistchanged", onChange);
   for (const section of [earnings, dividends]) section.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
   update();
 })();
