@@ -13,7 +13,7 @@ html{scrollbar-gutter:stable}
 main{max-width:1100px;margin:auto;padding:16px}
 #tabs{position:sticky;top:0;z-index:5;display:flex;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);margin:8px 0 16px}
 #tabs button{flex:none;background:none;color:var(--dim);padding:12px 16px;border-bottom:3px solid transparent}
-@media (max-width:480px){#tabs{justify-content:space-between}#tabs button{padding:12px 6px}}
+@media (max-width:480px){#tabs{justify-content:space-between}#tabs button{padding:12px 3px}}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
@@ -59,6 +59,7 @@ h2{font-size:16px;margin:0 0 8px}
   <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio">Portfolio</button>
   <button role="tab" id="tab-ideas" aria-controls="panel-ideas">Ideas</button>
   <button role="tab" id="tab-research" aria-controls="panel-research">Research</button>
+  <button role="tab" id="tab-market" aria-controls="panel-market">Market</button>
   <button role="tab" id="tab-news" aria-controls="panel-news">News</button>
 </div>
 <!-- The sections that aren't written out here are added by their own scripts -->
@@ -109,6 +110,7 @@ h2{font-size:16px;margin:0 0 8px}
 </div>
 <div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
 <div class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research"></div>
+<div class="panel" role="tabpanel" id="panel-market" aria-labelledby="tab-market"></div>
 <div class="panel" role="tabpanel" id="panel-news" aria-labelledby="tab-news"></div>
 </div>
 </main>
@@ -438,7 +440,10 @@ schedule();
 <script src="/dcf.js"></script>
 <script src="/upcoming.js"></script>
 <script src="/backtest.js"></script>
+<script src="/market.js"></script>
+<script src="/bookmarks.js"></script>
 <script src="/news.js"></script>
+<script src="/events.js"></script>
 <script src="/idea_test.js"></script>
 </body>
 </html>

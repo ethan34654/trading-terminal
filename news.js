@@ -1,4 +1,4 @@
-// Market news section. Uses $, api and clock from index.html.
+// Market news section. Uses $, api and clock from index.html, and savedItems from bookmarks.js.
 (() => {
   const HOUR = 60 * 60 * 1000, RETRY = 5 * 60 * 1000;
   const section = document.createElement("section");
@@ -15,6 +15,7 @@
       #newsBox p{margin:0}
       #newsBox h3,#newsBox p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;flex-shrink:0}
       #newsBox .about,#newsBox .from{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+      #newsBox .about .saveItem{float:right;margin-left:12px}
       #newsBox b{color:var(--act);font-weight:600}
       #newsBox a{color:var(--text)}
     </style>
@@ -22,7 +23,7 @@
       <button type="button" id="newsRefresh" class="plain">Refresh news</button></div>
     <div id="newsMsg" role="status">Loading…</div>
     <div id="newsBox" tabindex="0" role="region" aria-labelledby="newsTitle" hidden></div>`;
-  $("panel-news").append(section);
+  $("panel-news").prepend(section);    // above the saved articles from bookmarks.js
 
   // Headlines come from other websites, so they only ever go in as text, never as HTML.
   function add(parent, tag, text, className = "") {
@@ -39,6 +40,7 @@
       const about = add(box, "div", "", "about");
       add(about, "b", a.about.join(", "));
       about.append(` · ${new Date(a.time).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}`);
+      about.append(savedItems.button({key: a.url, kind: "news", about: a.about, title: a.title, source: a.source, url: a.url, time: a.time}));
       add(box, "h3", a.title);
       if (a.summary) add(box, "p", a.summary);
       const from = add(box, "div", "Source: ", "from");

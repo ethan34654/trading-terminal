@@ -12,12 +12,15 @@ from pydantic import BaseModel, Field
 
 from search import Unavailable as SearchUnavailable, find
 from backtest import MIN_DAYS, backtest
+from bookmarks import bookmarks_router
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
 from dcf import router as dcf_router
+from events import events_router
 from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
 from journal import Journal
+from market import Market
 from performance import SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
 from optimize import optimize_router
@@ -403,6 +406,11 @@ def unwatch(symbol: str):
     with closing(connect()) as con:
         con.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
     return {"symbol": symbol}
+
+
+app.include_router(Market().router)    # market dashboard
+app.include_router(events_router(connect, portfolio))    # events and news of each stock
+app.include_router(bookmarks_router(connect))    # saved articles and events
 
 
 @app.get("/news.js")
