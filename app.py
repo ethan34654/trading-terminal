@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from search import Unavailable as SearchUnavailable, find
 from backtest import MIN_DAYS, backtest
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
+from competitors import competitors_router
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
 from news import latest_news
@@ -240,6 +241,7 @@ def run_backtest(symbol: str, period: str = "5y"):
 
 
 app.include_router(Screener(connect).router)    # stock screener and its alerts
+app.include_router(competitors_router(connect, clean, history))    # companies side by side
 
 
 @app.get("/suggest.js")

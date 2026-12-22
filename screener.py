@@ -2,6 +2,7 @@
 
 Yahoo's sector lists give up to 250 stocks per request, with the figures the filters use, so the whole round takes about
 20 requests. A background thread repeats it every 30 minutes of market hours, but only once a screen is saved.
+Sales growth, margins and debt aren't in those lists. figures.py reads them per company, only for stocks that pass the other filters.
 
 A figure Yahoo doesn't have is never guessed: the stock is listed as one that couldn't be judged. Alerts compare a stock
 with the last time it could be judged, so a gap in Yahoo's data doesn't turn into a "new" match.
@@ -21,6 +22,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from figures import NEVER, Figures
 from orders import CLOSES, is_open
 from performance import MARKET_TIME
 
@@ -52,12 +54,16 @@ METRICS = {
     "forward_pe": ("Forward P/E", "", "Price divided by analysts' profit forecast. An expected loss never passes"),
     "pb": ("Price to book", "", "Price divided by what the company owns minus what it owes, per share. Only for companies that report in US dollars"),
     "roe": ("Return on equity", "%", "The past year's profit as a part of what shareholders own. Only for companies that report in US dollars"),
+    "growth": ("Sales growth", "%", "The latest quarter's sales against the same quarter a year earlier"),
+    "margin": ("Profit margin", "%", "The part of the past year's sales kept as profit"),
+    "debt_equity": ("Debt to equity", "", "Debt divided by what the company owns minus what it owes. 1 means as much debt as equity. Banks and insurers usually have a lot"),
+    "cash_margin": ("Free cash flow", "% of sales", "Cash left over the past year after running the business and investing in it. At least 0 means it didn't spend more than it brought in. Says little about banks and insurers"),
     "dividend": ("Dividend yield", "%", "Yearly dividend at the current rate, as a part of the price. 0 means none"),
     "year": ("Change over a year", "%", "Price only, without dividends"),
     "high": ("Distance from 1-year high", "%", "0 is at the high, and -20 is 20% below it"),
     "average": ("Distance from 200-day average", "%", "Above 0 means the price is over its average"),
 }
-NEVER = "never"     # the figure can't exist, such as the P/E of a company with a loss. Unlike a missing one, that fails a filter
+FROM_STATEMENTS = ["growth", "margin", "debt_equity", "cash_margin"]    # one request per company, so they are looked up last
 
 
 class Limits(BaseModel):
@@ -177,7 +183,8 @@ def fetch_sector(sector):
     for symbol, q in quotes.items():
         if re.search(r"-(P[A-Z]?|UN|WT|RI)$", symbol):
             continue    # preferred shares, units, warrants and rights, some of which Yahoo lists with the ordinary shares' figures
-        stocks[symbol] = {"symbol": symbol, "name": q.get("longName") or q.get("shortName") or symbol, "sector": sector, **figures(q, now)}
+        stocks[symbol] = {"symbol": symbol, "name": q.get("longName") or q.get("shortName") or symbol, "sector": sector,
+                          **dict.fromkeys(METRICS), **figures(q, now)}
     return stocks, max(0, total - len(quotes))
 
 
@@ -227,6 +234,7 @@ def last_session_end(now):
 class Screener:
     def __init__(self, connect):
         self.connect_trades = connect
+        self.figures = Figures(connect)
         self.loading = threading.Lock()    # one round of downloads at a time, and one comparison with the saved screens
         self.stopping = threading.Event()
         self.lists = {}         # sector -> {"stocks", "short", "at"} from its last successful download
@@ -293,6 +301,19 @@ class Screener:
     def stocks(self):
         return {symbol: stock for found in self.lists.values() for symbol, stock in found["stocks"].items()}
 
+    def add_figures(self, stocks, rules):
+        """The same stocks, with the figures from financial statements that these rules need, and how many Yahoo didn't answer for.
+
+        Only stocks that pass every other filter are looked up. The others fail whatever these figures are.
+        """
+        needed = [k for k in FROM_STATEMENTS if k in rules.filters]
+        if not needed:
+            return stocks, 0
+        others = Rules(sectors=rules.sectors, filters={k: v for k, v in rules.filters.items() if k not in needed})
+        found, failed = self.figures.get([symbol for symbol, stock in stocks.items() if judge(stock, others)[0] is not False])
+        return {symbol: {**stock, **{k: found[symbol][k] for k in FROM_STATEMENTS}} if symbol in found else stock
+                for symbol, stock in stocks.items()}, len(failed)
+
     def compare_saved(self):
         """Compares every saved screen with its previous check, and saves an alert for each stock that newly passes."""
         read = [s for s in self.lists if s not in self.failed]
@@ -301,10 +322,13 @@ class Screener:
         stocks = {k: v for k, v in self.stocks().items() if v["sector"] in read}
         now = time.time()
         with closing(self.connect()) as con:
+            # Downloads come before the transaction, so that trades can still be saved meanwhile
+            ready = {text: self.add_figures(stocks, Rules.model_validate_json(text))[0]
+                     for (text,) in con.execute("SELECT DISTINCT rules FROM screens").fetchall()}
             con.execute("BEGIN IMMEDIATE")
             for screen_id, rules, state, known in con.execute("SELECT id, rules, state, known FROM screens").fetchall():
                 known = set(json.loads(known))
-                new, state = compare(stocks, Rules.model_validate_json(rules), json.loads(state), known)
+                new, state = compare(ready[rules], Rules.model_validate_json(rules), json.loads(state), known)
                 recent = {s for (s,) in con.execute("SELECT symbol FROM screen_alerts WHERE screen_id = ? AND at > ?",
                                                     (screen_id, now - REPEAT_SECONDS))}
                 con.executemany("INSERT INTO screen_alerts (screen_id, symbol, name, at, price) VALUES (?, ?, ?, ?, ?)",
@@ -370,13 +394,15 @@ class Screener:
                          "passing": sum(v is True for v in states[i].values())} for i, name, rules, checked, _ in saved],
             "alerts": [{"id": i, "screen_id": screen, "screen": names[screen], "symbol": symbol, "name": name, "at": at, "price": price,
                         "seen": bool(seen), "passes": states[screen].get(symbol) is True} for i, screen, symbol, name, at, price, seen in alerts],
-            "unseen": unseen, "busy": self.busy, "problem": self.problem, "open": is_open(time.time()), "coverage": self.coverage(),
+            "unseen": unseen, "busy": self.busy, "problem": self.problem, "open": is_open(time.time()),
+            "reading": self.figures.progress, "coverage": self.coverage(),
         }
 
     def run_once(self, rules: Rules):
         with self.loading:
             self.refresh_if_due()
-            stocks, coverage = self.stocks(), self.coverage()
+            stocks, no_answer = self.add_figures(self.stocks(), rules)
+            coverage = {**self.coverage(), "no_answer": no_answer}
         if not stocks:
             raise HTTPException(502, "Yahoo's stock lists are unavailable, try again in 15 minutes")
         passed, unclear = [], []
