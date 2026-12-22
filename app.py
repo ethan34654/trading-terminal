@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
+from news import latest_news
 from performance import SP500, compare, fetch_from, trading_date
 from splits import in_todays_shares
 
@@ -269,3 +270,24 @@ def unwatch(symbol: str):
     with closing(connect()) as con:
         con.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
     return {"symbol": symbol}
+
+
+@app.get("/news.js")
+def news_js():
+    return FileResponse(ROOT / "news.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/news")
+def news(fresh: bool = False):
+    """Up to 9 recent articles about the stocks you hold or watch and the market."""
+    with closing(connect()) as con:
+        traded = [s for (s,) in con.execute("SELECT DISTINCT symbol FROM trades")]
+        watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
+    try:
+        held = [h["symbol"] for h in sorted(portfolio()["holdings"], key=lambda h: -h["value"])]
+    except HTTPException:
+        held = traded    # prices are unavailable, so include sold stocks rather than miss one you hold
+    found = latest_news([*held, *watched], fresh)
+    if found is None:
+        raise HTTPException(502, "News unavailable, try again shortly")
+    return found

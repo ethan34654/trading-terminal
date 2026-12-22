@@ -16,6 +16,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
+- **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
 ## Run it
 
@@ -84,7 +85,7 @@ Click a ticker to open its chart.
 
 ### Automatic refresh
 
-While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The backtest updates only when you run it.
+While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest updates only when you run it.
 
 ## Limits
 
@@ -106,5 +107,6 @@ This project is for education only and is not investment advice.
 | `splits.py` | Adjusts holdings for stock splits |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
+| `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page, price chart, portfolio and watchlist |
-| `performance.js`, `dcf.js`, `backtest.js` | Their sections of the page |
+| `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
