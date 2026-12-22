@@ -1,11 +1,12 @@
-"""Account value over time next to the same starting cash in the S&P 500.
+"""Account value over time next to the same money in the S&P 500.
 
-Neither side counts dividends: the paper account never receives any, and ^GSPC is a price-only index.
+Both sides count dividends: the account gets its stocks' dividends as cash, and ^SP500TR is the S&P 500 with
+dividends reinvested. Cash you add or remove goes in or out on both sides, so it is never a profit or a loss.
 """
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-SP500 = "^GSPC"
+SP500 = "^SP500TR"
 MARKET_TIME = ZoneInfo("America/New_York")
 
 
@@ -19,33 +20,55 @@ def fetch_from(first_trade):
     return (date.fromisoformat(first_trade) - timedelta(days=10)).isoformat()
 
 
-def compare(trades, closes, sp500, start_cash):
+class IndexFund:
+    """Money in the S&P 500. If more is taken out than it holds, the rest is owed and the value goes below zero."""
+    def __init__(self, money, index):
+        self.units, self.owed = money / index, 0
+
+    def move(self, amount, index):
+        money = self.units * index - self.owed + amount
+        self.units, self.owed = max(money, 0) / index, max(-money, 0)
+
+    def value(self, index):
+        return self.units * index - self.owed
+
+
+def compare(trades, closes, sp500, start_cash, dividends=(), changes=()):
     """One point per trading day, starting at the last close before the day of the first trade.
 
     trades: (date, symbol, side, qty, price), oldest first and in today's shares, from splits.py
     closes: {symbol: [(date, close), ...]}, oldest first and in today's shares, as Yahoo gives them
     sp500: [(date, close), ...], oldest first
+    dividends: [(ex-dividend date, amount), ...]
+    changes: [(date, amount), ...], cash added or removed since the first trade, oldest first
+
+    Each point's growth is what one dollar in the account since the start has become. Added and removed cash doesn't
+    affect it. Cash counts from the start of the day it was added and until the end of the day it was removed.
     """
     first = trades[0][0]
     before = [i for i, (day, _) in enumerate(sp500) if day < first]
     days = sp500[before[-1] if before else 0:]
-    base = days[0][1]
-    points = [{"time": days[0][0], "account": start_cash, "sp500": start_cash}]
+    fund = IndexFund(start_cash, days[0][1])
+    points = [{"time": days[0][0], "account": start_cash, "sp500": start_cash, "growth": 1, "changed": 0}]
 
     # Trades and closes in date order. On the same day the trade goes first, so the close replaces its price.
     events = [(t[0], 0, t) for t in trades]
     events += [(day, 1, (symbol, close)) for symbol, rows in closes.items() for day, close in rows]
+    events += [(day, 2, amount) for day, amount in dividends]
     events.sort(key=lambda e: e[:2])    # a stable sort, so trades on one day keep their order
 
     cash = start_cash
     held = {}
     price = {}
     done = 0
+    changes = list(changes)
     for n, (day, index) in enumerate(days[1:], 2):
         # The last point takes everything up to now, so it matches the total at the top of the page
         while done < len(events) and (n == len(days) or events[done][0] <= day):
-            _, is_close, event = events[done]
-            if is_close:
+            _, kind, event = events[done]
+            if kind == 2:
+                cash += event
+            elif kind == 1:
                 symbol, price[symbol] = event
             else:
                 _, symbol, side, qty, paid = event
@@ -54,6 +77,20 @@ def compare(trades, closes, sp500, start_cash):
                 held[symbol] = held.get(symbol, 0) + signed
                 price[symbol] = paid
             done += 1
+        early = late = 0
+        while changes and (n == len(days) or changes[0][0] <= day):
+            when, amount = changes.pop(0)
+            if amount > 0 and when <= day:
+                early += amount
+            else:
+                late += amount    # removed, or added after the last close
+        cash += early + late
         value = cash + sum(qty * price[symbol] for symbol, qty in held.items() if qty)
-        points.append({"time": day, "account": value, "sp500": start_cash * index / base})
+        last = points[-1]
+        base = last["account"] + early
+        fund.move(early, days[n - 2][1])
+        fund.move(late, index)
+        points.append({"time": day, "account": value, "sp500": fund.value(index),
+                       "growth": last["growth"] * (value - late) / base if base > 0.005 else last["growth"],
+                       "changed": early + late})
     return points

@@ -15,7 +15,7 @@ Your account total stays at the top of the page, and everything else is in five 
 | Tab | What's in it |
 | --- | --- |
 | **Trade** | Price chart, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
-| **Portfolio** | Holdings, comparison with the S&P 500, portfolio risk, recent trades |
+| **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation and strategy backtest |
 | **News** | News for your stocks and the market |
@@ -23,10 +23,11 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
+- **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
-- **Performance:** your account next to the same money in the S&P 500.
+- **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
@@ -62,7 +63,7 @@ On Windows, after step 2 you can double-click `start.bat` instead. It starts the
 
 On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
-Your trades and watchlist are saved in `trades.db` in the same folder. To start over with $100,000, stop the app and delete that file.
+Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To start over with $100,000, stop the app and delete that file.
 
 ## A closer look
 
@@ -83,15 +84,29 @@ Company figures are kept for an hour.
 
 ![Account value and the same money in the S&P 500, as two lines over the first trading day](docs/screenshots/performance.png)
 
-*Taken after one trading day, which is far too short to judge a strategy.*
+*Taken after one trading day, which is far too short to judge a strategy, and before the app counted dividends.*
 
-Both lines start at $100,000 at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices. Neither line counts dividends.
+Both lines start with the same money, at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices.
+
+- **Dividends** count on both sides. Yours go to your cash. The S&P 500 side is the index with dividends reinvested (^SP500TR on Yahoo).
+- **Cash you add or remove** goes in or out of both sides on the same day, so it is never a profit or a loss. Percentages compare the profit with the most money you have put in at one time.
+
+### Cash and dividends
+
+In the Portfolio tab, type an amount and click **Add cash** or **Remove cash**. You can't remove more than you have. Below that, a short sum and a list explain your balance.
+
+- **Who gets a dividend:** you need to own the shares before the ex-dividend date. If you sell them on that day or later, you still get it.
+- **When it is paid:** on the ex-dividend date. Real companies pay days or weeks later, but free data often leaves out that date. The share price usually falls by about the dividend on that day, so paying it then also keeps your account's value fair.
+- **Dividends from while the app was off**, or from before it had this feature, are added the next time you open it. Each one is paid once.
+- **Stock splits** are already counted, because the app uses the shares you had at the time.
+
+Amounts are before tax and come from Yahoo, so one can show up late or be corrected.
 
 ### Trading journal
 
 At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Filled limit and stop orders and older trades can have notes too.
 
-- **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings.
+- **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
 - **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
 
 Notes are saved in `trades.db` on your computer, next to your trades.
@@ -100,7 +115,7 @@ Notes are saved in `trades.db` on your computer, next to your trades.
 
 Every percentage is a part of the whole account, cash included. Sectors come from Yahoo, and funds such as ETFs are grouped as "Funds" because one fund can hold many sectors.
 
-The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted.
+The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or remove doesn't count as a rise or a drop.
 
 **Volatility, beta and Sharpe ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the Sharpe ratio leaves it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
 
@@ -181,7 +196,7 @@ Click a ticker to open its chart at the top of the Trade tab.
 
 Both are in the Portfolio tab. Yahoo's calendar supplies the earnings dates, and the app marks each one **Confirmed** or **Estimate** as Yahoo does. If Yahoo gives a range of days or doesn't say, the date counts as an estimate.
 
-The dividend forecast assumes each company keeps paying what it pays now. It is an estimate only: your paper account doesn't receive dividends, so none of it is added to your cash.
+The dividend forecast assumes each company keeps paying what it pays now. It is only an estimate. Your cash gets the real dividends, when they happen.
 
 - **Companies that pay at least four times a year** are assumed to repeat their latest amount. Those that pay once or twice a year repeat their last year of payments, and funds repeat their average payment of the past year.
 - **Dates** follow last year's, unless Yahoo's calendar already lists the next one. They are ex-dividend dates: you need to own the stock before that day to get the payment.
@@ -211,7 +226,7 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 
 - Prices come from Yahoo and can be delayed.
 - The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. Limit and stop orders only fill during market hours. Neither has fees.
-- Your paper account doesn't receive dividends.
+- Dividends arrive on the ex-dividend date, earlier than in real life, and before tax.
 - Holdings adjust for stock splits, using the splits Yahoo reports. If a split leaves part of a share, it is paid out in cash.
 - The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
 - The DCF is an estimate for learning, and small changes to its inputs move the result a lot.
@@ -230,6 +245,7 @@ This project is for education only and is not investment advice.
 | `splits.py` | Adjusts holdings for stock splits |
 | `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
+| `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |

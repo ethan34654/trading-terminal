@@ -123,5 +123,6 @@
 
   document.addEventListener("autorefresh", update);
   document.addEventListener("traded", update);
+  document.addEventListener("cashchanged", update);
   update();
 })();

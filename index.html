@@ -158,6 +158,7 @@ let current = null;
 let shown = {symbol: $("symbol").value, period: $("period").value};   // what the chart refresh reloads
 let opening = 0;     // charts the user asked for that are still loading
 let portfolioLoaded = false;
+let latestPortfolio = null;
 let chartRequest = 0, portfolioRequest = 0;   // so an older, slower reply can't replace a newer one
 
 async function api(url, body, method = body ? "POST" : "GET") {
@@ -244,13 +245,15 @@ async function refresh() {
     portfolioLoaded = true;
     $("stale").textContent = "";
     $("total").textContent = money(p.total);
-    $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}`;
+    $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}, dividends ${money(p.dividends.reduce((sum, d) => sum + d.amount, 0))}`;
     table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr><td><button class="link" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button></td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
     $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
     table($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
       p.trades.map(t => `<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${money(t[4])}</td></tr>`));
+    latestPortfolio = p;
+    document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {
     if (id !== portfolioRequest) return;
     if (portfolioLoaded) $("stale").textContent = `Couldn't update your portfolio at ${clock()}: ${e.message}`;
@@ -377,6 +380,7 @@ schedule();
 <script src="/screener.js"></script>
 <script src="/performance.js"></script>
 <script src="/risk.js"></script>
+<script src="/cash.js"></script>
 <script src="/metrics.js"></script>
 <script src="/optimize.js"></script>
 <script src="/dcf.js"></script>

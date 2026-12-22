@@ -37,6 +37,7 @@ def sector_of(symbol):
 
 def spread(holdings, cash, total):
     """Each stock's, each sector's and cash's part of the account, largest first."""
+    whole = total or 1    # nothing is left after removing all the cash
     symbols = [h["symbol"] for h in holdings]
     with ThreadPoolExecutor(4) as pool:
         found = dict(zip(symbols, pool.map(sector_of, symbols)))
@@ -48,10 +49,10 @@ def spread(holdings, cash, total):
         part["symbols"].append(h["symbol"])
 
     def largest_first(parts):
-        return sorted(({**p, "weight": p["value"] / total} for p in parts), key=lambda p: -p["value"])
+        return sorted(({**p, "weight": p["value"] / whole} for p in parts), key=lambda p: -p["value"])
 
     return {
-        "total": total, "cash": {"value": cash, "weight": cash / total},
+        "total": total, "cash": {"value": cash, "weight": cash / whole},
         "stocks": largest_first({"name": h["symbol"], "value": h["value"]} for h in holdings),
         "sectors": largest_first(by_sector.values()),
         "no_sector": [s for s in symbols if found[s] is None],
@@ -59,17 +60,22 @@ def spread(holdings, cash, total):
 
 
 def biggest_drop(points):
-    """The largest fall, in percent, from a high to a later low. points: performance.compare's, oldest first."""
+    """The largest fall, in percent, from a high to a later low. points: performance.compare's, oldest first.
+
+    It follows the growth and not the value, because removing cash isn't a loss and adding cash doesn't make up for one.
+    """
     high = points[0]
     worst = None
+    changed = False    # whether cash was added or removed since the high, so the two values can't be compared
     for p in points[1:]:
-        if p["account"] >= high["account"]:
-            high = p
+        if p["growth"] >= high["growth"]:
+            high, changed = p, False
             continue
-        part = 1 - p["account"] / high["account"]
+        changed = changed or p["changed"] != 0
+        part = 1 - p["growth"] / high["growth"]
         # Under half a cent is only rounding
-        if high["account"] - p["account"] >= 0.005 and (worst is None or part > worst["part"]):
-            worst = {"part": part, "amount": high["account"] - p["account"],
+        if part * high["account"] >= 0.005 and (worst is None or part > worst["part"]):
+            worst = {"part": part, "amount": None if changed else high["account"] - p["account"],
                      "from": {"time": high["time"], "value": high["account"]},
                      "to": {"time": p["time"], "value": p["account"]}}
-    return {"days": len(points) - 1, "worst": worst, "below_high": 1 - points[-1]["account"] / high["account"]}
+    return {"days": len(points) - 1, "worst": worst, "below_high": 1 - points[-1]["growth"] / high["growth"]}
