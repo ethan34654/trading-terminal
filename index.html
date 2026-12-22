@@ -281,6 +281,7 @@ async function changeWatchlist(status, work) {
   try {
     $("watchMsg").textContent = await work();
     drawWatchlist();
+    document.dispatchEvent(new Event("watchlistchanged"));   // upcoming.js listens for this
   } catch (e) {
     $("watchMsg").textContent = e.message;
   }
@@ -370,6 +371,7 @@ schedule();
 <script src="/suggest.js"></script>
 <script src="/performance.js"></script>
 <script src="/risk.js"></script>
+<script src="/upcoming.js"></script>
 <script src="/dcf.js"></script>
 <script src="/backtest.js"></script>
 <script src="/news.js"></script>

@@ -19,6 +19,7 @@ from performance import SP500, compare, fetch_from, trading_date
 from risk import biggest_drop, spread
 from splits import in_todays_shares
 from suggest import Unavailable, suggest
+from upcoming import upcoming_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -242,6 +243,9 @@ def portfolio():
     return {"cash": cash, "total": total, "return": total - START_CASH,
             "realized": realized, "holdings": holdings, "trades": trades,
             "splits": [s for s in applied if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
+
+
+app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
 @app.get("/performance.js")
