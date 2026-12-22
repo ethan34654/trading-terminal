@@ -1,0 +1,240 @@
+"""DCF valuation for the trading app: value per share in bear, base and bull cases.
+
+The method is ported from src/build_dcf_model.py in the equity-valuation-platform project:
+unlevered free cash flow for 5 years plus a Gordon growth terminal value, discounted at WACC.
+Statement figures are in $ millions and shares are in millions.
+"""
+import re
+import time
+from pathlib import Path
+
+import pandas as pd
+import yfinance as yf
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
+
+ROOT = Path(__file__).parent
+MM = 1_000_000
+N_PROJ = 5
+RISK_FREE = 0.0475       # placeholder: update to today's 10-year US Treasury yield
+EQUITY_PREMIUM = 0.05
+NWC = 0.02               # working capital as a share of each year's extra revenue
+TERM_CAPEX = 1.10        # final-year capex relative to D&A
+CACHE_SECONDS = 900
+
+# our name -> yfinance row labels (first match wins)
+INCOME = {
+    "revenue": ["Total Revenue", "Operating Revenue"],
+    "operating_income": ["Operating Income"],
+    "pretax_income": ["Pretax Income"],
+    "net_income": ["Net Income", "Net Income Common Stockholders"],
+    "interest_expense": ["Interest Expense"],
+}
+BALANCE = {
+    "cash": ["Cash And Cash Equivalents"],
+    "total_debt": ["Total Debt"],
+    "shares": ["Ordinary Shares Number", "Share Issued"],
+}
+CASHFLOW = {
+    "capex": ["Capital Expenditure"],
+    "da": ["Depreciation And Amortization", "Depreciation Amortization Depletion"],
+}
+NAMES = {"revenue": "revenue", "operating_income": "operating income", "capex": "capital expenditure",
+         "da": "depreciation and amortization", "cash": "cash", "total_debt": "total debt"}
+
+router = APIRouter()
+cache = {}
+
+
+def num(x):
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return None if pd.isna(v) else v
+
+
+def rnd(x, step):
+    return round(round(x / step) * step, 4)
+
+
+def clamp(x, lo, hi):
+    return max(lo, min(hi, x))
+
+
+# ------------------------------------------------------------------ data
+def read_years(income, balance, cashflow):
+    """Last 5 fiscal years that have revenue, oldest first."""
+    years = []
+    for period in sorted(income.columns)[::-1]:
+        year = {"period_end": pd.Timestamp(period).date().isoformat()}
+        for df, fields in ((income, INCOME), (balance, BALANCE), (cashflow, CASHFLOW)):
+            for key, labels in fields.items():
+                found = [num(df.at[l, period]) for l in labels if l in df.index and period in df.columns]
+                value = next((v for v in found if v is not None), None)
+                year[key] = None if value is None else value / MM
+        if year["revenue"]:
+            years.append(year)
+    return years[:5][::-1]
+
+
+def load(symbol):
+    hit = cache.get(symbol)
+    if hit and time.time() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    try:
+        ticker = yf.Ticker(symbol)
+        info = ticker.info or {}
+        years = read_years(ticker.income_stmt, ticker.balance_sheet, ticker.cashflow)
+    except Exception:
+        raise HTTPException(502, "Company data unavailable, try again shortly")
+    price = num(info.get("currentPrice")) or num(info.get("regularMarketPrice"))
+    if not price:
+        raise HTTPException(404, f"No data for {symbol}")
+    if info.get("currency") != "USD" or info.get("financialCurrency", "USD") != "USD":
+        raise HTTPException(400, "Only companies that trade and report in USD are supported for now")
+    if "bank" in (info.get("industry") or "").lower():
+        raise HTTPException(400, "A DCF doesn't work for banks, because their free cash flow isn't meaningful")
+    if len(years) < 3:
+        raise HTTPException(400, f"{symbol} has {len(years)} years of revenue data, and a DCF needs at least 3")
+    if not years[-1]["shares"]:
+        raise HTTPException(400, f"Yahoo has no share count for {symbol}, so there is no value per share")
+    data = {
+        "symbol": symbol, "name": info.get("longName") or symbol, "sector": info.get("sector"),
+        "price": price, "beta": num(info.get("beta")), "market_cap": num(info.get("marketCap")), "years": years,
+    }
+    cache[symbol] = (time.time(), data)
+    return data
+
+
+# ------------------------------------------------------------------ model
+def assumptions(data, growth=None, discount=None, terminal=None):
+    """Starting assumptions from the company's own history, with the user's numbers on top."""
+    years = data["years"]
+    last = years[-1]
+    revenue = last["revenue"]
+
+    if growth is None:
+        span = min(3, len(years) - 1)
+        cagr = (revenue / years[-1 - span]["revenue"]) ** (1 / span) - 1
+        growth = clamp(rnd(cagr, 0.005), 0.03, 0.20)
+    end = min(growth, 0.05)
+    base = [growth] + [rnd(growth + (end - growth) * i / (N_PROJ - 1), 0.005) for i in range(1, N_PROJ)]
+    terminal = 0.025 if terminal is None else terminal
+
+    margin = last["operating_income"] / revenue if last["operating_income"] else 0.20
+    pretax, net = last["pretax_income"], last["net_income"]
+    tax = clamp(rnd(1 - net / pretax, 0.005), 0.12, 0.28) if net is not None and pretax else 0.21
+    da = rnd(last["da"] / revenue, 0.005) if last["da"] else 0.04
+    spend = [abs(y["capex"]) / y["revenue"] for y in years[-2:] if y["capex"] is not None]
+    capex = rnd(sum(spend) / len(spend), 0.005) if spend else 0.05
+
+    debt = last["total_debt"] or 0
+    debt_cost = 0.05
+    if last["interest_expense"] and debt:
+        debt_cost = clamp(rnd(abs(last["interest_expense"]) / debt, 0.005), 0.03, 0.08)
+    beta = 1.0 if data["beta"] is None else data["beta"]
+    equity_cost = RISK_FREE + beta * EQUITY_PREMIUM
+    equity = data["price"] * last["shares"]
+    wacc = (equity * equity_cost + debt * debt_cost * (1 - tax)) / (equity + debt)
+
+    return {
+        "growth": {
+            "bear": [round(g - 0.03, 4) if g < 0 else max(round(g - 0.03, 4), 0.0) for g in base],
+            "base": base,
+            "bull": [round(g + 0.02, 4) for g in base],
+        },
+        "margin": {
+            "bear": [rnd(margin - 0.005 * (i + 1), 0.001) for i in range(N_PROJ)],
+            "base": [rnd(margin, 0.001)] * N_PROJ,
+            "bull": [rnd(margin + 0.005 * (i + 1), 0.001) for i in range(N_PROJ)],
+        },
+        "terminal": {"bear": terminal - 0.005, "base": terminal, "bull": terminal + 0.005},
+        "discount": wacc if discount is None else discount,
+        "tax": tax, "da": da, "capex": capex, "beta": beta, "equity_cost": equity_cost, "debt_cost": debt_cost,
+    }
+
+
+def value(data, a, case):
+    """Discount one case. Value per share is None when growth forever reaches the discount rate."""
+    last = data["years"][-1]
+    rate, g_end = a["discount"], a["terminal"][case]
+    final_capex = a["da"] * TERM_CAPEX
+
+    def cash_flow(revenue, previous, margin, capex):
+        return revenue * (margin * (1 - a["tax"]) + a["da"] - capex) - NWC * (revenue - previous)
+
+    revenue, pv, rows = last["revenue"], 0, []
+    for i in range(N_PROJ):
+        previous, revenue = revenue, revenue * (1 + a["growth"][case][i])
+        capex = a["capex"] + (final_capex - a["capex"]) * (i + 1) / N_PROJ
+        fcf = cash_flow(revenue, previous, a["margin"][case][i], capex)
+        pv += fcf / (1 + rate) ** (i + 1)
+        rows.append({"year": int(last["period_end"][:4]) + i + 1, "growth": a["growth"][case][i],
+                     "margin": a["margin"][case][i], "revenue": revenue, "fcf": fcf})
+
+    out = {"case": case, "terminal": g_end, "rows": rows, "value": None, "upside": None, "terminal_share": None}
+    if rate > g_end:
+        fcf = cash_flow(revenue * (1 + g_end), revenue, a["margin"][case][-1], final_capex)
+        pv_terminal = fcf / (rate - g_end) / (1 + rate) ** N_PROJ
+        enterprise = pv + pv_terminal
+        out["value"] = (enterprise - (last["total_debt"] or 0) + (last["cash"] or 0)) / last["shares"]
+        out["upside"] = out["value"] / data["price"] - 1
+        out["terminal_share"] = pv_terminal / enterprise if enterprise > 0 else None
+    return out
+
+
+def warnings(data, a, cases):
+    last = data["years"][-1]
+    found = []
+    missing = [name for key, name in NAMES.items() if last[key] is None]
+    if missing:
+        found.append(f"Yahoo has no latest-year {', '.join(missing)}, so this uses stand-in numbers. Don't rely on it.")
+    if data["beta"] is None:
+        found.append("Yahoo has no beta for this stock, so the discount rate assumes 1.0.")
+    if data["sector"] == "Financial Services":
+        found.append("This is a financial company. A DCF is usually a poor fit for lenders and insurers.")
+    if data["market_cap"]:
+        ratio = data["market_cap"] / MM / data["price"] / last["shares"]
+        if not 0.8 < ratio < 1.25:
+            found.append("The share count in the last annual report doesn't match today's market value, "
+                         "often because of a stock split. The value per share may be wrong.")
+    if any(c["value"] is None for c in cases):
+        found.append("The discount rate must be higher than terminal growth. Cases where it isn't show n/a.")
+    if any(c["value"] is not None and c["value"] <= 0 for c in cases):
+        found.append("At least one case has a value of zero or less, so this model doesn't suit the company's current results.")
+    base = next(c for c in cases if c["case"] == "base")
+    if base["terminal_share"] and base["terminal_share"] > 0.85:
+        found.append("Over 85% of the base value comes from the years after year 5, so it depends heavily on terminal growth.")
+    if a["terminal"]["base"] > RISK_FREE:
+        found.append(f"Terminal growth above the {RISK_FREE:.2%} risk-free rate is hard to defend.")
+    return found
+
+
+# ------------------------------------------------------------------ routes
+@router.get("/dcf.js")
+def script():
+    return FileResponse(ROOT / "dcf.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/api/dcf/{symbol}")
+def dcf(
+    symbol: str,
+    growth: float | None = Query(None, ge=-50, le=100),
+    discount: float | None = Query(None, gt=0, le=50),
+    terminal: float | None = Query(None, ge=-5, le=10),
+):
+    """growth, discount and terminal are percentages. Leave one out to use the model's own number."""
+    symbol = symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
+        raise HTTPException(400, "Invalid ticker")
+    data = load(symbol)
+    a = assumptions(data, *(None if x is None else x / 100 for x in (growth, discount, terminal)))
+    cases = [value(data, a, case) for case in ("bear", "base", "bull")]
+    last = data["years"][-1]
+    return {
+        "symbol": symbol, "name": data["name"], "price": data["price"], "fiscal_year_end": last["period_end"],
+        "inputs": {"growth": a["growth"]["base"][0], "discount": a["discount"], "terminal": a["terminal"]["base"]},
+        "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost")},
+        "cases": cases, "warnings": warnings(data, a, cases),
+    }
