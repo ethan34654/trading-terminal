@@ -59,7 +59,7 @@
       "No orders are waiting.");
     table($("ordersClosed"), ["Stock", "Order", "Price", "Shares", "Time", "Result"], r.closed.map(o => `<tr>
       <td>${o.symbol}</td><td>${name(o)}</td><td>${money(o.price)}</td><td>${o.qty}</td><td>${when(o.closed)}</td>
-      <td>${o.status === "filled" ? `${o.side === "buy" ? "Bought" : "Sold"} at ${money(o.fill)}` : `Cancelled. ${o.note}`}</td></tr>`));
+      <td>${o.status === "filled" ? `${o.side === "buy" ? "Bought" : "Sold"} at ${money(o.fill)}` : o.note ? `Cancelled. ${o.note}` : "Cancelled by you"}</td></tr>`));
     $("ordersOld").hidden = !r.closed.length;
 
     let state = "";

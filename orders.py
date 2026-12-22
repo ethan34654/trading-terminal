@@ -171,7 +171,7 @@ class OrderBook:
 
     def cancel(self, order_id: int):
         with closing(self.connect()) as con:
-            changed = con.execute("UPDATE orders SET status = 'cancelled', closed = ?, note = 'You cancelled it' "
+            changed = con.execute("UPDATE orders SET status = 'cancelled', closed = ?, note = '' "
                                   "WHERE id = ? AND status = 'waiting'", (time.time(), order_id)).rowcount
         if not changed:
             raise HTTPException(409, "That order isn't waiting anymore")
