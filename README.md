@@ -4,6 +4,10 @@ A free paper trading app with price charts, a 20-day moving average and portfoli
 
 Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
+## Watchlist
+
+Save tickers to see their latest prices and the change since the previous close in one table. Click a ticker to open its chart. The list is stored in `trades.db` next to your trades.
+
 ## DCF valuation
 
 Enter a ticker to see an estimated value per share next to the market price, in bear, base and bull cases. The starting growth, discount rate and terminal growth come from the company's own history, and you can change all three.
