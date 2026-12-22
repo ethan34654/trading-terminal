@@ -21,6 +21,10 @@ th,td{padding:6px;border-bottom:1px solid var(--line)}
 th{color:var(--dim);font-weight:400}
 th:first-child,td:first-child{text-align:left}
 .up{color:var(--up)}.down{color:var(--down)}
+#watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
+.plain{background:none;color:var(--text);border:1px solid var(--line)}
+.link{background:none;color:var(--text);padding:0;text-decoration:underline}
+button:disabled{opacity:.5;cursor:default}
 h2{font-size:16px;margin:0 0 8px}
 #msg{min-height:20px;color:var(--act)}
 </style>
@@ -49,6 +53,16 @@ h2{font-size:16px;margin:0 0 8px}
     <span id="msg" role="status"></span>
   </div>
 </section>
+<section>
+  <h2>Watchlist</h2>
+  <form id="watch" class="row">
+    <input id="watchSymbol" required maxlength="10" placeholder="Ticker, e.g. AAPL" aria-label="Ticker to watch">
+    <button>Add to watchlist</button>
+    <button type="button" id="watchRefresh" class="plain">Refresh prices</button>
+  </form>
+  <div id="watchMsg" role="status"></div>
+  <table id="watchlist"></table>
+</section>
 <section><h2>Holdings</h2><table id="holdings"></table></section>
 <section><h2>Recent trades</h2><table id="trades"></table></section>
 </main>
@@ -65,8 +79,8 @@ const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f07
 const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
 let current = null;
 
-async function api(url, body) {
-  const res = await fetch(url, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+async function api(url, body, method = body ? "POST" : "GET") {
+  const res = await fetch(url, !body ? {method} : {method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
   return data;
@@ -86,9 +100,9 @@ async function load() {
   }
 }
 
-function table(el, head, rows) {
+function table(el, head, rows, empty = "Nothing yet. Buy a stock to get started.") {
   el.innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
-    (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">Nothing yet. Buy a stock to get started.</td></tr>`);
+    (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${empty}</td></tr>`);
 }
 
 async function refresh() {
@@ -105,6 +119,63 @@ async function refresh() {
   }
 }
 
+let watched = [];
+
+function drawWatchlist() {
+  table($("watchlist"), ["Stock", "Price", "Change", "Change %", ""], watched.map(w => {
+    const stock = `<td><button class="link" data-show="${w.symbol}" title="Show chart">${w.symbol}</button></td>`;
+    const remove = `<td><button class="plain" data-remove="${w.symbol}" aria-label="Remove ${w.symbol}">Remove</button></td>`;
+    if (w.error) return `<tr>${stock}<td colspan="3">${w.error}</td>${remove}</tr>`;
+    const change = w.change === null ? "<td>n/a</td><td>n/a</td>"
+      : `<td class="${tone(w.change)}">${money(w.change)}</td><td class="${tone(w.change)}">${w.percent.toFixed(2)}%</td>`;
+    return `<tr>${stock}<td>${money(w.price)}</td>${change}${remove}</tr>`;
+  }), "Nothing saved yet. Type a ticker above and click Add to watchlist.");
+}
+
+// One watchlist request at a time, so a slow price refresh can't undo an add or a remove.
+async function changeWatchlist(status, work) {
+  const buttons = $("watch").parentElement.querySelectorAll("button:not(.link)");
+  if ($("watchRefresh").disabled) return;
+  buttons.forEach(b => b.disabled = true);
+  $("watchMsg").textContent = status;
+  try {
+    $("watchMsg").textContent = await work();
+    drawWatchlist();
+  } catch (e) {
+    $("watchMsg").textContent = e.message;
+  }
+  $("watch").parentElement.querySelectorAll("button").forEach(b => b.disabled = false);
+}
+
+const loadWatchlist = () => changeWatchlist("Loading prices…", async () => {
+  watched = await api("/api/watchlist");
+  return watched.length ? `Prices updated at ${new Date().toLocaleTimeString()}. Change is since the previous close.` : "";
+});
+
+$("watch").onsubmit = e => {
+  e.preventDefault();
+  changeWatchlist("Adding…", async () => {
+    const row = await api("/api/watchlist", {symbol: $("watchSymbol").value});
+    watched.push(row);
+    $("watchSymbol").value = "";
+    return `Added ${row.symbol}`;
+  });
+};
+$("watchRefresh").onclick = loadWatchlist;
+$("watchlist").onclick = e => {
+  const {show, remove} = e.target.dataset;
+  if (show) {
+    $("symbol").value = show;
+    load();
+    $("search").scrollIntoView({behavior: "smooth"});
+  }
+  if (remove) changeWatchlist("Removing…", async () => {
+    await api(`/api/watchlist/${encodeURIComponent(remove)}`, null, "DELETE");
+    watched = watched.filter(w => w.symbol !== remove);
+    return `Removed ${remove}`;
+  });
+};
+
 $("search").onsubmit = e => { e.preventDefault(); load(); };
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
   if (!current) return;
@@ -118,6 +189,7 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
 });
 load();
 refresh();
+loadWatchlist();
 </script>
 <script src="/dcf.js"></script>
 </body>

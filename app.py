@@ -1,5 +1,6 @@
 import re
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from dcf import router as dcf_router
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
 START_CASH = 100000
+WATCHLIST_LIMIT = 50
 
 app = FastAPI()
 app.include_router(dcf_router)
@@ -25,6 +27,7 @@ def connect():
         "id INTEGER PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP,"
         "symbol TEXT, side TEXT, qty INTEGER, price REAL)"
     )
+    con.execute("CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY, symbol TEXT UNIQUE)")
     return con
 
 
@@ -35,10 +38,10 @@ def clean(symbol):
     return symbol
 
 
-def history(symbol, period):
+def history(symbol, period, adjust=True):
     try:
         ticker = yf.Ticker(symbol)
-        data = ticker.history(period=period).dropna(subset=["Open", "High", "Low", "Close"])
+        data = ticker.history(period=period, auto_adjust=adjust).dropna(subset=["Open", "High", "Low", "Close"])
         currency = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
@@ -47,6 +50,25 @@ def history(symbol, period):
     if currency != "USD":
         raise HTTPException(400, "Only USD stocks are supported for now")
     return data
+
+
+def watch_row(symbol):
+    """Latest price and the change since the previous close, not adjusted for dividends."""
+    closes = history(symbol, "5d", adjust=False).Close
+    price = float(closes.iloc[-1])
+    change = percent = None
+    if len(closes) > 1:
+        previous = float(closes.iloc[-2])
+        change = price - previous
+        percent = change / previous * 100
+    return {"symbol": symbol, "price": price, "change": change, "percent": percent}
+
+
+def watch_row_or_error(symbol):
+    try:
+        return watch_row(symbol)
+    except HTTPException as e:
+        return {"symbol": symbol, "error": e.detail}
 
 
 def replay(con):
@@ -71,6 +93,10 @@ class Order(BaseModel):
     symbol: str
     side: str = Field(pattern="^(buy|sell)$")
     qty: int = Field(gt=0, le=1000000)
+
+
+class Watch(BaseModel):
+    symbol: str
 
 
 @app.get("/")
@@ -123,3 +149,34 @@ def portfolio():
     total = cash + sum(h["value"] for h in holdings)
     return {"cash": cash, "total": total, "return": total - START_CASH,
             "realized": realized, "holdings": holdings, "trades": trades}
+
+
+@app.get("/api/watchlist")
+def watchlist():
+    with closing(connect()) as con:
+        symbols = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
+    with ThreadPoolExecutor(8) as pool:
+        return list(pool.map(watch_row_or_error, symbols))
+
+
+@app.post("/api/watchlist")
+def watch(item: Watch):
+    symbol = clean(item.symbol)
+    row = watch_row(symbol)
+    with closing(connect()) as con:
+        con.execute("BEGIN IMMEDIATE")
+        if con.execute("SELECT 1 FROM watchlist WHERE symbol = ?", (symbol,)).fetchone():
+            raise HTTPException(400, f"{symbol} is already on your watchlist")
+        if con.execute("SELECT COUNT(*) FROM watchlist").fetchone()[0] >= WATCHLIST_LIMIT:
+            raise HTTPException(400, f"The watchlist holds up to {WATCHLIST_LIMIT} stocks. Remove one first.")
+        con.execute("INSERT INTO watchlist (symbol) VALUES (?)", (symbol,))
+        con.execute("COMMIT")
+    return row
+
+
+@app.delete("/api/watchlist/{symbol}")
+def unwatch(symbol: str):
+    symbol = clean(symbol)
+    with closing(connect()) as con:
+        con.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
+    return {"symbol": symbol}
