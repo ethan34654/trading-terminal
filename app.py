@@ -143,7 +143,6 @@ class Watch(BaseModel):
 
 
 app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
-app.include_router(Screener(connect).router)    # stock screener and its alerts
 
 
 @app.get("/")
@@ -179,6 +178,9 @@ def run_backtest(symbol: str, period: str = "5y"):
         raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and a backtest needs at least {MIN_DAYS}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
     return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
+
+
+app.include_router(Screener(connect).router)    # stock screener and its alerts
 
 
 @app.get("/suggest.js")
