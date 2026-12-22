@@ -7,7 +7,9 @@
       #ideasIntro{margin:0 0 8px}
       #ideasMsg{min-height:20px;color:var(--act)}
       #ideasHead{font-size:18px;margin:8px 0}
-      #ideas article{border:1px solid var(--line);padding:14px;margin:12px 0}
+      #ideas{max-height:min(620px,75vh);margin:12px 0}
+      #ideas article{border:1px solid var(--line);padding:14px;margin:0 0 12px}
+      #ideas article:last-child{margin:0}
       #ideas .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:start}
       #ideas h3{font-size:16px;margin:0}
       #ideas .amount{font-size:20px;font-weight:600}
@@ -29,7 +31,7 @@
     <div id="ideasMsg" role="status">Checking companies. The first time can take a minute…</div>
     <div id="ideasOut" hidden>
       <div id="ideasHead"></div>
-      <div id="ideas"></div>
+      <div id="ideas" class="scroll" tabindex="0" role="region" aria-label="Stock ideas"></div>
       <div id="ideasNote"></div>
       <details id="ideasRules"><summary>How the rules work</summary><ul></ul></details>
       <details id="ideasRest"><summary>Stocks that were checked but not suggested</summary>
@@ -70,16 +72,19 @@
   }
 
   function heading(r) {
-    if (r.ideas.length) return `${count(r.ideas.length, "idea")} for your ${money(r.cash)} in cash. Buying all of them would leave ${money(r.cash_left)}.`;
+    if (r.ideas.length) return `${count(r.ideas.length, "idea")} for your ${money(r.cash)} in cash.${r.ideas.length > 1 ? " Scroll to see them all." : ""} Buying all of them would leave ${money(r.cash_left)}.`;
     if (!r.passed) return "No stock passes the rules right now, so there is nothing to suggest. Keeping the cash is fine.";
     return `${count(r.passed, "stock")} passed the rules, but none fits your ${money(r.cash)} in cash and the ${pct(r.rules.max_weight)} limit per stock.`;
   }
 
   function draw(r) {
     const open = [...$("ideas").querySelectorAll("details[open]")].map(d => d.dataset.about);
+    const place = $("ideas").scrollTop;    // a refresh shouldn't move the list while it's being read
     $("ideasHead").textContent = heading(r);
     $("ideas").innerHTML = r.ideas.map(card).join("");
     $("ideas").querySelectorAll("details").forEach(d => d.open = open.includes(d.dataset.about));
+    $("ideas").hidden = !r.ideas.length;
+    $("ideas").scrollTop = place;
     const failed = r.failed.length ? ` Yahoo's data was unavailable for ${r.failed.join(", ")}.` : "";
     $("ideasNote").textContent = `Checked ${count(r.checked, "stock")}. Company figures are from ${time(r.checked_at)} or later, and are checked again every 6 hours. Prices of the ideas update every 3 minutes.${failed}`;
     const x = r.rules;
