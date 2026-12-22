@@ -10,6 +10,16 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
+Your account total stays at the top of the page, and everything else is in five tabs:
+
+| Tab | What's in it |
+| --- | --- |
+| **Trade** | Price chart, Buy and Sell, limit and stop orders, watchlist |
+| **Portfolio** | Holdings, comparison with the S&P 500, portfolio risk, recent trades |
+| **Ideas** | Stock ideas and the test of their rules |
+| **Research** | DCF valuation and strategy backtest |
+| **News** | News for your stocks and the market |
+
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
@@ -114,7 +124,7 @@ The rule buys after the price closes above its 20-day average and sells after it
 
 ![Watchlist with Apple's price and its change since the previous close](docs/screenshots/watchlist.png)
 
-Click a ticker to open its chart.
+Click a ticker to open its chart at the top of the Trade tab.
 
 ### Limit and stop orders
 
@@ -130,7 +140,7 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 
 ### Automatic refresh
 
-While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
+While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
 
 ## Limits
 
@@ -157,5 +167,5 @@ This project is for education only and is not investment advice.
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
-| `index.html` | The page, price chart, portfolio and watchlist |
+| `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

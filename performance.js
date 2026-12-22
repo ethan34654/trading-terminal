@@ -21,7 +21,7 @@
     </div>
     <div id="perfNote">Loading…</div>
     <div id="perfMsg" role="status"></div>`;
-  $("total").closest("section").after(section);
+  $("holdings").closest("section").after(section);
 
   const dollars = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
   const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",

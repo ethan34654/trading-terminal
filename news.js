@@ -22,7 +22,7 @@
       <button type="button" id="newsRefresh" class="plain">Refresh news</button></div>
     <div id="newsMsg" role="status">Loading…</div>
     <div id="newsBox" tabindex="0" role="region" aria-labelledby="newsTitle" hidden></div>`;
-  $("holdings").closest("section").after(section);
+  $("panel-news").append(section);
 
   // Headlines come from other websites, so they only ever go in as text, never as HTML.
   function add(parent, tag, text, className = "") {
