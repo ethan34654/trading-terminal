@@ -66,7 +66,8 @@
     const a = r.assumptions;
     const investments = r.includes_investments ? "Cash includes short-term investments but not long-term ones."
       : "Cash leaves out short-term investments, so this undervalues companies that hold them.";
-    $("dcfNote").textContent = `Discount rate ${pct(r.inputs.discount)} in all cases. Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` +
+    const treasury = r.yield_date ? `The automatic discount rate starts from the 10-year US Treasury yield, ${pct(a.risk_free, 2)} on ${r.yield_date}. ` : "";
+    $("dcfNote").textContent = `Discount rate ${pct(r.inputs.discount)} in all cases. Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` + treasury +
       `Based on the fiscal year ended ${r.fiscal_year_end}. ${investments} ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;

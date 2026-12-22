@@ -8,7 +8,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 Enter a ticker to see an estimated value per share next to the market price, in bear, base and bull cases. The starting growth, discount rate and terminal growth come from the company's own history, and you can change all three.
 
-The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform): five years of unlevered free cash flow plus a Gordon growth terminal value, discounted at WACC. Unlike the Excel models there, it counts short-term investments as cash. It covers non-bank companies that report in USD. For education only, not investment advice.
+The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform): five years of unlevered free cash flow plus a Gordon growth terminal value, discounted at WACC. Unlike the Excel models there, it counts short-term investments as cash and uses the latest 10-year US Treasury yield as the risk-free rate. It covers non-bank companies that report in USD. For education only, not investment advice.
 
 ## Run it
 

@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 ROOT = Path(__file__).parent
 MM = 1_000_000
 N_PROJ = 5
-RISK_FREE = 0.0475       # placeholder: update to today's 10-year US Treasury yield
+RISK_FREE = 0.0475       # only used when the live 10-year US Treasury yield is unavailable
 EQUITY_PREMIUM = 0.05
 NWC = 0.02               # working capital as a share of each year's extra revenue
 TERM_CAPEX = 1.10        # final-year capex relative to D&A
@@ -109,8 +109,24 @@ def load(symbol):
     return data
 
 
+def treasury_yield():
+    """Latest 10-year US Treasury yield and its date. The date is None when RISK_FREE stands in."""
+    hit = cache.get("^TNX")
+    if hit and time.time() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    try:
+        close = yf.Ticker("^TNX").history(period="5d")["Close"].dropna()
+        rate, day = float(close.iloc[-1]) / 100, close.index[-1].date().isoformat()
+    except Exception:
+        return RISK_FREE, None
+    if not 0 < rate < 0.20:
+        return RISK_FREE, None
+    cache["^TNX"] = (time.time(), (rate, day))
+    return rate, day
+
+
 # ------------------------------------------------------------------ model
-def assumptions(data, growth=None, discount=None, terminal=None):
+def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
     """Starting assumptions from the company's own history, with the user's numbers on top."""
     years = data["years"]
     last = years[-1]
@@ -136,7 +152,7 @@ def assumptions(data, growth=None, discount=None, terminal=None):
     if last["interest_expense"] and debt:
         debt_cost = clamp(rnd(abs(last["interest_expense"]) / debt, 0.005), 0.03, 0.08)
     beta = 1.0 if data["beta"] is None else data["beta"]
-    equity_cost = RISK_FREE + beta * EQUITY_PREMIUM
+    equity_cost = risk_free + beta * EQUITY_PREMIUM
     equity = data["price"] * last["shares"]
     wacc = (equity * equity_cost + debt * debt_cost * (1 - tax)) / (equity + debt)
 
@@ -154,6 +170,7 @@ def assumptions(data, growth=None, discount=None, terminal=None):
         "terminal": {"bear": terminal - 0.005, "base": terminal, "bull": terminal + 0.005},
         "discount": wacc if discount is None else discount,
         "tax": tax, "da": da, "capex": capex, "beta": beta, "equity_cost": equity_cost, "debt_cost": debt_cost,
+        "risk_free": risk_free,
     }
 
 
@@ -187,9 +204,11 @@ def value(data, a, case):
     return out
 
 
-def warnings(data, a, cases):
+def warnings(data, a, cases, yield_date):
     last = data["years"][-1]
     found = []
+    if yield_date is None:
+        found.append(f"Today's Treasury yield is unavailable, so the automatic discount rate uses {RISK_FREE:.2%} instead.")
     missing = [name for key, name in NAMES.items()
                if last[key] is None and not (key == "cash" and last["cash_and_investments"])]
     if missing:
@@ -210,8 +229,8 @@ def warnings(data, a, cases):
     base = next(c for c in cases if c["case"] == "base")
     if base["terminal_share"] and base["terminal_share"] > 0.85:
         found.append("Over 85% of the base value comes from the years after year 5, so it depends heavily on terminal growth.")
-    if a["terminal"]["base"] > RISK_FREE:
-        found.append(f"Terminal growth above the {RISK_FREE:.2%} risk-free rate is hard to defend.")
+    if a["terminal"]["base"] > a["risk_free"]:
+        found.append(f"Terminal growth above the {a['risk_free']:.2%} risk-free rate is hard to defend.")
     return found
 
 
@@ -233,13 +252,15 @@ def dcf(
     if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
         raise HTTPException(400, "Invalid ticker")
     data = load(symbol)
-    a = assumptions(data, *(None if x is None else x / 100 for x in (growth, discount, terminal)))
+    risk_free, yield_date = treasury_yield()
+    a = assumptions(data, risk_free, *(None if x is None else x / 100 for x in (growth, discount, terminal)))
     cases = [value(data, a, case) for case in ("bear", "base", "bull")]
     last = data["years"][-1]
     return {
         "symbol": symbol, "name": data["name"], "price": data["price"], "fiscal_year_end": last["period_end"],
         "inputs": {"growth": a["growth"]["base"][0], "discount": a["discount"], "terminal": a["terminal"]["base"]},
-        "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost")},
+        "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost", "risk_free")},
+        "yield_date": yield_date,
         "includes_investments": bool(last["cash_and_investments"]),
-        "cases": cases, "warnings": warnings(data, a, cases),
+        "cases": cases, "warnings": warnings(data, a, cases, yield_date),
     }
