@@ -17,6 +17,7 @@ from news import latest_news
 from orders import OrderBook
 from performance import SP500, compare, fetch_from, trading_date
 from risk import biggest_drop, spread
+from screener import Screener
 from splits import in_todays_shares
 from suggest import Unavailable, suggest
 
@@ -142,6 +143,7 @@ class Watch(BaseModel):
 
 
 app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
+app.include_router(Screener(connect).router)    # stock screener and its alerts
 
 
 @app.get("/")

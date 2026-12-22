@@ -16,7 +16,7 @@ Your account total stays at the top of the page, and everything else is in five 
 | --- | --- |
 | **Trade** | Price chart, Buy and Sell, limit and stop orders, watchlist |
 | **Portfolio** | Holdings, comparison with the S&P 500, portfolio risk, recent trades |
-| **Ideas** | Stock ideas and the test of their rules |
+| **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation and strategy backtest |
 | **News** | News for your stocks and the market |
 
@@ -28,6 +28,7 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
+- **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
@@ -112,6 +113,18 @@ Click **Run the test** to see how the rules would have done. It covers only the 
 
 Trading costs, taxes and interest on cash are left out. Prices are kept for 12 hours, and the test only runs when you click.
 
+### Stock screener
+
+Set limits on 11 figures, such as market value, P/E, dividend yield and price change, and pick sectors if you like. **Show matches** lists the stocks that pass. **Save and watch** keeps up to 10 screens and checks them by itself.
+
+- **The stocks** come from Yahoo's lists for the 11 sectors: about 3,200 on the New York Stock Exchange and Nasdaq with a price above $5. The page says how many were checked and when. A watchlist stock outside those lists isn't included.
+- **Checks** run every 30 minutes of market hours and once after the close, while the app is running, even if the page is closed. Each one takes about 20 requests to Yahoo. Without a saved screen, nothing is downloaded until you click.
+- **New matches** show above the tabs and on the Ideas tab. The stocks that pass when you save or change a screen are its starting point, so they don't cause alerts. If you open the app after a break, stocks that started passing meanwhile are announced then.
+- **Missing figures** never count as passing. Those stocks are listed separately with what is missing. If a stock couldn't be checked for a while, it is compared with the last time it could be, so coming back isn't news by itself.
+- **A stock that keeps crossing a limit** is announced at most once a day per screen.
+
+Yahoo's lists don't include sales growth, profit margin or debt, so you can't filter on those. Just after a stock split, some of Yahoo's figures can be wrong for a while and cause a false match.
+
 ### Strategy backtest
 
 ![Backtest of Microsoft over five years, where the 20-day average rule ends behind just holding the stock](docs/screenshots/backtest.png)
@@ -163,6 +176,7 @@ This project is for education only and is not investment advice.
 | `splits.py` | Adjusts holdings for stock splits |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
+| `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
