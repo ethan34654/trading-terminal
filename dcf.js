@@ -64,8 +64,10 @@
       row("Free cash flow, year 5 ($ millions)", c => Math.round(c.rows[4].fcf).toLocaleString("en-US")) +
       row("Share of value from after year 5", c => pct(c.terminal_share));
     const a = r.assumptions;
+    const investments = r.includes_investments ? "Cash includes short-term investments but not long-term ones."
+      : "Cash leaves out short-term investments, so this undervalues companies that hold them.";
     $("dcfNote").textContent = `Discount rate ${pct(r.inputs.discount)} in all cases. Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` +
-      `Based on the fiscal year ended ${r.fiscal_year_end}. Cash includes short-term investments but not long-term ones. ` +
+      `Based on the fiscal year ended ${r.fiscal_year_end}. ${investments} ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;
   }
