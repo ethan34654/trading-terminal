@@ -1,4 +1,4 @@
-// DCF valuation section. Uses $, api, money and tone from index.html.
+// DCF valuation section. Uses $, api, money, tone and clock from index.html.
 (() => {
   const hint = "Leave a box empty to use a number worked out from the company's own history.";
   const section = document.createElement("section");
@@ -41,6 +41,8 @@
   const upside = n => n == null ? "n/a" : `${pct(Math.abs(n))} ${n >= 0 ? "above" : "below"} market`;
   let filled = {};   // numbers the model put in the boxes, so only the user's own are sent back
   let latest = 0;
+  let calculating = 0;
+  let result = null;   // the ticker and typed numbers behind the result on screen
 
   function clear() {
     Object.values(fields).forEach(f => f.value = "");
@@ -79,21 +81,45 @@
     Object.entries(fields).forEach(([k, f]) => { if (f.value !== "" && f.value !== filled[k]) query.set(k, f.value); });
     const id = ++latest;
     $("dcfMsg").textContent = "Calculating…";
+    calculating++;
     try {
       const r = await api(`/api/dcf/${encodeURIComponent(symbol)}?${query}`);
       if (id !== latest) return;
       Object.entries(fields).forEach(([k, f]) => {
         if (!query.has(k)) f.value = filled[k] = String(+(r.inputs[k] * 100).toFixed(2));
       });
+      result = {symbol, query};
       draw(r);
       $("dcfMsg").textContent = "";
     } catch (e) {
       if (id !== latest) return;
       $("dcfOut").hidden = true;
       $("dcfMsg").textContent = e.message;
+    } finally {
+      calculating--;
     }
   }
 
+  // Recalculates the result on screen at the latest price, without touching a box the user is in or has changed.
+  async function update() {
+    if ($("dcfOut").hidden || calculating) return;
+    const {symbol, query} = result;
+    const id = ++latest;
+    try {
+      const r = await api(`/api/dcf/${encodeURIComponent(symbol)}?${query}`);
+      if (id !== latest) return;
+      Object.entries(fields).forEach(([k, f]) => {
+        if (!query.has(k) && f.value === filled[k] && f !== document.activeElement)
+          f.value = filled[k] = String(+(r.inputs[k] * 100).toFixed(2));
+      });
+      draw(r);
+      $("dcfMsg").textContent = `Updated at ${clock()}`;
+    } catch (e) {
+      if (id === latest) $("dcfMsg").textContent = `Couldn't update at ${clock()}: ${e.message}`;
+    }
+  }
+
+  document.addEventListener("autorefresh", update);
   $("dcf").onsubmit = e => { e.preventDefault(); run(); };
   $("dcfReset").onclick = () => { clear(); if ($("dcfSymbol").value.trim()) run(); };
   $("dcfSymbol").oninput = clear;    // one company's numbers shouldn't carry over to the next

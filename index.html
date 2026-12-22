@@ -27,6 +27,7 @@ th:first-child,td:first-child{text-align:left}
 button:disabled{opacity:.5;cursor:default}
 h2{font-size:16px;margin:0 0 8px}
 #msg{min-height:20px;color:var(--act)}
+#updated{color:var(--dim)}
 </style>
 </head>
 <body>
@@ -34,6 +35,7 @@ h2{font-size:16px;margin:0 0 8px}
 <section>
   <div id="total">Loading…</div>
   <div id="summary"></div>
+  <div id="stale" role="status"></div>
 </section>
 <section>
   <form id="search" class="row">
@@ -43,7 +45,9 @@ h2{font-size:16px;margin:0 0 8px}
       <option value="1y" selected>1 year</option><option value="5y">5 years</option>
     </select>
     <button>Show chart</button>
+    <button type="button" id="chartRefresh" class="plain">Refresh chart</button>
     <strong id="quote"></strong>
+    <span id="updated" role="status"></span>
   </form>
   <div id="chart"></div>
   <div class="row">
@@ -77,7 +81,13 @@ const chart = LightweightCharts.createChart($("chart"), {
 });
 const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"});
 const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
+const REFRESH_MS = 3 * 60 * 1000;
+const clock = () => new Date().toLocaleTimeString();
 let current = null;
+let shown = {symbol: $("symbol").value, period: $("period").value};   // what the chart refresh reloads
+let opening = 0;     // charts the user asked for that are still loading
+let portfolioLoaded = false;
+let chartRequest = 0, portfolioRequest = 0;   // so an older, slower reply can't replace a newer one
 
 async function api(url, body, method = body ? "POST" : "GET") {
   const res = await fetch(url, !body ? {method} : {method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
@@ -86,17 +96,53 @@ async function api(url, body, method = body ? "POST" : "GET") {
   return data;
 }
 
+function drawChart(q) {
+  $("quote").textContent = `${q.symbol} ${money(q.price)}`;
+  $("updated").textContent = `Updated at ${clock()}`;
+  candles.setData(q.candles);
+  sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
+}
+
+const getChart = ({symbol, period}) => api(`/api/quote/${encodeURIComponent(symbol)}?period=${period}`);
+
 async function load() {
+  const want = {symbol: $("symbol").value, period: $("period").value};
+  const id = ++chartRequest;
+  opening++;
   try {
-    const q = await api(`/api/quote/${encodeURIComponent($("symbol").value)}?period=${$("period").value}`);
+    const q = await getChart(want);
+    if (id !== chartRequest) return;
     current = q.symbol;
-    $("quote").textContent = `${q.symbol} ${money(q.price)}`;
-    candles.setData(q.candles);
-    sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
+    shown = want;
+    drawChart(q);
     chart.timeScale().fitContent();
     $("msg").textContent = "";
   } catch (e) {
-    $("msg").textContent = e.message;
+    if (id === chartRequest) $("msg").textContent = e.message;
+  } finally {
+    opening--;
+  }
+}
+
+// Reloads the chart on screen. Leaves the zoom, the boxes and the last trade message alone.
+async function refreshChart() {
+  if (opening) return;
+  const id = ++chartRequest;
+  $("chartRefresh").disabled = true;
+  try {
+    const q = await getChart(shown);
+    if (id !== chartRequest) return;
+    const first = !current;
+    current = q.symbol;
+    drawChart(q);
+    if (first) {
+      chart.timeScale().fitContent();
+      $("msg").textContent = "";
+    }
+  } catch (e) {
+    if (id === chartRequest) $("updated").textContent = `Couldn't refresh at ${clock()}: ${e.message}`;
+  } finally {
+    $("chartRefresh").disabled = false;
   }
 }
 
@@ -106,8 +152,12 @@ function table(el, head, rows, empty = "Nothing yet. Buy a stock to get started.
 }
 
 async function refresh() {
+  const id = ++portfolioRequest;
   try {
     const p = await api("/api/portfolio");
+    if (id !== portfolioRequest) return;
+    portfolioLoaded = true;
+    $("stale").textContent = "";
     $("total").textContent = money(p.total);
     $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}`;
     table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
@@ -115,11 +165,14 @@ async function refresh() {
     table($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
       p.trades.map(t => `<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${money(t[4])}</td></tr>`));
   } catch (e) {
-    $("total").textContent = e.message;
+    if (id !== portfolioRequest) return;
+    if (portfolioLoaded) $("stale").textContent = `Couldn't update your portfolio at ${clock()}: ${e.message}`;
+    else $("total").textContent = e.message;
   }
 }
 
 let watched = [];
+let watchChanges = 0;
 
 function drawWatchlist() {
   table($("watchlist"), ["Stock", "Price", "Change", "Change %", ""], watched.map(w => {
@@ -136,6 +189,7 @@ function drawWatchlist() {
 async function changeWatchlist(status, work) {
   const buttons = $("watch").parentElement.querySelectorAll("button:not(.link)");
   if ($("watchRefresh").disabled) return;
+  watchChanges++;
   buttons.forEach(b => b.disabled = true);
   $("watchMsg").textContent = status;
   try {
@@ -149,8 +203,25 @@ async function changeWatchlist(status, work) {
 
 const loadWatchlist = () => changeWatchlist("Loading prices…", async () => {
   watched = await api("/api/watchlist");
-  return watched.length ? `Prices updated at ${new Date().toLocaleTimeString()}. Change is since the previous close.` : "";
+  return pricesUpdated();
 });
+
+const pricesUpdated = () => watched.length ? `Prices updated at ${clock()}. Change is since the previous close.` : "";
+
+// The automatic refresh leaves the buttons usable, and gives way if the list changes meanwhile.
+async function refreshWatchlist() {
+  if ($("watchRefresh").disabled) return;
+  const before = watchChanges;
+  try {
+    const rows = await api("/api/watchlist");
+    if (before !== watchChanges) return;
+    watched = rows;
+    drawWatchlist();
+    $("watchMsg").textContent = pricesUpdated();
+  } catch (e) {
+    if (before === watchChanges) $("watchMsg").textContent = `Couldn't refresh at ${clock()}: ${e.message}`;
+  }
+}
 
 $("watch").onsubmit = e => {
   e.preventDefault();
@@ -177,6 +248,7 @@ $("watchlist").onclick = e => {
 };
 
 $("search").onsubmit = e => { e.preventDefault(); load(); };
+$("chartRefresh").onclick = refreshChart;
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
   if (!current) return;
   try {
@@ -190,6 +262,26 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
 load();
 refresh();
 loadWatchlist();
+
+// Refresh everything every 3 minutes. A hidden tab waits, then catches up when you come back to it.
+let timer, lastRefresh;
+function schedule() {
+  lastRefresh = Date.now();
+  clearTimeout(timer);
+  timer = setTimeout(autoRefresh, REFRESH_MS);
+}
+function autoRefresh() {
+  if (document.hidden) return;
+  schedule();
+  refreshChart();
+  refresh();
+  refreshWatchlist();
+  document.dispatchEvent(new Event("autorefresh"));   // dcf.js listens for this
+}
+document.addEventListener("visibilitychange", () => {
+  if (Date.now() - lastRefresh >= REFRESH_MS) autoRefresh();
+});
+schedule();
 </script>
 <script src="/dcf.js"></script>
 </body>
