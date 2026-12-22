@@ -1,38 +1,108 @@
 # Trading Terminal
 
-A free paper trading app with price charts, a 20-day moving average and portfolio tracking. It starts with $100,000 of virtual cash and supports USD stocks.
+Practice trading stocks with $100,000 of virtual money, then check whether your trades beat the S&P 500. It runs on your own computer, needs no account or API key, and never places a real trade.
 
 Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
-## Automatic refresh
+![One year of Microsoft candles with a 20-day moving average line, above the Buy and Sell buttons](docs/screenshots/price-chart.png)
 
-While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. **Refresh chart** updates the chart right away. Prices come from Yahoo and can be delayed.
+*One year of Microsoft (MSFT) prices with the 20-day moving average.*
 
-## Performance against the S&P 500
+## What it does
 
-A chart of your account's value next to $100,000 in the S&P 500, starting at the last close before your first trade. It adds one point per trading day, and the newest one follows the latest prices. Neither line counts dividends.
-
-## Watchlist
-
-Save tickers to see their latest prices and the change since the previous close in one table. Click a ticker to open its chart. The list is stored in `trades.db` next to your trades.
-
-## DCF valuation
-
-Enter a ticker to see an estimated value per share next to the market price, in bear, base and bull cases. The starting growth, discount rate and terminal growth come from the company's own history, and you can change all three.
-
-A sensitivity table below the cases shows the base value per share at discount rates and terminal growth rates up to one percentage point higher and lower.
-
-The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform): five years of unlevered free cash flow plus a Gordon growth terminal value, discounted at WACC. Unlike the Excel models there, it counts short-term investments as cash and uses the latest 10-year US Treasury yield as the risk-free rate. It covers non-bank companies that report in USD. For education only, not investment advice.
-
-## Strategy backtest
-
-Tests one rule on a stock's past prices: buy when the price closes above its 20-day average, and sell when it closes back below. The result is shown next to buying once and holding. Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. Trading costs, taxes and interest on cash are left out. It doesn't touch your paper trades.
+- **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
+- **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
+- **Performance:** your account next to the same money in the S&P 500.
+- **Watchlist:** the latest price and daily change for up to 50 stocks.
+- **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
+- **Strategy backtest:** a 20-day average rule tested against buying once and holding.
 
 ## Run it
 
-```
-pip install -r requirements.txt
-python -m uvicorn app:app
-```
+You need [Python](https://www.python.org/downloads/) 3.10 or newer and an internet connection.
 
-Then open http://127.0.0.1:8000
+1. On this page, click **Code**, then **Download ZIP**, and unzip it. Or clone it with Git.
+2. Open a terminal in the folder that contains `app.py` and install the packages:
+
+   ```
+   python -m pip install -r requirements.txt
+   ```
+
+3. Start the app:
+
+   ```
+   python -m uvicorn app:app
+   ```
+
+4. Open http://127.0.0.1:8000 in your browser. To stop the app, press **Ctrl+C** in the terminal.
+
+On Windows, after step 2 you can double-click `start.bat` instead. It starts the app and opens the page for you.
+
+On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
+
+Your trades and watchlist are saved in `trades.db` in the same folder. To start over with $100,000, stop the app and delete that file.
+
+## A closer look
+
+### Performance against the S&P 500
+
+![Account value and the same money in the S&P 500, as two lines over the first trading day](docs/screenshots/performance.png)
+
+*Taken after one trading day, which is far too short to judge a strategy.*
+
+Both lines start at $100,000 at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices. Neither line counts dividends.
+
+### DCF valuation
+
+![Bear, base and bull values per share for Microsoft, their assumptions, and a sensitivity table](docs/screenshots/dcf.png)
+
+*Microsoft (MSFT). The outlined cell is the base case.*
+
+The model projects five years of unlevered free cash flow, adds a Gordon growth terminal value, and discounts both at the weighted average cost of capital (WACC).
+
+- **Growth** starts from the company's own recent revenue growth.
+- **The discount rate** uses the latest 10-year US Treasury yield, the stock's beta and the company's debt.
+- **Terminal growth** starts at 2.5%.
+
+You can change all three. The sensitivity table shows the base value at discount rates and terminal growth rates up to one percentage point higher and lower.
+
+The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform). Unlike the Excel models there, it counts short-term investments as cash and uses the live Treasury yield. It covers non-bank companies that trade and report in USD.
+
+### Strategy backtest
+
+![Backtest of Microsoft over five years, where the 20-day average rule ends behind just holding the stock](docs/screenshots/backtest.png)
+
+*Over these five years of Microsoft prices, the rule did much worse than just holding.*
+
+The rule buys after the price closes above its 20-day average and sells after it closes back below. Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. The backtest never touches your paper trades.
+
+### Watchlist
+
+![Watchlist with Apple's price and its change since the previous close](docs/screenshots/watchlist.png)
+
+Click a ticker to open its chart.
+
+### Automatic refresh
+
+While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The backtest updates only when you run it.
+
+## Limits
+
+- Prices come from Yahoo and can be delayed.
+- Paper trades fill at the latest price Yahoo has, even when the market is closed, with no fees.
+- Your paper account doesn't receive dividends or adjust for stock splits.
+- The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
+- The DCF is an estimate for learning, and small changes to its inputs move the result a lot.
+
+This project is for education only and is not investment advice.
+
+## How the code is organized
+
+| File | What it does |
+| --- | --- |
+| `app.py` | Web server, prices, paper trades and watchlist |
+| `performance.py` | Daily account value and the S&P 500 comparison |
+| `dcf.py` | DCF model and sensitivity table |
+| `backtest.py` | 20-day average backtest |
+| `index.html` | The page, price chart, portfolio and watchlist |
+| `performance.js`, `dcf.js`, `backtest.js` | Their sections of the page |
