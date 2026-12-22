@@ -14,6 +14,7 @@ from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 from news import latest_news
 from performance import SP500, compare, fetch_from, trading_date
+from risk import biggest_drop, spread
 from splits import in_todays_shares
 from suggest import Unavailable, suggest
 
@@ -257,6 +258,28 @@ def performance():
     restated, _ = in_todays_shares(trades, splits, closes)
     return {"first_trade": trades[0][0], "points": compare(restated, closes, sp500, START_CASH),
             "missing": [s for s in symbols if not closes[s]]}
+
+
+@app.get("/risk.js")
+def risk_js():
+    return FileResponse(ROOT / "risk.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/risk")
+def risk():
+    """Each stock's, sector's and cash's part of the account, and its biggest drop since the first trade."""
+    account = portfolio()
+    result = {**spread(account["holdings"], account["cash"], account["total"]), "first_trade": None, "drop": None}
+    try:
+        history = performance()
+    except HTTPException as e:
+        return {**result, "drop_error": e.detail}    # the rest doesn't need the daily history
+    if history["points"]:
+        points = history["points"]
+        if len(points) > 1:
+            points[-1]["account"] = account["total"]    # prices can move between the two downloads
+        result.update(first_trade=history["first_trade"], drop=biggest_drop(points))
+    return result
 
 
 @app.get("/api/watchlist")
