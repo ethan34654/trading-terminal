@@ -94,7 +94,7 @@
       `The score gives up to 40 points for a low price compared with profit and cash flow, 30 for profit margin, sales growth and low debt, and 30 for a rising price. An idea needs at least ${x.min_score}. For financial companies, cash flow and debt are left out and the rest is scaled to 100.`,
       `Up to ${x.max_ideas} ideas, with at most ${x.max_per_sector} from one sector.`,
       `Your cash is split evenly between them, in whole shares. No stock goes above ${pct(x.max_weight)} of your account, counting shares you own, so some cash usually stays unused.`,
-      "The cutoffs are reasonable starting points, not tested ones. The rules don't read news, forecasts or your DCF, and a high score can still lose money."
+      "The cutoffs are reasonable starting points. Only the price trend part can be tested on past prices, in the section below. The rules don't read news, forecasts or your DCF, and a high score can still lose money."
     ].map(text => `<li>${text}</li>`).join("");
     table($("ideasOthers"), ["Stock", "Score", "Why not"], r.others.map(o =>
       `<tr><td>${safe(o.name)}${o.name === o.symbol ? "" : ` (${o.symbol})`}</td><td>${o.score ?? "n/a"}</td><td>${safe(o.reason)}</td></tr>`), "Every stock was suggested.");
