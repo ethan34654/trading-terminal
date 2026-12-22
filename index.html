@@ -64,7 +64,7 @@ h2{font-size:16px;margin:0 0 8px}
 <div class="panel" role="tabpanel" id="panel-trade" aria-labelledby="tab-trade">
 <section>
   <form id="search" class="row">
-    <input id="symbol" value="MSFT" aria-label="Ticker">
+    <input id="symbol" value="MSFT" placeholder="Company or ticker" aria-label="Company name or ticker">
     <select id="period" aria-label="Range">
       <option value="1mo">1 month</option><option value="6mo">6 months</option>
       <option value="1y" selected>1 year</option><option value="5y">5 years</option>
@@ -85,7 +85,7 @@ h2{font-size:16px;margin:0 0 8px}
 <section>
   <h2>Watchlist</h2>
   <form id="watch" class="row">
-    <input id="watchSymbol" required maxlength="10" placeholder="Ticker, e.g. AAPL" aria-label="Ticker to watch">
+    <input id="watchSymbol" required placeholder="Company or ticker" aria-label="Company name or ticker to watch">
     <button>Add to watchlist</button>
     <button type="button" id="watchRefresh" class="plain">Refresh prices</button>
   </form>
@@ -113,7 +113,7 @@ const tone = n => n >= 0 ? "up" : "down";
 // The open tab is kept in the address (#news), so a reload stays on it and the browser's Back button works.
 const tabs = [...$("tabs").children];
 function openTab(name) {
-  const tab = $(`tab-${name}`) || tabs[0];
+  const tab = $(`tab-${name.split("/")[0]}`) || tabs[0];    // stock.js adds the stock, as in #trade/AAPL
   if (tab.ariaSelected === "true") return;
   tabs.forEach(t => {
     t.ariaSelected = t === tab;
@@ -126,7 +126,7 @@ function openTab(name) {
 }
 function goToTab(name) {
   openTab(name);
-  if (location.hash !== `#${name}`) location.hash = name;
+  if (location.hash.slice(1).split("/")[0] !== name) location.hash = name;
 }
 $("tabs").onclick = e => { if (e.target.role === "tab") goToTab(e.target.id.slice(4)); };
 $("tabs").onkeydown = e => {
@@ -151,6 +151,7 @@ const chart = LightweightCharts.createChart($("chart"), {
 });
 const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"});
 const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
+if (/^#trade\/[A-Z0-9.-]{1,10}$/.test(location.hash)) $("symbol").value = location.hash.slice(7);
 const REFRESH_MS = 3 * 60 * 1000;
 const clock = () => new Date().toLocaleTimeString();
 let current = null;
@@ -245,7 +246,7 @@ async function refresh() {
     $("total").textContent = money(p.total);
     $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}`;
     table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
-      p.holdings.map(h => `<tr><td>${h.symbol}</td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
+      p.holdings.map(h => `<tr><td><button class="link" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button></td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
     $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
     table($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
@@ -268,7 +269,7 @@ function drawWatchlist() {
     const change = w.change === null ? "<td>n/a</td><td>n/a</td>"
       : `<td class="${tone(w.change)}">${money(w.change)}</td><td class="${tone(w.change)}">${w.percent.toFixed(2)}%</td>`;
     return `<tr>${stock}<td>${money(w.price)}</td>${change}${remove}</tr>`;
-  }), "Nothing saved yet. Type a ticker above and click Add to watchlist.");
+  }), "Nothing saved yet. Type a company or ticker above and click Add to watchlist.");
 }
 
 // One watchlist request at a time, so a slow price refresh can't undo an add or a remove.
@@ -319,6 +320,7 @@ $("watch").onsubmit = e => {
   });
 };
 $("watchRefresh").onclick = loadWatchlist;
+$("holdings").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 $("watchlist").onclick = e => {
   const {show, remove} = e.target.dataset;
   if (show) openChart(show);
@@ -366,7 +368,9 @@ document.addEventListener("visibilitychange", () => {
 });
 schedule();
 </script>
+<script src="/search.js"></script>
 <script src="/orders.js"></script>
+<script src="/stock.js"></script>
 <script src="/suggest.js"></script>
 <script src="/performance.js"></script>
 <script src="/risk.js"></script>
