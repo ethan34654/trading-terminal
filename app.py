@@ -10,15 +10,16 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from alerts import AlertBook
 from search import Unavailable as SearchUnavailable, find
-from backtest import MIN_DAYS, backtest
+from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
 from journal import Journal
-from performance import SP500, compare, fetch_from, trading_date
+from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
 from optimize import optimize_router
 from risk import biggest_drop, spread
@@ -174,7 +175,7 @@ class Watch(BaseModel):
 
 
 app.include_router(Journal(connect, closes_and_splits).router)
-app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # limit and stop orders
+app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # orders that wait for a price
 app.include_router(cash_router(connect, load_traded, account))    # adding and removing cash
 
 
@@ -228,15 +229,20 @@ def backtest_script():
 
 
 @app.get("/api/backtest/{symbol}")
-def run_backtest(symbol: str, period: str = "5y"):
+def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20):
     symbol = clean(symbol)
     if period not in ("1y", "2y", "5y", "10y"):
         raise HTTPException(400, "Invalid period")
-    data = history(symbol, period)
-    if len(data) < MIN_DAYS:
-        raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and a backtest needs at least {MIN_DAYS}")
+    if not 1 <= fast < slow <= MAX_WINDOW:
+        raise HTTPException(400, f"Use a short average that is shorter than the long one, and a long one of up to {MAX_WINDOW} days")
+    start = test_start(datetime.now(MARKET_TIME).date(), int(period[:-1]))
+    data = history(symbol, start=download_from(start, slow))
+    if len(data) < min_days(slow):
+        raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and this rule needs at least {min_days(slow)}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
-    return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
+    if days[-1] < start:
+        raise HTTPException(400, f"{symbol} has no prices from this period")
+    return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist(), fast, slow, start)}
 
 
 app.include_router(Screener(connect).router)    # stock screener and its alerts
@@ -310,6 +316,7 @@ def portfolio():
             "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
+app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
