@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from search import Unavailable as SearchUnavailable, find
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
@@ -17,7 +18,6 @@ from news import latest_news
 from orders import OrderBook
 from performance import SP500, compare, fetch_from, trading_date
 from risk import biggest_drop, spread
-from search import Unavailable as SearchUnavailable, find
 from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest

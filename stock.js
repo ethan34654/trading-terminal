@@ -33,7 +33,9 @@
       <details id="stockAbout"><summary></summary><p></p></details>
       <p id="stockNote"></p>
     </div>`;
-  $("search").closest("section").after(section);
+  const place = () => $("search").closest("section").after(section);
+  place();
+  addEventListener("DOMContentLoaded", place);    // the orders put themselves below the chart too, and belong under these details
 
   // Yahoo's texts can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
