@@ -24,7 +24,8 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
 - **Performance:** your account next to the same money in the S&P 500.
-- **Portfolio risk:** how much of your account is in each stock, each sector and cash, and its biggest drop so far.
+- **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
+- **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
@@ -73,6 +74,16 @@ Both lines start at $100,000 at the last close before your first trade. The char
 Every percentage is a part of the whole account, cash included. Sectors come from Yahoo, and funds such as ETFs are grouped as "Funds" because one fund can hold many sectors.
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted.
+
+**Volatility, beta and Sharpe ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the Sharpe ratio leaves it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
+
+### Suggested mix
+
+Click **Suggest a mix** for a steadier way to split the money you have in stocks, from the ones you own and watch. It never trades.
+
+- **The goal** is the lowest volatility. Past returns are ignored, because they say little about future ones.
+- **Limits:** at most 25% in one stock, or 40% with three to five stocks. It needs at least three.
+- **The fair check** picks a mix from the year before and measures it on the past year, next to your mix and an equal split. The suggestion always looks good on the prices it was chosen from, so trust this check more.
 
 ### DCF valuation
 
@@ -174,6 +185,8 @@ This project is for education only and is not investment advice.
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
+| `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
+| `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |

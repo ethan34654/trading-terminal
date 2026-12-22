@@ -16,6 +16,8 @@ from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
 from performance import SP500, compare, fetch_from, trading_date
+from metrics import metrics_router
+from optimize import optimize_router
 from risk import biggest_drop, spread
 from screener import Screener
 from splits import in_todays_shares
@@ -290,6 +292,10 @@ def risk():
             points[-1]["account"] = account["total"]    # prices can move between the two downloads
         result.update(first_trade=history["first_trade"], drop=biggest_drop(points))
     return result
+
+
+app.include_router(metrics_router(portfolio))
+app.include_router(optimize_router(portfolio, connect))
 
 
 @app.get("/api/watchlist")
