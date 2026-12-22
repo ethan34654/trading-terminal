@@ -22,7 +22,7 @@
       <button type="button" id="newsRefresh" class="plain">Refresh news</button></div>
     <div id="newsMsg" role="status">Loading…</div>
     <div id="newsBox" tabindex="0" role="region" aria-labelledby="newsTitle" hidden></div>`;
-  $("watchlist").closest("section").after(section);
+  $("holdings").closest("section").after(section);
 
   // Headlines come from other websites, so they only ever go in as text, never as HTML.
   function add(parent, tag, text, className = "") {
@@ -46,7 +46,7 @@
       link.href = a.url;    // news.py only lets http and https links through
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      from.append(` (${a.site})`);
+      if (a.site !== a.source) from.append(` (${a.site})`);
       return box;
     }));
     $("newsBox").hidden = !articles.length;

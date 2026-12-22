@@ -1,7 +1,7 @@
 """News for the trading app: the stocks you hold or watch, plus the wider market.
 
-Uses free sources that need no account or key: Yahoo Finance, which carries many publishers, and the
-public RSS feeds of CNBC and the Federal Reserve. Only the headline, a short summary and the link are used.
+Uses public RSS feeds that need no account or key. Yahoo Finance covers each stock with stories from many
+publishers. Only the headline, a short summary and the link are used.
 """
 import html
 import re
@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import yfinance as yf
 
@@ -22,12 +22,16 @@ MAX_AGE = timedelta(days=7)
 CACHE_SECONDS = 3600
 SUMMARY_LENGTH = 220
 MARKET = "Market"
+YAHOO = "https://feeds.finance.yahoo.com/rss/2.0/headline?region=US&lang=en-US&s="
 FEEDS = {
-    "CNBC": ["https://www.cnbc.com/id/10000664/device/rss/rss.html",     # finance
-             "https://www.cnbc.com/id/20910258/device/rss/rss.html"],    # economy
-    "Federal Reserve": ["https://www.federalreserve.gov/feeds/press_monetary.xml"],
+    "The Wall Street Journal": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+    "MarketWatch": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+    "Federal Reserve": "https://www.federalreserve.gov/feeds/press_monetary.xml",
 }
+SITES = {"finance.yahoo.com": "Yahoo Finance"}    # Yahoo links straight to other publishers, known only by their site
+NAME_ENDINGS = r"(?i)(,? (inc|corp|corporation|company|co|ltd|limited|plc|holdings?|group|technologies|platforms|n\.v|s\.a)\.?|\.com|,? & co\.?)+$"
 
+names = {}
 cache = {}
 
 
@@ -53,23 +57,31 @@ def article(title, summary, url, source, when):
         when = when.replace(tzinfo=timezone.utc)
     site = link.hostname.removeprefix("www.")
     return {"title": title, "summary": shorten(plain(summary)), "url": url,
-            "source": plain(source) or site, "site": site, "time": when.astimezone(timezone.utc)}
+            "source": source or SITES.get(site, site), "site": site, "time": when.astimezone(timezone.utc)}
 
 
-def from_yahoo(symbol):
-    found = []
-    for item in yf.Ticker(symbol).get_news(count=10):
-        c = item.get("content") or {}
-        if c.get("contentType") == "VIDEO":
-            continue
-        link = c.get("canonicalUrl") or c.get("clickThroughUrl") or {}
-        try:
-            when = datetime.fromisoformat((c.get("pubDate") or "").replace("Z", "+00:00"))    # Python 3.10 can't read the Z
-        except ValueError:
-            continue
-        found.append(article(c.get("title"), c.get("summary") or c.get("description"), link.get("url"),
-                             (c.get("provider") or {}).get("displayName"), when))
-    return found
+def company(symbol):
+    """The everyday company name, such as Apple for Apple Inc., or None if Yahoo doesn't give one."""
+    if symbol not in names:
+        ticker = yf.Ticker(symbol)
+        ticker.history(period="5d")
+        name = ticker.history_metadata.get("longName") or ""
+        names[symbol] = re.sub(NAME_ENDINGS, "", re.sub(r"^The ", "", name)).strip() or None
+    return names[symbol]
+
+
+def for_stock(symbol):
+    """Yahoo's news for one stock. Its list includes stories about other companies, so keep those that name this one."""
+    found = [a for a in from_feed(None, YAHOO + quote(symbol)) if a]
+    try:
+        name = company(symbol)
+    except Exception:
+        name = None
+    words = [rf"\b{re.escape(symbol)}\b" if len(symbol) > 2 else rf"[(:]{re.escape(symbol)}\)"]    # IT and ON are also words
+    if name:
+        words.append(rf"(?i:\b{re.escape(name)}\b)")
+    named = [a for a in found if re.search("|".join(words), f"{a['title']} {a['summary']}")]
+    return named or found
 
 
 def from_feed(source, url):
@@ -136,8 +148,8 @@ def latest_news(symbols, fresh=False):
     if hit and not fresh and hit["symbols"] == set(symbols) and time.time() - hit["at"] < CACHE_SECONDS:
         return {**hit["news"], "age": time.time() - hit["at"]}
 
-    jobs = [("Yahoo Finance", from_yahoo, s) for s in [*symbols, "^GSPC"]]
-    jobs += [(source, from_feed, source, url) for source, urls in FEEDS.items() for url in urls]
+    jobs = [("Yahoo Finance", for_stock, s) for s in symbols]
+    jobs += [(source, from_feed, source, url) for source, url in FEEDS.items()]
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(attempt, [job[1:] for job in jobs]))
     if all(r is None for r in results):

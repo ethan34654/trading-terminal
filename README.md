@@ -14,9 +14,9 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Performance:** your account next to the same money in the S&P 500.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
-- **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
+- **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
 ## Run it
 
@@ -106,7 +106,7 @@ This project is for education only and is not investment advice.
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `splits.py` | Adjusts holdings for stock splits |
 | `dcf.py` | DCF model and sensitivity table |
-| `news.py` | Collects news from Yahoo Finance, CNBC and the Federal Reserve |
 | `backtest.py` | 20-day average backtest |
+| `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page, price chart, portfolio and watchlist |
-| `performance.js`, `news.js`, `dcf.js`, `backtest.js` | Their sections of the page |
+| `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
