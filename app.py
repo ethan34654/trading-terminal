@@ -17,6 +17,7 @@ from news import latest_news
 from orders import OrderBook
 from performance import SP500, compare, fetch_from, trading_date
 from risk import biggest_drop, spread
+from screener import Screener
 from splits import in_todays_shares
 from suggest import Unavailable, suggest
 
@@ -177,6 +178,9 @@ def run_backtest(symbol: str, period: str = "5y"):
         raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and a backtest needs at least {MIN_DAYS}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
     return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
+
+
+app.include_router(Screener(connect).router)    # stock screener and its alerts
 
 
 @app.get("/suggest.js")
