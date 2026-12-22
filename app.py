@@ -39,7 +39,7 @@ def history(symbol, period):
     try:
         ticker = yf.Ticker(symbol)
         data = ticker.history(period=period).dropna(subset=["Open", "High", "Low", "Close"])
-        currency = None if data.empty else ticker.fast_info["currency"]
+        currency = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
     if data.empty:
