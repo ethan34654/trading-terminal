@@ -26,12 +26,12 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Performance:** your account next to the same money in the S&P 500.
 - **Portfolio risk:** how much of your account is in each stock, each sector and cash, and its biggest drop so far.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
-- **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
-- **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
+- **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
+- **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
 ## Run it
@@ -177,10 +177,10 @@ This project is for education only and is not investment advice.
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
-| `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
+| `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
