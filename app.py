@@ -171,6 +171,23 @@ def run_backtest(symbol: str, period: str = "5y"):
     return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
 
 
+@app.get("/suggest.js")
+def suggest_script():
+    return FileResponse(ROOT / "suggest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/suggestions")
+def suggestions():
+    """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash."""
+    with closing(connect()) as con:
+        watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
+    account = portfolio()
+    try:
+        return suggest(watched, account["cash"], account["total"], {h["symbol"]: h["value"] for h in account["holdings"]})
+    except Unavailable:
+        raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
+
+
 @app.post("/api/trade")
 def trade(order: Order):
     symbol = clean(order.symbol)
@@ -239,23 +256,6 @@ def performance():
     restated, _ = in_todays_shares(trades, splits, closes)
     return {"first_trade": trades[0][0], "points": compare(restated, closes, sp500, START_CASH),
             "missing": [s for s in symbols if not closes[s]]}
-
-
-@app.get("/suggest.js")
-def suggest_script():
-    return FileResponse(ROOT / "suggest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/api/suggestions")
-def suggestions():
-    """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash."""
-    with closing(connect()) as con:
-        watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
-    account = portfolio()
-    try:
-        return suggest(watched, account["cash"], account["total"], {h["symbol"]: h["value"] for h in account["holdings"]})
-    except Unavailable:
-        raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
 
 
 @app.get("/api/watchlist")
