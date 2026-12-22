@@ -10,7 +10,7 @@ from math import log
 def in_todays_shares(trades, splits, closes):
     """Returns the restated trades, and the splits that changed a holding.
 
-    trades: (date, symbol, side, qty, price), oldest first
+    trades: (date, symbol, side, qty, price), oldest first. Anything after the price is passed along.
     splits: {symbol: [(date, new shares per old share), ...]}, oldest first
     closes: {symbol: [(date, close), ...]}, oldest first, in today's shares
 
@@ -55,12 +55,12 @@ def in_todays_shares(trades, splits, closes):
         applied.append({"symbol": symbol, "date": day, "new": ratio.numerator, "old": ratio.denominator,
                         "cash": float(part * close)})
 
-    for day, symbol, side, qty, price in trades:
+    for day, symbol, side, qty, price, *more in trades:
         while waiting[symbol] and not is_before(day, symbol, price):
             split(symbol)
         held[symbol] = held.get(symbol, 0) + (qty if side == "buy" else -qty)
         ahead = still_ahead(symbol)
-        restated.append((day, symbol, side, qty * ahead, price / ahead))
+        restated.append((day, symbol, side, qty * ahead, price / ahead, *more))
     for symbol in waiting:
         while waiting[symbol]:
             split(symbol)

@@ -23,6 +23,7 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
+- **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Performance:** your account next to the same money in the S&P 500.
 - **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
@@ -68,6 +69,15 @@ Your trades and watchlist are saved in `trades.db` in the same folder. To start 
 *Taken after one trading day, which is far too short to judge a strategy.*
 
 Both lines start at $100,000 at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices. Neither line counts dividends.
+
+### Trading journal
+
+At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Filled limit and stop orders and older trades can have notes too.
+
+- **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings.
+- **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
+
+Notes are saved in `trades.db` on your computer, next to your trades.
 
 ### Portfolio risk
 
@@ -188,6 +198,7 @@ This project is for education only and is not investment advice.
 | `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
+| `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |

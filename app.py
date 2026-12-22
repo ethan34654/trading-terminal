@@ -15,6 +15,7 @@ from dcf import router as dcf_router
 from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
+from journal import Journal
 from performance import SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
 from optimize import optimize_router
@@ -144,6 +145,7 @@ class Watch(BaseModel):
     symbol: str
 
 
+app.include_router(Journal(connect, closes_and_splits).router)
 app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
 
 
