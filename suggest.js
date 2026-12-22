@@ -1,4 +1,4 @@
-// Stock ideas for the available cash. Uses $, api, money, table, clock, load and current from index.html.
+// Stock ideas for the available cash. Uses $, api, money, table, clock, openChart and current from index.html.
 (() => {
   const section = document.createElement("section");
   section.innerHTML = `
@@ -38,7 +38,7 @@
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks that were checked but not suggested"><table id="ideasOthers"></table></div>
       </details>
     </div>`;
-  $("watchlist").closest("section").after(section);
+  $("panel-ideas").append(section);
 
   // Names and descriptions come from Yahoo, so they can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -116,9 +116,7 @@
   $("ideas").onclick = async e => {
     const {idea, shares} = e.target.dataset;
     if (!idea) return;
-    $("symbol").value = idea;
-    $("search").scrollIntoView({behavior: "smooth"});
-    await load();
+    await openChart(idea);
     // Only once its chart is showing, because Buy trades the stock on the chart
     if (current === idea) $("qty").value = shares;
   };

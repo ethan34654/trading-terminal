@@ -49,7 +49,7 @@
       <h3 id="btTradesTitle">Trades the rule made</h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="btTradesTitle"><table id="btTrades"></table></div>
     </div>`;
-  $("holdings").closest("section").before(section);
+  $("panel-research").append(section);
 
   const pct = n => (n * 100).toFixed(1) + "%";
   let chart, strategy, hold, last;

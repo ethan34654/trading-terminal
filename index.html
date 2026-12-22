@@ -9,7 +9,19 @@
 :root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px}
+html{scrollbar-gutter:stable}
+main{max-width:1100px;margin:auto;padding:16px}
+#tabs{position:sticky;top:0;z-index:5;display:flex;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);margin:8px 0 16px}
+#tabs button{flex:none;background:none;color:var(--dim);padding:12px 16px;border-bottom:3px solid transparent}
+@media (max-width:480px){#tabs{justify-content:space-between}#tabs button{padding:12px 6px}}
+#tabs button:hover{color:var(--text)}
+#tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
+#tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
+#panels{position:relative}
+#panels,#panels section{scroll-margin-top:64px}
+.panel{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+/* Not display:none, because a chart in there would shrink to nothing and lose its zoom, and lists would lose their place */
+.panel:not(.open){visibility:hidden;position:absolute;top:0;left:0;right:0;height:0;overflow:hidden}
 section{background:var(--panel);border:1px solid var(--line);padding:14px;overflow-x:auto}
 input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);padding:7px 10px}
 button{background:var(--act);color:var(--bg);border:0;cursor:pointer;font-weight:600}
@@ -40,6 +52,16 @@ h2{font-size:16px;margin:0 0 8px}
   <div id="summary"></div>
   <div id="stale" role="status"></div>
 </section>
+<div id="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="tab-trade" aria-controls="panel-trade">Trade</button>
+  <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio">Portfolio</button>
+  <button role="tab" id="tab-ideas" aria-controls="panel-ideas">Ideas</button>
+  <button role="tab" id="tab-research" aria-controls="panel-research">Research</button>
+  <button role="tab" id="tab-news" aria-controls="panel-news">News</button>
+</div>
+<!-- The sections that aren't written out here are added by their own scripts -->
+<div id="panels">
+<div class="panel" role="tabpanel" id="panel-trade" aria-labelledby="tab-trade">
 <section>
   <form id="search" class="row">
     <input id="symbol" value="MSFT" aria-label="Ticker">
@@ -70,16 +92,55 @@ h2{font-size:16px;margin:0 0 8px}
   <div id="watchMsg" role="status"></div>
   <table id="watchlist"></table>
 </section>
+</div>
+<div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
 <section><h2>Holdings</h2><table id="holdings"></table><div id="splits"></div></section>
 <section>
   <h2 id="tradesTitle">Recent trades (last 100)</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"></table></div>
 </section>
+</div>
+<div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
+<div class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research"></div>
+<div class="panel" role="tabpanel" id="panel-news" aria-labelledby="tab-news"></div>
+</div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const money = n => n.toLocaleString("en-US", {style: "currency", currency: "USD"});
 const tone = n => n >= 0 ? "up" : "down";
+
+// The open tab is kept in the address (#news), so a reload stays on it and the browser's Back button works.
+const tabs = [...$("tabs").children];
+function openTab(name) {
+  const tab = $(`tab-${name}`) || tabs[0];
+  if (tab.ariaSelected === "true") return;
+  tabs.forEach(t => {
+    t.ariaSelected = t === tab;
+    t.tabIndex = t === tab ? 0 : -1;    // the arrow keys move between the tabs
+    $(t.getAttribute("aria-controls")).classList.toggle("open", t === tab);
+  });
+  tab.scrollIntoView({block: "nearest", inline: "nearest"});
+  // Start at the top of the new tab, without moving the page if the top is already in view
+  if ($("panels").getBoundingClientRect().top < $("tabs").offsetHeight) $("panels").scrollIntoView();
+}
+function goToTab(name) {
+  openTab(name);
+  if (location.hash !== `#${name}`) location.hash = name;
+}
+$("tabs").onclick = e => { if (e.target.role === "tab") goToTab(e.target.id.slice(4)); };
+$("tabs").onkeydown = e => {
+  const at = tabs.indexOf(e.target);
+  const to = {ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1}[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  const tab = tabs.at(to % tabs.length);
+  goToTab(tab.id.slice(4));
+  tab.focus();
+};
+addEventListener("hashchange", () => openTab(location.hash.slice(1)));
+openTab(location.hash.slice(1));
+
 const chart = LightweightCharts.createChart($("chart"), {
   autoSize: true,
   // Scrolling over the chart zooms it. Keep the newest candle in view then, because the price labels follow the last visible one.
@@ -131,6 +192,14 @@ async function load() {
   } finally {
     opening--;
   }
+}
+
+// For the buttons elsewhere on the page that open a stock's chart
+function openChart(symbol) {
+  $("symbol").value = symbol;
+  goToTab("trade");
+  $("search").closest("section").scrollIntoView({behavior: "smooth"});
+  return load();
 }
 
 // Reloads the chart on screen. Leaves the zoom, the boxes and the last trade message alone.
@@ -252,11 +321,7 @@ $("watch").onsubmit = e => {
 $("watchRefresh").onclick = loadWatchlist;
 $("watchlist").onclick = e => {
   const {show, remove} = e.target.dataset;
-  if (show) {
-    $("symbol").value = show;
-    load();
-    $("search").scrollIntoView({behavior: "smooth"});
-  }
+  if (show) openChart(show);
   if (remove) changeWatchlist("Removing…", async () => {
     await api(`/api/watchlist/${encodeURIComponent(remove)}`, null, "DELETE");
     watched = watched.filter(w => w.symbol !== remove);

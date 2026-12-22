@@ -41,7 +41,7 @@
       <table id="dcfGrid" aria-describedby="dcfGridNote"></table>
       <div id="dcfNote"></div>
     </div>`;
-  $("holdings").closest("section").before(section);
+  $("panel-research").append(section);
 
   const fields = {growth: $("dcfGrowth"), discount: $("dcfDiscount"), terminal: $("dcfTerminal")};
   const pct = (n, digits = 1) => n == null ? "n/a" : (n * 100).toFixed(digits) + "%";
