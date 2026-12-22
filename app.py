@@ -26,6 +26,7 @@ from screener import Screener
 from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest
+from technical import technical_router
 from upcoming import upcoming_router
 
 ROOT = Path(__file__).parent
@@ -220,6 +221,9 @@ def stock(symbol: str):
     """A stock's price over the past year, its financial ratios and what the company does."""
     symbol = clean(symbol)
     return details(symbol, history(symbol, "1y", adjust=False))
+
+
+app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 
 
 @app.get("/backtest.js")

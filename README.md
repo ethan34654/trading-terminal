@@ -14,13 +14,14 @@ Your account total stays at the top of the page, and everything else is in five 
 
 | Tab | What's in it |
 | --- | --- |
-| **Trade** | Price chart, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
+| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
 | **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation and strategy backtest |
 | **News** | News for your stocks and the market |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
+- **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
@@ -79,6 +80,19 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. A limit or stop order asks you to check the ticker first.
 
 Company figures are kept for an hour.
+
+### Technical analysis
+
+The buttons above the price chart switch each tool on or off, and the app remembers your choice.
+
+- **Bollinger Bands:** two standard deviations above and below the 20-day average.
+- **RSI:** 14 days, with lines at 70 (overbought) and 30 (oversold). Dashed lines mark divergences, where the price and the RSI disagree: green when the price made a lower low but the RSI a higher one, red when the price made a higher high but the RSI a lower one.
+- **MACD:** 12, 26 and 9 days. Arrows mark the days its line crossed the signal line.
+- **Fibonacci:** levels between the highest and lowest price of the range on the chart, or between two points you choose.
+- **Support and resistance:** up to three of the nearest prices on each side where the stock turned at least twice. It looks at the past year, or 5 years on the 5-year chart.
+- **Trendlines:** click **Draw trendline**, then two points. The line continues to the right. Click a line to select and remove it. Lines are kept per stock in your browser, not in `trades.db`.
+
+A turning point needs five later days to confirm it, so a divergence or a new level always shows up at least five trading days late. It would not have been visible on the day itself. A crossover from today can still disappear before the market closes.
 
 ### Performance against the S&P 500
 
@@ -242,6 +256,7 @@ This project is for education only and is not investment advice.
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
+| `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
