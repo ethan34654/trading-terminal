@@ -34,6 +34,8 @@ th{color:var(--dim);font-weight:400}
 th:first-child,td:first-child{text-align:left}
 .scroll{max-height:360px;overflow:auto}
 .scroll th{position:sticky;top:0;background:var(--panel);border-bottom:0;box-shadow:inset 0 -1px var(--line)}
+.listHead{justify-content:space-between;margin-bottom:8px}.listHead>*{margin:0}
+#trades{table-layout:fixed;min-width:500px}#trades th:first-child{width:36%}
 .up{color:var(--up)}.down{color:var(--down)}
 #watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
 .plain{background:none;color:var(--text);border:1px solid var(--line)}
@@ -96,7 +98,12 @@ h2{font-size:16px;margin:0 0 8px}
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
 <section><h2>Holdings</h2><table id="holdings"></table><div id="splits"></div></section>
 <section>
-  <h2 id="tradesTitle">Recent trades (last 100)</h2>
+  <div class="row listHead">
+    <h2 id="tradesTitle">Recent trades</h2>
+    <select id="tradesShown" aria-label="How many recent trades to show">
+      <option value="100">Last 100</option><option value="500">Last 500</option><option value="Infinity">All time</option>
+    </select>
+  </div>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"></table></div>
 </section>
 </div>
@@ -107,7 +114,8 @@ h2{font-size:16px;margin:0 0 8px}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const money = n => n.toLocaleString("en-US", {style: "currency", currency: "USD"});
+const dollars = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});    // made once, because long lists use it thousands of times
+const money = n => dollars.format(n);
 const tone = n => n >= 0 ? "up" : "down";
 
 // The open tab is kept in the address (#news), so a reload stays on it and the browser's Back button works.
@@ -231,6 +239,50 @@ function table(el, head, rows, empty = "Nothing yet. Buy a stock to get started.
     (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${empty}</td></tr>`);
 }
 
+// Draws a list of trades in a scrolling box. Only touches the rows that changed, so a long list stays quick, and keeps
+// the row at the top of the box in place when new rows come in above it. rows: [[trade id, its cells], ...]
+function tradeList(list, head, rows) {
+  if (!rows.length || !list.drawn) table(list, head, rows.length ? [""] : []);
+  const before = list.drawn || new Map();
+  list.drawn = rows.length ? new Map(rows) : null;
+  if (!rows.length) return;
+  const box = list.closest(".scroll"), top = box.scrollTop;
+  const row = top && [...list.rows].find(r => r.dataset.id && r.offsetTop + r.offsetHeight > top);
+  const offset = row && row.offsetTop - top;
+  const body = list.tBodies[0];
+  let next = body.rows[1], added = "";    // after the header
+  const dropRow = () => {
+    const gone = next;
+    next = next.nextElementSibling;
+    gone.remove();
+  };
+  const addWaiting = () => {
+    if (next) next.insertAdjacentHTML("beforebegin", added);
+    else body.insertAdjacentHTML("beforeend", added);
+    added = "";
+  };
+  for (const [id, cells] of rows) {
+    if (!before.has(id)) {
+      added += `<tr data-id="${id}">${cells}</tr>`;
+      continue;
+    }
+    while (next.dataset.id !== String(id)) dropRow();
+    if (added) addWaiting();
+    if (before.get(id) !== cells) next.innerHTML = cells;
+    next = next.nextElementSibling;
+  }
+  while (next) dropRow();
+  if (added) addWaiting();
+  if (row && row.isConnected) box.scrollTop = row.offsetTop - offset;
+}
+
+let recentTrades = [];
+function drawTrades() {
+  tradeList($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
+    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${money(t[4])}</td>`]));
+}
+$("tradesShown").onchange = drawTrades;
+
 function splitNote(s) {
   const day = new Date(s.date + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const part = s.cash ? ` The leftover part of a share was paid out as ${money(s.cash)} in cash.` : "";
@@ -250,8 +302,8 @@ async function refresh() {
       p.holdings.map(h => `<tr><td><button class="link" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button></td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
     $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
-    table($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
-      p.trades.map(t => `<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${money(t[4])}</td></tr>`));
+    recentTrades = p.trades;
+    drawTrades();
     latestPortfolio = p;
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {

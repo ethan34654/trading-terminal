@@ -36,10 +36,13 @@ def earned(trades, splits, paid):
     so the two are multiplied as they are. Splits are only used to show the numbers of that day.
     """
     found = {}
+    moves = {}    # each stock's trades as (date, shares in or out)
+    for day, symbol, side, qty, *_ in trades:
+        moves.setdefault(symbol, []).append((day, qty if side == "buy" else -qty))
     for symbol, dividends in paid.items():
         for day, per_share in dividends:
             # A share bought on the ex-dividend date itself comes without the dividend, and one sold that day keeps it
-            shares = sum(qty if side == "buy" else -qty for d, s, side, qty, *_ in trades if s == symbol and d < day)
+            shares = sum(qty for d, qty in moves.get(symbol, ()) if d < day)
             amount = round(float(shares) * per_share, 2)
             if amount <= 0:
                 continue

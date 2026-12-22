@@ -4,6 +4,7 @@ Notes are kept in their own table in trades.db, by trade id, and nothing here ch
 added to a trade that is already saved, so writing one can't hold up a trade.
 """
 import time
+from collections import deque
 from contextlib import closing
 from pathlib import Path
 
@@ -34,16 +35,21 @@ def results(trades, splits, closes):
     trades: (date, symbol, side, qty, price, id), oldest first. The rest is as in splits.py.
     """
     buys = {}
+    held = {}    # each stock's buys that aren't fully sold, oldest first
     for _, symbol, side, qty, price, *trade_id in in_todays_shares(trades, splits, closes)[0]:
-        lots = buys.setdefault(symbol, [])
+        lots = held.setdefault(symbol, deque())
         if side == "buy":
             lots.append({"id": trade_id[0], "left": qty, "cost": qty * price, "back": 0})
+            buys.setdefault(symbol, []).append(lots[-1])
             continue
-        for lot in lots:
+        while qty and lots:
+            lot = lots[0]
             sold = min(qty, lot["left"])
             lot["left"] -= sold
             lot["back"] += sold * price
             qty -= sold
+            if not lot["left"]:
+                lots.popleft()
     found = {}
     for symbol, lots in buys.items():
         for lot in lots:

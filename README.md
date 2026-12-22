@@ -109,6 +109,8 @@ At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
 - **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
 
+The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more.
+
 Notes are saved in `trades.db` on your computer, next to your trades.
 
 ### Portfolio risk
