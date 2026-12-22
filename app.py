@@ -31,7 +31,6 @@ ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
 START_CASH = 100000
 WATCHLIST_LIMIT = 50
-RECENT_TRADES = 100   # only limits the list on the page; every trade stays saved and counted
 
 app = FastAPI()
 app.include_router(dcf_router)
@@ -263,8 +262,7 @@ def trade(order: Order):
 def portfolio():
     with closing(connect()) as con:
         saved = saved_trades(con)
-        trades = con.execute("SELECT ts, symbol, side, qty, price FROM trades ORDER BY id DESC LIMIT ?",
-                             (RECENT_TRADES,)).fetchall()
+        trades = con.execute("SELECT ts, symbol, side, qty, price, id FROM trades ORDER BY id DESC").fetchall()
     closes, splits = closes_and_splits(sorted({t[1] for t in saved}), fetch_from(saved[0][0])) if saved else ({}, {})
     restated, applied = in_todays_shares(saved, splits, closes)
     cash, realized, positions = replay(restated)

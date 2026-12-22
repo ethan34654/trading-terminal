@@ -1,4 +1,4 @@
-// Trading journal: a note for each trade, and which reasons worked. Uses $, api, money, tone, table and clock from index.html.
+// Trading journal: a note for each trade, and which reasons worked. Uses $, api, money, tone, table, tradeList and clock from index.html.
 (() => {
   // A reason gets a result once it has this many buys, in this many stocks, each made at least this many days ago
   const ENOUGH_BUYS = 10, ENOUGH_STOCKS = 5, ENOUGH_DAYS = 30;
@@ -9,14 +9,13 @@
       #journalIntro,#journalCount,#journalReasonsNote,#journalList .dim{color:var(--dim)}
       #journalIntro,#journalReasonsNote{margin:0 0 10px;max-width:90ch}
       #journalMsg{min-height:20px;margin:4px 0;color:var(--act)}
-      #journalCount{margin:0 0 8px}
       .journalForm{border-left:3px solid var(--act);padding:2px 0 2px 12px;margin:12px 0}
       .journalForm p{margin:0 0 8px;font-weight:600}
       .journalForm textarea{display:block;width:100%;max-width:90ch;min-height:70px;margin:8px 0;resize:vertical;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);padding:7px 10px}
       .journalForm [role=status]{color:var(--act)}
       #journalList th,#journalList td{text-align:left;vertical-align:top}
-      #journalList td{white-space:nowrap}
-      #journalList td:nth-child(3){white-space:normal;width:100%;min-width:200px}
+      #journalList{table-layout:fixed;min-width:720px}    /* fixed widths, because measuring thousands of rows is slow */
+      #journalList th:nth-child(1){width:110px}#journalList th:nth-child(2){width:210px}#journalList th:nth-child(4){width:150px}#journalList th:nth-child(5){width:110px}
       #journalList .text{white-space:pre-wrap;overflow-wrap:anywhere}
       #journal h3{font-size:14px;margin:18px 0 4px}
       #journalReasons th:last-child,#journalReasons td:last-child{text-align:left;padding-left:24px}
@@ -26,7 +25,12 @@
       <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. Trades from before the journal, and limit and stop orders that filled, are here too.</p>
       <div id="journalEdit"></div>
       <div id="journalMsg" role="status"></div>
-      <p id="journalCount">Loading…</p>
+      <div class="row listHead">
+        <p id="journalCount">Loading…</p>
+        <select id="journalShown" aria-label="How many journal trades to show">
+          <option value="100">Last 100</option><option value="500">Last 500</option><option value="Infinity">All time</option>
+        </select>
+      </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Trades and their notes"><table id="journalList"></table></div>
       <h3>Which reasons worked</h3>
       <p id="journalReasonsNote"></p>
@@ -37,7 +41,8 @@
   // Notes are your own text and are never read as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const time = t => new Date(t.ts.replace(" ", "T") + "Z");    // saved in UTC
-  const day = t => time(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const dates = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const day = t => dates.format(time(t));
   const did = t => `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.price)}`;
   const percent = (profit, cost) => `${(profit / cost * 100).toFixed(1)}%`;
 
@@ -111,14 +116,19 @@
   }
 
   function draw() {
+    drawList();
+    drawReasons();
+  }
+
+  function drawList() {
     const noted = trades.filter(t => t.reason || t.note).length;
     $("journalCount").textContent = trades.length ? `${noted} of ${trades.length} ${trades.length === 1 ? "trade has" : "trades have"} a note. Newest first.` : "";
-    table($("journalList"), ["Date", "Trade", "Why", "Result so far", ""], trades.map(t => `<tr>
+    const shown = trades.slice(0, Number($("journalShown").value));
+    tradeList($("journalList"), ["Date", "Trade", "Why", "Result so far", ""], shown.map(t => [t.id, `
       <td>${day(t)}</td><td>${did(t)}</td>
       <td>${t.reason ? `<strong>${safe(t.reason)}</strong>` : ""}${t.note ? `<div class="text">${safe(t.note)}</div>` : ""}${t.reason || t.note ? "" : `<span class="dim">No note yet</span>`}</td>
       <td>${resultOf(t)}</td>
-      <td><button class="plain" data-note="${t.id}" aria-label="${t.reason || t.note ? "Edit" : "Add"} note: ${did(t)}, ${day(t)}">${t.reason || t.note ? "Edit" : "Add note"}</button></td></tr>`));
-    drawReasons();
+      <td><button class="plain" data-note="${t.id}" aria-label="${t.reason || t.note ? "Edit" : "Add"} note: ${did(t)}, ${day(t)}">${t.reason || t.note ? "Edit" : "Add note"}</button></td>`]));
   }
 
   function drawReasons() {
@@ -183,6 +193,7 @@
     }
   }
 
+  $("journalShown").onchange = drawList;
   $("journalList").onclick = e => {
     const id = Number(e.target.dataset.note);
     if (!id || editor.busy()) return;
