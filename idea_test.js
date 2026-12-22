@@ -80,13 +80,13 @@
     });
   }
 
-  function meaning(gapSp500, gapEqual) {
-    if (gapEqual <= 0) return gapSp500 > 0
-      ? "Buying every stock on the list did at least as well, so the lead over the S&P 500 came from the list and not from the rules. In this test, the trend rules didn't help pick stocks."
-      : "In this test, the trend rules didn't help pick stocks.";
-    return gapSp500 > 0
-      ? "In this test, the trend rules picked better than average from the list. That is one stretch of the past, and it doesn't show that they will keep working."
-      : "The trend rules picked better than average from the list, but the S&P 500 still did better.";
+  function meaning(x, t) {
+    const list = x.rule.final > x.sp500.final && x.equal.final > x.sp500.final
+      ? " Holding every stock on the list beat the S&P 500 too, so much of that lead came from the list." : "";
+    if (t.months && t.beat_equal > 0.1 && t.beat_equal < 0.9)
+      return `This test doesn't show that the trend rules help pick stocks. Whether they beat holding the whole list came down to how equal scores were settled.${list}`;
+    if (x.rule.final <= x.equal.final) return `In this test, the trend rules didn't help pick stocks.${list}`;
+    return `In this test, the trend rules picked better than average from the list. That is one stretch of the past, and it doesn't show that they will keep working.${list}`;
   }
 
   function tieNote(t, r) {
@@ -103,7 +103,7 @@
     last = r.curve[r.curve.length - 1];
     $("itHead").textContent = `${dollars(r.start)} from ${day(r.curve[0].time)} to ${day(last.time)}: the trend rules ended ` +
       `${against(gapSp500, "the S&P 500")} and ${against(gapEqual, `holding all ${r.stocks} listed stocks`)}.`;
-    $("itMeaning").textContent = meaning(gapSp500, gapEqual);
+    $("itMeaning").textContent = meaning(x, r.ties);
     $("itTies").textContent = tieNote(r.ties, r);
     $("itTies").hidden = !r.ties.months;
     $("itOut").hidden = false;
