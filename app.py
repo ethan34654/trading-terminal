@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
-from journal import Journal
 from news import latest_news
 from orders import OrderBook
+from journal import Journal
 from performance import SP500, compare, fetch_from, trading_date
 from risk import biggest_drop, spread
 from splits import in_todays_shares
@@ -142,8 +142,8 @@ class Watch(BaseModel):
     symbol: str
 
 
-app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
 app.include_router(Journal(connect, closes_and_splits).router)
+app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
 
 
 @app.get("/")
