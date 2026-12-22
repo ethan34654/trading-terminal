@@ -20,6 +20,8 @@ table{width:100%;border-collapse:collapse;text-align:right}
 th,td{padding:6px;border-bottom:1px solid var(--line)}
 th{color:var(--dim);font-weight:400}
 th:first-child,td:first-child{text-align:left}
+.scroll{max-height:360px;overflow:auto}
+.scroll th{position:sticky;top:0;background:var(--panel);border-bottom:0;box-shadow:inset 0 -1px var(--line)}
 .up{color:var(--up)}.down{color:var(--down)}
 #watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
 .plain{background:none;color:var(--text);border:1px solid var(--line)}
@@ -68,7 +70,10 @@ h2{font-size:16px;margin:0 0 8px}
   <table id="watchlist"></table>
 </section>
 <section><h2>Holdings</h2><table id="holdings"></table></section>
-<section><h2>Recent trades</h2><table id="trades"></table></section>
+<section>
+  <h2 id="tradesTitle">Recent trades (last 100)</h2>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"></table></div>
+</section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
