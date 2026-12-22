@@ -76,6 +76,9 @@ const money = n => n.toLocaleString("en-US", {style: "currency", currency: "USD"
 const tone = n => n >= 0 ? "up" : "down";
 const chart = LightweightCharts.createChart($("chart"), {
   autoSize: true,
+  // Scrolling over the chart zooms it. Keep the newest candle in view then, because the price labels follow the last visible one.
+  timeScale: {rightBarStaysOnScroll: true},
+  handleScroll: {mouseWheel: false},
   layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
   grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}}
 });
