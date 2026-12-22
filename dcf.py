@@ -31,8 +31,9 @@ INCOME = {
     "interest_expense": ["Interest Expense"],
 }
 BALANCE = {
+    "cash": ["Cash And Cash Equivalents"],
     # includes short-term investments, which the Excel models leave out
-    "cash": ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"],
+    "cash_and_investments": ["Cash Cash Equivalents And Short Term Investments"],
     "total_debt": ["Total Debt"],
     "shares": ["Ordinary Shares Number", "Share Issued"],
 }
@@ -160,6 +161,7 @@ def value(data, a, case):
     """Discount one case. Value per share is None when growth forever reaches the discount rate."""
     last = data["years"][-1]
     rate, g_end = a["discount"], a["terminal"][case]
+    cash = last["cash_and_investments"] or last["cash"] or 0
     final_capex = a["da"] * TERM_CAPEX
 
     def cash_flow(revenue, previous, margin, capex):
@@ -179,7 +181,7 @@ def value(data, a, case):
         fcf = cash_flow(revenue * (1 + g_end), revenue, a["margin"][case][-1], final_capex)
         pv_terminal = fcf / (rate - g_end) / (1 + rate) ** N_PROJ
         enterprise = pv + pv_terminal
-        out["value"] = (enterprise - (last["total_debt"] or 0) + (last["cash"] or 0)) / last["shares"]
+        out["value"] = (enterprise - (last["total_debt"] or 0) + cash) / last["shares"]
         out["upside"] = out["value"] / data["price"] - 1
         out["terminal_share"] = pv_terminal / enterprise if enterprise > 0 else None
     return out
@@ -188,7 +190,8 @@ def value(data, a, case):
 def warnings(data, a, cases):
     last = data["years"][-1]
     found = []
-    missing = [name for key, name in NAMES.items() if last[key] is None]
+    missing = [name for key, name in NAMES.items()
+               if last[key] is None and not (key == "cash" and last["cash_and_investments"])]
     if missing:
         found.append(f"Yahoo has no latest-year {', '.join(missing)}, so this uses stand-in numbers. Don't rely on it.")
     if data["beta"] is None:
@@ -237,5 +240,6 @@ def dcf(
         "symbol": symbol, "name": data["name"], "price": data["price"], "fiscal_year_end": last["period_end"],
         "inputs": {"growth": a["growth"]["base"][0], "discount": a["discount"], "terminal": a["terminal"]["base"]},
         "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost")},
+        "includes_investments": bool(last["cash_and_investments"]),
         "cases": cases, "warnings": warnings(data, a, cases),
     }
