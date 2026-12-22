@@ -15,7 +15,7 @@ Your account total stays at the top of the page, and everything else is in five 
 | Tab | What's in it |
 | --- | --- |
 | **Trade** | Price chart, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
-| **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
+| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500, portfolio risk, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation and strategy backtest |
 | **News** | News for your stocks and the market |
@@ -24,12 +24,16 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
+- **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
+- **Cash flow:** cash added, cash removed and dividends by month or year.
+- **Tax estimate:** what your gains and dividends would cost in Canadian tax, and what selling a stock now would add.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
+- **Rebalancing:** set a target for each stock and see the trades that get you there.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
@@ -101,6 +105,25 @@ In the Portfolio tab, type an amount and click **Add cash** or **Remove cash**. 
 - **Stock splits** are already counted, because the app uses the shares you had at the time.
 
 Amounts are before tax and come from Yahoo, so one can show up late or be corrected.
+
+**Reinvest my dividends** saves up each stock's new dividends until they cover a whole share, then buys it at the latest price. It checks every 15 minutes while the app is running, even if the page is closed. Until then the money stays in your cash. If you sell all of a stock, what it had saved up stays in cash.
+
+**Cash flow** adds up the cash you added, the cash you removed and your dividends by month or year.
+
+### Tax estimate
+
+For someone living in Canada, holding these stocks in a regular taxable account. Pick your province or territory and type your other yearly income. That choice is kept in your browser. Nothing is taken out of your cash.
+
+- **Capital gains:** half of a gain is taxed. The cost is the average cost of your shares, and each trade is converted to Canadian dollars at that day's exchange rate. Losses lower gains in the same year and carry forward to later ones.
+- **Selling at a loss:** if you also buy the stock from 30 days before to 30 days after, and still own some at the end, some or all of the loss doesn't count yet. The app adds it to the cost of the shares you keep, following the Canada Revenue Agency's formula.
+- **Dividends** are treated as foreign, with 15% kept by the US and counted towards your Canadian tax. Dividends from Canadian companies are usually taxed less than this shows.
+- **The year** of a sale is the one it settles in, one business day later, so a sale on the last trading day of December counts in the next year.
+
+The rates are for 2026 and are used for every year until `tax_rates.py` is updated. Only the basic personal credit is included. This is not tax advice.
+
+### Rebalancing
+
+Type a target percentage for each stock and click **Suggest trades**. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
 
 ### Trading journal
 
@@ -248,6 +271,11 @@ This project is for education only and is not investment advice.
 | `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
+| `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
+| `cashflow.js` | Cash flow by month or year, inside the cash section |
+| `tax.py`, `tax.js` | Tax estimate: gains, losses and dividends in Canadian dollars, and its section of the page |
+| `tax_rates.py` | Canadian federal and provincial tax rates |
+| `rebalance.py`, `rebalance.js` | Target percentages, the trades that reach them and their section of the page |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
