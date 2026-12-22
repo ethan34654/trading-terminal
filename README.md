@@ -18,6 +18,10 @@ Enter a ticker to see an estimated value per share next to the market price, in 
 
 The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform): five years of unlevered free cash flow plus a Gordon growth terminal value, discounted at WACC. Unlike the Excel models there, it counts short-term investments as cash and uses the latest 10-year US Treasury yield as the risk-free rate. It covers non-bank companies that report in USD. For education only, not investment advice.
 
+## Strategy backtest
+
+Tests one rule on a stock's past prices: buy when the price closes above its 20-day average, and sell when it closes back below. The result is shown next to buying once and holding. Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. Trading costs, taxes and interest on cash are left out. It doesn't touch your paper trades.
+
 ## Run it
 
 ```

@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 
 ROOT = Path(__file__).parent
@@ -116,6 +117,23 @@ def quote(symbol: str, period: str = "1y"):
         for d, r in data.iterrows()
     ]
     return {"symbol": symbol, "price": candles[-1]["close"], "candles": candles}
+
+
+@app.get("/backtest.js")
+def backtest_script():
+    return FileResponse(ROOT / "backtest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/backtest/{symbol}")
+def run_backtest(symbol: str, period: str = "5y"):
+    symbol = clean(symbol)
+    if period not in ("1y", "2y", "5y", "10y"):
+        raise HTTPException(400, "Invalid period")
+    data = history(symbol, period)
+    if len(data) < MIN_DAYS:
+        raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and a backtest needs at least {MIN_DAYS}")
+    days = [d.strftime("%Y-%m-%d") for d in data.index]
+    return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
 
 
 @app.post("/api/trade")
