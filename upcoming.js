@@ -26,7 +26,7 @@
     <div id="earnMsg" class="upMsg" role="status"></div>`;
   dividends.innerHTML = `
     <h2>Dividend forecast</h2>
-    <p id="divWarn">This is only an estimate of what these shares could pay in real life. Your paper account doesn't receive dividends, so none of it will be added to your cash.</p>
+    <p id="divWarn">This is only an estimate. When a stock really does pay a dividend, the app adds the actual amount to your cash, and Cash and dividends above lists it.</p>
     <div id="divBody" hidden>
       <div id="divStats"></div>
       <h3>By stock</h3>
@@ -119,7 +119,7 @@
     }), "None of your stocks is expected to pay a dividend.");
     $("divNote").innerHTML = paragraphs([
       "Every amount is an estimate, even where Yahoo lists the date. Companies can raise, cut or stop dividends at any time.",
-      "“Own it before” is the ex-dividend date: you need to own the stock before that day to get the payment. The money usually arrives days or weeks later.",
+      "“Own it before” is the ex-dividend date: you need to own the stock before that day to get the payment. This app adds the money to your cash that day. In real life it usually arrives days or weeks later.",
       failed,
     ]);
   }

@@ -27,7 +27,7 @@
   const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",
     {month: "short", day: "numeric", ...(year && {year: "numeric"})});
   const signed = n => (n > 0 ? "+" : "") + money(n);
-  const percent = (value, start) => { const p = (value / start - 1) * 100; return `${p > 0 ? "+" : ""}${p.toFixed(2)}%`; };
+  const percent = part => { const p = part * 100; return `${p > 0 ? "+" : ""}${p.toFixed(2)}%`; };
 
   let chart, account, sp500;
   let points = [];
@@ -70,8 +70,10 @@
     const start = points[0], now = points[days];
     const cents = n => Math.round(n * 100);
     const gap = (cents(now.account) - cents(now.sp500)) / 100;    // so it matches the two totals as shown
+    // Cash added since the first trade isn't profit. Percentages are of the most money put in at one time.
+    const profit = value => value - r.put_in;
     const stat = (name, color, value) => `<div><span class="name"><i style="background:${color}"></i>${name}</span>
-      <b>${money(value)}</b><span class="${tone(value - start.account)}">${signed(value - start.account)} (${percent(value, start.account)})</span></div>`;
+      <b>${money(value)}</b><span class="${tone(profit(value))}">${signed(profit(value))} (${percent(profit(value) / r.most_put_in)})</span></div>`;
     $("perfStats").innerHTML = stat("Your account", ACCOUNT, now.account) + stat("Same money in the S&amp;P 500", SP500, now.sp500) +
       `<div><span class="name">Difference</span><b>${money(Math.abs(gap))}</b>${gap === 0 ? "Level with the S&amp;P 500" : `${gap > 0 ? "Ahead of" : "Behind"} the S&amp;P 500`}</div>`;
 
@@ -83,8 +85,10 @@
 
     const early = days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "
       : days < 20 ? `Only ${days} trading days so far, which is too few to judge your trades by. ` : "";
+    const changes = !r.changes ? "" : ` Cash you added or removed goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, the most you have put in at one time.` +
+      (points.some(p => p.sp500 < 0) ? " The S&P 500 line is below zero where you had taken out more than that side was worth." : "");
     const missing = r.missing.length ? ` No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
-    $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Dividends aren't counted.${missing}`;
+    $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${changes}${missing}`;
   }
 
   async function update() {
@@ -103,5 +107,6 @@
 
   document.addEventListener("autorefresh", update);
   document.addEventListener("traded", update);
+  document.addEventListener("cashchanged", update);
   update();
 })();

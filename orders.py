@@ -20,7 +20,6 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from performance import MARKET_TIME, fetch_from
-from splits import in_todays_shares
 
 CHECK_SECONDS = 60
 ASLEEP_SECONDS = 5 * 60         # a longer gap between checks means the computer was asleep
@@ -87,12 +86,12 @@ def first_hit(order, bars):
 
 
 class OrderBook:
-    def __init__(self, connect, clean, closes_and_splits, saved_trades, replay):
+    def __init__(self, connect, clean, market_data, saved_trades, whole_account):
         self.connect_trades = connect
         self.clean = clean
-        self.closes_and_splits = closes_and_splits
+        self.market_data = market_data
         self.saved_trades = saved_trades
-        self.replay = replay
+        self.whole_account = whole_account
         self.stopping = threading.Event()
         self.checked = None       # when the last check finished
         self.newest = None        # the time of the newest price seen, which shows delays and holidays
@@ -141,8 +140,8 @@ class OrderBook:
             trades = self.saved_trades(con)
         now = time.time()
         today = datetime.fromtimestamp(now, MARKET_TIME).date().isoformat()
-        closes, splits = self.closes_and_splits(sorted({symbol, *(t[1] for t in trades)}),
-                                                fetch_from(trades[0][0] if trades else today))
+        data = closes, splits, _ = self.market_data(sorted({symbol, *(t[1] for t in trades)}),
+                                                    fetch_from(trades[0][0] if trades else today))
         if not closes[symbol]:
             raise HTTPException(404, f"No data for {symbol}")
         if now < opening(today) and any(day == today for day, _ in splits[symbol]):
@@ -157,7 +156,7 @@ class OrderBook:
             con.execute("BEGIN IMMEDIATE")
             if con.execute("SELECT COUNT(*) FROM orders WHERE status = 'waiting'").fetchone()[0] >= WAITING_LIMIT:
                 raise HTTPException(400, f"Up to {WAITING_LIMIT} orders can wait at once. Cancel one first.")
-            cash, held = self.account(con, splits, closes)
+            cash, held = self.account(con, data)
             if order.side == "buy" and order.qty * order.price > cash:
                 raise HTTPException(400, "Not enough cash")
             if order.side == "sell" and order.qty > held.get(symbol, 0):
@@ -233,17 +232,17 @@ class OrderBook:
         except Exception:
             return None
 
-    def account(self, con, splits, closes):
-        """Cash and shares held, in today's shares."""
-        cash, _, positions = self.replay(in_todays_shares(self.saved_trades(con), splits, closes)[0])
-        return cash, {symbol: qty for symbol, (qty, _) in positions.items()}
+    def account(self, con, data):
+        """Cash and shares held, in today's shares. data: market_data's."""
+        now = self.whole_account(con, *data)
+        return now["cash"], {symbol: qty for symbol, (qty, _) in now["positions"].items()}
 
     def settle(self, waiting, bars, now):
         """Adjusts orders for splits, fills the ones that reached their price, and drops sells without shares."""
         with closing(self.connect()) as con:
             trades = self.saved_trades(con)
         first = min([t[0] for t in trades[:1]] + [datetime.fromtimestamp(o["basis"], MARKET_TIME).date().isoformat() for o in waiting])
-        closes, splits = self.closes_and_splits(sorted({t[1] for t in trades} | {o["symbol"] for o in waiting}), fetch_from(first))
+        data = closes, splits, _ = self.market_data(sorted({t[1] for t in trades} | {o["symbol"] for o in waiting}), fetch_from(first))
 
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")    # nothing else can trade, or cancel an order, until this is saved
@@ -262,9 +261,9 @@ class OrderBook:
             # so the stop goes first, which is the more careful guess.
             hits.sort(key=lambda h: (h[0][0], h[0][1], h[1]["kind"] == "limit", h[1]["id"]))
             for (when, _, price), order in hits:
-                self.fill(con, order, when, price, splits, closes, now)
+                self.fill(con, order, when, price, data, now)
 
-            _, held = self.account(con, splits, closes)
+            _, held = self.account(con, data)
             for order in self.rows(con, "status = 'waiting' AND side = 'sell'"):
                 # Before the open on the day of a split, the shares are restated already but the order isn't
                 ahead = any(opening(day) > now for day, _ in splits.get(order["symbol"], ()))
@@ -299,8 +298,8 @@ class OrderBook:
                         (order["qty"], order["price"], order["basis"], order["since"], order["note"], order["id"]))
         return True
 
-    def fill(self, con, order, when, price, splits, closes, now):
-        cash, held = self.account(con, splits, closes)
+    def fill(self, con, order, when, price, data, now):
+        cash, held = self.account(con, data)
         if order["side"] == "buy" and order["qty"] * price > cash:
             return self.close(con, order, now, f"Not enough cash when the price reached ${price:,.2f}")
         if order["side"] == "sell" and order["qty"] > held.get(order["symbol"], 0):

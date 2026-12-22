@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from search import Unavailable as SearchUnavailable, find
 from backtest import MIN_DAYS, backtest
+from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
 from news import latest_news
@@ -45,6 +46,7 @@ def connect():
         "symbol TEXT, side TEXT, qty INTEGER, price REAL)"
     )
     con.execute("CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY, symbol TEXT UNIQUE)")
+    create_tables(con)    # dividends, and added or removed cash
     return con
 
 
@@ -56,12 +58,13 @@ def clean(symbol):
 
 
 def download(symbol, period=None, adjust=True, start=None):
-    """Daily prices, and the stock splits among those days as (date, new shares per old share)."""
+    """Daily prices, the stock splits among those days as (date, new shares per old share), and the dividends as (date, per share)."""
     try:
         ticker = yf.Ticker(symbol)
         data = ticker.history(period=period, start=start, auto_adjust=adjust)
         # Read before dropping the days without prices, because a split can show up before that day's first price
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
+        dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
         data = data.dropna(subset=["Open", "High", "Low", "Close"])
         currency = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
@@ -70,27 +73,31 @@ def download(symbol, period=None, adjust=True, start=None):
         raise HTTPException(404, f"No data for {symbol}")
     if currency != "USD":
         raise HTTPException(400, "Only USD stocks are supported for now")
-    return data, splits
+    return data, splits, dividends
 
 
 def history(symbol, period=None, adjust=True, start=None):
     return download(symbol, period, adjust, start)[0]
 
 
-def closes_and_splits(symbols, start):
-    """Closes and splits since start for each stock, from the same download so that they agree."""
+def market_data(symbols, start):
+    """Closes, splits and dividends since start for each stock, from the same download so that they agree."""
     def load(symbol):
         try:
-            data, splits = download(symbol, adjust=False, start=start)
+            data, splits, dividends = download(symbol, adjust=False, start=start)
         except HTTPException as e:
             if e.status_code == 404:
-                return [], []    # no longer listed
+                return [], [], []    # no longer listed
             raise
-        return [(d.strftime("%Y-%m-%d"), float(c)) for d, c in data.Close.items()], splits
+        return [(d.strftime("%Y-%m-%d"), float(c)) for d, c in data.Close.items()], splits, dividends
 
     with ThreadPoolExecutor(8) as pool:
         loaded = dict(zip(symbols, pool.map(load, symbols)))
-    return {s: closes for s, (closes, _) in loaded.items()}, {s: splits for s, (_, splits) in loaded.items()}
+    return tuple({s: found[part] for s, found in loaded.items()} for part in range(3))
+
+
+def closes_and_splits(symbols, start):
+    return market_data(symbols, start)[:2]
 
 
 def watch_row(symbol):
@@ -119,7 +126,7 @@ def saved_trades(con):
 
 
 def replay(trades):
-    """Cash, realized profit and open positions after trades that are all in today's shares."""
+    """Cash from trades alone, realized profit and open positions after trades that are all in today's shares."""
     cash = START_CASH
     realized = 0
     positions = {}
@@ -137,6 +144,25 @@ def replay(trades):
     return cash, realized, {s: (int(held), avg) for s, (held, avg) in positions.items() if held > 0}
 
 
+def load_traded(*extra):
+    """The saved trades, and market_data for every stock in them and the extra ones."""
+    with closing(connect()) as con:
+        trades = saved_trades(con)
+    today = trading_date(datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
+    return trades, market_data(sorted({*extra, *(t[1] for t in trades)}), fetch_from(trades[0][0] if trades else today))
+
+
+def account(con, closes, splits, paid, trades=None):
+    """The whole account after every trade, split, dividend and cash change. trades: the saved ones, if already loaded."""
+    restated, applied = in_todays_shares(saved_trades(con) if trades is None else trades, splits, closes)
+    dividends = pay_dividends(con, restated, splits, paid)
+    changes = cash_changes(con)
+    cash, realized, positions = replay(restated)
+    cash += sum(d["amount"] for d in dividends) + sum(c["amount"] for c in changes)
+    return {"cash": cash if abs(cash) >= 0.005 else 0, "realized": realized, "positions": positions, "trades": restated,
+            "splits": applied, "dividends": dividends, "changes": changes}
+
+
 class Order(BaseModel):
     symbol: str
     side: str = Field(pattern="^(buy|sell)$")
@@ -148,7 +174,8 @@ class Watch(BaseModel):
 
 
 app.include_router(Journal(connect, closes_and_splits).router)
-app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
+app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # limit and stop orders
+app.include_router(cash_router(connect, load_traded, account))    # adding and removing cash
 
 
 @app.get("/")
@@ -235,20 +262,17 @@ def suggestions():
 @app.post("/api/trade")
 def trade(order: Order):
     symbol = clean(order.symbol)
-    with closing(connect()) as con:
-        trades = saved_trades(con)
-    today = datetime.now(timezone.utc).isoformat()
-    start = fetch_from(trades[0][0] if trades else trading_date(today))
-    closes, splits = closes_and_splits(sorted({symbol, *(t[1] for t in trades)}), start)
+    data = load_traded(symbol)[1]
+    closes = data[0]
     if not closes[symbol]:
         raise HTTPException(404, f"No data for {symbol}")
     price = closes[symbol][-1][1]
     with closing(connect()) as con:
         con.execute("BEGIN IMMEDIATE")
-        cash, _, positions = replay(in_todays_shares(saved_trades(con), splits, closes)[0])
-        if order.side == "buy" and order.qty * price > cash:
+        now = account(con, *data)
+        if order.side == "buy" and order.qty * price > now["cash"]:
             raise HTTPException(400, "Not enough cash")
-        if order.side == "sell" and order.qty > positions.get(symbol, (0, 0))[0]:
+        if order.side == "sell" and order.qty > now["positions"].get(symbol, (0, 0))[0]:
             raise HTTPException(400, "Not enough shares")
         con.execute(
             "INSERT INTO trades (symbol, side, qty, price) VALUES (?, ?, ?, ?)",
@@ -260,12 +284,12 @@ def trade(order: Order):
 
 @app.get("/api/portfolio")
 def portfolio():
+    saved, data = load_traded()
+    closes = data[0]
     with closing(connect()) as con:
-        saved = saved_trades(con)
+        now = account(con, *data, trades=saved)
         trades = con.execute("SELECT ts, symbol, side, qty, price, id FROM trades ORDER BY id DESC").fetchall()
-    closes, splits = closes_and_splits(sorted({t[1] for t in saved}), fetch_from(saved[0][0])) if saved else ({}, {})
-    restated, applied = in_todays_shares(saved, splits, closes)
-    cash, realized, positions = replay(restated)
+    cash, positions = now["cash"], now["positions"]
     holdings = []
     for symbol, (qty, avg) in positions.items():
         if not closes[symbol]:
@@ -274,9 +298,16 @@ def portfolio():
         holdings.append({"symbol": symbol, "qty": qty, "avg": avg, "price": price,
                          "value": qty * price, "pnl": qty * (price - avg)})
     total = cash + sum(h["value"] for h in holdings)
-    return {"cash": cash, "total": total, "return": total - START_CASH,
-            "realized": realized, "holdings": holdings, "trades": trades,
-            "splits": [s for s in applied if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
+    added = sum(c["amount"] for c in now["changes"])
+
+    def traded(side):
+        return float(sum(qty * price for _, _, s, qty, price in now["trades"] if s == side))
+
+    return {"cash": cash, "total": total, "return": total - START_CASH - added,    # added cash isn't profit
+            "start": START_CASH, "bought": traded("buy"), "sold": traded("sell"),
+            "dividends": now["dividends"], "cash_changes": now["changes"],
+            "realized": now["realized"], "holdings": holdings, "trades": trades,
+            "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
@@ -292,15 +323,25 @@ def performance():
     """Daily account value and S&P 500 comparison since the first trade."""
     with closing(connect()) as con:
         trades = saved_trades(con)
+        first_ts = con.execute("SELECT MIN(ts) FROM trades").fetchone()[0]
     if not trades:
         return {"first_trade": None, "points": [], "missing": []}
     symbols = sorted({t[1] for t in trades})
-    closes, splits = closes_and_splits([SP500, *symbols], fetch_from(trades[0][0]))
+    data = market_data([SP500, *symbols], fetch_from(trades[0][0]))
+    closes = data[0]
     sp500 = closes.pop(SP500)
     if not sp500:
         raise HTTPException(404, f"No data for {SP500}")
-    restated, _ = in_todays_shares(trades, splits, closes)
-    return {"first_trade": trades[0][0], "points": compare(restated, closes, sp500, START_CASH),
+    with closing(connect()) as con:
+        now = account(con, *data, trades=trades)
+    # Cash added or removed before the first trade is part of the starting money
+    start = START_CASH + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts)
+    later = [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts]
+    put_in = [start]
+    for _, amount in later:
+        put_in.append(put_in[-1] + amount)
+    points = compare(now["trades"], closes, sp500, start, [(d["date"], d["amount"]) for d in now["dividends"]], later)
+    return {"first_trade": trades[0][0], "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(later),
             "missing": [s for s in symbols if not closes[s]]}
 
 
@@ -312,8 +353,8 @@ def risk_js():
 @app.get("/api/risk")
 def risk():
     """Each stock's, sector's and cash's part of the account, and its biggest drop since the first trade."""
-    account = portfolio()
-    result = {**spread(account["holdings"], account["cash"], account["total"]), "first_trade": None, "drop": None}
+    now = portfolio()
+    result = {**spread(now["holdings"], now["cash"], now["total"]), "first_trade": None, "drop": None}
     try:
         history = performance()
     except HTTPException as e:
@@ -321,7 +362,10 @@ def risk():
     if history["points"]:
         points = history["points"]
         if len(points) > 1:
-            points[-1]["account"] = account["total"]    # prices can move between the two downloads
+            # Prices can move between the two downloads
+            if points[-1]["account"] > 0.005:
+                points[-1]["growth"] *= now["total"] / points[-1]["account"]
+            points[-1]["account"] = now["total"]
         result.update(first_trade=history["first_trade"], drop=biggest_drop(points))
     return result
 

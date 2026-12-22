@@ -1,6 +1,6 @@
 """Upcoming earnings dates for the stocks you hold or watch, and a forecast of your holdings' dividends over the next year.
 
-The forecast repeats what each company already pays. It never touches the paper account, which doesn't receive dividends.
+The forecast repeats what each company already pays. It never touches the paper account. cash.py pays the real dividends.
 """
 import calendar
 import time
