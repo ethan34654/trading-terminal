@@ -16,6 +16,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
+- **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
@@ -78,9 +79,20 @@ The app checks 32 large US companies plus your watchlist, and suggests up to fiv
 - **The score** out of 100 looks at price compared with profit and cash flow (40), margin, sales growth and debt (30), and price trend (30). An idea needs at least 60.
 - **The amount** splits your cash evenly in whole shares, with at most 10% of your account in one stock and two stocks per sector.
 
-If nothing passes, it says so. It never places a trade. The cutoffs are reasonable starting points that haven't been tested against past prices, so treat the results as ideas to try with paper money.
+If nothing passes, it says so. It never places a trade. The cutoffs are reasonable starting points, and most of the score can't be tested on past prices, so treat the results as ideas to try with paper money.
 
 To limit requests to Yahoo, company figures are kept for 6 hours. Only the prices of the suggested stocks update every 3 minutes.
+
+### Stock idea test
+
+Click **Run the test** to see how the rules would have done. It covers only the price trend part, 30 of the score's 100 points. Yahoo doesn't show what a company's profits, cash flow and debt looked like on a past day, and using today's would let the test see the future.
+
+- **Each month** it picks up to five stocks from prices known by the last trading day, and trades at the next day's opening price.
+- **It compares** the result with the S&P 500 (the fund SPY) and with holding all 32 stocks. Dividends count on every side.
+- **The list flatters the result.** The 32 companies were picked today because they are large and successful, so the comparison with holding all of them is the fairer one.
+- **Ties** are common with only two checks, and the app settles them by alphabet. The test tries 500 other orders and shows how much of the result was luck.
+
+Trading costs, taxes and interest on cash are left out. Prices are kept for 12 hours, and the test only runs when you click.
 
 ### Strategy backtest
 
@@ -98,7 +110,7 @@ Click a ticker to open its chart.
 
 ### Automatic refresh
 
-While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest updates only when you run it.
+While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
 
 ## Limits
 
@@ -119,6 +131,7 @@ This project is for education only and is not investment advice.
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `splits.py` | Adjusts holdings for stock splits |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
+| `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |

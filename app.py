@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
+from idea_test import router as idea_test_router
 from news import latest_news
 from performance import SP500, compare, fetch_from, trading_date
 from splits import in_todays_shares
@@ -25,6 +26,7 @@ RECENT_TRADES = 100   # only limits the list on the page; every trade stays save
 
 app = FastAPI()
 app.include_router(dcf_router)
+app.include_router(idea_test_router)
 
 
 def connect():
