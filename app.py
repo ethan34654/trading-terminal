@@ -20,13 +20,16 @@ from orders import OrderBook
 from journal import Journal
 from performance import SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
+from montecarlo import montecarlo_router
 from optimize import optimize_router
+from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
 from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest
 from upcoming import upcoming_router
+from xray import xray_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -372,6 +375,9 @@ def risk():
 
 app.include_router(metrics_router(portfolio))
 app.include_router(optimize_router(portfolio, connect))
+app.include_router(xray_router(portfolio, connect))
+app.include_router(results_router(connect, load_traded, account, performance, START_CASH))
+app.include_router(montecarlo_router(portfolio))
 
 
 @app.get("/api/watchlist")

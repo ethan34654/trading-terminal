@@ -1,4 +1,4 @@
-"""Volatility, beta and Sharpe ratio of today's holdings over the past year.
+"""Volatility, beta, Sharpe ratio and Sortino ratio of today's holdings over the past year.
 
 The account itself is too new to measure, so this asks how today's mix of stocks would have moved over the past year.
 It isn't what the account did. Prices are adjusted for splits and dividends, and only finished trading days count.
@@ -91,6 +91,13 @@ def sharpe(returns, risk_free):
     return float((np.mean(returns) * YEAR - risk_free) / spread) if spread > 1e-9 else None
 
 
+def sortino(returns, risk_free):
+    """Like the Sharpe ratio, but only the days below the risk-free rate count as risk. None if there were none."""
+    below = np.minimum(np.asarray(returns) - risk_free / YEAR, 0)
+    spread = float(np.sqrt(np.mean(below ** 2)) * YEAR ** 0.5)
+    return float((np.mean(returns) * YEAR - risk_free) / spread) if spread > 1e-9 else None
+
+
 def measure(holdings, total):
     """holdings: app.py's, with at least one stock. total: the whole account, cash included."""
     returns, left_out = daily_returns([h["symbol"] for h in holdings])
@@ -99,7 +106,8 @@ def measure(holdings, total):
     risk_free, risk_free_day = treasury_yield()
 
     def row(r):
-        return {"volatility": volatility(r), "beta": beta(r, market), "sharpe": sharpe(r, risk_free)}
+        return {"volatility": volatility(r), "beta": beta(r, market), "sharpe": sharpe(r, risk_free),
+                "sortino": sortino(r, risk_free)}
 
     invested = sum(h["value"] for h in holdings)
     measured = {h["symbol"]: h["value"] for h in holdings if h["symbol"] not in left_out}
