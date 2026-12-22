@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper trading terminal</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px}
+section{background:var(--panel);border:1px solid var(--line);padding:14px;overflow-x:auto}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);padding:7px 10px}
+button{background:var(--act);color:var(--bg);border:0;cursor:pointer;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#total{font-size:34px}
+#chart{height:360px;margin:12px 0}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:6px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:400}
+th:first-child,td:first-child{text-align:left}
+.up{color:var(--up)}.down{color:var(--down)}
+h2{font-size:16px;margin:0 0 8px}
+#msg{min-height:20px;color:var(--act)}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <div id="total">Loading…</div>
+  <div id="summary"></div>
+</section>
+<section>
+  <form id="search" class="row">
+    <input id="symbol" value="MSFT" aria-label="Ticker">
+    <select id="period" aria-label="Range">
+      <option value="1mo">1 month</option><option value="6mo">6 months</option>
+      <option value="1y" selected>1 year</option><option value="5y">5 years</option>
+    </select>
+    <button>Show chart</button>
+    <strong id="quote"></strong>
+  </form>
+  <div id="chart"></div>
+  <div class="row">
+    <input id="qty" type="number" min="1" step="1" value="1" aria-label="Shares">
+    <button data-side="buy">Buy</button>
+    <button data-side="sell">Sell</button>
+    <span id="msg" role="status"></span>
+  </div>
+</section>
+<section><h2>Holdings</h2><table id="holdings"></table></section>
+<section><h2>Recent trades</h2><table id="trades"></table></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = n => n.toLocaleString("en-US", {style: "currency", currency: "USD"});
+const tone = n => n >= 0 ? "up" : "down";
+const chart = LightweightCharts.createChart($("chart"), {
+  autoSize: true,
+  layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
+  grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}}
+});
+const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"});
+const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
+let current = null;
+
+async function api(url, body) {
+  const res = await fetch(url, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
+  return data;
+}
+
+async function load() {
+  try {
+    const q = await api(`/api/quote/${encodeURIComponent($("symbol").value)}?period=${$("period").value}`);
+    current = q.symbol;
+    $("quote").textContent = `${q.symbol} ${money(q.price)}`;
+    candles.setData(q.candles);
+    sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
+    chart.timeScale().fitContent();
+    $("msg").textContent = "";
+  } catch (e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+function table(el, head, rows) {
+  el.innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">Nothing yet. Buy a stock to get started.</td></tr>`);
+}
+
+async function refresh() {
+  try {
+    const p = await api("/api/portfolio");
+    $("total").textContent = money(p.total);
+    $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}`;
+    table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
+      p.holdings.map(h => `<tr><td>${h.symbol}</td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
+    table($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
+      p.trades.map(t => `<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${money(t[4])}</td></tr>`));
+  } catch (e) {
+    $("total").textContent = e.message;
+  }
+}
+
+$("search").onsubmit = e => { e.preventDefault(); load(); };
+document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
+  if (!current) return;
+  try {
+    const t = await api("/api/trade", {symbol: current, side: b.dataset.side, qty: Number($("qty").value)});
+    $("msg").textContent = `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.price)}`;
+    refresh();
+  } catch (e) {
+    $("msg").textContent = e.message;
+  }
+});
+load();
+refresh();
+</script>
+</body>
+</html>
