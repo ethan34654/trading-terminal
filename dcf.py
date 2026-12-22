@@ -109,6 +109,14 @@ def load(symbol):
     return data
 
 
+def latest_price(symbol):
+    """Never cached, so the DCF moves with the chart while load() remembers the financial statements."""
+    try:
+        return float(yf.Ticker(symbol).history(period="5d", auto_adjust=False)["Close"].dropna().iloc[-1])
+    except Exception:
+        raise HTTPException(502, "Price data unavailable, try again shortly")
+
+
 def treasury_yield():
     """Latest 10-year US Treasury yield and its date. The date is None when RISK_FREE stands in."""
     hit = cache.get("^TNX")
@@ -251,7 +259,7 @@ def dcf(
     symbol = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
         raise HTTPException(400, "Invalid ticker")
-    data = load(symbol)
+    data = {**load(symbol), "price": latest_price(symbol)}
     risk_free, yield_date = treasury_yield()
     a = assumptions(data, risk_free, *(None if x is None else x / 100 for x in (growth, discount, terminal)))
     cases = [value(data, a, case) for case in ("bear", "base", "bull")]

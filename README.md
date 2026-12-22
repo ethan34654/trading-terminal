@@ -4,6 +4,10 @@ A free paper trading app with price charts, a 20-day moving average and portfoli
 
 Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
+## Automatic refresh
+
+While the page is open, the chart, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. **Refresh chart** updates the chart right away. Prices come from Yahoo and can be delayed.
+
 ## Watchlist
 
 Save tickers to see their latest prices and the change since the previous close in one table. Click a ticker to open its chart. The list is stored in `trades.db` next to your trades.
