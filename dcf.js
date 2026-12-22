@@ -65,7 +65,7 @@
       row("Share of value from after year 5", c => pct(c.terminal_share));
     const a = r.assumptions;
     $("dcfNote").textContent = `Discount rate ${pct(r.inputs.discount)} in all cases. Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` +
-      `Based on the fiscal year ended ${r.fiscal_year_end}. Cash leaves out short-term investments, so this undervalues companies that hold a lot of them. ` +
+      `Based on the fiscal year ended ${r.fiscal_year_end}. Cash includes short-term investments but not long-term ones. ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;
   }

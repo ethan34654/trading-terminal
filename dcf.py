@@ -31,7 +31,8 @@ INCOME = {
     "interest_expense": ["Interest Expense"],
 }
 BALANCE = {
-    "cash": ["Cash And Cash Equivalents"],
+    # includes short-term investments, which the Excel models leave out
+    "cash": ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"],
     "total_debt": ["Total Debt"],
     "shares": ["Ordinary Shares Number", "Share Issued"],
 }
