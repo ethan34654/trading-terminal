@@ -1,0 +1,124 @@
+// Stock ideas for the available cash. Uses $, api, money, table, clock, load and current from index.html.
+(() => {
+  const section = document.createElement("section");
+  section.innerHTML = `
+    <style>
+      #ideasIntro,#ideasNote,#ideas .dim{color:var(--dim)}
+      #ideasIntro{margin:0 0 8px}
+      #ideasMsg{min-height:20px;color:var(--act)}
+      #ideasHead{font-size:18px;margin:8px 0}
+      #ideas article{border:1px solid var(--line);padding:14px;margin:12px 0}
+      #ideas .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:start}
+      #ideas h3{font-size:16px;margin:0}
+      #ideas .amount{font-size:20px;font-weight:600}
+      #ideas dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px;margin:12px 0}
+      #ideas dt{color:var(--dim)}
+      #ideas dd{margin:0}
+      #ideas .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
+      #ideas h4{font-size:14px;margin:0}
+      #ideas ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
+      #ideas details{margin:4px 0 12px}
+      #ideas details p{margin:6px 0 0;max-width:75ch}
+      #ideasOut summary{cursor:pointer}
+      #ideasOthers td,#ideasOthers th{text-align:left}
+      #ideasRules,#ideasRest{margin-top:12px}
+      #ideasRest .scroll{margin-top:8px}
+    </style>
+    <h2>Stock ideas for your cash</h2>
+    <p id="ideasIntro">Ideas to test with paper money, not advice. They come from simple rules that haven't been shown to beat the market. Nothing is bought unless you press Buy.</p>
+    <div id="ideasMsg" role="status">Checking companies. The first time can take a minute…</div>
+    <div id="ideasOut" hidden>
+      <div id="ideasHead"></div>
+      <div id="ideas"></div>
+      <div id="ideasNote"></div>
+      <details id="ideasRules"><summary>How the rules work</summary><ul></ul></details>
+      <details id="ideasRest"><summary>Stocks that were checked but not suggested</summary>
+        <div class="scroll" tabindex="0" role="region" aria-label="Stocks that were checked but not suggested"><table id="ideasOthers"></table></div>
+      </details>
+    </div>`;
+  $("watchlist").closest("section").after(section);
+
+  // Names and descriptions come from Yahoo, so they can't be trusted as HTML
+  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const pct = (n, digits = 0) => n == null ? "n/a" : (n * 100).toFixed(digits) + "%";
+  const time = seconds => new Date(seconds * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  let latest = 0;    // so an older, slower reply can't replace a newer one
+
+  function card(i) {
+    const r = i.ratios;
+    const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+    const list = (title, items, none) => `<div><h4>${title}</h4><ul>${(items.length ? items : [none]).map(x => `<li>${safe(x)}</li>`).join("")}</ul></div>`;
+    return `<article>
+      <div class="top">
+        <div><h3>${safe(i.name)} (${i.symbol})</h3><span class="dim">${safe(i.industry ? `${i.sector}, ${i.industry}` : i.sector)}</span></div>
+        <div><div class="amount">${count(i.shares, "share")}, about ${money(i.cost)}</div>
+          <span class="dim">${i.owned ? `With the ${money(i.owned)} you own, ` : ""}${pct(i.weight, 1)} of your account</span></div>
+      </div>
+      <dl>
+        ${fact("Score", `${i.score} of 100`)}
+        ${fact(`Price at ${time(i.priced_at)}`, money(i.price))}
+        ${fact("P/E", r.pe.toFixed(1))}
+        ${fact("Dividend yield", r.dividend_yield ? pct(r.dividend_yield, 1) : "None")}
+        ${fact("Past year", pct(r.year_change))}
+        ${fact("Worst drop in the past year", pct(r.worst_drop))}
+      </dl>
+      <div class="why">${list("In its favor", i.strengths, "No check stood out")}${list("Against it", i.weaknesses, "No check was weak, but the rules can't see everything")}</div>
+      ${i.about ? `<details data-about="${i.symbol}"><summary>What the company does</summary><p>${safe(i.about)}</p></details>` : ""}
+      <button class="plain" data-idea="${i.symbol}" data-shares="${i.shares}">Open chart and fill in ${count(i.shares, "share")}</button>
+    </article>`;
+  }
+
+  function heading(r) {
+    if (r.ideas.length) return `${count(r.ideas.length, "idea")} for your ${money(r.cash)} in cash. Buying all of them would leave ${money(r.cash_left)}.`;
+    if (!r.passed) return "No stock passes the rules right now, so there is nothing to suggest. Keeping the cash is fine.";
+    return `${count(r.passed, "stock")} passed the rules, but none fits your ${money(r.cash)} in cash and the ${pct(r.rules.max_weight)} limit per stock.`;
+  }
+
+  function draw(r) {
+    const open = [...$("ideas").querySelectorAll("details[open]")].map(d => d.dataset.about);
+    $("ideasHead").textContent = heading(r);
+    $("ideas").innerHTML = r.ideas.map(card).join("");
+    $("ideas").querySelectorAll("details").forEach(d => d.open = open.includes(d.dataset.about));
+    const failed = r.failed.length ? ` Yahoo's data was unavailable for ${r.failed.join(", ")}.` : "";
+    $("ideasNote").textContent = `Checked ${count(r.checked, "stock")}. Company figures are from ${time(r.checked_at)} or later, and are checked again every 6 hours. Prices of the ideas update every 3 minutes.${failed}`;
+    const x = r.rules;
+    $("ideasRules").querySelector("ul").innerHTML = [
+      "It checks a fixed list of large US companies plus your watchlist. The list is made of companies that already did well, which says nothing about what comes next.",
+      "Every idea must have made a profit, brought in more cash than it spent, and have a price above its 200-day average. The cash rule is skipped for financial companies.",
+      `The score gives up to 40 points for a low price compared with profit and cash flow, 30 for profit margin, sales growth and low debt, and 30 for a rising price. An idea needs at least ${x.min_score}. For financial companies, cash flow and debt are left out and the rest is scaled to 100.`,
+      `Up to ${x.max_ideas} ideas, with at most ${x.max_per_sector} from one sector.`,
+      `Your cash is split evenly between them, in whole shares. No stock goes above ${pct(x.max_weight)} of your account, counting shares you own, so some cash usually stays unused.`,
+      "The cutoffs are reasonable starting points, not tested ones. The rules don't read news, forecasts or your DCF, and a high score can still lose money."
+    ].map(text => `<li>${text}</li>`).join("");
+    table($("ideasOthers"), ["Stock", "Score", "Why not"], r.others.map(o =>
+      `<tr><td>${safe(o.name)}${o.name === o.symbol ? "" : ` (${o.symbol})`}</td><td>${o.score ?? "n/a"}</td><td>${safe(o.reason)}</td></tr>`), "Every stock was suggested.");
+    $("ideasOut").hidden = false;
+  }
+
+  async function update() {
+    const id = ++latest;
+    try {
+      const r = await api("/api/suggestions");
+      if (id !== latest) return;
+      draw(r);
+      $("ideasMsg").textContent = "";
+    } catch (e) {
+      if (id === latest) $("ideasMsg").textContent = `Couldn't update the ideas at ${clock()}: ${e.message}`;
+    }
+  }
+
+  $("ideas").onclick = async e => {
+    const {idea, shares} = e.target.dataset;
+    if (!idea) return;
+    $("symbol").value = idea;
+    $("search").scrollIntoView({behavior: "smooth"});
+    await load();
+    // Only once its chart is showing, because Buy trades the stock on the chart
+    if (current === idea) $("qty").value = shares;
+  };
+
+  document.addEventListener("autorefresh", update);
+  document.addEventListener("traded", update);
+  update();
+})();
