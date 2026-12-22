@@ -15,6 +15,7 @@ from dcf import router as dcf_router
 from news import latest_news
 from performance import SP500, compare, fetch_from, trading_date
 from splits import in_todays_shares
+from suggest import Unavailable, suggest
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -169,6 +170,23 @@ def run_backtest(symbol: str, period: str = "5y"):
         raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and a backtest needs at least {MIN_DAYS}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
     return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
+
+
+@app.get("/suggest.js")
+def suggest_script():
+    return FileResponse(ROOT / "suggest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/suggestions")
+def suggestions():
+    """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash."""
+    with closing(connect()) as con:
+        watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
+    account = portfolio()
+    try:
+        return suggest(watched, account["cash"], account["total"], {h["symbol"]: h["value"] for h in account["holdings"]})
+    except Unavailable:
+        raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
 
 
 @app.post("/api/trade")

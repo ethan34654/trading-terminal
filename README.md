@@ -15,6 +15,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 - **Performance:** your account next to the same money in the S&P 500.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
+- **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
@@ -69,6 +70,18 @@ You can change all three. The sensitivity table shows the base value at discount
 
 The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform). Unlike the Excel models there, it counts short-term investments as cash and uses the live Treasury yield. It covers non-bank companies that trade and report in USD.
 
+### Stock ideas
+
+The app checks 32 large US companies plus your watchlist, and suggests up to five.
+
+- **Every idea** must have a yearly profit, positive free cash flow and a price above its 200-day average. Financial companies skip the cash flow rule.
+- **The score** out of 100 looks at price compared with profit and cash flow (40), margin, sales growth and debt (30), and price trend (30). An idea needs at least 60.
+- **The amount** splits your cash evenly in whole shares, with at most 10% of your account in one stock and two stocks per sector.
+
+If nothing passes, it says so. It never places a trade. The cutoffs are reasonable starting points that haven't been tested against past prices, so treat the results as ideas to try with paper money.
+
+To limit requests to Yahoo, company figures are kept for 6 hours. Only the prices of the suggested stocks update every 3 minutes.
+
 ### Strategy backtest
 
 ![Backtest of Microsoft over five years, where the 20-day average rule ends behind just holding the stock](docs/screenshots/backtest.png)
@@ -105,6 +118,7 @@ This project is for education only and is not investment advice.
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `splits.py` | Adjusts holdings for stock splits |
+| `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
