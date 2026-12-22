@@ -17,7 +17,7 @@ Your account total stays at the top of the page, and everything else is in five 
 | **Trade** | Price chart, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
 | **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | DCF valuation and strategy backtest |
+| **Research** | DCF valuation, valuation calculators, earnings analysis and strategy backtest |
 | **News** | News for your stocks and the market |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
@@ -32,6 +32,8 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
+- **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
+- **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
@@ -145,6 +147,28 @@ You can change all three. The sensitivity table shows the base value at discount
 
 The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform). Unlike the Excel models there, it counts short-term investments as cash and uses the live Treasury yield. It covers non-bank companies that trade and report in USD.
 
+### Valuation calculators
+
+Compares five methods for one stock: the DCF above and the four below. Open one to change its numbers, and the value updates as you type. A method that doesn't suit the company says why.
+
+- **Dividend discount:** all future dividends in today's money. Growth starts from the past 3 years of regular dividends, between -5% and 12%.
+- **Residual income:** book value plus the profit above what shareholders ask for. By default that extra return fades away over 10 years. It works for banks, which the DCF doesn't cover.
+- **Comparable companies:** what the stock would cost at the middle P/E, forward P/E, EV/EBITDA, price to sales and price to book of similar companies. It starts with the largest ones in the same industry on Yahoo, and you can type your own.
+- **Reverse DCF:** the sales growth that today's price needs, next to the growth of the past 3 years.
+
+The dividend and residual income methods discount at the 10-year US Treasury yield plus beta times 5%. All of this covers companies that trade and report in USD.
+
+### Earnings analysis
+
+Up to 5 years of reports for one company, with its next report date on top.
+
+- **Profit per share** is compared with what analysts expected and with a year earlier.
+- **Sales surprises** build up over time. Yahoo has no past sales estimates, so the app saves the current one before each report, for the stocks you trade, watch or look up here, and compares it afterwards. This only works if the app runs at some point in the weeks before the report.
+- **The price after a report** is measured from the last close before it to the first close after it, and over 5 trading days, next to the S&P 500 on the first day.
+- **Yearly growth** covers sales, profit and profit per share for the last few fiscal years.
+
+It updates only when you click **Show earnings**, and company figures are kept for 12 hours.
+
 ### Stock ideas
 
 The app checks 32 large US companies plus your watchlist, and suggests up to five.
@@ -222,7 +246,7 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 
 ### Automatic refresh
 
-While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
+While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF or valuation result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
 
 ## Limits
 
@@ -255,6 +279,8 @@ This project is for education only and is not investment advice.
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `dcf.py` | DCF model and sensitivity table |
+| `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
+| `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
 | `backtest.py` | 20-day average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |

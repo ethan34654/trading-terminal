@@ -14,6 +14,7 @@ from search import Unavailable as SearchUnavailable, find
 from backtest import MIN_DAYS, backtest
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
 from dcf import router as dcf_router
+from earnings import Earnings
 from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
@@ -27,6 +28,7 @@ from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest
 from upcoming import upcoming_router
+from valuation import router as valuation_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -35,6 +37,7 @@ WATCHLIST_LIMIT = 50
 
 app = FastAPI()
 app.include_router(dcf_router)
+app.include_router(valuation_router)
 app.include_router(idea_test_router)
 
 
@@ -310,6 +313,7 @@ def portfolio():
             "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
+app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 

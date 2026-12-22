@@ -1,6 +1,6 @@
 // Finds a stock by company name in every box that takes a ticker. Uses $, api and current from index.html.
 (() => {
-  const BOXES = "#symbol,#watchSymbol,#orderSymbol,#dcfSymbol,#btSymbol";
+  const BOXES = "#symbol,#watchSymbol,#orderSymbol,#dcfSymbol,#valSymbol,#epsSymbol,#btSymbol";
   const WAIT_MS = 200;    // after the last key, so not every letter is a search
   const list = document.createElement("div");
   list.id = "matches";
