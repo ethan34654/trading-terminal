@@ -12,6 +12,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
+- **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
 - **Performance:** your account next to the same money in the S&P 500.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
@@ -96,6 +97,18 @@ The rule buys after the price closes above its 20-day average and sells after it
 
 Click a ticker to open its chart.
 
+### Limit and stop orders
+
+- **Limit:** buys at your price or lower, or sells at your price or higher.
+- **Stop:** sells once the price falls to yours, or buys once it rises to yours.
+
+The app checks Yahoo's one-minute prices every minute, even if the page is closed. Orders wait until they fill or you cancel them.
+
+- **They only work while the app is running** and the computer is awake. Prices from while it was off never fill an order.
+- **The fill price** comes from a full minute after you placed the order, during regular market hours. If a minute opens past your price, the order fills at that opening price. Real stop orders can fill at a slightly worse price than shown here.
+- **Cash and shares** aren't set aside. They are checked again when the price is reached, and the order is cancelled if there isn't enough. A sell order is also cancelled once you hold too few shares for it.
+- **Stock splits** change a waiting order's shares and price to match. If a price is more than 20% away from the previous close, the order waits up to an hour in case Yahoo reports a split late, then fills at the price it had reached.
+
 ### Automatic refresh
 
 While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest updates only when you run it.
@@ -103,7 +116,7 @@ While the page is open, the charts, portfolio, watchlist and any DCF result on s
 ## Limits
 
 - Prices come from Yahoo and can be delayed.
-- Paper trades fill at the latest price Yahoo has, even when the market is closed, with no fees.
+- The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. Limit and stop orders only fill during market hours. Neither has fees.
 - Your paper account doesn't receive dividends.
 - Holdings adjust for stock splits, using the splits Yahoo reports. If a split leaves part of a share, it is paid out in cash.
 - The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
@@ -118,6 +131,7 @@ This project is for education only and is not investment advice.
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `splits.py` | Adjusts holdings for stock splits |
+| `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |

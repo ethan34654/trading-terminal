@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 from news import latest_news
+from orders import OrderBook
 from performance import SP500, compare, fetch_from, trading_date
 from splits import in_todays_shares
 from suggest import Unavailable, suggest
@@ -135,6 +136,9 @@ class Order(BaseModel):
 
 class Watch(BaseModel):
     symbol: str
+
+
+app.include_router(OrderBook(connect, clean, closes_and_splits, saved_trades, replay).router)    # limit and stop orders
 
 
 @app.get("/")
