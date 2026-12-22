@@ -21,6 +21,7 @@ EQUITY_PREMIUM = 0.05
 NWC = 0.02               # working capital as a share of each year's extra revenue
 TERM_CAPEX = 1.10        # final-year capex relative to D&A
 CACHE_SECONDS = 900
+GRID_STEP = 0.005        # between neighbouring rates in the sensitivity table
 
 # our name -> yfinance row labels (first match wins)
 INCOME = {
@@ -212,6 +213,22 @@ def value(data, a, case):
     return out
 
 
+def sensitivity(data, a):
+    """Base case value per share at nearby discount rates (rows) and terminal growth rates (columns)."""
+    def nearby(rate):
+        return [round(rate + i * GRID_STEP, 10) for i in range(-2, 3)]
+
+    def cell(discount, terminal):
+        if discount <= 0:
+            return {"value": None, "upside": None}
+        out = value(data, {**a, "discount": discount, "terminal": {"base": terminal}}, "base")
+        return {"value": out["value"], "upside": out["upside"]}
+
+    discounts, terminals = nearby(a["discount"]), nearby(a["terminal"]["base"])
+    return {"discounts": discounts, "terminals": terminals,
+            "cells": [[cell(d, t) for t in terminals] for d in discounts]}
+
+
 def warnings(data, a, cases, yield_date):
     last = data["years"][-1]
     found = []
@@ -270,5 +287,5 @@ def dcf(
         "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost", "risk_free")},
         "yield_date": yield_date,
         "includes_investments": bool(last["cash_and_investments"]),
-        "cases": cases, "warnings": warnings(data, a, cases, yield_date),
+        "cases": cases, "sensitivity": sensitivity(data, a), "warnings": warnings(data, a, cases, yield_date),
     }

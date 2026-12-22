@@ -14,6 +14,11 @@
       #dcfCases b{display:block;font-size:24px;font-weight:600}
       #dcfCases span:first-child,#dcfNote{color:var(--dim)}
       #dcfTable{margin:12px 0}
+      #dcfOut h3{font-size:14px;margin:20px 0 4px}
+      #dcfGridNote{color:var(--dim)}
+      #dcfGrid{margin:12px 0;min-width:560px}
+      #dcfGrid span{display:block;font-size:12px}
+      #dcfGrid .base{outline:2px solid var(--act);outline-offset:-2px;font-weight:600}
       #dcfWarn{color:var(--act);margin:8px 0;padding-left:18px}
     </style>
     <h2>DCF valuation</h2>
@@ -31,6 +36,9 @@
       <div id="dcfCases"></div>
       <ul id="dcfWarn"></ul>
       <table id="dcfTable"></table>
+      <h3>If the discount rate or growth is different</h3>
+      <div id="dcfGridNote"></div>
+      <table id="dcfGrid" aria-describedby="dcfGridNote"></table>
       <div id="dcfNote"></div>
     </div>`;
   $("holdings").closest("section").before(section);
@@ -65,6 +73,7 @@
       row("Growth after year 5", c => pct(c.terminal)) +
       row("Free cash flow, year 5 ($ millions)", c => Math.round(c.rows[4].fcf).toLocaleString("en-US")) +
       row("Share of value from after year 5", c => pct(c.terminal_share));
+    drawGrid(r);
     const a = r.assumptions;
     const investments = r.includes_investments ? "Cash includes short-term investments but not long-term ones."
       : "Cash leaves out short-term investments, so this undervalues companies that hold them.";
@@ -73,6 +82,18 @@
       `Based on the fiscal year ended ${r.fiscal_year_end}. ${investments} ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;
+  }
+
+  function drawGrid({price, sensitivity: {discounts, terminals, cells}}) {
+    const cell = (c, isBase) => {
+      const change = c.upside == null ? "" : `<span class="${tone(c.upside)}">${c.upside >= 0 ? "+" : "−"}${pct(Math.abs(c.upside))}</span>`;
+      return `<td${isBase ? ' class="base"' : ""}>${cash(c.value)}${change}</td>`;
+    };
+    $("dcfGrid").innerHTML = `<tr><th>Discount rate</th>${terminals.map(t => `<th scope="col">${pct(t, 2)} growth</th>`).join("")}</tr>` +
+      cells.map((row, i) => `<tr><th scope="row">${pct(discounts[i], 2)}</th>${row.map((c, j) => cell(c, i === 2 && j === 2)).join("")}</tr>`).join("");
+    $("dcfGridNote").textContent = "Base case value per share. Each row is a discount rate, and each column is a growth rate after year 5. " +
+      `The outlined cell is the base case above. The percentages compare each value with the market price of ${money(price)}.` +
+      (cells.flat().some(c => c.value == null) ? " Cells show n/a where the discount rate isn't above zero and above growth." : "");
   }
 
   async function run() {
