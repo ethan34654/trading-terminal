@@ -90,7 +90,8 @@ While the page is open, the charts, portfolio, watchlist and any DCF result on s
 
 - Prices come from Yahoo and can be delayed.
 - Paper trades fill at the latest price Yahoo has, even when the market is closed, with no fees.
-- Your paper account doesn't receive dividends or adjust for stock splits.
+- Your paper account doesn't receive dividends.
+- Holdings adjust for stock splits, using the splits Yahoo reports. If a split leaves part of a share, it is paid out in cash.
 - The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
 - The DCF is an estimate for learning, and small changes to its inputs move the result a lot.
 
@@ -102,6 +103,7 @@ This project is for education only and is not investment advice.
 | --- | --- |
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `performance.py` | Daily account value and the S&P 500 comparison |
+| `splits.py` | Adjusts holdings for stock splits |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
 | `index.html` | The page, price chart, portfolio and watchlist |

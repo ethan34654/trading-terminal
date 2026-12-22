@@ -29,7 +29,8 @@ th:first-child,td:first-child{text-align:left}
 button:disabled{opacity:.5;cursor:default}
 h2{font-size:16px;margin:0 0 8px}
 #msg{min-height:20px;color:var(--act)}
-#updated{color:var(--dim)}
+#updated,#splits{color:var(--dim)}
+#splits p{margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -69,7 +70,7 @@ h2{font-size:16px;margin:0 0 8px}
   <div id="watchMsg" role="status"></div>
   <table id="watchlist"></table>
 </section>
-<section><h2>Holdings</h2><table id="holdings"></table></section>
+<section><h2>Holdings</h2><table id="holdings"></table><div id="splits"></div></section>
 <section>
   <h2 id="tradesTitle">Recent trades (last 100)</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"></table></div>
@@ -159,6 +160,12 @@ function table(el, head, rows, empty = "Nothing yet. Buy a stock to get started.
     (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${empty}</td></tr>`);
 }
 
+function splitNote(s) {
+  const day = new Date(s.date + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const part = s.cash ? ` The leftover part of a share was paid out as ${money(s.cash)} in cash.` : "";
+  return `${s.symbol} split ${s.new}-for-${s.old} on ${day}. Shares and average cost are adjusted for it, and Recent trades keeps the numbers from the day you traded.${part}`;
+}
+
 async function refresh() {
   const id = ++portfolioRequest;
   try {
@@ -170,6 +177,8 @@ async function refresh() {
     $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}`;
     table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr><td>${h.symbol}</td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
+    $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
+      .map(text => `<p>${text}</p>`).join("");
     table($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
       p.trades.map(t => `<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${money(t[4])}</td></tr>`));
   } catch (e) {

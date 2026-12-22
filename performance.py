@@ -22,8 +22,8 @@ def fetch_from(first_trade):
 def compare(trades, closes, sp500, start_cash):
     """One point per trading day, starting at the last close before the day of the first trade.
 
-    trades: (date, symbol, side, qty, price), oldest first
-    closes: {symbol: [(date, close), ...]}, oldest first
+    trades: (date, symbol, side, qty, price), oldest first and in today's shares, from splits.py
+    closes: {symbol: [(date, close), ...]}, oldest first and in today's shares, as Yahoo gives them
     sp500: [(date, close), ...], oldest first
     """
     first = trades[0][0]
