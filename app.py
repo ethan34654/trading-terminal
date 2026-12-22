@@ -13,11 +13,11 @@ from pydantic import BaseModel, Field
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
-from metrics import metrics_router
 from news import latest_news
-from optimize import optimize_router
 from orders import OrderBook
 from performance import SP500, compare, fetch_from, trading_date
+from metrics import metrics_router
+from optimize import optimize_router
 from risk import biggest_drop, spread
 from splits import in_todays_shares
 from suggest import Unavailable, suggest

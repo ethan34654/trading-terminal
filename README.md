@@ -171,9 +171,9 @@ This project is for education only and is not investment advice.
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
+| `splits.py` | Adjusts holdings for stock splits |
 | `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
-| `splits.py` | Adjusts holdings for stock splits |
 | `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
