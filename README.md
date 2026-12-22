@@ -35,6 +35,8 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
+- **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
+- **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
 ## Run it
@@ -175,6 +177,20 @@ The rule buys after the price closes above its 20-day average and sells after it
 
 Click a ticker to open its chart at the top of the Trade tab.
 
+### Earnings calendar and dividend forecast
+
+Both are in the Portfolio tab. Yahoo's calendar supplies the earnings dates, and the app marks each one **Confirmed** or **Estimate** as Yahoo does. If Yahoo gives a range of days or doesn't say, the date counts as an estimate.
+
+The dividend forecast assumes each company keeps paying what it pays now. It is an estimate only: your paper account doesn't receive dividends, so none of it is added to your cash.
+
+- **Companies that pay at least four times a year** are assumed to repeat their latest amount. Those that pay once or twice a year repeat their last year of payments, and funds repeat their average payment of the past year.
+- **Dates** follow last year's, unless Yahoo's calendar already lists the next one. They are ex-dividend dates: you need to own the stock before that day to get the payment.
+- **One-time payments** are left out and named. The app treats a dividend as one-time if it is more than 2.5 times the largest regular one of the past year or so and nothing similar has followed.
+- **No forecast** is made for a stock that has paid only once or seems to have stopped paying.
+- **Stock splits** are already counted, because Yahoo gives past dividends in today's shares.
+
+Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The two sections update every hour, and when you trade or change your watchlist.
+
 ### Limit and stop orders
 
 - **Limit:** buys at your price or lower, or sells at your price or higher.
@@ -219,6 +235,7 @@ This project is for education only and is not investment advice.
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
+| `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `backtest.py` | 20-day average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
