@@ -13,6 +13,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Performance:** your account next to the same money in the S&P 500.
+- **Portfolio risk:** how much of your account is in each stock, each sector and cash, and its biggest drop so far.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
@@ -53,6 +54,12 @@ Your trades and watchlist are saved in `trades.db` in the same folder. To start 
 *Taken after one trading day, which is far too short to judge a strategy.*
 
 Both lines start at $100,000 at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices. Neither line counts dividends.
+
+### Portfolio risk
+
+Every percentage is a part of the whole account, cash included. Sectors come from Yahoo, and funds such as ETFs are grouped as "Funds" because one fund can hold many sectors.
+
+The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted.
 
 ### DCF valuation
 
@@ -117,6 +124,7 @@ This project is for education only and is not investment advice.
 | --- | --- |
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `performance.py` | Daily account value and the S&P 500 comparison |
+| `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `dcf.py` | DCF model and sensitivity table |
