@@ -8,11 +8,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from dcf import router as dcf_router
+
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
 START_CASH = 100000
 
 app = FastAPI()
+app.include_router(dcf_router)
 
 
 def connect():
