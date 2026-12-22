@@ -263,6 +263,7 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
     const t = await api("/api/trade", {symbol: current, side: b.dataset.side, qty: Number($("qty").value)});
     $("msg").textContent = `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.price)}`;
     refresh();
+    document.dispatchEvent(new Event("traded"));   // performance.js listens for this
   } catch (e) {
     $("msg").textContent = e.message;
   }
@@ -284,7 +285,7 @@ function autoRefresh() {
   refreshChart();
   refresh();
   refreshWatchlist();
-  document.dispatchEvent(new Event("autorefresh"));   // dcf.js listens for this
+  document.dispatchEvent(new Event("autorefresh"));   // dcf.js and performance.js listen for this
 }
 document.addEventListener("visibilitychange", () => {
   if (Date.now() - lastRefresh >= REFRESH_MS) autoRefresh();
@@ -292,5 +293,6 @@ document.addEventListener("visibilitychange", () => {
 schedule();
 </script>
 <script src="/dcf.js"></script>
+<script src="/performance.js"></script>
 </body>
 </html>

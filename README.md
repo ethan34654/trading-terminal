@@ -6,7 +6,11 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## Automatic refresh
 
-While the page is open, the chart, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. **Refresh chart** updates the chart right away. Prices come from Yahoo and can be delayed.
+While the page is open, the charts, portfolio, watchlist and any DCF result on screen update every 3 minutes. If the tab is in the background, they update when you return to it. **Refresh chart** updates the chart right away. Prices come from Yahoo and can be delayed.
+
+## Performance against the S&P 500
+
+A chart of your account's value next to $100,000 in the S&P 500, starting at the last close before your first trade. It adds one point per trading day, and the newest one follows the latest prices. Neither line counts dividends.
 
 ## Watchlist
 

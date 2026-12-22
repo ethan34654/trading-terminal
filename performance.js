@@ -1,0 +1,107 @@
+// Account value compared with the S&P 500. Uses $, api, money, tone and clock from index.html.
+(() => {
+  const ACCOUNT = "#c98500", SP500 = "#3987e5";
+  const section = document.createElement("section");
+  section.innerHTML = `
+    <style>
+      #perfStats{display:flex;flex-wrap:wrap;gap:8px 32px}
+      #perfStats .name{color:var(--dim)}
+      #perfStats i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+      #perfStats b{display:block;font-size:20px;font-weight:600}
+      #perfChart{height:260px;margin:12px 0 8px}
+      #perfDay{min-height:20px}
+      #perfDay,#perfNote{color:var(--dim)}
+      #perfMsg{color:var(--act)}
+    </style>
+    <h2>Your account and the S&amp;P 500</h2>
+    <div id="perfBody" hidden>
+      <div id="perfStats"></div>
+      <div id="perfChart"></div>
+      <div id="perfDay"></div>
+    </div>
+    <div id="perfNote">Loading…</div>
+    <div id="perfMsg" role="status"></div>`;
+  $("total").closest("section").after(section);
+
+  const dollars = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
+  const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",
+    {month: "short", day: "numeric", ...(year && {year: "numeric"})});
+  const signed = n => (n > 0 ? "+" : "") + money(n);
+  const percent = (value, start) => { const p = (value / start - 1) * 100; return `${p > 0 ? "+" : ""}${p.toFixed(2)}%`; };
+
+  let chart, account, sp500;
+  let points = [];
+  let latest = 0;    // so an older, slower reply can't replace a newer one
+
+  // Made on first use, because the chart needs a visible box to fit its lines to.
+  function makeChart() {
+    chart = LightweightCharts.createChart($("perfChart"), {
+      autoSize: true,
+      handleScroll: false,    // always shows the whole history, so the page scrolls normally over it
+      handleScale: false,
+      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
+      grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
+      localization: {priceFormatter: dollars}
+    });
+    const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});
+    sp500 = line(SP500);
+    account = line(ACCOUNT);
+    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
+    chart.subscribeCrosshairMove(e => showDay(points.find(p => p.time === e.time)));
+  }
+
+  function showDay(p) {
+    $("perfDay").textContent = p ? `${day(p.time, true)}: your account ${money(p.account)}, S&P 500 ${money(p.sp500)}`
+      : "Point at the chart to see a day's values.";
+  }
+
+  function draw(r) {
+    points = r.points;
+    const days = points.length - 1;    // the first point is the starting line
+    $("perfBody").hidden = days < 1;
+    if (!points.length) {
+      $("perfNote").textContent = "Nothing to compare yet. The chart starts with your first trade.";
+      return;
+    }
+    if (days < 1) {
+      $("perfNote").textContent = `Your first trade was on ${day(r.first_trade, true)}. The comparison starts when there are market prices for the next trading day.`;
+      return;
+    }
+    const start = points[0], now = points[days];
+    const cents = n => Math.round(n * 100);
+    const gap = (cents(now.account) - cents(now.sp500)) / 100;    // so it matches the two totals as shown
+    const stat = (name, color, value) => `<div><span class="name"><i style="background:${color}"></i>${name}</span>
+      <b>${money(value)}</b><span class="${tone(value - start.account)}">${signed(value - start.account)} (${percent(value, start.account)})</span></div>`;
+    $("perfStats").innerHTML = stat("Your account", ACCOUNT, now.account) + stat("Same money in the S&amp;P 500", SP500, now.sp500) +
+      `<div><span class="name">Difference</span><b>${money(Math.abs(gap))}</b>${gap === 0 ? "Level with the S&amp;P 500" : `${gap > 0 ? "Ahead of" : "Behind"} the S&amp;P 500`}</div>`;
+
+    if (!chart) makeChart();
+    account.setData(points.map(p => ({time: p.time, value: p.account})));
+    sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
+    chart.timeScale().fitContent();
+    showDay();
+
+    const early = days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "
+      : days < 20 ? `Only ${days} trading days so far, which is too few to judge your trades by. ` : "";
+    const missing = r.missing.length ? ` No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
+    $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Dividends aren't counted.${missing}`;
+  }
+
+  async function update() {
+    const id = ++latest;
+    try {
+      const r = await api("/api/performance");
+      if (id !== latest) return;
+      draw(r);
+      $("perfMsg").textContent = "";
+    } catch (e) {
+      if (id !== latest) return;
+      if ($("perfNote").textContent === "Loading…") $("perfNote").textContent = "";
+      $("perfMsg").textContent = `Couldn't update the comparison at ${clock()}: ${e.message}`;
+    }
+  }
+
+  document.addEventListener("autorefresh", update);
+  document.addEventListener("traded", update);
+  update();
+})();
