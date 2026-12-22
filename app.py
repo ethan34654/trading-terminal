@@ -156,7 +156,7 @@ def portfolio():
 
 @app.get("/performance.js")
 def performance_js():
-    return FileResponse(ROOT / "performance.js")
+    return FileResponse(ROOT / "performance.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/performance")
