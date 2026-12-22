@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
+from performance import SP500, compare, fetch_from, trading_date
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -40,10 +41,10 @@ def clean(symbol):
     return symbol
 
 
-def history(symbol, period, adjust=True):
+def history(symbol, period=None, adjust=True, start=None):
     try:
         ticker = yf.Ticker(symbol)
-        data = ticker.history(period=period, auto_adjust=adjust).dropna(subset=["Open", "High", "Low", "Close"])
+        data = ticker.history(period=period, start=start, auto_adjust=adjust).dropna(subset=["Open", "High", "Low", "Close"])
         currency = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
@@ -169,6 +170,37 @@ def portfolio():
     total = cash + sum(h["value"] for h in holdings)
     return {"cash": cash, "total": total, "return": total - START_CASH,
             "realized": realized, "holdings": holdings, "trades": trades}
+
+
+@app.get("/performance.js")
+def performance_js():
+    return FileResponse(ROOT / "performance.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/performance")
+def performance():
+    """Daily account value and S&P 500 comparison since the first trade."""
+    with closing(connect()) as con:
+        rows = con.execute("SELECT ts, symbol, side, qty, price FROM trades ORDER BY id").fetchall()
+    if not rows:
+        return {"first_trade": None, "points": [], "missing": []}
+    trades = [(trading_date(ts), *rest) for ts, *rest in rows]
+    start = fetch_from(trades[0][0])
+
+    def closes(symbol):
+        try:
+            data = history(symbol, adjust=False, start=start)
+        except HTTPException as e:
+            if e.status_code == 404 and symbol != SP500:
+                return []    # no longer listed, so it stays at the price it was traded at
+            raise
+        return [(d.strftime("%Y-%m-%d"), float(c)) for d, c in data.Close.items()]
+
+    symbols = sorted({t[1] for t in trades})
+    with ThreadPoolExecutor(8) as pool:
+        sp500, *stocks = pool.map(closes, [SP500, *symbols])
+    return {"first_trade": trades[0][0], "points": compare(trades, dict(zip(symbols, stocks)), sp500, START_CASH),
+            "missing": [s for s, rows in zip(symbols, stocks) if not rows]}
 
 
 @app.get("/api/watchlist")
