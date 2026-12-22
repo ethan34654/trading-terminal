@@ -14,13 +14,15 @@ Your account total stays at the top of the page, and everything else is in five 
 
 | Tab | What's in it |
 | --- | --- |
-| **Trade** | Price chart, Buy and Sell, limit and stop orders, watchlist |
+| **Trade** | Price chart, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
 | **Portfolio** | Holdings, comparison with the S&P 500, portfolio risk, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation and strategy backtest |
 | **News** | News for your stocks and the market |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
+- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
+- **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
@@ -61,6 +63,19 @@ On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 Your trades and watchlist are saved in `trades.db` in the same folder. To start over with $100,000, stop the app and delete that file.
 
 ## A closer look
+
+### Stock details
+
+Open any stock by name or ticker, or click one in your holdings or watchlist. Its details are below the chart, and its address (such as `#trade/AAPL`) can be bookmarked.
+
+- **Ratios** cover value (such as P/E and price to sales), profit, growth, debt and dividends. Each one says which period it covers and uses the latest price where a price is needed.
+- **A missing number** says "Not available" with the reason, never zero. For example, a company that made a loss has no P/E.
+- **Companies that report in another currency** have no price ratios, because their figures and their US price don't match.
+- **ETFs** show their fee, yield and size instead.
+
+Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. A limit or stop order asks you to check the ticker first.
+
+Company figures are kept for an hour.
 
 ### Performance against the S&P 500
 
@@ -192,6 +207,8 @@ This project is for education only and is not investment advice.
 | File | What it does |
 | --- | --- |
 | `app.py` | Web server, prices, paper trades and watchlist |
+| `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
+| `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |

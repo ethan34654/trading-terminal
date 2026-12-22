@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from search import Unavailable as SearchUnavailable, find
 from backtest import MIN_DAYS, backtest
 from dcf import router as dcf_router
 from idea_test import router as idea_test_router
@@ -22,6 +23,7 @@ from optimize import optimize_router
 from risk import biggest_drop, spread
 from screener import Screener
 from splits import in_todays_shares
+from stock import details
 from suggest import Unavailable, suggest
 
 ROOT = Path(__file__).parent
@@ -165,6 +167,32 @@ def quote(symbol: str, period: str = "1y"):
         for d, r in data.iterrows()
     ]
     return {"symbol": symbol, "price": candles[-1]["close"], "candles": candles}
+
+
+@app.get("/search.js")
+def search_script():
+    return FileResponse(ROOT / "search.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/search")
+def search(q: str):
+    """Stocks and ETFs that match a company name or ticker."""
+    try:
+        return find(q)
+    except SearchUnavailable:
+        raise HTTPException(502, "Name search is unavailable right now. Type a ticker instead, such as AAPL.")
+
+
+@app.get("/stock.js")
+def stock_script():
+    return FileResponse(ROOT / "stock.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/stock/{symbol}")
+def stock(symbol: str):
+    """A stock's price over the past year, its financial ratios and what the company does."""
+    symbol = clean(symbol)
+    return details(symbol, history(symbol, "1y", adjust=False))
 
 
 @app.get("/backtest.js")
