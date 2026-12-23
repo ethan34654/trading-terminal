@@ -9,6 +9,9 @@ saves something names the real table and the portfolio:
 
     INSERT INTO main.trades (portfolio, symbol, ...) VALUES (this_portfolio(), ?, ...)
 
+The AutoTrader's account is a portfolio too, so that it has its own cash, trades and dividends in the same way. It is listed
+in automatic_accounts, which keeps it out of the switcher, out of every() and out of reach of the page's own requests.
+
 Forgetting that is an error and never ends up in the wrong portfolio. The portfolio is the one the page shows, which
 comes along with each request. Background checks go through all of them with use().
 """
@@ -116,6 +119,7 @@ def connect(path):
         number = current().id
         con.create_function("this_portfolio", 0, lambda: number)
         con.execute("PRAGMA temp_store = MEMORY")
+        con.execute("CREATE TABLE IF NOT EXISTS main.automatic_accounts (portfolio INTEGER PRIMARY KEY)")
         for table, columns in PERSONAL.items():
             con.execute(f"CREATE TEMP VIEW {table} AS SELECT {columns} FROM main.{table} WHERE portfolio = {number:d}")
     except BaseException:
@@ -229,7 +233,9 @@ OLD_COLUMNS = {
 
 # ------------------------------------------------------------------ portfolios
 def saved(con):
-    return [Portfolio(*row) for row in con.execute("SELECT id, name, currency, start FROM portfolios ORDER BY id")]
+    """The person's own portfolios, without the account of the AutoTrader."""
+    return [Portfolio(*row) for row in con.execute("SELECT id, name, currency, start FROM portfolios "
+                                                   "WHERE id NOT IN (SELECT portfolio FROM automatic_accounts) ORDER BY id")]
 
 
 def every(connect):
@@ -349,8 +355,9 @@ def portfolios_router(connect, path, whole):
         with closing(connect()) as con:
             con.execute("BEGIN IMMEDIATE")
             refuse_taken(con, new.name, number)
-            if not con.execute("UPDATE portfolios SET name = ? WHERE id = ?", (new.name, number)).rowcount:
+            if number not in {p.id for p in saved(con)}:
                 raise HTTPException(404, "That portfolio was removed")
+            con.execute("UPDATE portfolios SET name = ? WHERE id = ?", (new.name, number))
             con.execute("COMMIT")
         return {"id": number, "name": new.name}
 

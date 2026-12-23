@@ -7,8 +7,10 @@ from pathlib import Path
 from unittest import mock
 
 import pandas as pd
+import requests
 
 import economy
+import economy_countries as others
 
 
 def months(first, values, step=1):
@@ -81,6 +83,77 @@ class Figures(unittest.TestCase):
         self.assertEqual([(e["country"], e["time"]) for e in found], [("CA", "2027-03-03T14:45:00+00:00"), ("US", "2027-03-17T18:00:00+00:00")])
         self.assertEqual(len(economy.add_decisions(found, date(2027, 1, 28))), 2)
         self.assertEqual(economy.add_decisions([], date(2028, 1, 1)), [])
+
+
+class Countries(unittest.TestCase):
+    def ask(self, dropped=()):
+        """Answers like FRED: nothing at all when it lacks one of the series, and at most 12 at a time."""
+        self.asked = []
+
+        def ask(url, **options):
+            names = url.split("id=")[1].split("&")[0].split(",")
+            self.asked.append(names)
+            self.assertLessEqual(len(names), 12)
+            if set(names) & set(dropped):
+                raise requests.HTTPError(response=mock.Mock(status_code=404))
+            return mock.Mock(text=f"observation_date,{','.join(names)}\n2010-01-01{',9' * len(names)}\n2026-01-01{',1.5' * len(names)}\n")
+        return ask
+
+    def fetch(self, code, dropped=()):
+        return others.fetch_fred(code, self.ask(dropped), economy.read_fred, economy.FRED_URL, date(2015, 1, 1))
+
+    def test_fred_reads_several_series_from_one_table(self):
+        self.assertEqual(economy.read_fred("observation_date,A,B\n2026-01-01,1,\n2026-02-01,.,2\n"), {"A": [["2026-01-01", 1.0]], "B": [["2026-02-01", 2.0]]})
+
+    def test_series_are_asked_for_together_when_they_come_out_equally_often(self):
+        found = self.fetch("de")
+        self.assertEqual(sorted(map(len, self.asked)), [3, 4])
+        self.assertEqual(found, {figure: [["2026-01-01", 1.5]] for figure in (*others.ALL, "overnight", "price_level")})
+
+    def test_a_dropped_series_only_loses_itself(self):
+        self.assertEqual(set(self.fetch("de", ["LRHUTTTTDEM156S"])), {*others.ALL, "overnight", "price_level"} - {"unemployment"})
+
+    def test_bis(self):
+        text = "FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE\nM,GB,2026-10,3.6\nM,GB,2026-11,3.5\nD,XM,2026-11-02,2.25\nD,XM,2026-11-01,NaN\nM,CN,2026-11,\n"
+        self.assertEqual(others.read_bis(text, economy.rows_of), {"GB": [["2026-10-01", 3.6], ["2026-11-01", 3.5]], "XM": [["2026-11-02", 2.25]]})
+
+    def test_euro_countries_share_a_rate_and_not_their_inflation(self):
+        found = others.figures("fr", {"XM": [["2026-11-02", 2.25]]}, {"FR": [["2026-11-01", 1.1]], "XM": [["2026-11-01", 9]]}, {}, economy.yearly)
+        self.assertEqual({k: v["points"][0][1] for k, v in found.items()}, {"fr_policy": 2.25, "fr_cpi": 1.1})
+
+    def test_fred_stands_in_when_the_bis_does_not_answer(self):
+        fred = {"overnight": [["2026-11-01", 3.9]], "year_inflation": [["2025-01-01", 3.4]]}
+        found = others.figures("gb", {}, {}, fred, economy.yearly)
+        self.assertEqual([(v["points"], v["every"]) for v in found.values()], [([["2026-11-01", 3.9]], "month"), ([["2025-10-01", 3.4]], "year")])
+        found = others.figures("gb", {"GB": [["2026-12-18", 4.0]]}, {"GB": [["2026-11-01", 3.6]]}, fred, economy.yearly)
+        self.assertEqual([(v["points"], v["every"]) for v in found.values()], [([["2026-12-18", 4.0]], "day"), ([["2026-11-01", 3.6]], "month")])
+
+    def test_growth_is_worked_out(self):
+        fred = {"gdp": [["2026-04-01", 1.0]], "jobs": months("2025-01", [100, 100, 100, 100, 102], 3)}
+        found = others.figures("gb", {}, {}, fred, economy.yearly)
+        self.assertEqual(found["gb_gdp"]["points"], [["2026-04-01", round((1.01 ** 4 - 1) * 100, 4)]])
+        self.assertEqual(found["gb_jobs"]["points"], [["2026-01-01", 2.0]])
+
+    def test_growth_of_a_whole_year_counts_people_too(self):
+        fred = {"per_person": [["2024-01-01", 10], ["2025-01-01", 11]], "people": [["2024-01-01", 100], ["2025-01-01", 110]]}
+        self.assertEqual(others.figures("cn", {}, {}, fred, economy.yearly)["cn_gdp_year"], {"points": [["2025-10-01", 21.0]], "source": "World Bank, through FRED", "every": "year"})
+
+    def test_every_figure_has_a_source_or_is_said_to_lack_one(self):
+        for code, (_, _, has) in others.COUNTRIES.items():
+            have = {"policy", "cpi", *has} | ({"gdp_year"} if code in others.YEARLY_ONLY else set())
+            self.assertEqual(have | set(others.LACKING[code]), set(others.FIGURES))
+            self.assertFalse(have & set(others.LACKING[code]))
+
+    def test_only_the_countries_asked_for_are_downloaded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = economy.Economy(lambda: sqlite3.connect(Path(folder) / "t.db", isolation_level=None))
+            with mock.patch.object(page, "refresh", return_value=({}, ["country de"])) as refresh:
+                self.assertEqual(page.countries()["series"], {})
+                refresh.assert_not_called()
+                self.assertEqual(page.countries("de,de")["failed"], ["FRED"])
+                self.assertEqual(set(refresh.call_args.args[0]), {"bis policy", "bis cpi", "country de"})
+            with self.assertRaises(economy.HTTPException):
+                page.countries("de,xx")
 
 
 class Downloads(unittest.TestCase):

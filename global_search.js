@@ -40,10 +40,11 @@
     "Option chain": "calls puts strike implied volatility open interest", "Volatility surface explorer": "implied volatility smile skew term structure historical realized 3d", "Technical analysis": "", "Orders": "limit stop stop-limit", "Smart alerts": "notification price alert portfolio alert", "Trading journal": "notes reasons trades",
     "Transaction log": "audit history every transaction", "Export": "download excel csv spreadsheet backup", "Financial calendar": "earnings dates dividends economic events", "Volatility": "vix", "Market correlation network": "graph clusters bonds commodities stress",
     "Market Forecasting Lab": "arima garch lstm xgboost random forest prediction model", "Strategy backtest": "moving average crossover", "Recent trades": "history",
+    "AutoTrader": "automated automatic trading bot algorithm paper", "Risk and settings": "emergency stop daily loss limit autotrader", "Strategies": "autotrader moving average rsi momentum forecast",
     "Bond market": "yield curve treasury spread", "Currencies": "usd cad fx exchange rate", "Commodities": "oil gasoline gold silver platinum natural gas copper palladium corn wheat soybeans coffee sugar cocoa cotton cattle hogs",
   };
   // The Economy tab builds these only when it is first opened, so they aren't on the page yet
-  const LATER = [["Interest rates", "economy", "central bank fed policy rate"], ["Inflation", "economy", "cpi ppi prices"], ["Jobs", "economy", "unemployment employment payrolls"], ["Economic growth", "economy", "gdp"],
+  const LATER = [["Interest rates", "economy", "central bank fed policy rate ecb countries"], ["Inflation", "economy", "cpi ppi prices"], ["Jobs", "economy", "unemployment employment payrolls"], ["Economic growth", "economy", "gdp"],
     ["Bond market", "economy", "yield curve treasury spread"]];
   const words = text => text.toLowerCase().match(/[a-z0-9]+/g) || [];
   const hits = (text, wanted, whole = 0) => { const have = words(text); return wanted.length > 0 && wanted.every(w => have.some(h => w.length > whole ? h.startsWith(w) : h === w)); };

@@ -1,7 +1,8 @@
-// Economy dashboard: the US and Canada side by side. Uses $, api, tone, clock and table from index.html.
+// Economy dashboard: the US and Canada side by side, and other countries that you add. Uses $, api, tone, clock and table from index.html.
 (() => {
   const US = "#338ced", CA = "#e76624";    // checked for color blindness on this background
   const COUNTRIES = [["us", "United States", US], ["ca", "Canada", CA]];
+  const COLORS = [US, CA, "#3bb0b0", "#d31763"];    // no four others were found that all people can tell apart on both backgrounds, so four countries at most
   const panel = $("panel-economy");
   panel.innerHTML = `
     <style>
@@ -12,7 +13,10 @@
       #economyFigures>section{min-width:0}#economyFigures select{max-width:100%}
       #economyMsg{min-height:20px;margin:8px 0;color:var(--dim)}
       #economyGlance td span{color:var(--dim)}
-      #economyGlance td{width:36%}#economyGlance td:first-child{width:28%}
+      #economyGlance{table-layout:fixed}#economyGlance :is(th,td):first-child{width:24%}#economyGlance td{vertical-align:top}
+      #economyGlance th button{margin-left:6px;padding:0 6px;font-weight:400}
+      @media (max-width:640px){#economyGlance.many{width:auto;min-width:640px}}
+      #economyAdd{max-width:180px}
       #economyGlance td div{color:var(--dim);font-size:12px}
       .economyHead{justify-content:space-between}.economyHead h2{margin:0}
       .economyKey{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0 4px}
@@ -31,7 +35,7 @@
       #economyEvents{min-width:640px}#economyEvents td:first-child{white-space:nowrap}:is(#economyEvents,#economyResults) .day td{color:var(--dim);padding-top:14px}
     </style>
     <section>
-      <div class="row economyHead"><h2>The economy now</h2><div class="row"><label for="economyYears" class="dim">Charts show</label>
+      <div class="row economyHead"><h2>The economy now</h2><div class="row"><select id="economyAdd" aria-label="Add a country"></select><label for="economyYears" class="dim">Charts show</label>
         <select id="economyYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select>
         <button type="button" id="economyRefresh" class="plain">Refresh</button></div></div>
       <div id="economyMsg" role="status">Loading. The first time takes a few seconds…</div>
@@ -55,6 +59,7 @@
   const points = v => minus(`${v.toFixed(2)} points`);
   const people = v => `${v > 0 ? "+" : ""}${minus(Math.round(v * 1000).toLocaleString("en-US"))}`;
   const exact = v => pct(v, 2);
+  const SPAN = {day, month, quarter, year: iso => iso.slice(0, 4)};    // how to write the date of a figure that comes out this often
   const since = () => { const d = new Date(); d.setFullYear(d.getFullYear() - $("economyYears").value); return d.toISOString().slice(0, 10); };
   const escaped = text => { const el = document.createElement("i"); el.textContent = text; return el.innerHTML; };
 
@@ -81,22 +86,58 @@
 
   // The figures that a chart can show. when: how to write its date. show: how to write its value
   const SECTIONS = [
-    {id: "policy", title: "Interest rates", when: day, show: exact, choices: [
-      ["policy", "Central bank rate", "The rate that the Federal Reserve and the Bank of Canada set. Loans, mortgages and savings follow it. The US line is the top of the Fed's range."],
+    {id: "policy", title: "Interest rates", every: "day", show: exact, choices: [
+      ["policy", "Central bank rate", "The rate that each country's central bank sets. Loans, mortgages and savings follow it. The US line is the top of the Fed's range. Germany, France, Italy and Spain share the European Central Bank's rate."],
       ["2y", "2-year government bond", "What investors ask to lend to the government for 2 years. It moves with where they expect the central bank's rate to go."],
-      ["10y", "10-year government bond", "The safe return that mortgages, company loans and stock values are measured against."]]},
-    {id: "inflation", title: "Inflation", when: month, show: v => pct(v), choices: [
-      ["cpi", "Consumer prices (CPI)", "How much more households pay than a year earlier. Both central banks aim for 2%, the Fed by a similar measure called PCE. US prices of October 2025 were never collected because of a government shutdown, so October 2026 has no figure."],
+      ["10y", "10-year government bond", "The safe return that mortgages, company loans and stock values are measured against. For the US and Canada this is the yield of each day, and for other countries the average of each month."]]},
+    {id: "inflation", title: "Inflation", every: "month", show: v => pct(v), choices: [
+      ["cpi", "Consumer prices (CPI)", "How much more households pay than a year earlier. The Fed and the Bank of Canada aim for 2%, the Fed by a similar measure called PCE. US prices of October 2025 were never collected because of a government shutdown, so October 2026 has no figure."],
       ["core", "Consumer prices without food and energy", "Food and energy prices jump around, so this shows the underlying trend better."],
       ["ppi", "Producer prices (PPI)", "What producers get for their goods, compared with a year earlier. It can reach shops later. The US figure also covers services and Canada's covers only industrial goods, so compare each with its own past."]]},
-    {id: "jobs", title: "Jobs", when: month, show: v => pct(v), choices: [
-      ["unemployment", "Unemployment rate", "People without a job who are looking for one, as a part of the workforce. The two countries count slightly differently, which makes Canada's rate about 1 point higher."],
-      ["jobs", "Employment growth, past year", "How many more people have a job than a year earlier. The US figure asks employers and the Canadian one asks households."],
+    {id: "jobs", title: "Jobs", every: "month", show: v => pct(v), choices: [
+      ["unemployment", "Unemployment rate", "People without a job who are looking for one, as a part of the workforce. The two countries count slightly differently, which makes Canada's rate about 1 point higher than the US one. For other countries it is the OECD's version, which counts everyone the same way."],
+      ["jobs", "Employment growth, past year", "How many more people have a job than a year earlier. The US figure asks employers and those of other countries ask households. Outside the US and Canada it is a figure for each quarter."],
       ["new_jobs", "New jobs each month", "The change since the month before. Canada has about an eighth of the US workforce, so its numbers are smaller, and they jump around more.", people]]},
-    {id: "growth", title: "Economic growth", when: quarter, show: v => pct(v), choices: [
-      ["gdp_year", "GDP, past year", "How much more the country produces than a year earlier, after inflation."],
+    {id: "growth", title: "Economic growth", every: "quarter", show: v => pct(v), choices: [
+      ["gdp_year", "GDP, past year", "How much more the country produces than a year earlier, after inflation. For China there is only one figure for each whole year."],
       ["gdp", "GDP, quarter at a yearly rate", "One quarter's growth, as if it went on for a year. This is the number in most US headlines."]]},
   ];
+
+  // ---- the countries that are shown. Each keeps its color while it is there: its place in this list
+  const KEY = "economyCountries";
+  let others = {names: {}, lacking: {}, series: {}, failed: []}, loadingOthers = false;
+  const nameOf = code => COUNTRIES.find(c => c[0] === code)?.[1] || others.names[code];
+  let places = (() => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(KEY));
+      if (Array.isArray(kept) && kept.some(Boolean)) return COLORS.map((_, i) => /^[a-z]{2}$/.test(kept[i]) && kept.indexOf(kept[i]) === i ? kept[i] : null);
+    } catch {}
+    return ["us", "ca", null, null];
+  })();
+  const shown = () => places.map((code, place) => ({code, place, name: nameOf(code), color: COLORS[place]})).filter(c => c.name);
+  const figure = (code, key) => latest?.series[`${code}_${key}`] || others.series[`${code}_${key}`];
+  const absent = (code, key) => others.lacking[code]?.includes(key) ? "no free source" : loadingOthers && others.names[code] ? "loading" : "no figure right now";
+
+  function choose(change) {
+    change();
+    try { localStorage.setItem(KEY, JSON.stringify(places)); } catch {}    // works without, until the page is reloaded
+    drawPicker();
+    if (latest) draw(latest);
+    return loadOthers();
+  }
+  function drawPicker() {
+    const select = $("economyAdd"), full = places.every(Boolean);
+    const free = [...COUNTRIES.map(([code, name]) => [code, name]), ...Object.entries(others.names)].filter(([code]) => !places.includes(code));
+    select.replaceChildren(new Option(full ? "Four at most" : "Add a country…", ""), ...(full ? [] : free.map(([code, name]) => new Option(name, code))));
+    select.disabled = full || !free.length;
+  }
+  $("economyAdd").onchange = e => { const code = e.target.value; if (code) choose(() => places[places.indexOf(null)] = code); };
+  $("economyGlance").onclick = e => {
+    const code = e.target.dataset.remove;
+    if (!code) return;
+    choose(() => places[places.indexOf(code)] = null);
+    $("economyAdd").focus();    // the button is gone
+  };
 
   function readout(set, when, show, time) {
     return COUNTRIES.map(([, name], i) => {
@@ -104,29 +145,44 @@
       return row ? `${name} ${show(row[1])} (${when(row[0])})` : `${name}: no figure`;
     }).join(", ");
   }
+  const keyOf = list => list.map(({name, color}) => `<span><i style="border-color:${color}"></i>${escaped(name)}</span>`).join("");
 
-  function buildSection({id, title, when, show, choices}) {
+  // The numbers below a chart, a row per date. Countries can publish one figure more or less often, so then a row is
+  // as long as the longest of their periods and has each one's last figure in it
+  const LENGTHS = ["day", "month", "quarter"];
+  function numberRows(list, every, form) {
+    const longest = LENGTHS[Math.max(LENGTHS.indexOf(every), ...list.map(c => LENGTHS.indexOf(c.found?.every)))];
+    const mixed = list.some(c => c.found && (c.found.every || every) !== longest);
+    const start = d => !mixed || longest === "day" ? d : longest === "month" ? `${d.slice(0, 7)}-01` : `${d.slice(0, 5)}${String(Math.floor((d.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+    const maps = list.map(c => new Map((c.found?.points || []).map(([d, v]) => [start(d), v])));
+    const days = [...new Set(maps.flatMap(m => [...m.keys()]))].sort().reverse().slice(0, 60);
+    return days.map(d => `<tr><td>${SPAN[longest](d)}</td>${maps.map((m, i) => `<td>${m.has(d) ? form(m.get(d)) + (list[i].found.every === "year" ? ` in all of ${d.slice(0, 4)}` : "") : ""}</td>`).join("")}</tr>`);
+  }
+
+  function buildSection({id, title, every, show, choices}) {
     const section = document.createElement("section");
     section.innerHTML = `<div class="row economyHead"><h2>${title}</h2><select id="${id}Choice" aria-label="Figure for ${title.toLowerCase()}">${choices.map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></div>
-      <div class="economyKey">${COUNTRIES.map(([, name, color]) => `<span><i style="border-color:${color}"></i>${name}</span>`).join("")}</div>
+      <div class="economyKey"></div>
       <div class="economyChart"></div><div class="economyDay dim"></div><p class="note"></p>
       <details><summary>Show the numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Numbers for ${title.toLowerCase()}"><table></table></div></details>`;
-    const chart = timeChart(section.querySelector(".economyChart"), [US, CA]);
+    const chart = timeChart(section.querySelector(".economyChart"), COLORS);
     const draw = () => {
       const [key, name, about, own] = choices.find(c => c[0] === $(`${id}Choice`).value);
       const form = own || show;
-      const found = COUNTRIES.map(([code]) => latest.series[`${code}_${key}`]);
-      chart.sets = found.map(f => f ? f.points : []);
+      const list = shown().map(c => ({...c, found: figure(c.code, key)}));
+      section.querySelector(".economyKey").innerHTML = keyOf(list);
+      chart.sets = COLORS.map((_, place) => list.find(c => c.place === place)?.found?.points || []);
       for (const line of chart.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: form}});
       const line = section.querySelector(".economyDay");
-      chart.hover = time => line.textContent = `${time ? "" : "Latest: "}${readout(chart.sets, when, form, time)}`;
+      chart.hover = time => line.textContent = (time ? "" : "Latest: ") + list.map(({code, name, found}) => {
+        const row = found && (time ? found.points.findLast(([d]) => d <= time) : found.points.at(-1));
+        return row ? `${name} ${form(row[1])} (${SPAN[found.every || every](row[0])})` : `${name}: ${found ? "no figure" : absent(code, key)}`;
+      }).join(", ");
       chart.hover(null);
       chart.draw();
-      const sources = [...new Set(found.filter(Boolean).map(f => f.source))];
+      const sources = [...new Set(list.map(c => c.found?.source).filter(Boolean))];
       section.querySelector("p.note").textContent = `${about} ${sources.length ? `Source: ${sources.join(" and ")}.` : ""}`;
-      const maps = chart.sets.map(rows => new Map(rows));
-      const days = [...new Set(chart.sets.flatMap(rows => rows.map(r => r[0])))].sort().reverse().slice(0, 60);
-      table(section.querySelector("details table"), [name, "United States", "Canada"], days.map(d => `<tr><td>${when(d)}</td>${maps.map(m => `<td>${m.has(d) ? form(m.get(d)) : ""}</td>`).join("")}</tr>`), "No figures.");
+      table(section.querySelector("details table"), [name, ...list.map(c => escaped(c.name))], numberRows(list, every, form), "No figures.");
     };
     section.querySelector("select").onchange = draw;
     return {section, draw};
@@ -139,7 +195,7 @@
 
   function buildBonds() {
     const section = document.createElement("section");
-    section.innerHTML = `<h2>Bond market</h2><div class="economyPair">
+    section.innerHTML = `<h2>Bond market</h2><p class="dim" id="bondOnly" style="margin-bottom:12px" hidden>Only for the US and Canada, because no free source has all the yields of the other countries.</p><div class="economyPair">
       <div><h3>Yield curves</h3><div class="economyKey">${COUNTRIES.map(([, name, color]) => `<span><i style="border-color:${color}"></i>${name}</span>`).join("")}<span><i class="then" style="border-color:var(--dim)"></i>A year earlier</span></div>
         <div id="curveChart"></div><div class="dim" id="curveDay"></div>
         <details><summary>Show the numbers</summary><table id="curveTable"></table></details></div>
@@ -152,6 +208,7 @@
     for (const line of slope.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: v => minus(v.toFixed(2))}});
     slope.lines[0].createPriceLine({price: 0, color: ink("#8ea3b5"), lineWidth: 1, lineStyle: 0, axisLabelVisible: false});
     const draw = () => {
+      $("bondOnly").hidden = !places.some(code => others.names[code]);
       slope.sets = COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.points || []);
       slope.hover = time => section.querySelector(".economyDay").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
       slope.hover(null);
@@ -209,30 +266,37 @@
 
   // ---- the table at the top
   function drawGlance() {
-    const s = latest.series;
-    const last = key => s[key]?.points.at(-1);
-    const before = (key, back) => s[key]?.points.at(-1 - back);
-    const cell = (key, form, when, back, word) => {
-      const now = last(key), then = before(key, back);
-      return now ? `<td><b>${form(now[1])}</b><div>${when(now[0])}${then ? `, ${form(then[1])} ${word || `in ${when(then[0])}`}` : ""}</div></td>` : "<td><span>No figure right now</span></td>";
+    const list = shown(), upper = text => text[0].toUpperCase() + text.slice(1);
+    // yearAgo: compare with a year earlier and not with the figure before
+    const cell = (code, key, form, every, yearAgo) => {
+      const found = figure(code, key), now = found?.points.at(-1);
+      if (!now) return `<td><span>${upper(absent(code, key))}</span></td>`;
+      const often = found.every || every, when = SPAN[often], then = found.points.at(-1 - (yearAgo ? {day: 52, month: 12}[often] : 1));    // days are kept as weeks
+      const low = code === "us" && key === "policy" ? figure("us", "policy_low")?.points.at(-1) : null;
+      return `<td><b>${low ? `${form(low[1])} to ` : ""}${form(now[1])}</b><div>${when(now[0])}${then ? `, ${low ? "top was " : ""}${form(then[1])} ${yearAgo ? "a year earlier" : `in ${when(then[0])}`}` : ""}${key === "policy" && often === "month" ? ". Overnight rate between banks" : ""}</div></td>`;
     };
-    const range = us => us && last("us_policy") ? `<td><b>${last("us_policy_low") ? `${pct(last("us_policy_low")[1], 2)} to ` : ""}${pct(last("us_policy")[1], 2)}</b><div>${day(last("us_policy")[0])}${before("us_policy", 52) ? `, top was ${pct(before("us_policy", 52)[1], 2)} a year earlier` : ""}</div></td>` : us ? "<td><span>No figure right now</span></td>" : cell("ca_policy", exact, day, 52, "a year earlier");
-    const row = (name, key, form, when, back, word) => `<tr><td>${name}</td>${["us", "ca"].map(c => cell(`${c}_${key}`, form, when, back, word)).join("")}</tr>`;
-    $("economyGlance").innerHTML = "<tr><th></th><th>United States</th><th>Canada</th></tr>" +
-      `<tr><td>Central bank rate</td>${range(true)}${range(false)}</tr>` +
-      row("Inflation, past year", "cpi", v => pct(v), month, 1) +
-      row("Unemployment rate", "unemployment", v => pct(v), month, 1) +
-      row("New jobs in the month", "new_jobs", people, month, 1) +
-      row("Economic growth, yearly rate", "gdp", v => pct(v), quarter, 1) +
-      row("10-year government bond", "10y", exact, day, 52, "a year earlier") +
-      (last("us_gdp_now") && last("us_gdp_now")[0] > (last("us_gdp")?.[0] || "") ? `<tr><td>Growth estimate, ${quarter(last("us_gdp_now")[0])}</td><td><b>${pct(last("us_gdp_now")[1])}</b><div>GDPNow, a running estimate by the Atlanta Fed, not an official figure</div></td><td><span>No similar free source</span></td></tr>` : "");
+    const row = (name, ...how) => `<tr><td>${name}</td>${list.map(c => cell(c.code, ...how)).join("")}</tr>`;
+    const home = list.some(c => !others.names[c.code]), away = list.some(c => others.names[c.code]);
+    const guess = list.some(c => c.code === "us") && figure("us", "gdp_now")?.points.at(-1);
+    $("economyGlance").classList.toggle("many", list.length > 2);
+    $("economyGlance").innerHTML = `<tr><th></th>${list.map(({code, name}) => `<th>${escaped(name)}${list.length > 1 ? `<button type="button" class="plain" data-remove="${code}" title="Remove ${escaped(name)}" aria-label="Remove ${escaped(name)}">×</button>` : ""}</th>`).join("")}</tr>` +
+      row("Central bank rate", "policy", exact, "day", true) +
+      row("Inflation, past year", "cpi", v => pct(v), "month") +
+      row("Unemployment rate", "unemployment", v => pct(v), "month") +
+      (home ? row("New jobs in the month", "new_jobs", people, "month") : "") +
+      (away ? row("Employment growth, past year", "jobs", v => pct(v), "month") : "") +
+      row("Economic growth, yearly rate", "gdp", v => pct(v), "quarter") +
+      (away ? row("Economic growth, past year", "gdp_year", v => pct(v), "quarter") : "") +
+      row("10-year government bond", "10y", exact, "day", true) +
+      (guess && guess[0] > (figure("us", "gdp")?.points.at(-1)[0] || "") ? `<tr><td>Growth estimate, ${quarter(guess[0])}</td>${list.map(c => c.code === "us" ? `<td><b>${pct(guess[1])}</b><div>GDPNow, a running estimate by the Atlanta Fed, not an official figure</div></td>` : "<td><span>No similar free source</span></td>").join("")}</tr>` : "");
   }
 
   let latest = null, parts = null;
   function draw(r) {
     latest = r;
+    const failed = [...new Set([...r.failed, ...others.failed])];
     $("economyMsg").textContent = `Downloaded ${new Date(r.at * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}. Statistics come out weeks after the month or quarter they describe, so each shows its own date.` +
-      (r.failed.length ? ` No answer from ${r.failed.join(" and ")}, so some figures are missing or older.` : "");
+      (failed.length ? ` No answer from ${failed.join(" and ")}, so some figures are missing or older.` : "");
     drawGlance();
     body.hidden = false;
     body.style.display = "";
@@ -316,12 +380,35 @@
     }
   }
 
+  let asked = 0;
+  async function loadOthers() {
+    const id = ++asked, codes = places.filter(code => code && !COUNTRIES.some(c => c[0] === code));
+    loadingOthers = codes.some(code => !Object.keys(others.series).some(key => key.startsWith(`${code}_`)));
+    if (loadingOthers && latest) draw(latest);
+    let found;
+    try {
+      if (!Object.keys(others.names).length) {    // the list is ready at once and the figures can take a while
+        others = await api("/api/economy/countries");
+        drawPicker();
+        if (latest) draw(latest);
+      }
+      found = await api(`/api/economy/countries?codes=${codes.join(",")}`);
+    } catch (e) {
+      found = {...others, failed: ["the sources of the other countries"]};
+    }
+    if (id !== asked) return;
+    others = found;
+    loadingOthers = false;
+    drawPicker();
+    if (latest) draw(latest);
+  }
+
   let request = 0, started = false;
   async function update() {
     const id = ++request;
     started = true;
     $("economyRefresh").disabled = true;
-    const rest = Promise.all([loadPrices(), loadCalendar()]);
+    const rest = Promise.all([loadPrices(), loadCalendar(), loadOthers()]);
     try {
       const r = await api("/api/economy");
       if (id === request) draw(r);
