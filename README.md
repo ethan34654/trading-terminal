@@ -18,7 +18,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, debt health, company comparison, a chart of any company number over the years, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
@@ -64,6 +64,8 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Industry and competitors:** click any ratio of a stock to see it next to its industry's median and its competitors.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
+- **Chart company numbers:** any figure of up to 5 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
+- **Debt health:** whether a company can pay its interest, what it owes, and a bankruptcy risk score with what it is made of.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
@@ -335,6 +337,19 @@ Splits and special dividends change your holdings and cash by themselves. Free d
   - **The industry number** is the median of up to 30 of the largest other companies in the same industry on Yahoo. Each figure says how many of them have it, and fewer than 5 is too few.
   - **An industry with fewer than 5 other companies**, such as Apple's, is replaced by the whole sector, and the page says so.
   - **Competitors** start as the largest companies in the industry, the same ones as in the valuation calculators. Type your own tickers to replace them. Your browser remembers them for each company.
+
+- **Debt health** has two main numbers:
+  - **Interest coverage** is how many times a year of operating income pays the interest, the same number as in Risk and beta.
+  - **The bankruptcy risk score** is Edward Altman's Z''-score of 1995, from four ratios of the company's books. Above 2.6 is the low-risk zone and below 1.1 the high-risk zone. It is a rough guide with many false alarms. Banks, insurers, real estate and companies that lend to their customers have none, because it wasn't made for them.
+
+### Chart company numbers
+
+Add up to 5 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
+
+- **Fiscal years** can end in different months. Each dot stands at the end of the company's own year, and the page says when they don't line up. The table puts a year next to the calendar year that most of it was in.
+- **How far back:** Yahoo has about 4 years and 5 quarters. Older numbers come from the company's reports to the SEC, only where the two agree on the periods they share. Otherwise the history is shorter.
+- **Multiples** cover up to 5 years, by week, and are worked out as in the football field. They need a company that trades and reports in US dollars.
+- **Different currencies** are turned into US dollars, at the average rate of each period, or the rate of the day for the balance sheet.
 
 ### DCF valuation
 
@@ -705,7 +720,8 @@ This project is for education only and is not investment advice.
 | `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
-| `company_research/` | Statements, estimates, owners, filings and peers, one `.py` and one `.js` file each. `shell.js` holds their section of the page |
+| `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
+| `company_research/` | Statements, estimates, owners, filings, peers and debt health, one `.py` and one `.js` file each. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
@@ -739,7 +755,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

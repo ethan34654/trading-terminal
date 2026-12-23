@@ -134,8 +134,8 @@ def tax_rate(last):
     return clamp(rnd(1 - net / pretax, 0.005), 0.12, 0.28) if net is not None and pretax else 0.21
 
 
-def statements(symbol):
-    """The company's annual figures, whether a DCF suits it or not."""
+def reported(symbol):
+    """The company's annual figures in the currency it reports in, whether a DCF suits it or not."""
     hit = cache.get(symbol)
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         return hit[1]
@@ -148,15 +148,22 @@ def statements(symbol):
     price = num(info.get("currentPrice")) or num(info.get("regularMarketPrice"))
     if not price:
         raise HTTPException(404, f"No data for {symbol}")
-    if info.get("currency") != "USD" or info.get("financialCurrency", "USD") != "USD":
-        raise HTTPException(400, "Only companies that trade and report in USD are supported for now")
     data = {
+        "in_usd": info.get("currency") == "USD" and info.get("financialCurrency", "USD") == "USD",
         "symbol": symbol, "name": info.get("longName") or symbol, "sector": info.get("sector"), "industry": info.get("industry"),
         "price": price, "beta": num(info.get("beta")), "years": years,
         "shares": shares_today(num(info.get("marketCap")), price, years[-1]["shares"]) if years else None,
         "lends": bool(years) and lends(info.get("sector"), years[-1]),
     }
     cache[symbol] = (time.time(), data)
+    return data
+
+
+def statements(symbol):
+    """The same, for companies that trade and report in US dollars. The others are refused."""
+    data = reported(symbol)
+    if not data["in_usd"]:
+        raise HTTPException(400, "Only companies that trade and report in USD are supported for now")
     return data
 
 

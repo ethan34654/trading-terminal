@@ -1,4 +1,4 @@
-// Income statement, balance sheet, cash flow and ratios, as a tab of Company research (shell.js).
+// Income statement, balance sheet, cash flow and ratios, as a tab of Company research (shell.js). Uses chartNumbers from company_numbers.js.
 (() => {
   const {add, safe, day, pct, change, compact, none, pick, bars, foot} = companyResearch;
   const month = iso => day(iso, {month: "short", year: "numeric"});
@@ -10,7 +10,7 @@
     box.innerHTML = `
       <div class="bar"><div data-id="fsWhich"></div><div data-id="fsSpan"></div></div>
       <div class="bar" data-id="fsViewRow"><span class="dim">Show</span><div data-id="fsView"></div></div>
-      <div data-id="fsBarsBox"><h3 class="first" data-id="fsTitle"></h3><div data-id="fsBars"></div></div>
+      <div data-id="fsBarsBox"><h3 class="first" data-id="fsTitle"></h3><div data-id="fsBars"></div><button type="button" class="plain" data-id="fsOthers" style="margin-top:10px">Compare with other companies, over more years</button></div>
       <div class="wide" tabindex="0" role="region" aria-label="Figures by period" style="margin-top:16px"><table data-id="fsTable"></table></div>
       <p class="note dim" data-id="fsNote"></p>
       <div data-id="fsLong" hidden><h3>Longer history</h3><div class="bar"><div data-id="fsLongPick"></div><div data-id="fsLongSpan"></div></div><div class="bar"><span class="dim">Show</span><div data-id="fsLongView"></div></div><div data-id="fsLongBars"></div>
@@ -41,6 +41,7 @@
         useful.map(x => `<tr${x.total ? ' style="font-weight:600"' : ""}><td><button type="button" class="link" data-row="${safe(x.name)}" style="text-align:left;font-weight:inherit${x === chosen ? ";color:var(--act)" : ""}" title="Show it in the chart">${safe(x.name)}</button>${x.about ? `<small>${safe(x.about)}</small>` : ""}</td>${cells(x).map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
       part("fsTitle").textContent = `${chosen.name} by ${span === "years" ? "fiscal year" : "quarter"}`;
       bars(part("fsBars"), ends.map((e, i) => [month(e), chosen.values[i]]).reverse(), n => plain(write[chosen.kind](n)), part("fsTitle").textContent);
+      part("fsOthers").onclick = () => chartNumbers(r.symbol, chosen.key === "start_profit" ? "profit" : chosen.key || chosen.name);
       part("fsNote").textContent = "Click a row to see it in the chart. " + (
         shown === "part" ? (which === "balance" ? "Each line is shown as part of total assets." : "Each line is shown as part of revenue in the same period.")
         : shown === "year" ? "Change against the same period a year earlier. It shows n/a after a loss or when the earlier period is missing." + (span === "quarters" ? " Yahoo only has about 5 quarters, so older ones have nothing to compare with." : "")
