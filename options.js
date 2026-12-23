@@ -1,0 +1,471 @@
+// Options tab: option chain, strategy builder and Greeks calculator. Uses $, api, money, tone, addClear, current and
+// latestPortfolio from index.html.
+(() => {
+  const END = "#3987e5", BEFORE = "#d95926";    // the lines at and before expiration, checked for color blindness
+  const NEAR = 12;                              // strikes shown on each side of today's price
+  const WAIT_MS = 150;                          // while a slider moves
+  const style = document.createElement("style");
+  style.textContent = `
+    .opt label{display:grid;gap:4px;color:var(--dim)}
+    .opt label input,.opt label select{color:var(--text)}
+    .opt .row{align-items:end}
+    .opt h3{font-size:14px;margin:20px 0 6px}
+    .opt p{margin:8px 0;max-width:100ch}
+    .opt .msg{min-height:20px;margin:8px 0;color:var(--act)}
+    .opt .dim{color:var(--dim)}
+    .opt .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:12px 0}
+    .opt .facts>div{border:1px solid var(--line);padding:10px 12px}
+    .opt .facts b{display:block;font-size:20px;font-weight:600}
+    .opt .facts span{color:var(--dim);font-size:13px}
+    .opt svg{display:block;overflow:visible;touch-action:pan-y}
+    .opt svg text{fill:var(--dim);font-size:12px}
+    .opt svg .grid{stroke:#223446}
+    .opt svg .now{stroke:var(--dim);stroke-dasharray:5 4}
+    .opt svg text.strong{fill:var(--text)}
+    .opt .read{min-height:40px;color:var(--dim);margin-top:4px}
+    .opt .key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:6px}
+    .opt .key i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}
+    .opt summary{cursor:pointer;margin-top:10px}
+    .opt ul{color:var(--act);margin:8px 0;padding-left:18px}
+    #ocTable{min-width:860px}
+    #ocBox{max-height:520px}
+    #ocTable td{padding:4px 6px}
+    #ocTable th,#ocTable td{text-align:right}
+    #ocTable .strike{text-align:center;background:var(--bg);font-weight:600;border:solid var(--line);border-width:0 1px 1px}
+    #ocTable th.strike{color:var(--text)}
+    #ocTable .in{background:#1c3044}
+    #ocTable .group{text-align:center;color:var(--text);font-weight:600}
+    #ocTable thead th{z-index:1}
+    #ocTable thead tr:nth-child(2) th{top:32px}
+    #ocTable .today td{text-align:center;color:var(--act);border-bottom:1px solid var(--act);padding:3px}
+    #osLegs{max-width:720px}
+    #osLegs input,#osLegs select{width:130px}
+    #osAhead{width:min(320px,70vw);padding:0}
+    #ogCharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 32px}
+    #ogFacts{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+    #ogForm input,#ogForm select{width:130px}`;
+  document.head.append(style);
+
+  const add = html => {
+    const section = document.createElement("section");
+    section.className = "opt";
+    section.innerHTML = html;
+    $("panel-options").append(section);
+    return section;
+  };
+  add(`
+    <h2>Option chain</h2>
+    <p>A call is the right to buy a stock at a set price, the strike. A put is the right to sell at it. One contract is for 100 shares.</p>
+    <form id="ocForm" class="row">
+      <label>Stock<input id="ocSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <button>Show options</button>
+    </form>
+    <div id="ocMsg" class="msg" role="status"></div>
+    <div id="ocOut" hidden>
+      <p id="ocHead"></p>
+      <div class="row">
+        <label>Expires on<select id="ocExpiry"></select></label>
+        <label>Strikes<select id="ocShown"><option value="near">Near today's price</option><option value="all">All</option></select></label>
+      </div>
+      <div class="facts" id="ocFacts"></div>
+      <p class="dim">Click a price to open that option in the Greeks calculator. A lighter background means the option already has value if used now.</p>
+      <div class="scroll" id="ocBox" tabindex="0" role="region" aria-label="Option chain"><table id="ocTable"></table></div>
+      <p class="dim" id="ocNote"></p>
+    </div>`);
+  const builder = add(`
+    <h2>Strategy builder</h2>
+    <p id="osHint">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
+    <div id="osBody" hidden>
+      <div class="row">
+        <label>Strategy<select id="osPick"></select></label>
+        <label>Contracts<input id="osContracts" type="number" min="1" max="1000" step="1" value="1"></label>
+        <label>Prices<select id="osFill"><option value="market">Buy at ask, sell at bid</option><option value="middle">Middle of bid and ask</option></select></label>
+      </div>
+      <p id="osAbout"></p>
+      <table id="osLegs"></table>
+      <div id="osMsg" class="msg" role="status"></div>
+      <div id="osOut" hidden>
+        <p id="osHead"></p>
+        <div class="facts" id="osFacts"></div>
+        <ul id="osWarn"></ul>
+        <h3>Profit or loss at each stock price</h3>
+        <div class="key"><span><i style="background:${END}"></i>At expiration</span><span><i style="background:${BEFORE}"></i><span id="osWhen"></span></span></div>
+        <div id="osChart"></div>
+        <div class="read" id="osRead"></div>
+        <label>Move the orange line to another day<input id="osAhead" type="range" min="0" step="1" value="0"></label>
+        <details><summary>The chart as a table</summary><div class="scroll" tabindex="0" role="region" aria-label="Profit at each stock price"><table id="osTable"></table></div></details>
+        <h3>How the whole position reacts today</h3>
+        <div class="facts" id="osGreeks"></div>
+        <p class="dim" id="osNote"></p>
+      </div>
+    </div>`);
+  const calculator = add(`
+    <h2>Greeks calculator</h2>
+    <p>The Greeks say how much an option's price changes when one thing changes. Click a price in the chain to fill this in, or type your own numbers.</p>
+    <form id="ogForm" class="row">
+      <label>Option<select id="ogKind"><option value="call">Call</option><option value="put">Put</option></select></label>
+      <label>Stock price ($)<input id="ogStock" type="number" min="0.01" step="any" value="100" required></label>
+      <label>Strike ($)<input id="ogStrike" type="number" min="0.01" step="any" value="100" required></label>
+      <label>Days left<input id="ogDays" type="number" min="0.01" max="3650" step="any" value="30" required></label>
+      <label>Volatility % a year<input id="ogVolatility" type="number" min="1" max="1000" step="any" value="30" required></label>
+      <label>Interest rate %<input id="ogRate" type="number" min="-5" max="50" step="any" value="4" required></label>
+      <label>Dividend yield %<input id="ogDividend" type="number" min="0" max="50" step="any" value="0" required></label>
+      <button>Calculate</button>
+    </form>
+    <div id="ogMsg" class="msg" role="status"></div>
+    <div id="ogOut" hidden>
+      <p id="ogHead"></p>
+      <div class="facts" id="ogFacts"></div>
+      <div class="row"><label>Show in the charts<select id="ogMeasure"></select></label></div>
+      <div id="ogCharts"></div>
+      <p class="dim">Prices and Greeks are per share, so multiply by 100 for a contract. They come from the Black-Scholes model, which assumes that volatility stays the same, prices never jump and the option is only used on its last day. Real prices differ.</p>
+    </div>`);
+
+  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+  const pct = (n, digits = 1) => n == null ? "n/a" : `${(n * 100).toFixed(digits)}%`;
+  const count = n => n == null ? "–" : n.toLocaleString("en-US");
+  const price = n => n == null ? "–" : n.toFixed(2);
+  const signed = (n, digits) => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(digits)}`;
+  const signedMoney = n => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${money(Math.abs(n))}`;
+  const days = n => { const d = Math.ceil(n); return `${d} ${d === 1 ? "day" : "days"}`; };
+  const fact = (name, value, text = "", kind = "") => `<div><span>${name}</span><b class="${kind}">${value}</b><span>${text}</span></div>`;
+
+  // Round steps for an axis from low to high
+  function ticks(low, high, wanted = 5) {
+    const raw = (high - low) / wanted || 1, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * size).find(s => s >= raw);
+    const from = Math.ceil(low / step - 1e-9);
+    return Array.from({length: Math.floor(high / step + 1e-9) - from + 1}, (_, i) => (from + i) * step);
+  }
+
+  // As many decimals as an axis with these steps needs
+  const decimals = step => [0, 1, 2, 3, 4, 5, 6].find(d => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6) ?? 7;
+  const axisMoney = (v, step) => `${v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString("en-US", {minimumFractionDigits: decimals(step), maximumFractionDigits: decimals(step)})}`;
+
+  /* Draws lines over a number axis. lines: [{color, points: [[x, y], ...]}]. Options: label is for screen readers, height, xText and yText write the axis,
+     now marks a vertical line with a label, dots: [[x, label], ...] sit on the zero line, areas colors profit and loss,
+     read(x, ys) gives the text while pointing, and idle the text otherwise. */
+  function plot(box, reader, lines, {label, height = 220, xText, yText, now, dots = [], areas = false, read, idle}) {
+    const W = Math.max(280, box.clientWidth), LEFT = 62, RIGHT = 16, TOP = 24, BOTTOM = 26, id = box.id || Math.random().toString(36).slice(2);
+    const xs = lines[0].points.map(p => p[0]), all = lines.flatMap(l => l.points.map(p => p[1])).filter(v => v != null);
+    let low = Math.min(...all, areas ? 0 : Infinity), high = Math.max(...all, areas ? 0 : -Infinity);
+    const room = (high - low || Math.abs(high) || 1) * 0.08;
+    low -= room; high += room;
+    const [x0, x1] = [xs[0], xs.at(-1)];
+    const x = v => LEFT + (v - x0) / (x1 - x0) * (W - LEFT - RIGHT), y = v => height - BOTTOM - (v - low) / (high - low) * (height - TOP - BOTTOM);
+    const path = points => points.filter(p => p[1] != null).map(([a, b], i) => `${i ? "L" : "M"}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join("");
+    const yTicks = ticks(low, high), xTicks = ticks(x0, x1, Math.max(2, Math.floor(W / 110)));
+    const zero = y(0), closed = areas ? `${path(lines[0].points)}L${x(x1)},${zero}L${x(x0)},${zero}Z` : "";
+    const flip = now && x(now.x) > W * 0.7;
+    box.innerHTML = `<svg width="${W}" height="${height}" role="img" aria-label="${label}">
+      ${yTicks.map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${yText(v, yTicks[1] - yTicks[0])}</text>`).join("")}
+      ${xTicks.map(v => `<text x="${x(v)}" y="${height - 6}" text-anchor="middle">${xText(v, xTicks[1] - xTicks[0])}</text>`).join("")}
+      ${areas ? `<clipPath id="${id}up"><rect x="0" y="0" width="${W}" height="${Math.max(0, zero)}"/></clipPath><clipPath id="${id}down"><rect x="0" y="${zero}" width="${W}" height="${height}"/></clipPath>
+        <path d="${closed}" fill="var(--up)" opacity=".16" clip-path="url(#${id}up)"/><path d="${closed}" fill="var(--down)" opacity=".16" clip-path="url(#${id}down)"/>
+        <line x1="${LEFT}" x2="${W - RIGHT}" y1="${zero}" y2="${zero}" stroke="var(--dim)"/>` : ""}
+      ${now ? `<line class="now" x1="${x(now.x)}" x2="${x(now.x)}" y1="${TOP - 8}" y2="${height - BOTTOM}"/><text x="${x(now.x) + (flip ? -6 : 6)}" y="${TOP - 10}" text-anchor="${flip ? "end" : "start"}">${now.label}</text>` : ""}
+      ${[...lines].reverse().map(l => `<path d="${path(l.points)}" fill="none" stroke="${l.color}" stroke-width="2" stroke-linejoin="round"/>`).join("")}
+      ${dots.map(([v]) => `<circle cx="${x(v)}" cy="${zero}" r="5" fill="var(--text)" stroke="var(--panel)" stroke-width="2"/>`).join("")}
+      <line class="cross" y1="${TOP}" y2="${height - BOTTOM}" stroke="var(--text)" visibility="hidden"/>
+      <rect x="${LEFT}" y="0" width="${W - LEFT - RIGHT}" height="${height}" fill="transparent"/></svg>`;
+    reader.textContent = idle;
+    const picture = box.firstChild, cross = picture.querySelector(".cross");
+    picture.onpointermove = e => {
+      const want = x0 + (e.clientX - picture.getBoundingClientRect().left - LEFT) / (W - LEFT - RIGHT) * (x1 - x0);
+      const i = xs.reduce((best, v, n) => Math.abs(v - want) < Math.abs(xs[best] - want) ? n : best, 0);
+      cross.setAttribute("x1", x(xs[i]));
+      cross.setAttribute("x2", x(xs[i]));
+      cross.setAttribute("visibility", "visible");
+      reader.textContent = read(xs[i], lines.map(l => l.points[i][1]));
+    };
+    picture.onpointerleave = () => {
+      cross.setAttribute("visibility", "hidden");
+      reader.textContent = idle;
+    };
+  }
+
+  // ---------------------------------------------------------------- option chain
+  let chain = null;
+  let chainAsked = 0;    // so an older, slower reply can't replace a newer one
+
+  function drawChain() {
+    const {rows, stock} = chain, above = rows.findIndex(r => r.strike >= stock), split = above < 0 ? rows.length : above;
+    const shown = $("ocShown").value === "all" ? rows : rows.slice(Math.max(0, split - NEAR), split + NEAR);
+    const head = ["Last", "Bid", "Ask", "Volume", "Open interest", "Implied vol."];
+    const cells = (row, kind) => {
+      const o = row[kind], own = kind === "call" ? row.strike < stock : row.strike > stock, mark = own ? ' class="in"' : "";
+      if (!o) return `<td${mark}>–</td>`.repeat(head.length);
+      const pick = (value, title) => value == null ? "–" : `<button type="button" class="link" data-kind="${kind}" data-strike="${row.strike}" title="${title}">${price(value)}</button>`;
+      const list = [pick(o.last, o.traded ? `Last traded ${moment(o.traded)}` : "Last trade"), pick(o.bid, "What buyers offer"), pick(o.ask, "What sellers ask"), count(o.volume), count(o.open_interest), o.volatility ? pct(o.volatility) : "–"];
+      return list.map(c => `<td${mark}>${c}</td>`).join("");
+    };
+    const today = `<tr class="today"><td colspan="13">${chain.symbol} is at ${money(stock)}</td></tr>`;
+    const first = shown.findIndex(r => r.strike >= stock);
+    const body = shown.map((r, i) => (i === first ? today : "") + `<tr>${cells(r, "call")}<td class="strike">${price(r.strike)}</td>${cells(r, "put")}</tr>`).join("") + (first < 0 ? today : "");
+    const names = head.map(h => `<th scope="col">${h}</th>`).join("");
+    $("ocTable").innerHTML = `<thead><tr><th class="group" colspan="6">Calls</th><th class="strike"></th><th class="group" colspan="6">Puts</th></tr><tr>${names}<th class="strike" scope="col">Strike</th>${names}</tr></thead><tbody>${body}</tbody>`;
+    const line = $("ocTable").querySelector(".today");
+    $("ocBox").scrollTop = line.offsetTop - $("ocBox").clientHeight / 2;
+  }
+
+  function showChain() {
+    const c = chain, move = c.volatility && c.volatility * Math.sqrt(c.years);
+    $("ocHead").textContent = `${c.name} (${c.symbol}), ${money(c.stock)}. Prices from ${moment(c.at)}${c.open ? "" : ", when the market last closed"}.`;
+    $("ocExpiry").innerHTML = c.expiries.map(e => `<option value="${e.date}">${day(e.date)} (${days(e.days)})</option>`).join("");
+    $("ocExpiry").value = c.expiry;
+    const total = (kind, field) => c.rows.reduce((sum, r) => sum + (r[kind]?.[field] || 0), 0);
+    const calls = total("call", "open_interest"), puts = total("put", "open_interest");
+    $("ocFacts").innerHTML = [
+      fact("Implied volatility", pct(c.volatility), "A year, from the options closest to today's price"),
+      fact("Expected move", move ? `±${pct(move)}` : "n/a", move ? `${money(c.stock * Math.exp(-move))} to ${money(c.stock * Math.exp(move))} by this date, about 2 times out of 3` : "Too few prices"),
+      fact("Volume, calls and puts", `${count(total("call", "volume"))} and ${count(total("put", "volume"))}`, "Contracts traded in the last session, on this date's options"),
+      fact("Open interest, calls and puts", `${count(calls)} and ${count(puts)}`, calls ? `Contracts still open. ${(puts / calls).toFixed(2)} puts for each call` : "Contracts still open")
+    ].join("");
+    $("ocNote").textContent = `Source: Yahoo Finance${c.delay ? `, delayed by about ${c.delay} minutes` : ""}. Implied volatility is worked out here with Black-Scholes and a safe rate of ${pct(Math.expm1(c.rate))} from US Treasury yields. ` +
+      "A dash means there is no number, or no volatility explains the price." + (c.unusual ? ` Left out: ${c.unusual} options changed by a split or merger.` : "");
+    $("ocOut").hidden = false;
+    drawChain();
+    strikes = typed = null;
+    $("osHint").hidden = true;
+    $("osBody").hidden = false;
+    $("osAhead").max = Math.floor(c.days);
+    $("osAhead").value = Math.floor(c.days / 2);
+    buildStrategy();
+  }
+
+  async function loadChain(symbol, expiry) {
+    const id = ++chainAsked;
+    $("ocMsg").textContent = "Loading…";
+    try {
+      const found = await api(`/api/options/chain/${encodeURIComponent(symbol)}${expiry ? `?expiry=${expiry}` : ""}`);
+      if (id !== chainAsked) return;
+      chain = found;
+      showChain();
+      $("ocMsg").textContent = "";
+    } catch (e) {
+      if (id !== chainAsked) return;
+      $("ocMsg").textContent = e.message;
+      if (expiry) $("ocExpiry").value = chain.expiry;
+      else hideChain();
+    }
+  }
+  function hideChain() {
+    chain = null;
+    asked++;
+    $("ocOut").hidden = $("osBody").hidden = $("osOut").hidden = true;
+    $("osHint").hidden = false;
+    $("osLegs").innerHTML = $("osMsg").textContent = "";
+  }
+
+  $("ocForm").onsubmit = e => { e.preventDefault(); loadChain($("ocSymbol").value.trim().toUpperCase()); };
+  $("ocExpiry").onchange = () => loadChain(chain.symbol, $("ocExpiry").value);
+  $("ocShown").onchange = drawChain;
+  addClear($("ocForm").querySelector("button"), $("ocOut"), $("ocMsg"), () => {
+    chainAsked++;
+    hideChain();
+    $("ocMsg").textContent = "";
+  });
+  $("ocSymbol").value = current || $("symbol").value;
+  $("search").addEventListener("submit", () => { if (!chain) $("ocSymbol").value = $("symbol").value; });
+
+  $("ocTable").onclick = e => {
+    const {kind, strike} = e.target.dataset;
+    if (!kind) return;
+    const o = chain.rows.find(r => r.strike === Number(strike))[kind];
+    const fill = {ogKind: kind, ogStock: chain.stock, ogStrike: strike, ogDays: chain.days.toFixed(2), ogVolatility: ((o.volatility || chain.volatility || 0.3) * 100).toFixed(1),
+      ogRate: (Math.expm1(chain.rate) * 100).toFixed(2), ogDividend: (Math.expm1(chain.dividend) * 100).toFixed(2)};
+    Object.entries(fill).forEach(([id, value]) => $(id).value = value);
+    $("ogForm").requestSubmit();
+    calculator.scrollIntoView({behavior: "smooth"});
+  };
+
+  // ---------------------------------------------------------------- strategy builder
+  let plans = [];
+  let strikes = null, typed = null;    // what the user picked. null lets the server choose
+  let asked = 0, wait, result = null;
+  const planned = () => plans.find(p => p.key === $("osPick").value);
+
+  // Rows are made once for each strategy and then only updated, so a box keeps its place while someone tabs through
+  function drawLegs(r) {
+    const plan = planned(), list = $("osLegs");
+    const offered = kind => chain.rows.filter(row => row[kind] && (row[kind].price || r.strikes.includes(row.strike))).map(row => `<option value="${row.strike}">${price(row.strike)}</option>`).join("");
+    list.innerHTML = "<tr><th>You</th><th>Strike</th><th>Price a share</th><th>Total</th></tr>" + plan.legs.map(([kind, n, place], i) =>
+      `<tr><td>${n > 0 ? "Buy" : "Sell"} <span></span></td><td>${kind === "stock" ? "" : `<select data-place="${place}" aria-label="Strike of the ${n > 0 ? "bought" : "sold"} ${kind}">${offered(kind)}</select>`}</td>
+       <td><input data-leg="${i}" type="number" min="0" step="any" aria-label="Price of the ${n > 0 ? "bought" : "sold"} ${kind}"></td><td></td></tr>`).join("");
+    list.dataset.of = legsOf();
+  }
+  const legsOf = () => [chain.symbol, chain.expiry, chain.at, $("osPick").value].join();
+
+  function updateLegs(r) {
+    if ($("osLegs").dataset.of !== legsOf()) drawLegs(r);
+    [...$("osLegs").rows].slice(1).forEach((row, i) => {
+      const leg = r.legs[i], select = row.querySelector("select"), input = row.querySelector("input");
+      row.querySelector("span").textContent = leg.kind === "stock" ? `${count(r.size)} shares` : `${r.contracts} ${leg.kind}${r.contracts === 1 ? "" : "s"}`;
+      if (select) select.value = leg.strike;
+      if (input !== document.activeElement || !leg.typed) input.value = +leg.price.toFixed(4);
+      row.cells[3].textContent = leg.count > 0 ? `You pay ${money(leg.price * r.size)}` : `You get ${money(leg.price * r.size)}`;
+    });
+  }
+
+  function drawPayoff() {
+    const r = result, change = v => `${v >= r.stock ? "+" : "−"}${Math.abs((v / r.stock - 1) * 100).toFixed(1)}%`;
+    const when = r.ahead >= r.days - 0.01 ? "At expiration" : r.ahead < 1 ? "Today" : `In ${days(r.ahead)}`;
+    const known = r.curve.some(p => p[2] != null);
+    $("osWhen").textContent = `${when}, estimated`;
+    $("osWhen").parentElement.hidden = !known;
+    const lines = [{color: END, points: r.curve.map(p => [p[0], p[1]])}];
+    if (known) lines.push({color: BEFORE, points: r.curve.map(p => [p[0], p[2]])});
+    plot($("osChart"), $("osRead"), lines, {
+      label: "Profit or loss at each stock price", height: 320, areas: true, now: {x: r.stock, label: `${r.symbol} today, ${money(r.stock)}`}, dots: r.even.filter(v => v >= r.curve[0][0] && v <= r.curve.at(-1)[0]).map(v => [v]),
+      xText: axisMoney, yText: axisMoney,
+      read: (x, [end, before]) => `With ${r.symbol} at ${money(x)} (${change(x)}): ${signedMoney(end)} at expiration${before == null ? "" : `, and about ${signedMoney(before)} ${when === "Today" ? "today" : when === "At expiration" ? "just before it" : when.toLowerCase()}`}.`,
+      idle: r.even.length ? "The white dots are where it breaks even at expiration. Point at the chart for the profit at a price." : "Point at the chart for the profit at a price."
+    });
+    const sample = r.curve.filter((_, i) => i % 8 === 0 || i === r.curve.length - 1);
+    $("osTable").innerHTML = `<tr><th>${r.symbol} at</th><th>Change</th><th>${when}, estimated</th><th>At expiration</th></tr>` +
+      sample.map(([s, end, before]) => `<tr><td>${money(s)}</td><td>${change(s)}</td><td>${signedMoney(before)}</td><td class="${tone(end)}">${signedMoney(end)}</td></tr>`).join("");
+  }
+
+  function drawStrategy(r) {
+    result = r;
+    updateLegs(r);
+    const owns = r.legs[0].kind === "stock", options = r.options_cost;
+    $("osHead").textContent = owns
+      ? `The shares cost ${money(r.legs[0].price * r.size)}, and the option ${options > 0 ? "costs" : "pays you"} ${money(Math.abs(options))}. Expires ${day(r.expiry)}.`
+      : `You ${r.cost > 0 ? "pay" : "receive"} ${money(Math.abs(r.cost))} to open it. Expires ${day(r.expiry)}.`;
+    const ends = v => `${v >= r.stock ? "+" : "−"}${Math.abs((v / r.stock - 1) * 100).toFixed(1)}% from today`;
+    const ties = {covered_call: "What the shares cost, minus the premium", protective_put: "The shares and the put", cash_secured_put: "Cash to buy the shares, minus the premium"}[r.strategy] || "The most it can lose";
+    $("osFacts").innerHTML = [
+      fact("Maximum profit", r.best == null ? "No limit" : signedMoney(r.best), r.best != null && r.ties_up > 0 ? `${pct(r.best / r.ties_up)} of the money it ties up` : "At expiration", r.best == null || r.best > 0 ? "up" : "down"),
+      fact("Maximum loss", r.worst == null ? "No limit" : signedMoney(-r.worst), "At expiration", r.worst == null || r.worst > 0 ? "down" : "up"),
+      fact("Breaks even at", r.even.length ? r.even.map(v => money(v)).join(" and ") : "Never", r.even.map(ends).join(" and ")),
+      fact("Chance of a profit", pct(r.chance, 0), "An estimate from implied volatility, not a forecast"),
+      fact("Money it ties up", r.ties_up == null ? "n/a" : money(Math.max(0, r.ties_up)), ties)
+    ].join("");
+    const warnings = [...r.warnings];
+    if (owns && latestPortfolio) {
+      const held = latestPortfolio.holdings.find(h => h.symbol === r.symbol)?.qty || 0;
+      if (held) warnings.push(`Your paper account holds ${count(held)} ${r.symbol} shares, and this needs ${count(r.size)}. The numbers assume you buy them at the price above.`);
+    }
+    $("osWarn").replaceChildren(...warnings.map(textContent => Object.assign(document.createElement("li"), {textContent})));
+    const g = r.greeks;
+    $("osGreeks").innerHTML = [
+      fact("Delta", signed(g.delta, 1), `Like owning ${Math.abs(g.delta ?? 0).toFixed(0)} shares${g.delta < 0 ? " short" : ""}. ${signedMoney(g.delta)} if the stock rises $1`),
+      fact("Gamma", signed(g.gamma, 2), "Change in delta if the stock rises $1"),
+      fact("Theta", signedMoney(g.theta), "For each day that passes"),
+      fact("Vega", signedMoney(g.vega), "If implied volatility rises by 1 point"),
+      fact("Rho", signedMoney(g.rho), "If interest rates rise by 1 point")
+    ].join("");
+    $("osNote").textContent = `Option prices from ${moment(r.at)}, Yahoo Finance. The numbers at expiration follow from the prices alone. The orange line, the chance and the Greeks are Black-Scholes estimates. ` +
+      "Fees, taxes and dividends on shares are left out. Options on US stocks can be used early, so a sold option can be called in before its last day. This only calculates and places no trade.";
+    $("osOut").hidden = false;
+    drawPayoff();
+  }
+
+  async function buildStrategy() {
+    if (!chain || !plans.length) return;
+    const id = ++asked, plan = planned(), contracts = Number($("osContracts").value);
+    $("osAbout").textContent = `${plan.about} ${plan.when}`;
+    if (!Number.isInteger(contracts) || contracts < 1 || contracts > 1000) {
+      $("osMsg").textContent = "Contracts has to be a whole number from 1 to 1,000.";
+      return;
+    }
+    try {
+      const r = await api("/api/options/strategy", {symbol: chain.symbol, expiry: chain.expiry, strategy: plan.key, strikes, prices: typed, contracts,
+        fill: $("osFill").value, ahead: Number($("osAhead").value)});
+      if (id !== asked) return;
+      strikes = r.strikes;
+      $("osMsg").textContent = "";
+      drawStrategy(r);
+    } catch (e) {
+      if (id !== asked) return;
+      $("osMsg").textContent = e.message;
+      $("osOut").hidden = true;    // so the old numbers don't stand under the new choice
+      if ($("osLegs").dataset.of !== legsOf()) $("osLegs").innerHTML = "";
+    }
+  }
+
+  $("osPick").onchange = () => { strikes = typed = null; buildStrategy(); };
+  $("osContracts").onchange = buildStrategy;
+  $("osFill").onchange = () => { typed = null; buildStrategy(); };
+  $("osAhead").oninput = () => { clearTimeout(wait); wait = setTimeout(buildStrategy, WAIT_MS); };
+  $("osLegs").onchange = e => {
+    const {place, leg} = e.target.dataset, legs = planned().legs;
+    typed ??= legs.map(() => null);
+    if (place !== undefined) {
+      strikes = strikes.map((s, i) => i === Number(place) ? Number(e.target.value) : s);
+      legs.forEach((l, i) => { if (l[2] === Number(place)) typed[i] = null; });    // a price belongs to its strike
+    } else typed[leg] = e.target.value === "" ? null : Number(e.target.value);
+    buildStrategy();
+  };
+  api("/api/options/strategies").then(found => {
+    plans = found;
+    $("osPick").innerHTML = found.map(p => `<option value="${p.key}">${p.name}</option>`).join("");
+    buildStrategy();
+  }).catch(e => $("osHint").textContent = `Couldn't load the strategies: ${e.message}. Reload the page to try again.`);
+
+  // ---------------------------------------------------------------- Greeks calculator
+  const MEASURES = {price: ["Option price", 2, "$"], delta: ["Delta", 3, ""], gamma: ["Gamma", 4, ""], theta: ["Theta", 4, "$"], vega: ["Vega", 4, "$"], rho: ["Rho", 4, "$"]};
+  const AXES = {stock: ["the stock price", axisMoney, v => `With the stock at ${money(v)}`], volatility: ["volatility", v => `${+v.toFixed(1)}%`, v => `At ${v.toFixed(1)}% volatility`],
+    days: ["time left", v => `${+v.toFixed(2)} d`, v => `With ${v.toFixed(1)} days left`], rate: ["the interest rate", v => `${+v.toFixed(2)}%`, v => `At a rate of ${v.toFixed(1)}%`]};
+  $("ogMeasure").innerHTML = Object.entries(MEASURES).map(([key, [name]]) => `<option value="${key}">${name}</option>`).join("");
+  let greeks = null, greeksAsked = 0;
+
+  function drawGreekCharts() {
+    const key = $("ogMeasure").value, [name, digits, unit] = MEASURES[key];
+    const write = v => `${v < 0 ? "−" : ""}${unit}${Math.abs(v).toFixed(digits)}`;
+    $("ogCharts").innerHTML = Object.entries(AXES).map(([axis, [label]]) => `<div><h3>${name} and ${label}</h3><div id="og-${axis}"></div><div class="read"></div></div>`).join("");
+    for (const [axis, [, xText, where]] of Object.entries(AXES)) {
+      const box = $(`og-${axis}`);
+      plot(box, box.nextElementSibling, [{color: END, points: greeks.curves[axis].map(p => [p.x, p[key]])}], {
+        label: `${name} and ${AXES[axis][0]}`, now: {x: greeks.now[axis], label: "Your number"}, xText,
+        yText: (v, step) => `${v < 0 ? "−" : ""}${unit}${Math.abs(v).toFixed(decimals(step))}`,
+        read: (x, [v]) => `${where(x)}: ${name.toLowerCase()} ${write(v)}.`, idle: axis === "days" ? "Time runs from right to left here." : ""
+      });
+    }
+  }
+
+  function drawGreeks(r) {
+    greeks = r;
+    $("ogHead").innerHTML = `This ${r.kind} is worth <b>${money(r.price)}</b> a share in theory, or ${money(r.price * 100)} a contract. ${money(r.own)} of that is value it would have if used now, and the rest is for the time left.`;
+    $("ogFacts").innerHTML = [
+      fact("Delta", signed(r.delta, 3), "Dollars it gains if the stock rises $1"),
+      fact("Gamma", signed(r.gamma, 4), "How much delta changes if the stock rises $1"),
+      fact("Theta", signed(r.theta, 4), "Dollars for each day that passes"),
+      fact("Vega", signed(r.vega, 4), "Dollars if volatility rises by 1 point"),
+      fact("Rho", signed(r.rho, 4), "Dollars if interest rates rise by 1 point"),
+      fact("Breaks even at", money(r.even), "Stock price at expiration that earns back the price")
+    ].join("");
+    $("ogOut").hidden = false;
+    drawGreekCharts();
+  }
+  $("ogMeasure").onchange = drawGreekCharts;
+  $("ogForm").onsubmit = async e => {
+    e.preventDefault();
+    const id = ++greeksAsked, number = name => Number($(name).value);
+    try {
+      const r = await api("/api/options/greeks", {kind: $("ogKind").value, stock: number("ogStock"), strike: number("ogStrike"), days: number("ogDays"), volatility: number("ogVolatility"), rate: number("ogRate"), dividend: number("ogDividend")});
+      if (id !== greeksAsked) return;
+      drawGreeks(r);
+      $("ogMsg").textContent = "";
+    } catch (error) {
+      if (id !== greeksAsked) return;
+      $("ogOut").hidden = true;
+      $("ogMsg").textContent = error.message;
+    }
+  };
+  addClear($("ogForm").querySelector("button"), $("ogOut"), $("ogMsg"), () => {
+    greeksAsked++;
+    $("ogOut").hidden = true;
+    $("ogMsg").textContent = "";
+  });
+
+  // The charts are drawn to the width they have, so they are drawn again when it changes
+  let width = 0;
+  new ResizeObserver(() => {
+    if (builder.clientWidth === width) return;
+    width = builder.clientWidth;
+    if (result && !$("osOut").hidden) drawPayoff();
+    if (greeks && !$("ogOut").hidden) drawGreekCharts();
+  }).observe(builder);
+})();

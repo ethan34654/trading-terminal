@@ -25,6 +25,7 @@ from earnings import Earnings
 from forecast import forecast_router
 from idea_test import router as idea_test_router
 from news import latest_news
+from options import options_router
 from orders import OrderBook
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
@@ -348,6 +349,7 @@ app.include_router(company_research_router(connect))    # statements, estimates,
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
+app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
