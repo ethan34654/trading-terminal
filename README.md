@@ -98,7 +98,7 @@ You need [Python](https://www.python.org/downloads/) 3.10 or newer and an intern
 3. Start the app:
 
    ```
-   python -m uvicorn app:app
+   python serve.py
    ```
 
 4. Open http://127.0.0.1:8000 in your browser. To stop the app, press **Ctrl+C** in the terminal.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paper trading terminal</title>
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/lightweight-charts.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a;--tabs:48px}
 *{box-sizing:border-box}
@@ -332,9 +332,25 @@ let latestPortfolio = null;
 let watched = [];
 let chartRequest = 0, portfolioRequest = 0;   // so an older, slower reply can't replace a newer one
 
+// Tries work again after a problem: 5 seconds later, then 10, 20, 40 and 80. After that the refresh every 3 minutes does.
+function retry(work) {
+  let tries = 0, timer;
+  return {
+    failed() {
+      clearTimeout(timer);
+      if (tries < 5) timer = setTimeout(work, 5000 * 2 ** tries++);
+    },
+    worked() {
+      clearTimeout(timer);
+      tries = 0;
+    }
+  };
+}
+
 async function api(url, body, method = body ? "POST" : "GET") {
   const headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
-  const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})});
+  const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})})
+    .catch(() => { throw new Error("The app isn't answering. Check that its window is still open, or start it again."); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 410) location.reload();    // this portfolio was removed in another window, so the first one opens
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
@@ -556,11 +572,13 @@ function drawCurrencies(p) {
       <td class="${x.gain === null ? "" : tone(x.gain)}">${x.gain === null ? "" : accountMoney(x.gain)}</td></tr>`));
 }
 
+const refreshAgain = retry(() => refresh());
 async function refresh() {
   const id = ++portfolioRequest;
   try {
     const p = await api("/api/portfolio");
     if (id !== portfolioRequest) return;
+    refreshAgain.worked();
     portfolioLoaded = true;
     $("stale").textContent = "";
     $("total").textContent = accountMoney(p.total);
@@ -580,6 +598,7 @@ async function refresh() {
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {
     if (id !== portfolioRequest) return;
+    refreshAgain.failed();
     if (portfolioLoaded) $("stale").textContent = `Couldn't update your portfolio at ${clock()}: ${e.message}`;
     else $("total").textContent = e.message;
   }
