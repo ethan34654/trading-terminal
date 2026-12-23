@@ -30,6 +30,7 @@ from earnings import Earnings
 from economy import Economy
 from export import export_router
 from financial_calendar import calendar_router
+from football_field import football_field_router
 from forecast import forecast_router
 from global_search import global_search_router
 from holding_changes import holding_changes_router, received, saved_changes
@@ -49,6 +50,7 @@ from reinvest import Reinvest
 from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
+from short_interest import short_interest_router
 from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
@@ -419,6 +421,8 @@ def portfolio():
 
 
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
+app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
+app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
