@@ -23,7 +23,7 @@ from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
-from math import log
+from math import inf, log
 from uuid import uuid4
 
 import numpy as np
@@ -48,7 +48,7 @@ RETRY_SECONDS = 15 * 60          # before asking again for daily prices that wer
 SHOWN_ROWS = 600                 # trading days that the indicators are worked out from
 RESTARTED = "The app was closed or restarted while the AutoTrader was running"
 
-Data = namedtuple("Data", "closes splits dividends")
+Data = namedtuple("Data", "closes splits dividends old", defaults=[frozenset()])    # old: the stocks without a fresh price
 journal = logging.getLogger("uvicorn.error")
 
 
@@ -72,20 +72,28 @@ class Engine:
         self.kept = None                 # (when, stocks, number of trades, Data)
         self.sectors = {}
         self.no_prices = False           # whether it is holding because of missing prices
+        self.looked_back = False         # whether after_restart has worked
 
     # ------------------------------------------------------------------ running
     def start(self):
         self.stopping.clear()
-        try:
-            self.after_restart()
-        except Exception:
-            journal.exception("The AutoTrader couldn't read its account")
+        self.look_back()
         threading.Thread(target=self.run, daemon=True).start()
 
     def stop(self):
         self.stopping.set()
         self.wake.set()
         self.forecaster.shutdown(wait=False, cancel_futures=True)
+
+    def look_back(self):
+        """after_restart, again and again if the file can't be read or written at first. Until it works, nothing trades."""
+        try:
+            self.after_restart()
+            self.looked_back = True
+        except Exception:
+            journal.exception("The AutoTrader couldn't read its account")
+            self.say("problem", "It couldn't read its account, so it isn't trading. It tries again every half minute.")
+        return self.looked_back
 
     def after_restart(self):
         """Trading never starts again by itself, and an order from before is no longer wanted."""
@@ -108,9 +116,10 @@ class Engine:
                 if now - last > ASLEEP_SECONDS:
                     self.after_sleep()
                 last = now
-                self.check(now)
+                if self.looked_back or self.look_back():
+                    self.check(now)
             except HTTPException as e:
-                self.say("problem", f"{e.detail}. It tries again every half minute.")
+                self.trouble(str(e.detail))
             except Exception:
                 journal.exception("The AutoTrader's check failed")
                 self.say("problem", "Something went wrong in the last check, so it didn't trade. The terminal window has the details.")
@@ -125,6 +134,17 @@ class Engine:
 
     def say(self, kind, text):
         self.status = {"at": time.time(), "kind": kind, "text": text}
+
+    def trouble(self, text):
+        """A check that couldn't be done. The log gets one line until prices are back."""
+        self.say("problem", f"{text.rstrip('.')}. It tries again every half minute.")
+        try:
+            account = store.read(self.connect)
+            if account and self.mine(account) and not self.no_prices:
+                self.write("data", f"Trading is on hold: {text.rstrip('.')}. It carries on by itself once there are fresh prices.")
+                self.no_prices = True
+        except Exception:
+            journal.exception("The AutoTrader couldn't write to its log")    # the background thread has to live on
 
     def write(self, *args, **options):
         with closing(self.connect()) as con:
@@ -148,7 +168,7 @@ class Engine:
             holders = store.holders(con)
         running = self.mine(account)
         if not running and not any(o["by_hand"] for o in waiting):
-            return self.say("off", "")
+            return self.say(*(("problem", "Another open copy of the app is running it. To trade from this one, press Pause and then Resume.") if account.state == "running" else ("off", "")))
         trading_hours = is_open(now, LATE_MINUTES)
         if not trading_hours:
             with closing(self.connect()) as con:
@@ -157,20 +177,27 @@ class Engine:
                 con.execute("COMMIT")
 
         active = [s for s in strategies.values() if s["status"] == "active"] if running else []
-        wanted, busy = self.signals(active, holders)
+        try:
+            (wanted, busy), problem = self.signals(active, holders), None
+        except (HTTPException, forecast.Problem) as e:    # without daily prices there are no signals, but the stop-losses still have to work
+            wanted, busy, problem = [], "", str(e.detail if isinstance(e, HTTPException) else e).rstrip(".")
+            journal.warning("The AutoTrader has no signals: %s", problem)
+        except Exception:
+            journal.exception("The AutoTrader's signals failed")
+            wanted, busy, problem = [], "", "Something went wrong while it looked for signals"
         if not trading_hours:
             return self.say("closed", "The market is closed. It trades again from 9:30 AM to 4:00 PM New York time, on trading days." + busy)
 
         symbols = {o["symbol"] for o in waiting} | set(holders) | {s.symbol for _, s in wanted}
         bars = self.minutes(symbols | {forecast.MARKET})
-        problem = self.price_problem(bars[forecast.MARKET], now)
-        if problem:
-            return self.hold(*problem, now)
+        missing = self.price_problem(bars[forecast.MARKET], now)
+        if missing:
+            return self.hold(*missing, now)
+        data = self.data(symbols, bars, now)
         if self.no_prices:
             self.no_prices = False
             self.write("data", "Fresh prices are back, so it trades again.")
 
-        data = self.data(symbols, bars, now)
         self.learn_sectors(symbols)
         for order in waiting:
             self.try_fill(order, bars.get(order["symbol"]), data, now)
@@ -182,6 +209,10 @@ class Engine:
             for strategy, signal in sorted(wanted, key=lambda w: w[1].action == "buy"):
                 self.place(strategy, signal.symbol, signal.action, self.key(strategy, signal.symbol, holders, signal.event if signal.action == "buy" else None),
                            "signal", signal.why, bars, data, now)
+        if problem:
+            with closing(self.connect()) as con:
+                store.log(con, "data", f"No new decisions for now: {problem}. Stop-losses and take-profits still work.", key=f"no signals:{ny_day(now)}")
+            return self.say("problem", f"{problem}. So there are no new decisions, but stop-losses and take-profits still work.")
         with closing(self.connect()) as con:
             left, held = len(store.orders(con, "status = 'pending'")), len(store.holders(con))
         count = lambda n, one: f"{n} {one}{'' if n == 1 else 's'}"
@@ -202,7 +233,9 @@ class Engine:
             except Exception:
                 return None
         with ThreadPoolExecutor(8) as pool:
-            return dict(zip(symbols, pool.map(load, symbols)))
+            found = dict(zip(symbols, pool.map(load, symbols)))
+        # A price of zero can only be a mistake
+        return {s: [b for b in rows if 0 < b[1] < inf] if rows else None for s, rows in found.items()}
 
     def price_problem(self, bars, now):
         """Why nothing can be traded right now, as (short code, sentence), or None. bars: the market's."""
@@ -229,13 +262,20 @@ class Engine:
         needed = symbols | {t[1] for t in trades}
         if not self.kept or now - self.kept[0] > SETTLE_SECONDS or not needed <= self.kept[1] or self.kept[2] != len(trades):
             today = ny_day(now)
-            self.kept = now, needed, len(trades), Data(*self.market_data(sorted(needed), fetch_from(trades[0][0] if trades else today)))
-        closes, splits, dividends = self.kept[3]
-        today, fresh = ny_day(now), {}
+            try:
+                self.kept = now, needed, len(trades), Data(*self.market_data(sorted(needed), fetch_from(trades[0][0] if trades else today)))
+            except HTTPException:
+                # Today's earlier download does, so that one failed download doesn't switch the stop-losses off
+                if not self.kept or ny_day(self.kept[0]) != today or not needed <= self.kept[1]:
+                    raise
+        closes, splits, dividends, _ = self.kept[3]
+        today, fresh, old = ny_day(now), {}, set()
         for symbol, rows in closes.items():
             latest = self.latest(bars.get(symbol), now)
             fresh[symbol] = [r for r in rows if r[0] < today] + [(today, latest)] if latest else rows
-        return Data(fresh, splits, dividends)
+            if not latest:
+                old.add(symbol)
+        return Data(fresh, splits, dividends, frozenset(old))
 
     @staticmethod
     def age(bars, now):
@@ -401,12 +441,14 @@ class Engine:
 
     def snapshot(self, con, account, data, now, without=None):
         """(risk.Snapshot, {stock: (shares, average cost)}, trades in today's shares). without: an order that shouldn't count."""
-        state = self.whole_account(con, *data)
+        state = self.whole_account(con, *data[:3])
         positions = state["positions"]
         price = lambda s: data.closes[s][-1][1] if data.closes.get(s) else positions[s][1]
         values = {s: qty * price(s) for s, (qty, _) in positions.items()}
         equity = state["cash"] + sum(values.values())
         change = day_change(state["trades"], data.closes, state["dividends"], equity, [(counts_from(c["ts"]), c["amount"]) for c in state["changes"]])
+        old = sorted(s for s in positions if s in data.old)
+        unknown = f"there is no fresh price for {', '.join(old)}, which it owns" if old else "" if change or not positions else "today's gain or loss can't be worked out"
         lost = max(0, -(change["percent"] or 0) / 100) if change and change["date"] == ny_day(now) else 0
         cash, today = state["cash"], 0
         for o in store.orders(con, "status = 'pending' OR (status = 'filled' AND closed > ?)", now - 86400):
@@ -420,7 +462,7 @@ class Engine:
                 cost = self.set_aside(o, account.limits)
                 values[o["symbol"]] = values.get(o["symbol"], 0) + cost
                 cash -= cost
-        return risk.Snapshot(equity, cash, values, today, lost, account.blocked_day == ny_day(now)), positions, state["trades"]
+        return risk.Snapshot(equity, cash, values, today, lost, account.blocked_day == ny_day(now), unknown), positions, state["trades"]
 
     def lost_too_much(self, data, now):
         """Notices the daily loss limit. True if the AutoTrader paused because of it."""
@@ -532,8 +574,10 @@ class Engine:
             buy = store.holders(con).get(symbol)
             if not buy:
                 raise HTTPException(400, f"The AutoTrader doesn't own {symbol}")
-            if store.orders(con, "symbol = ? AND status = 'pending'", symbol):
-                raise HTTPException(400, f"An order for {symbol} is waiting already")
+            for order in store.orders(con, "symbol = ? AND status = 'pending'", symbol):
+                if order["by_hand"] or self.mine(store.account(con)):
+                    raise HTTPException(400, f"An order for {symbol} is waiting already")
+                store.cancel(con, order, "you closed the position yourself")    # its own order can't fill while it is off
             now = time.time()
             con.execute("INSERT INTO main.autotrader_orders (strategy, symbol, side, qty, key, code, reason, by_hand, created) VALUES (?, ?, 'sell', ?, ?, 'by hand', 'you closed the position', 1, ?)",
                         (buy["strategy"], symbol, buy["qty"], f"exit:{buy['id']}", now))

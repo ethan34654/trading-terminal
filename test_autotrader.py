@@ -5,6 +5,7 @@ Run with: python -m unittest test_autotrader
 import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -94,7 +95,7 @@ class Live(unittest.TestCase):
     def fresh_engine(self):
         """As after a restart of the app."""
         e = self.engine
-        e.token, e.prepared, e.forecasts, e.daily_tried, e.kept, e.sectors, e.no_prices = engines.uuid4().hex, {}, {}, {}, None, {}, False
+        e.token, e.prepared, e.forecasts, e.daily_tried, e.kept, e.sectors, e.no_prices, e.looked_back = engines.uuid4().hex, {}, {}, {}, None, {}, False, True
 
     def send(self, method, path, body=None, status=200):
         reply = self.web.request(method, f"/api/{path}", json=body)
@@ -404,6 +405,143 @@ class Protection(Live):
         self.send("PUT", "autotrader/limits", {"invested": 5})
         self.check()
         self.assertEqual([o["status"] for o in self.orders()], ["cancelled"])
+
+
+class Reliability(Live):
+    """Things that go wrong: failed downloads, crashes, a locked file and two copies of the app."""
+    ROOMY = {"position": 50, "invested": 100, "sector": 100, "daily_loss": 50}
+
+    def failing(self, target, name, error):
+        """Makes one function fail until the end of the test."""
+        fix = patch.object(target, name, side_effect=error)
+        fix.start()
+        self.addCleanup(fix.stop)
+
+    def test_a_stop_loss_works_without_daily_prices(self):
+        self.begin()
+        self.check(3)
+        self.failing(self.engine, "daily", HTTPException(502, "Yahoo's daily prices are too old to trade on"))
+        self.prices["AAA"] = 95.0
+        self.check(3)
+        self.assertEqual([(o["side"], o["code"], o["status"]) for o in self.orders()], [("buy", "signal", "filled"), ("sell", "stop-loss", "filled")])
+        self.assertEqual(self.engine.status["kind"], "problem")
+        self.assertEqual(sum("No new decisions for now" in line for line in self.log()), 1)
+
+    def test_a_stop_loss_works_with_the_last_download(self):
+        self.begin()
+        self.check(3)
+        self.failing(self.engine, "market_data", HTTPException(502, "Price data unavailable"))
+        self.engine.kept = (self.now - 3600, *self.engine.kept[1:])    # so that it wants to download again
+        self.prices["AAA"] = 95.0
+        self.check(3)
+        self.assertEqual([o["code"] for o in self.orders("status = 'filled'")], ["signal", "stop-loss"])
+
+    def test_no_buying_while_the_account_cannot_be_valued(self):
+        self.begin(limits=self.ROOMY)
+        self.check(3)
+        del self.prices["AAA"]
+        self.add(["BBB"])
+        self.check(3)
+        self.assertEqual([o["symbol"] for o in self.orders()], ["AAA"])
+        self.assertTrue(any("no fresh price for AAA, which it owns" in line for line in self.log()))
+        self.prices["AAA"] = 105.0
+        self.check(3)
+        self.assertEqual([(o["symbol"], o["status"]) for o in self.orders()], [("AAA", "filled"), ("BBB", "filled")])
+
+    def test_a_price_of_zero_is_a_mistake(self):
+        self.begin()
+        self.check(3)
+        self.prices["AAA"] = 0.0
+        self.check(3)
+        self.assertEqual(len(self.orders()), 1)    # no stop-loss
+        self.assertEqual(self.engine.status["kind"], "watching")
+
+    def test_a_crash_in_the_middle_of_a_fill_leaves_nothing_behind(self):
+        self.begin()
+        self.now += 30
+        self.engine.check(self.now)
+        real = store.log
+
+        def crash(con, kind, *args, **more):
+            if kind == "fill":
+                raise RuntimeError("the power went out")
+            real(con, kind, *args, **more)
+        with patch.object(store, "log", crash):
+            for _ in range(2):
+                self.now += 60
+                with self.assertRaises(RuntimeError):
+                    self.engine.check(self.now)
+        self.assertEqual([o["status"] for o in self.orders()], ["pending"])
+        self.assertEqual(self.send("GET", "autotrader/account")["total"], 25000)    # the trade was undone too
+        self.check()
+        self.assertEqual([o["status"] for o in self.orders()], ["filled"])
+        self.assertEqual(self.send("GET", "autotrader/account")["trades"], 1)
+
+    def test_two_checks_at_the_same_moment_trade_once(self):
+        self.begin(symbols=("AAA", "BBB"), limits=self.ROOMY)
+        other = engines.Engine(app.connect, app.market_data, app.saved_trades, app.account)
+        other.token = self.engine.token    # even if both believed that they are in charge
+        self.addCleanup(other.stop)
+        for _ in range(4):
+            self.now += 60
+            with ThreadPoolExecutor(6) as pool:
+                for job in [pool.submit(e.check, self.now) for e in (self.engine, other) * 3]:
+                    job.result()
+        self.assertEqual(sorted((o["symbol"], o["status"]) for o in self.orders()), [("AAA", "filled"), ("BBB", "filled")])
+        with closing(sqlite3.connect(self.path)) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM trades").fetchone()[0], 2)
+
+    def test_a_second_copy_of_the_app_does_not_trade(self):
+        self.begin()
+        other = engines.Engine(app.connect, app.market_data, app.saved_trades, app.account)
+        self.addCleanup(other.stop)
+        for _ in range(3):
+            self.now += 60
+            other.check(self.now)
+        self.assertEqual(self.orders(), [])
+        self.assertIn("Another open copy of the app", other.status["text"])
+
+    def test_a_locked_file_at_the_start(self):
+        self.begin()
+        self.now += 30
+        self.engine.check(self.now)
+        self.fresh_engine()
+        self.engine.looked_back = False
+        with patch.object(self.engine, "after_restart", side_effect=sqlite3.OperationalError("database is locked")):
+            self.assertFalse(self.engine.look_back())
+        self.assertEqual(self.engine.status["kind"], "problem")
+        self.assertTrue(self.engine.look_back())    # the next try
+        self.assertEqual(self.state(), "paused")
+        self.assertEqual([o["status"] for o in self.orders()], ["cancelled"])
+
+    def test_a_failed_check_is_written_down_once(self):
+        self.begin()
+        self.engine.trouble("Price data unavailable")
+        self.engine.trouble("Price data unavailable")
+        self.assertEqual(sum("on hold: Price data unavailable" in line for line in self.log()), 1)
+        with patch.object(store, "read", side_effect=sqlite3.OperationalError("database is locked")):
+            self.engine.trouble("Price data unavailable")    # doesn't end the background thread
+
+    def test_closing_by_hand_replaces_its_own_order_while_paused(self):
+        self.begin()
+        self.check(3)
+        self.prices["AAA"] = 95.0
+        self.now += 30
+        self.engine.check(self.now)
+        self.send("POST", "autotrader/positions/AAA/sell", {}, status=400)    # its stop-loss is about to fill
+        self.send("POST", "autotrader/state", {"state": "paused"})
+        self.send("POST", "autotrader/positions/AAA/sell", {})
+        self.check(3)
+        self.assertEqual([(o["code"], o["status"]) for o in self.orders("side = 'sell'")], [("stop-loss", "cancelled"), ("by hand", "filled")])
+
+    def test_every_order_is_in_the_log(self):
+        self.begin()
+        self.check(3)
+        self.prices["AAA"] = 95.0
+        self.check(3)
+        text = "\n".join(self.log())
+        for line in ("Order to buy", "BUY ", "Order to sell", "SELL "):
+            self.assertEqual(text.count(line), 1, line)
 
 
 class Page(Live):

@@ -35,6 +35,7 @@ class Snapshot:
     trades_today: int = 0
     loss_today: float = 0.0                        # part of the account lost since the last close
     blocked: bool = False                          # the daily loss limit was reached earlier today
+    unknown: str = ""                              # why the account's value or today's loss can't be told, if it can't
 
 
 def buy_price(price, limits):
@@ -69,6 +70,8 @@ def check_buy(limits, now, symbol, cost, sector_of):
     """
     share = lambda amount: f"{amount / now.equity:.1%}" if now.equity > 0 else "more than all"
     over = lambda amount, percent: amount > now.equity * percent / 100 + 0.005
+    if now.unknown:
+        return "value unknown", f"{now.unknown}, so the limits can't be checked"
     if now.blocked or now.loss_today * 100 >= limits.daily_loss:
         return "daily loss", f"the account lost {limits.daily_loss:g}% today, the daily loss limit, so it buys nothing until the next trading day"
     if now.trades_today >= limits.trades:
