@@ -6,19 +6,18 @@ countries or currencies a fund depends on, so funds keep their own row there.
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from pathlib import Path
 
 import numpy as np
 import yfinance as yf
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from metrics import FUND, YEAR, daily_returns
 from risk import FUNDS, UNKNOWN
-from suggest import RETRY_SECONDS, num
+from shared import add_script, num
+from stock import FUNDS as FUND_KINDS, company, incomplete
+from yahoo import RETRY_SECONDS
 
-ROOT = Path(__file__).parent
 KEEP_SECONDS = 12 * 3600
 LIMITS = {"company": 20, "sector": 40}    # percent of the whole account, until the user picks their own
 MOST_SHOWN = 15                           # stocks in the correlation table, largest first
@@ -36,15 +35,16 @@ failed = {}    # symbol -> time, so an outage isn't hammered every 3 minutes
 
 # ------------------------------------------------------------------ exposure
 def fetch(symbol):
-    ticker = yf.Ticker(symbol)
-    info = ticker.info or {}
-    kind = info["quoteType"]    # missing when Yahoo doesn't really answer
-    facts = {"name": info.get("longName") or info.get("shortName") or symbol, "fund": kind in ("ETF", "MUTUALFUND"),
+    info = company(symbol)
+    if info is None or incomplete(info):
+        raise ValueError("no company data")
+    kind = info["quoteType"]
+    facts = {"name": info.get("longName") or info.get("shortName") or symbol, "fund": kind in FUND_KINDS,
              "sector": info.get("sector"), "country": info.get("country"), "currency": info.get("financialCurrency"),
              "companies": [], "sectors": {}, "opened": True}
     if facts["fund"]:
         try:
-            data = ticker.funds_data
+            data = yf.Ticker(symbol).funds_data
             facts["companies"] = [{"symbol": str(s or "").upper(), "name": str(row["Name"]), "part": float(row["Holding Percent"])}
                                   for s, row in data.top_holdings.iterrows() if num(row["Holding Percent"])]
             in_stocks = num((data.asset_classes or {}).get("stockPosition"))
@@ -156,9 +156,7 @@ def xray_router(portfolio, connect):
         con.execute("CREATE TABLE IF NOT EXISTS xray_limits (kind TEXT PRIMARY KEY, percent REAL)")
         return con
 
-    @router.get("/xray.js")
-    def script():
-        return FileResponse(ROOT / "xray.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "xray.js")
 
     @router.get("/api/xray")
     def xray():

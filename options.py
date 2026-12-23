@@ -9,20 +9,18 @@ a profit do: they are Black-Scholes estimates.
 import math
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
 import numpy as np
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from dcf import treasury_yield
 from forecast import load
 from forecast_models.options import CLOSE, greeks, implied_volatility, option_price, quote, safe_rate
 from performance import MARKET_TIME
+from shared import add_script
 
-ROOT = Path(__file__).parent
 SHARES = 100            # per contract
 CHAIN_SECONDS = 300     # Yahoo's prices are 15 minutes old anyway
 EXPIRY_SECONDS = 3600
@@ -372,9 +370,7 @@ def options_router(clean):
     """clean: app.py's ticker check."""
     router = APIRouter()
 
-    @router.get("/options.js")
-    def script():
-        return FileResponse(ROOT / "options.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "options.js")
 
     @router.get("/api/options/strategies")
     def strategies():

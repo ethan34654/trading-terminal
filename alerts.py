@@ -17,11 +17,9 @@ import time
 from contextlib import asynccontextmanager, closing
 from datetime import datetime
 from fractions import Fraction
-from pathlib import Path
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import currencies
@@ -32,6 +30,7 @@ from more_alerts import ACCOUNT, ACCOUNT_KINDS, AT_CLOSE, DAILY, DATES, NEEDS_CO
 from orders import LATE_MINUTES, is_open, opening
 from performance import MARKET_TIME
 from screener import last_session_end
+from shared import add_script
 from stock import company, company_groups
 
 CHECK_SECONDS = 2 * 60
@@ -212,11 +211,12 @@ class AlertBook:
         self.problem = ""
         self.router = APIRouter(lifespan=self.lifespan)
         for path, method, work in [
-            ("/alerts.js", "GET", self.script), ("/api/alerts", "GET", self.listing), ("/api/alerts", "POST", self.create),
+            ("/api/alerts", "GET", self.listing), ("/api/alerts", "POST", self.create),
             ("/api/alerts/seen", "POST", self.seen), ("/api/alerts/{alert_id}/on", "POST", self.turn_on),
             ("/api/alerts/{alert_id}", "DELETE", self.delete),
         ]:
             self.router.add_api_route(path, work, methods=[method])
+        add_script(self.router, "alerts.js")
 
     def rows(self, con, where, *values):
         found = [dict(zip(COLUMNS, row)) for row in con.execute(f"SELECT {', '.join(COLUMNS)} FROM smart_alerts WHERE {where}", values)]
@@ -225,9 +225,6 @@ class AlertBook:
         return found
 
     # Requests from the page
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "alerts.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def listing(self):
         """Everything the page polls for. Reads nothing from Yahoo."""

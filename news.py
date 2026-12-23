@@ -15,6 +15,8 @@ from urllib.parse import quote, urlsplit
 
 import yfinance as yf
 
+from yahoo import BROWSER
+
 ARTICLES = 9
 MARKET_ARTICLES = 3      # places kept for market news when your stocks have plenty of their own
 MAX_STOCKS = 20          # most stocks to ask Yahoo about in one update
@@ -98,7 +100,7 @@ def for_stock(symbol):
 
 
 def from_feed(source, url):
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    request = urllib.request.Request(url, headers=BROWSER)
     with urllib.request.urlopen(request, timeout=15) as reply:
         items = ET.fromstring(reply.read()).iter("item")
     found = []

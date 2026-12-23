@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 import yfinance as yf
 from fastapi import HTTPException
 
-from suggest import num
+from shared import num, records
 from upcoming import remember
 
-from .common import day, growth, head, open_company, records
+from .common import day, growth, head, open_company
 
 PERIODS = {"0q": "This quarter", "+1q": "Next quarter", "0y": "This fiscal year", "+1y": "Next fiscal year"}
 AGO = (("90daysAgo", 90), ("60daysAgo", 60), ("30daysAgo", 30), ("7daysAgo", 7), ("current", 0))

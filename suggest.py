@@ -11,6 +11,9 @@ from threading import Lock
 import pandas as pd
 import yfinance as yf
 
+from shared import num
+from yahoo import RETRY_SECONDS, sound
+
 # Large US companies from different industries, checked along with the user's watchlist.
 # Utilities and real estate are left out, because these profit and cash flow rules don't suit them.
 COMPANIES = {
@@ -30,7 +33,6 @@ MIN_SCORE = 60           # out of 100
 STRONG, WEAK = 0.65, 0.35    # share of a check's points that counts as a reason for or against
 
 FACTS_SECONDS = 6 * 3600     # the full check, about 2 to 4 Yahoo requests per company
-RETRY_SECONDS = 15 * 60      # after a failed download, so a Yahoo outage isn't hammered every 3 minutes
 PRICE_SECONDS = 60           # latest prices, only for the stocks being suggested
 
 facts_cache = {}     # symbol -> (time, facts)
@@ -42,14 +44,6 @@ class Unavailable(Exception):
 
 
 # ------------------------------------------------------------------ data
-def num(x):
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        return None
-    return v if abs(v) < float("inf") else None    # also turns NaN into None
-
-
 def skipped(symbol, reason, **known):
     return {"symbol": symbol, "name": COMPANIES.get(symbol, symbol), **known, "skip": reason}
 
@@ -58,7 +52,7 @@ def fetch(symbol):
     """Facts about one stock. Stocks the rules can't use come back with the reason under "skip"."""
     ticker = yf.Ticker(symbol)
     data = ticker.history(period="1y", auto_adjust=True)
-    close = data["Close"].dropna() if "Close" in data else pd.Series(dtype=float)
+    close = sound(data, ["Close"], symbol).Close if "Close" in data else pd.Series(dtype=float)
     if close.empty:
         raise ValueError("no prices")    # an outage looks the same as a delisted stock, so try again soon
     if len(close) < 200:

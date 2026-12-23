@@ -17,7 +17,6 @@
       #mcCharts .grid{stroke:var(--grid)}
       #mcCharts .goal{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}
       #mcCharts .goalText{fill:var(--text)}
-      .mcRead{min-height:40px;color:var(--dim)}
       #mcOut summary{cursor:pointer;margin-top:8px}
       #mcNote{color:var(--dim);padding-left:18px;max-width:90ch}
     </style>
@@ -36,8 +35,8 @@
       <table id="mcTable"></table>
       <div id="mcCase" class="row"><label for="mcPick">Show in the charts:</label><select id="mcPick"></select></div>
       <div id="mcCharts">
-        <div><h3>Range of possible values over time</h3><div id="mcFan"></div><div class="mcRead" id="mcFanRead"></div></div>
-        <div><h3 id="mcBarsTitle"></h3><div id="mcBars"></div><div class="mcRead" id="mcBarsRead"></div></div>
+        <div><h3>Range of possible values over time</h3><div id="mcFan"></div><div class="read" id="mcFanRead"></div></div>
+        <div><h3 id="mcBarsTitle"></h3><div id="mcBars"></div><div class="read" id="mcBarsRead"></div></div>
       </div>
       <details><summary>The values year by year</summary><div class="scroll" tabindex="0" role="region" aria-label="Values year by year"><table id="mcYearly"></table></div></details>
       <ul id="mcNote" class="note"></ul>
@@ -48,8 +47,6 @@
   const short = n => (n < 0 ? "−" : "") + currencySign(shownPortfolio.currency) + new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: Math.abs(n) >= 1e6 ? 2 : Math.abs(n) >= 1e4 ? 0 : 1}).format(Math.abs(n));
   const whole = n => accountMoney(n, 0);    // cents would look more exact than a simulation is
   const chance = n => n > 0 && n < 0.01 ? "under 1%" : n < 1 && n > 0.99 ? "over 99%" : `${Math.round(n * 100)}%`;
-  const pct = n => `${fixed(n * 100, 1)}%`;
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const NAMES = {past: "If the past average continues", ordinary: "If returns are ordinary"};
   let result = null;
   let latest = 0;    // so an older, slower reply can't replace a newer one
@@ -116,7 +113,7 @@
       const i = Number(e.target.dataset.i ?? -1);
       if (i < 0) return;
       const low = from + i * width;
-      $("mcBarsRead").textContent = `${pct(parts[i])} of the runs ended ${i === n - 1 ? `at ${whole(low)} or more` : `between ${whole(low)} and ${whole(low + width)}`}.`;
+      $("mcBarsRead").textContent = `${pct(parts[i])} of the runs: ended ${i === n - 1 ? `at ${whole(low)} or more` : `between ${whole(low)} and ${whole(low + width)}`}`;
     };
     picture.onpointerleave = () => $("mcBarsRead").textContent = idle;
   }
@@ -156,7 +153,7 @@
     $("mcNote").innerHTML = [
       `<b>Each simulated month</b> is 21 trading days in a row, picked at random from ${day(r.from)} to ${day(r.to)}. All your stocks take the same days, so their real swings and correlations are kept.` +
         (r.limited_by ? ` It can't go back further, because ${r.limited_by} has no earlier prices.` : "") + " Something worse than anything in that period can still happen.",
-      `<b>Ordinary returns</b> are a safe rate of ${pct(r.risk_free)}, the 10-year US Treasury yield, plus ${pct(r.premium)} a year times your stocks' beta of ${r.beta.toFixed(2)}. Both are assumptions, not forecasts.`,
+      `<b>Ordinary returns</b> are a safe rate of ${pct(r.risk_free)}, ${r.risk_free_day ? "the 10-year US Treasury yield" : "a stand-in because today's Treasury yield wasn't available"}, plus ${pct(r.premium)} a year times your stocks' beta of ${r.beta.toFixed(2)}. Both are assumptions, not forecasts.`,
       `<b>Your mix stays as it is today</b>, with ${pct(r.in_stocks)} in stocks and the rest in cash that earns nothing. Money you add is split the same way.`,
       `${r.monthly ? `You put in ${whole(r.put_in)} in total: ${whole(r.start)} now and ${whole(r.monthly)} at the end of each month` : `You start with ${whole(r.start)} and add nothing`}. Taxes, costs and inflation are left out, so the same amount will buy less by then.`,
       ...(missing ? [`Left out: ${missing}. Its money is counted as if it were spread over your other stocks.`] : [])

@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException
 
+from shared import clean
 from stock import FUNDS, company
-from valuation import clean
 
 
 def open_company(symbol):
@@ -25,14 +25,6 @@ def head(symbol, info, source, checked):
 def growth(new, old):
     """The change as a fraction. None when a percentage would mislead: after a loss, from zero, or when the sign flipped."""
     return new / old - 1 if new is not None and old is not None and old > 0 and new >= 0 else None
-
-
-def records(frame):
-    return [] if frame is None or frame.empty else frame.reset_index().to_dict("records")
-
-
-def words(x):
-    return " ".join(x.split()) if isinstance(x, str) else ""
 
 
 def day(x):

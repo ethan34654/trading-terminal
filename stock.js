@@ -38,9 +38,7 @@
   addEventListener("DOMContentLoaded", place);    // the orders put themselves below the chart too, and belong under these details
 
   // Yahoo's texts can't be trusted as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const short = n => n.toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2});
-  const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${(Math.abs(n) * 100).toFixed(digits)}%`;
   let currency = "USD";    // what the stock trades in
   const WRITE = {
     times: n => `${n.toFixed(n < 10 ? 2 : 1)}×`,

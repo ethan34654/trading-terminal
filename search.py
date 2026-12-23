@@ -5,6 +5,7 @@ import time
 import yfinance as yf
 
 from currencies import keeps_new_york_hours
+from shared import TICKER
 
 KINDS = {"EQUITY": "Stock", "ETF": "ETF"}
 CACHE_SECONDS = 3600
@@ -24,7 +25,7 @@ def usable(quote, text):
     Yahoo gives foreign listings a dot, as in SHOP.TO.
     """
     symbol = quote["symbol"]
-    if quote.get("quoteType") not in KINDS or not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
+    if quote.get("quoteType") not in KINDS or not TICKER.fullmatch(symbol):
         return False
     return keeps_new_york_hours(symbol) or symbol == text.upper()
 

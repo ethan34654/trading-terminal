@@ -9,14 +9,14 @@ import json
 import re
 from contextlib import closing
 from datetime import date, datetime, timezone
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 
 import currencies
 import portfolios
+from shared import add_script
 from transactions import KINDS, load_log, query
 
 CELL = 32_000               # Excel holds 32,767 characters in a cell
@@ -182,9 +182,7 @@ def export_router(connect, load, account, portfolio):
         stamp = datetime.now().strftime("%Y-%m-%d")
         return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="trading-terminal-{name}-{stamp}.{"xlsx" if kind == EXCEL else "csv"}"', "Cache-Control": "no-store"})
 
-    @router.get("/export.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "export.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "export.js")
 
     @router.get("/api/export")
     def choices():

@@ -15,7 +15,6 @@
       .mrChart{max-width:900px}
       .mrChart svg{display:block;width:100%}.mrChart text{fill:var(--dim);font-size:12px}.mrChart .name{fill:var(--text)}
       .mrChart g:hover rect.hit{fill:var(--hover)}
-      .mrRead{min-height:20px;color:var(--dim)}
       .mrYears td:not(:first-child){text-align:center}.mrYears th:not(:first-child){text-align:center}
       #mrSaved details{border-top:1px solid var(--line);padding:10px 0}#mrSaved summary{width:auto}
       #mrSaved summary small{display:block;padding-left:15px}
@@ -36,7 +35,7 @@
     <div id="mrBar" hidden><i></i></div>
     <div id="mrOut" hidden>
       <div class="mrTitle" id="mrTitle"></div>
-      <h3 id="mrChartTitle"></h3><div id="mrChart" class="mrChart"></div><div class="mrRead" id="mrRead"></div>
+      <h3 id="mrChartTitle"></h3><div id="mrChart" class="mrChart"></div><div class="read" id="mrRead"></div>
       <div class="dqWide" tabindex="0" role="region" aria-label="Model scorecard"><table id="mrBoard"></table></div>
       <h3>Is a model getting better or worse?</h3>
       <p class="note dim">The same comparison for each year on its own. One year holds few tests, so look for a pattern and not at a single number.</p>
@@ -48,10 +47,7 @@
     <div class="dqMsg" id="mrSavedMsg" role="status"></div><div id="mrLive" hidden><div class="dqWide" tabindex="0" role="region" aria-label="Results of saved forecasts"><table id="mrLiveTable"></table></div></div><div id="mrSaved"></div>`;
   panel.append(score, saved);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = (n, digits = 1) => `${n < 0 && Number((n * 100).toFixed(digits)) ? "−" : ""}${Math.abs(n * 100).toFixed(digits)}%`;
-  const signed = (n, digits = 1) => (Number((n * 100).toFixed(digits)) > 0 ? "+" : "") + pct(n, digits);
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const signed = signedPct;
   const count = (n, one, more = one + "s") => `${n.toLocaleString("en-US")} ${n === 1 ? one : more}`;
   const listed = names => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   const color = (n, least = 0.0005) => Math.abs(n) < least ? "" : n > 0 ? "up" : "down";
@@ -111,7 +107,6 @@
     ].map(text => `<li>${safe(text)}</li>`).join("");
   }
 
-  const value = (kind, v) => kind === "price" ? signed(v) : pct(v);
   function drawSaved(r) {
     const {groups, done, models} = r.live, price = r.kind === "price", opened = new Set([...$("mrSaved").querySelectorAll("details[open]")].map(d => d.dataset.key));
     $("mrSavedMsg").textContent = !groups.length ? "Nothing saved for this choice yet. Test a model above, or run one on the Forecast tab." :
@@ -125,7 +120,7 @@
       const status = passed === null ? "no newer prices from Yahoo" : over ? `finished ${day(first.end)}, the price moved ${signed(first.moved)}${price ? "" : ` with ${pct(first.actual)} volatility`}` : passed ? `${passed} of ${first.horizon} days passed, the price moved ${signed(first.moved)} so far` : `waiting for the next closing price`;
       return `<details data-key="${safe(key)}" ${opened.has(key) ? "open" : ""}><summary>${safe(g.symbol)}, from ${day(g.start)}<small>${count(g.models.length, "model")}, ${status}${passed ? `. ${g.models.filter(inside).length} of ${g.models.length} have it in their range` : ""}</small></summary>
         <div class="dqWide"><table><tr><th>Model</th><th>${price ? "Expected change" : "Expected volatility per year"}</th><th>Likely price range</th><th>${over ? "Off by" : "Now"}</th></tr>${[...g.models].sort((a, b) => over ? Math.abs(a.predicted - a.actual) - Math.abs(b.predicted - b.actual) : a.baseline - b.baseline).map(m =>
-          `<tr><td>${safe(m.name)}</td><td>${value(r.kind, m.predicted)}</td><td>${signed(m.low)} to ${signed(m.high)}</td><td>${over ? `${(Math.abs(m.predicted - m.actual) * 100).toFixed(1)} points` : !passed ? "Too early" : inside(m) ? "✓ In range" : "✕ Out of range"}</td></tr>`).join("")}</table></div>
+          `<tr><td>${safe(m.name)}</td><td>${price ? change(m.predicted) : pct(m.predicted)}</td><td>${signed(m.low)} to ${signed(m.high)}</td><td>${over ? `${(Math.abs(m.predicted - m.actual) * 100).toFixed(1)} points` : !passed ? "Too early" : inside(m) ? "✓ In range" : "✕ Out of range"}</td></tr>`).join("")}</table></div>
         <div class="row"><button type="button" class="plain" data-symbol="${safe(g.symbol)}" data-start="${g.start}" aria-label="Remove the saved forecast for ${safe(g.symbol)} from ${day(g.start)}">Remove</button></div></details>`;
     }).join("");
   }

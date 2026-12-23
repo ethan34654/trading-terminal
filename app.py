@@ -1,15 +1,14 @@
 import os
-import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")    # before numpy loads. The forecast models' matrices are so small that sharing them out costs more than it saves
 
 import yfinance as yf
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 import currencies
@@ -17,7 +16,6 @@ import portfolios
 from alerts import AlertBook
 from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
-from autotrader import autotrader_router
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
 from cash import cash_changes, cash_router, counts_from, pay_dividends
@@ -58,6 +56,7 @@ from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
 from market_network import network_router
+from shared import add_script, answer_errors, clean, written
 from splits import restate
 from stock import details
 from suggest import Unavailable, suggest
@@ -68,12 +67,16 @@ from upcoming import upcoming_router
 from valuation import router as valuation_router
 from volatility_surface import volatility_surface_router
 from xray import xray_router
+from yahoo import PRICES, Together, is_old, sound
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
 WATCHLIST_LIMIT = 50
 
+downloads = Together(20)    # seconds. The page asks for everything again every 3 minutes
+
 app = FastAPI()
+answer_errors(app)
 app.include_router(dcf_router)
 app.include_router(valuation_router)
 app.include_router(idea_test_router)
@@ -89,14 +92,13 @@ def connect():
 app.add_middleware(portfolios.ChoosePortfolio, connect=connect)
 
 
-def clean(symbol):
-    symbol = symbol.strip().upper()
-    if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
-        raise HTTPException(400, "Invalid ticker")
-    return symbol
-
-
 def download(symbol, period=None, adjust=True, start=None):
+    """download_now, or its answer from some seconds ago: opening a page needs the same prices in many sections at once."""
+    data, splits, dividends = downloads.get((symbol, period, adjust, start), lambda: download_now(symbol, period, adjust, start))
+    return data.copy(), list(splits), list(dividends)
+
+
+def download_now(symbol, period, adjust, start):
     """Daily prices, the stock splits among those days as (date, new shares per old share), and the dividends as (date, per share).
 
     Amounts are in the stock's own currency, which currencies.currency_of gives afterwards.
@@ -107,8 +109,7 @@ def download(symbol, period=None, adjust=True, start=None):
         # Read before dropping the days without prices, because a split can show up before that day's first price
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
         dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
-        data = data.dropna(subset=["Open", "High", "Low", "Close"])
-        data = data[~data.index.strftime("%Y-%m-%d").duplicated(keep="last")]    # Yahoo can list today twice, which breaks charts
+        data = data if data.empty else sound(data, symbol=symbol)
         unit = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
@@ -116,8 +117,7 @@ def download(symbol, period=None, adjust=True, start=None):
         raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
     _, units = currencies.learn(symbol, unit)
     if units != 1:    # London prices come in pence
-        columns = ["Open", "High", "Low", "Close"]
-        data[columns] = data[columns] / units
+        data = data.assign(**(data[PRICES] / units))
         dividends = [(d, x / units) for d, x in dividends]
     return data, splits, dividends
 
@@ -285,20 +285,12 @@ def quote(symbol: str, period: str = "1y"):
     return {"symbol": symbol, "price": candles[-1]["close"], "currency": currencies.currency_of(symbol), "candles": candles}
 
 
-@app.get("/lightweight-charts.js")
-def charts_script():
-    # Version 4.2.3 of TradingView's library. Kept here, because the page can't start without it
-    return FileResponse(ROOT / "lightweight-charts.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+# Version 4.2.3 of TradingView's library. Kept here, because the page can't start without it
+add_script(app, "lightweight-charts.js")
 
 
-@app.get("/elements.js")
-def elements_script():
-    return FileResponse(ROOT / "elements.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/search.js")
-def search_script():
-    return FileResponse(ROOT / "search.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "elements.js")
+add_script(app, "search.js")
 
 
 @app.get("/api/search")
@@ -310,9 +302,7 @@ def search(q: str):
         raise HTTPException(502, "Name search is unavailable right now. Type a ticker instead, such as AAPL.")
 
 
-@app.get("/stock.js")
-def stock_script():
-    return FileResponse(ROOT / "stock.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "stock.js")
 
 
 @app.get("/api/stock/{symbol}")
@@ -327,9 +317,7 @@ app.include_router(look_router(clean, history))    # logos and small price lines
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 
 
-@app.get("/backtest.js")
-def backtest_script():
-    return FileResponse(ROOT / "backtest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "backtest.js")
 
 
 @app.get("/api/backtest/{symbol}")
@@ -353,9 +341,7 @@ app.include_router(Screener(connect).router)    # stock screener and its alerts
 app.include_router(competitors_router(connect, clean, dollar_history))    # companies side by side
 
 
-@app.get("/suggest.js")
-def suggest_script():
-    return FileResponse(ROOT / "suggest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "suggest.js")
 
 
 @app.get("/api/suggestions")
@@ -379,6 +365,8 @@ def trade(order: Order):
     if not closes[symbol]:
         raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
     day, price = closes[symbol][-1]
+    if order.side == "buy" and is_old(day):
+        raise HTTPException(400, f"The newest price of {symbol} is from {written(date.fromisoformat(day))}, which is too old to buy at. It may no longer trade.")
     currency = currencies.currency_of(symbol)
     local = price / currencies.rate(currency, portfolios.current().currency, day)
     with closing(connect()) as con:
@@ -415,6 +403,7 @@ def portfolio():
         day, price = closes[symbol][-1]
         currency = currencies.currency_of(symbol)
         row = {"symbol": symbol, "qty": qty, "avg": avg, "price": price, "value": qty * price, "pnl": qty * (price - avg),
+               "price_date": day, "old_price": is_old(day),    # a stock that stopped trading keeps its last price
                "currency": currency, "rate": 1, "local_price": price, "local_avg": avg, "rate_pnl": 0}
         if currency != mine.currency:
             rate = currencies.rate(currency, mine.currency, day)
@@ -449,9 +438,7 @@ app.include_router(volatility_surface_router(clean))    # implied volatility by 
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
-@app.get("/performance.js")
-def performance_js():
-    return FileResponse(ROOT / "performance.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "performance.js")
 
 
 @app.get("/api/performance")
@@ -481,9 +468,7 @@ def performance():
             "missing": [s for s in symbols if not closes[s]]}
 
 
-@app.get("/risk.js")
-def risk_js():
-    return FileResponse(ROOT / "risk.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "risk.js")
 
 
 @app.get("/api/risk")
@@ -563,13 +548,9 @@ app.include_router(export_router(connect, load_traded, account, portfolio))    #
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
-autotrader = autotrader_router(connect, clean, market_data, saved_trades, account, portfolio, lambda: performance(), lambda: DB)
-app.include_router(autotrader)    # strategies that trade by themselves, in their own account
 
 
-@app.get("/news.js")
-def news_js():
-    return FileResponse(ROOT / "news.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(app, "news.js")
 
 
 @app.get("/api/news")

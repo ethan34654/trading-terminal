@@ -25,7 +25,6 @@
       #dcChart .hit{fill:transparent}
       #dcChart g:focus{outline:none}
       #dcChart g:hover .hit,#dcChart g:focus-visible .hit{fill:var(--line);opacity:.5}
-      #dcTip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--line);padding:6px 10px;white-space:nowrap}
       #dcPayouts,#dcPlanRows{min-width:560px}
     </style>
     <h2>Dividend center</h2>
@@ -67,11 +66,7 @@
     </div>`;
   $("panel-research").append(section);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const perShare = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 4});
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(digits)}%`;
-  const change = n => n == null ? "n/a" : `<span class="${tone(n)}">${n < 0 ? "" : "+"}${pct(n)}</span>`;
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
   let latest = 0, planned = 0, shown = null;    // latest, planned: so an older, slower reply can't replace a newer one
@@ -101,20 +96,19 @@
         block(x, 0, r.regular, r.year === thisYear ? 'fill="var(--act)" fill-opacity=".45" stroke="var(--act)"' : 'fill="var(--act)"') +
         (r.special ? block(x, r.regular, total(r), 'fill="none" stroke="var(--text)" stroke-dasharray="3 3"') : "") +
         ((list.length - 1 - i) % every ? "" : `<text x="${x + bar / 2}" y="${height - 6}" text-anchor="middle">${r.year}</text>`) + "</g>";
-    }).join("") + `</svg><div id="dcTip" hidden></div><p class="dim">${thisYear} is so far this year.${list.some(r => r.special) ? " Dashed blocks are special dividends." : ""} Amounts are in today's shares.</p>`;
+    }).join("") + `</svg><p class="dim">${thisYear} is so far this year.${list.some(r => r.special) ? " Dashed blocks are special dividends." : ""} Amounts are in today's shares.</p>`;
     const svg = $("dcChart").firstChild;
     const show = e => {
       const g = e.target.closest("[data-at]");
-      $("dcTip").hidden = !g;
-      if (!g) return;
-      const i = Number(g.dataset.at), r = list[i], x = left + slot * i;
-      $("dcTip").innerHTML = `<b>${r.year}${r.year === thisYear ? " so far" : ""}</b><br>${perShare(r.regular)} in ${count(r.count, "payment")}${r.special ? `<br>${perShare(r.special)} special` : ""}`;
-      $("dcTip").style.left = `${x < width / 2 ? x + slot + 6 : Math.max(0, x - 6 - $("dcTip").offsetWidth)}px`;
+      if (!g) return hideBubble();
+      const i = Number(g.dataset.at), r = list[i];
+      const at = g.querySelector(".hit").getBoundingClientRect();
+      showBubble(`<b>${r.year}${r.year === thisYear ? " so far" : ""}</b>${perShare(r.regular)} in ${count(r.count, "payment")}${r.special ? `<br>${perShare(r.special)} special` : ""}`, at.left + at.width / 2, at.top + y(total(r)) * at.height / (height - bottom));
     };
     svg.onmousemove = show;
     svg.addEventListener("focusin", show);
-    svg.onmouseleave = () => $("dcTip").hidden = true;
-    svg.addEventListener("focusout", () => $("dcTip").hidden = true);
+    svg.onmouseleave = hideBubble;
+    svg.addEventListener("focusout", hideBubble);
   }
 
   // What it pays, and when. Also on the company's page.

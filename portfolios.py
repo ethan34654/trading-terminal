@@ -9,8 +9,8 @@ saves something names the real table and the portfolio:
 
     INSERT INTO main.trades (portfolio, symbol, ...) VALUES (this_portfolio(), ?, ...)
 
-The AutoTrader's account is a portfolio too, so that it has its own cash, trades and dividends in the same way. It is listed
-in automatic_accounts, which keeps it out of the switcher, out of every() and out of reach of the page's own requests.
+The app once had an AutoTrader, with a portfolio of its own. A trades.db from then lists that portfolio in the table
+automatic_accounts. It and its trades stay in the file, but nothing shows or uses them.
 
 Forgetting that is an error and never ends up in the wrong portfolio. The portfolio is the one the page shows, which
 comes along with each request. Background checks go through all of them with use().
@@ -29,10 +29,11 @@ from threading import Lock
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 import currencies
+from shared import add_script
 
 VERSION = 1                # of the tables below, kept in the file as its user_version
 MOST = 10                  # portfolios. Each one is checked by itself in the background
@@ -119,7 +120,6 @@ def connect(path):
         number = current().id
         con.create_function("this_portfolio", 0, lambda: number)
         con.execute("PRAGMA temp_store = MEMORY")
-        con.execute("CREATE TABLE IF NOT EXISTS main.automatic_accounts (portfolio INTEGER PRIMARY KEY)")
         for table, columns in PERSONAL.items():
             con.execute(f"CREATE TEMP VIEW {table} AS SELECT {columns} FROM main.{table} WHERE portfolio = {number:d}")
     except BaseException:
@@ -233,9 +233,9 @@ OLD_COLUMNS = {
 
 # ------------------------------------------------------------------ portfolios
 def saved(con):
-    """The person's own portfolios, without the account of the AutoTrader."""
-    return [Portfolio(*row) for row in con.execute("SELECT id, name, currency, start FROM portfolios "
-                                                   "WHERE id NOT IN (SELECT portfolio FROM automatic_accounts) ORDER BY id")]
+    """The person's portfolios, without the account of the former AutoTrader if the file has one."""
+    unused = {number for (number,) in con.execute("SELECT portfolio FROM automatic_accounts")} if "automatic_accounts" in table_names(con) else set()
+    return [Portfolio(*row) for row in con.execute("SELECT id, name, currency, start FROM portfolios ORDER BY id") if row[0] not in unused]
 
 
 def every(connect):
@@ -305,9 +305,7 @@ def portfolios_router(connect, path, whole):
     """connect and whole: app.py's connect and portfolio. path: a function that gives where trades.db is."""
     router = APIRouter()
 
-    @router.get("/portfolios.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "portfolios.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "portfolios.js")
 
     @router.get("/api/portfolios")
     def listing():

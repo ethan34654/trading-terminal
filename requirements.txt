@@ -1,6 +1,9 @@
 fastapi
 uvicorn
 yfinance
+numpy
+pandas
+requests
 statsmodels
 scipy
 arch

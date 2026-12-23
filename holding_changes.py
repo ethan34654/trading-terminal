@@ -142,7 +142,7 @@ def fits(change, closes, splits):
     """The new stock's price and its part of the cost, after checking that the terms fit the prices."""
     old, new, day = change["symbol"], change["new_symbol"], change["date"]
     each = change["new_shares"] / change["per_shares"]
-    price = part = None
+    price = None
     if new:
         price = price_on(closes[new], splits[new], day)
         if price is None:

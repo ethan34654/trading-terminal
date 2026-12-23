@@ -12,15 +12,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from ftplib import FTP
-from pathlib import Path
 from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from currencies import currency_of
+from shared import add_script, num
 from stock import company
-from suggest import num
 from upcoming import remember
 
 FINRA = "https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest"
@@ -166,9 +164,7 @@ def short_interest_router(clean, download):
     """clean and download: app.py's"""
     router = APIRouter()
 
-    @router.get("/short_interest.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "short_interest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "short_interest.js")
 
     @router.get("/api/short-interest/{symbol}")
     def report(symbol: str):

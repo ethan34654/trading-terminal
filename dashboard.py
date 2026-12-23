@@ -1,13 +1,12 @@
 """Which widgets are on the dashboard, where they are and how large. Kept in trades.db as one row."""
 import json
 from contextlib import closing
-from pathlib import Path
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
-ROOT = Path(__file__).parent
+from shared import TICKER, add_script
+
 COLUMNS = 12
 MAX_ROW = 2000
 REMOVED = ("research", "intelligence")    # widgets of tabs that are gone. A layout saved before that can still have them
@@ -36,7 +35,7 @@ class Narrow(BaseModel):
 class Widget(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
     type: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
-    stock: str | None = Field(None, pattern=r"^[A-Z0-9.\-]{1,10}$")
+    stock: str | None = Field(None, pattern=f"^{TICKER.pattern}$")
     wide: Wide
     narrow: Narrow | None = None    # none until it is changed on a phone
 
@@ -59,11 +58,8 @@ def dashboard_router(connect_trades):
         con.execute("CREATE TABLE IF NOT EXISTS dashboard (id INTEGER PRIMARY KEY CHECK (id = 1), widgets TEXT)")
         return con
 
-    def script(name):
-        return lambda: FileResponse(ROOT / name, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
     for name in ("dashboard.js", "dashboard_widgets.js"):
-        router.get(f"/{name}")(script(name))
+        add_script(router, name)
 
     @router.get("/api/dashboard")
     def saved():

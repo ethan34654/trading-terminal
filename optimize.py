@@ -8,16 +8,14 @@ The mix always looks good on the prices it was chosen from. The fair check picks
 measures it on the past year, which it hasn't seen.
 """
 from contextlib import closing
-from pathlib import Path
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from backtest import START, worst_drop
 from metrics import FUND, YEAR, beta, daily_returns, latest_price, volatility
+from shared import add_script
 
-ROOT = Path(__file__).parent
 MIN_STOCKS = 3
 MOST, MOST_WITH_FEW = 0.25, 0.40    # of the money in stocks in one stock. With few stocks, 25% leaves no choice
 FEW = 6                             # fewer stocks than this is few
@@ -126,9 +124,7 @@ def optimize_router(portfolio, connect):
     """portfolio and connect: app.py's, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/optimize.js")
-    def script():
-        return FileResponse(ROOT / "optimize.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "optimize.js")
 
     @router.get("/api/optimize")
     def suggest_mix(stocks: str = "all"):

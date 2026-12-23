@@ -8,11 +8,11 @@ import json
 import logging
 import threading
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date
 from urllib.parse import quote
+from yahoo import get_json
 
 URL = "https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
 KEEP_SECONDS = 2 * 86400
@@ -94,9 +94,7 @@ def work_out(result, today):
 
 def fetch(symbol):
     url = f"{URL}{quote(symbol)}?symbol={quote(symbol)}&type={','.join(TYPES)}&period1={SINCE}&period2={int(time.time()) + 86400}"
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=20) as reply:
-        return work_out(json.load(reply)["timeseries"]["result"] or [], date.today())
+    return work_out(get_json(url)["timeseries"]["result"] or [], date.today())
 
 
 class Figures:

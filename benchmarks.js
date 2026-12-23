@@ -5,11 +5,8 @@
   benchmarks.innerHTML = `
     <style>
       #benchHead{font-size:18px;margin:0 0 8px}
-      #benchKey{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:14px}
-      #benchKey i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
       #benchChart{height:220px;margin:8px 0}
-      #benchDay{min-height:20px}
-      #benchDay,#benchNote,#benchTable .dim,#libraryTable .dim,#libraryNote{color:var(--dim)}
+      #benchNote,#benchTable .dim,#libraryTable .dim,#libraryNote{color:var(--dim)}
       #benchTable .dim,#libraryTable .dim{display:block}
       #benchMsg{color:var(--act)}
       #benchNote{max-width:90ch;margin-top:8px}
@@ -27,10 +24,10 @@
     <div id="benchBody" hidden>
       <p id="benchHead"></p>
       <table id="benchTable"></table>
-      <div id="benchKey"><span><i style="background:${ACCOUNT}"></i>Your account</span>
+      <div id="benchKey" class="key"><span><i style="background:${ACCOUNT}"></i>Your account</span>
         <span><i style="background:${FUND}"></i><select id="benchFund" aria-label="Fund to draw in the chart"></select></span></div>
       <div id="benchChart"></div>
-      <div id="benchDay"></div>
+      <div id="benchDay" class="read"></div>
     </div>
     <div id="benchNote" class="note">Loading…</div>
     <div id="benchPicks" class="row" hidden>
@@ -40,15 +37,12 @@
     </div>
     <div id="benchMsg" role="status"></div>
     <details id="benchLibrary"><summary>Benchmark library: past returns of every index and fund</summary>
-      <p id="libraryNote">Loading…</p>
+      <p id="libraryNote" role="status">Loading…</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Benchmark library" style="max-height:560px"><table id="libraryTable"></table></div>
     </details>`;
   $("perfBody").closest("section").after(benchmarks);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const sign = n => n > 0 ? "+" : "";
-  const percent = (n, digits = 2) => { const p = n * 100, flat = Math.abs(p) < 0.5 / 10 ** digits ? 0 : p; return `${sign(flat)}${fixed(flat, digits)}%`; };
+  const percent = (n, digits = 2) => signedPct(n, digits);
   const two = n => n === null ? "–" : fixed(Math.abs(n) < 0.005 ? 0 : n, 2);
   const list = (names, word) => names.length > 1 ? `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}` : names[0];
 
@@ -57,18 +51,10 @@
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   function makeChart() {
-    chart = newChart($("benchChart"), {
-      autoSize: true,
-      handleScroll: false,    // always shows the whole history, so the page scrolls normally over it
-      handleScale: false,
-      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-      grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-      localization: {priceFormatter: n => `${sign(n)}${fixed(n, 1)}%`}
-    });
+    chart = newChart($("benchChart"), {label: "Your account and the fund you compare it with, as returns since your first trade", axis: n => `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
     const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false});
     fundLine = line(FUND);
     accountLine = line(ACCOUNT);
-    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
     chart.subscribeCrosshairMove(e => showDay(shown ? shown.times.indexOf(e.time) : -1));
   }
 
@@ -114,7 +100,7 @@
     if (funds.includes(picked)) $("benchFund").value = picked;
     drawChart();
     $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
-      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%, and under a few years chance can move them a lot. Beta is against SPY. `
+      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%${r.risk_free_day ? "" : ", a stand-in because today's Treasury yield wasn't available"}, and under a few years chance can move them a lot. Beta is against SPY. `
         : `Volatility, Sharpe, Sortino and beta of your own results appear after ${r.min_days} trading days, because fewer say almost nothing. Until then, Portfolio risk shows them for the stocks you hold today. `) +
       "Dividends count on every side, unless a line says otherwise. Cash you add or withdraw doesn't count as a return, so this can differ a little from the percentage above, which is your profit as part of the money you put in." +
       (shownPortfolio.currency === "USD" ? "" : ` Everything is counted in ${shownPortfolio.currency}, at each day's exchange rate.`) +
@@ -139,23 +125,30 @@
     box.disabled = box.checked ? picked.length === 1 : picked.length >= most;
   }
 
-  async function pick(names) {
+  // One change after the other, each made to the list that the one before it left behind. change: a function from the old list to the new one
+  let saving = Promise.resolve();
+  function pick(change) {
+    const mine = saving.then(() => save(change));
+    saving = mine;
+    return mine;
+  }
+  async function save(change) {
     $("benchMsg").textContent = "Loading…";
     try {
-      await api("/api/benchmarks", {names}, "PUT");
-      await updateFunds();
+      ({names: picked} = await api("/api/benchmarks", {names: change(picked)}, "PUT"));
+      updateFunds();
       return true;
     } catch (e) {
       $("benchMsg").textContent = e.message;
       $("libraryTable").querySelectorAll("input").forEach(markPicked);
     }
   }
-  $("benchPicked").onclick = e => { if (e.target.dataset.drop) pick(picked.filter(n => n !== e.target.dataset.drop)); };
-  $("benchAdd").onchange = () => { if ($("benchAdd").value) pick([...picked, $("benchAdd").value]); };
+  $("benchPicked").onclick = e => { if (e.target.dataset.drop) { const gone = e.target.dataset.drop; pick(old => old.filter(n => n !== gone)); } };
+  $("benchAdd").onchange = () => { const name = $("benchAdd").value; if (name) pick(old => [...old, name]); };
   $("benchOther").onsubmit = async e => {
     e.preventDefault();
     const box = $("benchOther").querySelector("input");
-    if (await pick([...picked, box.value])) box.value = "";
+    const name = box.value; if (await pick(old => [...old, name]) && box.value === name) box.value = "";
   };
 
   // ---------------------------------------------------------------- the whole library
@@ -175,10 +168,10 @@
       $("libraryNote").textContent = `Up to ${day(r.to)}, counted in ${r.currency} at each day's exchange rate, so the same fund shows other returns in a portfolio with another currency. The biggest drop is over the past 10 years, or since the fund started, and volatility over the past year. A dash means that it is too new. Past returns say little about future ones. Prices come from Yahoo.` +
         (r.missing.length ? ` Yahoo had no prices for ${list(r.missing, "and")}.` : "");
     } catch (e) {
-      $("libraryNote").textContent = `Couldn't load the library: ${e.message}. Close this and open it again to retry.`;
+      $("libraryNote").textContent = `Couldn't load the library: ${sentence(e.message)} Close this and open it again to retry.`;
     }
   };
-  $("libraryTable").onchange = e => pick(e.target.checked ? [...picked, e.target.value] : picked.filter(n => n !== e.target.value));
+  $("libraryTable").onchange = e => { const {value, checked} = e.target; pick(old => checked ? [...old, value] : old.filter(n => n !== value)); };
 
   async function updateFunds() {
     const id = ++latest;

@@ -43,10 +43,10 @@
       ${t ? `<h3>Price targets for the next 12 months</h3>${targetPlot(t)}
         <p>${t.analysts ? `${t.analysts} analysts expect` : "Analysts expect"} ${money(t.mean)} on average, which is ${pct(Math.abs(t.upside))} ${t.upside < 0 ? "below" : "above"} the price now.${t.low != null && t.high != null ? ` Their targets run from ${money(t.low)} to ${money(t.high)}.` : ""} Targets are often wrong.</p>` : ""}
       ${r.ratings.length ? `<h3>Ratings</h3>${ratingRows(r)}` : ""}
-      ${r.periods.length ? `<h3>Estimates</h3><div class="wide" tabindex="0" role="region" aria-label="Estimates"><table style="min-width:620px"><tr><th></th>${r.periods.map(head).join("")}</tr>
+      ${r.periods.length ? `<h3>Estimates</h3><div class="wide" tabindex="0" role="region" aria-label="Estimates"><table style="min-width:620px"><tr><th><span class="unseen">Name</span></th>${r.periods.map(head).join("")}</tr>
         ${block("Earnings per share", "eps", perShare)}${block("Revenue", "sales", compact)}</table></div>` : ""}
       ${moved.length ? `<h3>How the earnings estimates changed</h3><div class="wide" tabindex="0" role="region" aria-label="Changes of the estimates"><table style="min-width:700px">
-        <tr><th></th>${moved[0].revisions.points.map(([ago]) => `<th scope="col">${ago ? `${ago} days ago` : "Now"}</th>`).join("")}<th scope="col">90-day change</th><th scope="col">Past 30 days</th></tr>
+        <tr><th><span class="unseen">Name</span></th>${moved[0].revisions.points.map(([ago]) => `<th scope="col">${ago ? `${ago} days ago` : "Now"}</th>`).join("")}<th scope="col">90-day change</th><th scope="col">Past 30 days</th></tr>
         ${moved.map(p => `<tr><td>${p.name}</td>${p.revisions.points.map(([, v]) => `<td>${perShare(v)}</td>`).join("")}<td>${p.revisions.percent == null ? perShare(p.revisions.change) : change(p.revisions.percent)}</td>
           <td>${p.revisions.up == null ? none : `${p.revisions.up} raised, ${p.revisions.down ?? 0} lowered`}</td></tr>`).join("")}</table></div>` : ""}
       ${r.surprises.length ? `<h3>Past earnings surprises</h3><div class="wide"><table><tr><th>Quarter ended</th><th>Expected</th><th>Actual</th><th>Surprise</th></tr>

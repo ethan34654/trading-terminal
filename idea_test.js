@@ -11,8 +11,6 @@
       #itHead{font-size:18px;max-width:90ch}
       #itOut p{margin:8px 0;max-width:90ch}
       #itWarn{border-left:3px solid var(--act);padding:2px 0 2px 10px}
-      #itLegend{gap:16px;margin-top:12px;min-height:20px}
-      #itOut i{display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:middle}
       #itChart{height:300px;margin:8px 0 12px}
       #itNote{color:var(--dim);padding-left:18px;max-width:90ch}
       #itOut h3{font-size:14px;margin:16px 0 4px}
@@ -33,11 +31,11 @@
       <p id="itMeaning"></p>
       <p id="itTies"></p>
       <p id="itWarn">The list was picked today from companies that are large and successful now. Someone choosing back then couldn't have known that, so this result is better than a real one would have been. Comparing with all the listed stocks is the fairer check, because both sides get that same head start.</p>
-      <div id="itLegend" class="row">
-        ${LINES.map(([key, color, name]) => `<span><i style="background:${color}"></i>${name} <b id="it-${key}"></b></span>`).join("")}
-        <span id="itDay"></span>
+      <div class="key">
+        ${LINES.map(([key, color, name]) => `<span><i style="background:${color}"></i>${name}</span>`).join("")}
       </div>
       <div id="itChart"></div>
+      <div id="itDay" class="read"></div>
       <table id="itStats"></table>
       <h3>Year by year</h3>
       <table id="itByYear"></table>
@@ -48,33 +46,20 @@
     </div>`;
   $("ideasList").closest("section").after(section);
 
-  const pct = (n, digits = 1) => fixed(n * 100, digits) + "%";
   const dollars = n => "$" + Math.round(n).toLocaleString("en-US");
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   let chart, series, last;
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
-  function legend(p) {
-    $("itDay").textContent = day(p.time);
-    LINES.forEach(([key]) => $(`it-${key}`).textContent = dollars(p[key]));
-  }
+  const showDay = p => $("itDay").textContent = p ? `${day(p.time)}: ${LINES.map(([key, , name]) => `${name} ${dollars(p[key])}`).join(", ")}` : "Point at the chart to see a day.";
 
   // Made on the first run, because the chart can't measure itself while the section is hidden.
   function makeChart() {
-    chart = newChart($("itChart"), {
-      autoSize: true,
-      handleScroll: false,
-      handleScale: false,
-      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-      grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-      localization: {priceFormatter: dollars}
-    });
+    chart = newChart($("itChart"), {label: "What the rules and the things to compare them with became", axis: dollars});
     series = Object.fromEntries(LINES.slice().reverse().map(([key, color]) =>
       [key, chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false})]));
-    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
     chart.subscribeCrosshairMove(e => {
       const values = Object.fromEntries(LINES.map(([key]) => [key, e.seriesData.get(series[key])?.value]));
-      legend(values.rule === undefined ? last : {time: e.time, ...values});
+      showDay(values.rule === undefined ? null : {time: e.time, ...values});
     });
   }
 
@@ -108,7 +93,7 @@
     if (!chart) makeChart();
     LINES.forEach(([key]) => series[key].setData(r.curve.map(p => ({time: p.time, value: p[key]}))));
     chart.timeScale().fitContent();
-    legend(last);
+    showDay();
 
     const row = (name, v) => `<tr><td>${name}</td><td>${dollars(v.final)}</td><td class="${tone(v.yearly)}">${pct(v.yearly)}</td><td>${pct(v.worst_drop)}</td></tr>`;
     table($("itStats"), [`Starting with ${dollars(r.start)}`, "Ended with", "Average per year", "Biggest drop"], [

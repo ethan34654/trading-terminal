@@ -4,16 +4,14 @@ The method is ported from src/build_dcf_model.py in the equity-valuation-platfor
 unlevered free cash flow for 5 years plus a Gordon growth terminal value, discounted at WACC.
 Statement figures are in $ millions and shares are in millions.
 """
-import re
 import time
-from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
 
-ROOT = Path(__file__).parent
+from shared import add_script, clean, num
+
 MM = 1_000_000
 N_PROJ = 5
 RISK_FREE = 0.0475       # only used when the live 10-year US Treasury yield is unavailable
@@ -51,14 +49,6 @@ NAMES = {"revenue": "revenue", "operating_income": "operating income", "capex": 
 
 router = APIRouter()
 cache = {}
-
-
-def num(x):
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        return None
-    return None if pd.isna(v) else v
 
 
 def rnd(x, step):
@@ -318,9 +308,7 @@ def warnings(data, a, cases, yield_date):
 
 
 # ------------------------------------------------------------------ routes
-@router.get("/dcf.js")
-def script():
-    return FileResponse(ROOT / "dcf.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(router, "dcf.js")
 
 
 @router.get("/api/dcf/{symbol}")
@@ -331,9 +319,7 @@ def dcf(
     terminal: float | None = Query(None, ge=-5, le=10),
 ):
     """growth, discount and terminal are percentages. Leave one out to use the model's own number."""
-    symbol = symbol.strip().upper()
-    if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
-        raise HTTPException(400, "Invalid ticker")
+    symbol = clean(symbol)
     data = {**load(symbol), "price": latest_price(symbol)}
     risk_free, yield_date = treasury_yield()
     a = assumptions(data, risk_free, *(None if x is None else x / 100 for x in (growth, discount, terminal)))

@@ -31,8 +31,7 @@
   section.querySelector("form").onsubmit = e => e.preventDefault();
 
   const STEP = 200;    // rows at a time, because years of trades would make the page slow
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const when = e => e.day ? new Date(e.day + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})
+  const when = e => e.day ? day(e.day)
     : new Date(e.time * 1000).toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
   const signed = n => Math.abs(n) < 0.005 ? "" : `<span class="${tone(n)}">${n > 0 ? "+" : ""}${accountMoney(n)}</span>`;
   let log = null, limit = STEP, latest = 0;

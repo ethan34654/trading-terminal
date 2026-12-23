@@ -10,14 +10,13 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in twelve tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in eleven tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
-| **AutoTrader** | Strategies that trade by themselves with paper money, in an account of their own |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, owners and SEC filings, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
@@ -43,7 +42,6 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
 - **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
-- **AutoTrader:** moving average, RSI, momentum and forecast strategies that buy and sell by themselves in a separate paper account, within limits you set, with the reason for every trade.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
@@ -124,6 +122,7 @@ Click **Customize** to add, remove, drag and resize widgets. With a keyboard, us
 - **Widgets that show one stock**, such as a price chart, can be added more than once.
 - **On a phone** the widgets stand below each other. What you change there doesn't change the wide layout.
 - **A click on a widget's title** opens the full section.
+- **Where your money is** shows your stocks and cash as a pie chart. A stock has the same color there as in Portfolio.
 
 The layout is kept in `trades.db`.
 
@@ -265,6 +264,7 @@ The biggest drop is the largest fall from a high to a later low since your first
 
 Click **Suggest a mix** for a steadier way to split the money you have in stocks, from the ones you own and watch. It never trades.
 
+- **The table** shows the shares you own now and what they are worth, the suggested part, and how many shares to buy or sell. The change is also a percentage of the shares you own, and a stock you don't own yet says "New".
 - **The goal** is the lowest volatility. Past returns are ignored, because they say little about future ones.
 - **Limits:** at most 25% in one stock, or 40% with three to five stocks. It needs at least three.
 - **The fair check** picks a mix from the year before and measures it on the past year, next to your mix and an equal split. The suggestion always looks good on the prices it was chosen from, so trust this check more.
@@ -573,44 +573,6 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 - **Cash and shares** aren't set aside. They are checked again when the price is reached, and the order is cancelled if there isn't enough. A sell order is also cancelled once you hold too few shares for it.
 - **Stock splits** change a waiting order's shares and price to match. If a price is more than 20% away from the previous close, the order waits up to an hour in case Yahoo reports a split late, then fills at the price it had reached.
 
-### AutoTrader
-
-Strategies that trade by themselves with paper money. The AutoTrader has its own account, apart from your portfolios: its own cash, stocks, orders, history and results, and its tab stands apart from the others. It never touches your portfolios, isn't in the switcher and never places a real trade.
-
-Choose the starting cash, check the strategies and the limits, then press **Start**. From then on it doesn't ask about single trades.
-
-- **It only trades while the app is open** and the computer is awake. The browser page can be closed.
-- **After a restart or a crash it stays off** until you press **Resume**.
-- **Pause** stops new trades at once and keeps everything as it is. **Stop** also cancels orders that haven't filled. Neither sells anything, and while it is off, stop-losses don't work either.
-
-| Strategy | Buys | Sells |
-| --- | --- | --- |
-| **Moving average crossover** | When the short average rises above the long one | When it falls back below |
-| **RSI mean reversion** | When the RSI says oversold | When it says overbought |
-| **Momentum** | The strongest stocks of its list, ranked every month or week | When a stock drops out of the top |
-| **Forecast** | When a forecasting model expects a large enough rise and is sure enough | When it no longer expects a rise |
-
-In the tests of the forecasting lab no price model clearly beat "the price stays the same", so the forecast strategy is an experiment and starts paused.
-
-**How a trade happens**
-
-1. Each strategy looks at the closing prices up to the last finished day.
-2. A signal has to pass every limit. The app checks them again when the order fills.
-3. The order fills at the opening price of the first full minute after it, plus half the spread, slippage and a commission.
-4. Every signal, order, refusal and trade is written down with its reason.
-
-**Limits** cover the size of one stock, one sector and all stocks together, the number of stocks and of trades a day, a daily loss limit, stop-loss and take-profit, and a waiting time after a stop-loss. The limits on trades and losses a day only hold back buying, so a stop-loss can always sell. It can't borrow or go short.
-
-**When it holds still:** if prices are missing or more than 20 minutes old, it doesn't trade until they are back. If a price is more than 20% away from the last close, it waits for the first hour of the day in case the stock split.
-
-**Adding and withdrawing cash.** You can add cash at any time, and withdraw what isn't invested or set aside for a waiting order. Neither is counted as a gain or a loss, so the returns and the daily loss leave it out, and the S&P 500 line changes by the same amount at the same time.
-
-**Charts.** The progress line shows the gain or loss in dollars, minute by minute on the latest trading day or day by day since the first trade, next to the same money in the S&P 500. The day's line is worked out from the trades and Yahoo's prices, so closing the app leaves no gap in it. A pie chart shows how the money is spread over stocks and cash.
-
-**Test on past prices** runs a strategy over 2, 5 or 10 years with the same signals, limits and costs, next to the S&P 500 and to just holding its stocks. The walk-forward line uses, for each year, the settings that did best in the two years before it. These results are kept apart from what the AutoTrader really earned.
-
-It covers stocks that trade in US dollars, and one stock belongs to one strategy at a time. Limits aren't checked between two looks, half a minute apart, and an order fills completely, however few shares really traded. The sector limit needs Yahoo to know a stock's sector.
-
 ### Smart alerts
 
 In the Trade tab. Pick what to wait for, and a stock if it is about one:
@@ -636,6 +598,8 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 ## Limits
 
 - Prices come from Yahoo and can be delayed.
+- Prices that can't be right, such as zero, are left out. If the newest price of a stock is more than 7 days old, Holdings says so and you can't buy it, but you can still sell it.
+- In waiting orders, a one-minute price that is more than 10% away from the minutes around it is ignored. A real jump counts as soon as the next minute confirms it.
 - Orders that wait for a price, and alerts about a stock, only work for US and Canadian markets.
 - DCF, valuation calculators, company comparison, stock ideas and the strategy backtest only cover stocks that trade in US dollars.
 - The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. The other orders only fill during market hours. Neither has fees.
@@ -652,7 +616,11 @@ This project is for education only and is not investment advice.
 | File | What it does |
 | --- | --- |
 | `app.py` | Web server, prices, paper trades and watchlist |
+| `shared.py` | What many files need: the ticker check, reading Yahoo's numbers, serving scripts and error messages |
+| `yahoo.py` | Checks prices before they are used, remembers daily prices for a while and fetches data that yfinance doesn't cover |
 | `dashboard.py`, `dashboard.js`, `dashboard_widgets.js` | The dashboard and its widgets. `dashboard.js` explains how to add a widget |
+| `index.html` | The page and its tabs, price chart, portfolio and watchlist, its styles and what all sections share: `money`, `pct`, `change` and `day` to write numbers and dates, `table`, `pie`, `newChart`, and the classes `key` and `read` for a chart's legend and numbers |
+| `look.js` | Folding, dark and light, loading, error and success messages, and the bubble next to the mouse over a chart |
 | `elements.js` | Small helpers that the dashboard builds its page with |
 | `global_search.py`, `global_search.js` | The search box at the top of the page |
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
@@ -678,7 +646,6 @@ This project is for education only and is not investment advice.
 | `tax_rates.py` | Canadian federal and provincial tax rates |
 | `rebalance.py`, `rebalance.js` | Target percentages, the trades that reach them and their section of the page |
 | `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
-| `autotrader/` | AutoTrader: `strategies.py` (signals), `risk.py` (limits and costs), `engine.py` (the background check and orders), `history.py` (test on past prices), `store.py` (its tables), `web.py` and `page.js` |
 | `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `more_alerts.py` | Alerts about the whole account, coming dates, and more prices and indicators |
 | `transactions.py`, `transactions.js` | Transaction log |
@@ -721,10 +688,10 @@ This project is for education only and is not investment advice.
 | `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
+| `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
 | `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_valuation.py` | Checks of the features they are named after |
-| `test_autotrader.py` | Checks of the AutoTrader: its separate account, orders, limits, doubles, restarts and the test on past prices |
+| `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
-| `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

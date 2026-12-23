@@ -7,16 +7,15 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from fractions import Fraction
-from pathlib import Path
 from threading import Lock
 from urllib.parse import urlsplit
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from news import for_stock
 from performance import MARKET_TIME
+from shared import add_script, num, records, words
 from upcoming import FUNDS, fetch_calendar, next_earnings, remember
 
 PAST_DAYS = 365
@@ -58,21 +57,9 @@ def fetch_company(symbol):
     return found
 
 
-def records(frame):
-    return [] if frame is None or frame.empty else frame.reset_index().to_dict("records")
-
-
 # ------------------------------------------------------------------ events
-def number(x):
-    return float(x) if isinstance(x, (int, float)) and abs(x) < float("inf") else None    # also turns NaN into None
-
-
-def text(x):
-    return " ".join(x.split()) if isinstance(x, str) else ""
-
-
 def web_link(url):
-    url = text(url)
+    url = words(url)
     try:
         return url if urlsplit(url).scheme in ("http", "https") and urlsplit(url).hostname else ""
     except ValueError:
@@ -118,13 +105,13 @@ def rating_events(rows):
     found = []
     for row in rows:
         what, when = RATINGS.get(row.get("Action")), row.get("GradeDate")
-        firm, to, before = text(row.get("Firm")), text(row.get("ToGrade")), text(row.get("FromGrade"))
+        firm, to, before = words(row.get("Firm")), words(row.get("ToGrade")), words(row.get("FromGrade"))
         if not what or not firm or when is None or when != when:
             continue
         rating = f" at {to}" if to and row["Action"] == "init" else f" to {to}" if to else ""
         if rating and before and before != to and row["Action"] != "init":
             rating += f" from {before}"
-        target, old = number(row.get("currentPriceTarget")), number(row.get("priorPriceTarget"))
+        target, old = num(row.get("currentPriceTarget")), num(row.get("priorPriceTarget"))
         detail = f"Price target {dollars(target)}" + (f", before {dollars(old)}" if old and old != target else "") if target else ""
         found.append(event("rating", when.date(), f"{firm} {what}{rating}", detail))
     return found
@@ -133,8 +120,8 @@ def rating_events(rows):
 def insider_events(rows):
     found = []
     for row in rows:
-        when, shares, value = row.get("Start Date"), number(row.get("Shares")), number(row.get("Value"))
-        who, role, what = text(row.get("Insider")), text(row.get("Position")), text(row.get("Text"))
+        when, shares, value = row.get("Start Date"), num(row.get("Shares")), num(row.get("Value"))
+        who, role, what = words(row.get("Insider")), words(row.get("Position")), words(row.get("Text"))
         if not who or not shares or when is None or when != when:
             continue
         verb = next((v for pattern, v in INSIDER if re.search(pattern, what.lower())), None)
@@ -149,14 +136,14 @@ def filing_events(rows):
     found = []
     for row in rows:
         if row.get("type") in ANNOUNCEMENTS and isinstance(row.get("date"), date):
-            found.append(event("filing", row["date"], text(row.get("title")) or "Company announcement",
+            found.append(event("filing", row["date"], words(row.get("title")) or "Company announcement",
                                f"Form {row['type']}, filed with the US market regulator (SEC)", web_link(row.get("edgarUrl"))))
     return found
 
 
 def company_events(company, today):
     found = [*rating_events(company["ratings"]), *insider_events(company["insiders"]), *filing_events(company["filings"])]
-    if number(company["reported"]):
+    if num(company["reported"]):
         day = datetime.fromtimestamp(company["reported"], MARKET_TIME).date()
         if day < today:
             found.append(event("earnings", day, "Reported earnings"))
@@ -217,9 +204,7 @@ def all_events(symbols, today):
 def events_router(connect, portfolio):
     router = APIRouter()
 
-    @router.get("/events.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "events.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "events.js")
 
     @router.get("/api/events")
     def listing(stocks: str = "held"):

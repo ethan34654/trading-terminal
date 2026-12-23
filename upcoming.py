@@ -7,19 +7,19 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from statistics import mean, median_low
 from threading import Lock
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import currencies
 from performance import MARKET_TIME
+from shared import add_script
+from yahoo import RETRY_SECONDS
 
 KEEP_SECONDS = 12 * 3600     # these change rarely, and the page can ask far more often
-RETRY_SECONDS = 15 * 60      # after a failed download, so an outage isn't hammered
+OLDEST_SECONDS = 7 * 86400   # how long an older answer stands in when Yahoo doesn't answer
 FUNDS = ("ETF", "MUTUALFUND")
 YEAR = 365
 ONE_OFF = 2.5                # times the largest regular payment of the past year or so
@@ -31,7 +31,7 @@ loading = Lock()     # two open tabs share one round of downloads
 
 # ------------------------------------------------------------------ data
 def remember(key, fetch, keep=KEEP_SECONDS):
-    """(value, time it was downloaded). A failed download keeps the older value, or gives None if there isn't one."""
+    """(value, time it was downloaded). A failed download keeps the older value for up to a week, or gives None if there isn't one."""
     checked, again, value = cache.get(key, (None, 0, None))
     if time.time() >= again:
         try:
@@ -39,6 +39,8 @@ def remember(key, fetch, keep=KEEP_SECONDS):
             again = checked + keep
         except Exception:
             again = time.time() + RETRY_SECONDS
+            if checked and time.time() - checked > max(OLDEST_SECONDS, keep):
+                value = checked = None
         cache[key] = checked, again, value
     return value, checked
 
@@ -226,9 +228,7 @@ def load_upcoming(connect, portfolio):
 def upcoming_router(connect, portfolio):
     router = APIRouter()
 
-    @router.get("/upcoming.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "upcoming.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "upcoming.js")
 
     @router.get("/api/upcoming")
     def listing():

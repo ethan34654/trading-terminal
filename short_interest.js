@@ -11,7 +11,6 @@ const shortInterest = (() => {
     .siMore .met{color:var(--act);font-weight:600}`;
   document.head.append(style);
 
-  const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${(Math.abs(n) * 100).toFixed(digits)}%`;
   const moved = n => `${n > 0 ? "+" : ""}${pct(n)}`;
   // key: [what it is, how to write it]. The first four mean shorts are under pressure, the last two could force them to buy
   const SIGNS = {
@@ -19,7 +18,7 @@ const shortInterest = (() => {
     slow: ["Days to cover", n => n.toFixed(1)],
     fee: ["Borrow fee a year", n => pct(n, 2)],
     rising: ["Shares short since the report before", moved],
-    climbing: ["Price over the past month", moved],
+    climbing: ["Price over the past month", moved, change],
     busy: ["Trading this week against normal", n => `${n.toFixed(1)}×`]
   };
   const MEASURES = {short: "Shares short", percent: "Part of float", days: "Days to cover"};
@@ -81,8 +80,8 @@ const shortInterest = (() => {
     const drawSigns = () => {
       at("verdict").textContent = verdict(signs);
       at("signs").innerHTML = "<tr><th>Sign</th><th>Now</th><th>Counts from</th><th>Seen</th></tr>" + signs.map(s => {
-        const [name, write] = s.key === "rising" && !r.full ? ["Shares short since a month before", moved] : SIGNS[s.key];
-        return `<tr><td>${name}</td><td>${s.value == null ? "n/a" : write(s.value)}</td><td>${write(s.limit)}</td><td class="${s.met ? "met" : ""}">${s.met == null ? "Unknown" : s.met ? "Yes" : "No"}</td></tr>`;
+        const [name, write, show = write] = s.key === "rising" && !r.full ? ["Shares short since a month before", moved] : SIGNS[s.key];
+        return `<tr><td>${name}</td><td>${s.value == null ? "n/a" : show(s.value)}</td><td>${write(s.limit)}</td><td class="${s.met ? "met" : ""}">${s.met == null ? "Unknown" : s.met ? "Yes" : "No"}</td></tr>`;
       }).join("");
     };
     drawSigns();

@@ -6,19 +6,17 @@ source has reliable ones.
 import bisect
 from contextlib import closing
 from datetime import date, timedelta
-from pathlib import Path
 from statistics import median, quantiles
 from typing import Literal
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import dcf
 from company_research import sec
 from company_research.filings import number_of
-from suggest import num
+from shared import add_script, num
 from upcoming import remember
 from valuation import NoValue, clean, load
 
@@ -177,9 +175,7 @@ def football_field_router(connect_trades):
             lends = False
         return deal_range(data["info"], saved(data["symbol"]), lends)
 
-    @router.get("/takeovers.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "takeovers.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "takeovers.js")
 
     @router.get("/api/football-field/{symbol}")
     def field(symbol: str):

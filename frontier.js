@@ -16,7 +16,7 @@
         #efPlot .grid{stroke:var(--grid)}
         #efKey .shades{display:inline-flex;margin-right:6px;vertical-align:middle}
         :root[data-theme=light] #efKey .shades{flex-direction:row-reverse}
-        #efKey .shades i{margin:0;width:10px}
+        #efKey .shades i{margin:0;width:10px;height:8px}
         #efMix td:last-child{width:34%;min-width:130px}
         @media (max-width:480px){#efMix td:last-child{min-width:0}#efMix .extra{display:none}}
         #efMix .anBar{margin:4px 0 0 auto;border-radius:4px 0 0 4px}
@@ -36,9 +36,9 @@
       </form>`,
     html: `
       <p class="anHead" id="efHead"></p>
+      <div class="key" id="efKey"><span><span class="shades">${SHADES.map(c => `<i style="background:${c}"></i>`).join("")}</span>5,000 random mixes. The ones that stand out most have more return per risk</span><span><i style="background:${YOURS}"></i>Efficient frontier</span></div>
       <div id="efPlot"><canvas></canvas><svg role="img" aria-label="Risk and expected return of each mix. The table below has the numbers of the chosen mix."></svg></div>
-      <div class="anKey" id="efKey"><span><span class="shades">${SHADES.map(c => `<i style="background:${c}"></i>`).join("")}</span>5,000 random mixes. The ones that stand out most have more return per risk</span><span><i style="background:${YOURS};height:3px;vertical-align:middle"></i>Efficient frontier</span></div>
-      <div class="anRead" id="efRead"></div>
+      <div class="read" id="efRead"></div>
       <h3>Choose a mix on the frontier</h3>
       <div class="row" id="efPick">
         <label>Risk you accept (volatility)<input type="range" id="efRisk" min="0" max="1000"></label>
@@ -272,7 +272,7 @@
       "This is what past prices say, not a forecast. The frontier leans on whatever went up most, and that often doesn't last.",
       r.returns === "past" ? "The expected return is each stock's average daily return, times 252 trading days. It is higher than the growth you would have seen, because ups and downs eat into growth."
         : `The expected return is a safe ${pct(r.safe)} plus ${pct(r.premium)} a year times the stock's beta. It ignores how well each stock did.`,
-      `Return for the risk is the Sharpe ratio: the return above a safe ${pct(r.safe)}${r.safe_day ? `, the 10-year US Treasury yield on ${day(r.safe_day)}` : ""}, divided by volatility.`,
+      `Return for the risk is the Sharpe ratio: the return above a safe ${pct(r.safe)}${r.safe_day ? `, the 10-year US Treasury yield on ${day(r.safe_day)}` : ", a stand-in because today's Treasury yield wasn't available"}, divided by volatility.`,
       "Covariances are pulled a little towards an average (Ledoit-Wolf), because the plain ones are noisy. No borrowing and no bets against stocks. Taxes and trading costs are left out.",
       `Prices: Yahoo Finance, daily closes with dividends, ${day(r.from)} to ${day(r.to)}.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`,
       leftOut(r)]);

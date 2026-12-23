@@ -10,10 +10,11 @@ import yfinance as yf
 from fastapi import HTTPException
 
 from events import insider_events
+from shared import records, words
 from upcoming import remember
 
 from . import sec
-from .common import head, open_company, records, words
+from .common import head, open_company
 
 ARCHIVE = "https://www.sec.gov/Archives/edgar/data"
 MAX_OLDER = 4            # extra pages of older filings to read. Banks file thousands a year.

@@ -11,17 +11,17 @@ prices with each other. Nothing here reads or writes trades.db.
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Lock
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from backtest import START, worst_drop
+from shared import add_script
 from suggest import CHECKS, COMPANIES, MAX_IDEAS, MAX_PER_SECTOR, MIN_SCORE
+from yahoo import plain_days, sound
 
 FUND = "SPY"    # tracks the S&P 500. Unlike the index ^GSPC, its adjusted prices count dividends, as the stocks' do
 SECTORS = {     # Yahoo's names today, only used for the limit per sector
@@ -44,7 +44,6 @@ KEEP_SECONDS = 12 * 3600
 MOST_MISSING = 3         # with more stocks missing than this, the result would be about a different list
 
 router = APIRouter()
-ROOT = Path(__file__).parent
 kept = {}            # symbol -> (time, prices), so a second run or another period needs no new downloads
 loading = Lock()     # two open tabs share one round of downloads
 
@@ -57,8 +56,8 @@ def load(symbol):
     today = pd.Timestamp.now().normalize()
     start = today - pd.DateOffset(years=max(YEARS) + 1, days=40)    # a year of prices comes before the first decision
     try:
-        data = yf.Ticker(symbol).history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)[["Open", "Close"]].dropna()
-        data.index = data.index.tz_localize(None).normalize()
+        data = yf.Ticker(symbol).history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)
+        data = plain_days(sound(data, ["Open", "Close"], symbol))[["Open", "Close"]]
         if data.empty or today - data.index[-1] > pd.Timedelta(days=10):
             return None
     except Exception:
@@ -181,9 +180,7 @@ def run(prices, years):
 
 
 # ------------------------------------------------------------------ web
-@router.get("/idea_test.js")
-def script():
-    return FileResponse(ROOT / "idea_test.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(router, "idea_test.js")
 
 
 @router.get("/api/idea-test")

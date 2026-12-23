@@ -9,20 +9,18 @@ The X-ray does this for the stocks in the portfolio. This is about the market ar
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Lock
 
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import forecast
 import xray
 from market import SPARK_STOCKS, fetch_closes
-from suggest import RETRY_SECONDS
+from shared import add_script
+from yahoo import RETRY_SECONDS
 
-ROOT = Path(__file__).parent
 YEARS = 10                 # long enough to have several big falls in it
 YEAR = 252                 # trading days
 BIG_FALL = 0.15            # of the S&P 500, from its highest close to its lowest
@@ -253,9 +251,7 @@ def network_router(clean):
             nodes[symbol] = {"label": symbol, "name": facts.get("name") or symbol, "kind": "stock", "group": "Funds you added" if facts.get("fund") else facts.get("sector") or "Unknown sector", "added": True}
         return closes, nodes, refused
 
-    @router.get("/market_network.js")
-    def script():
-        return FileResponse(ROOT / "market_network.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "market_network.js")
 
     @router.get("/api/network")
     def network(period: str = "1y", market: bool = True, added: str = ""):

@@ -3,55 +3,45 @@
 The account itself is too new to measure, so this asks how today's mix of stocks would have moved over the past year.
 It isn't what the account did. Prices are adjusted for splits and dividends, and only finished trading days count.
 """
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from pathlib import Path
-from threading import Lock
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import currencies
 import portfolios
 from dcf import treasury_yield
 from performance import MARKET_TIME
-from suggest import RETRY_SECONDS
+from shared import add_script
+from yahoo import OLD_PRICE_DAYS, finished_closes
 
-ROOT = Path(__file__).parent
 FUND = "SPY"    # tracks the S&P 500. Unlike the index ^GSPC, its adjusted prices count dividends, as the stocks' do
 YEAR = 252      # trading days
 MOST_LEFT_OUT = 0.25    # of the money in stocks. With more than this unmeasured, the result would be about another account
 
-kept = {}            # symbol -> (New York date, closes). Finished days don't change until the next one is finished
-failed = {}          # symbol -> time, so an outage isn't hammered every 3 minutes
-loading = Lock()     # two requests share one round of downloads
+HISTORY = pd.DateOffset(years=2, days=20)
+
+
+def today():
+    return pd.Timestamp(datetime.now(MARKET_TIME).date())
 
 
 def load(symbol):
     """Two years of closes in the stock's own currency, up to the last finished trading day, or None if Yahoo doesn't answer."""
-    today = datetime.now(MARKET_TIME).date()
-    if symbol in kept and kept[symbol][0] == today:
-        return kept[symbol][1]
-    if time.time() - failed.get(symbol, 0) < RETRY_SECONDS:
-        return None
-    try:
-        start = pd.Timestamp(today) - pd.DateOffset(years=2, days=20)
-        ticker = yf.Ticker(symbol)
-        closes = ticker.history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)["Close"].dropna()
-        closes.index = closes.index.tz_localize(None).normalize()
-        closes = closes[closes.index < pd.Timestamp(today)]
-        if closes.empty:
-            raise ValueError("no prices")
-        closes /= currencies.learn(symbol, ticker.history_metadata["currency"])[1]
-    except Exception:
-        failed[symbol] = time.time()
-        return None
-    kept[symbol] = (today, closes)
-    return closes
+    return finished_closes(symbol, today() - HISTORY)
+
+
+def why_left_out(closes, days):
+    """Why a stock's past prices can't be used next to the S&P 500's trading days, or None if they can."""
+    if closes is None or closes.empty:
+        return "Yahoo had no past prices for it"
+    if closes.index[0] > days[-YEAR - 1]:
+        return "it has less than a year of prices"
+    if days[-1] - closes.index[-1] > pd.Timedelta(days=OLD_PRICE_DAYS):
+        return "it has no recent prices"
+    return None
 
 
 def daily_returns(symbols):
@@ -60,7 +50,7 @@ def daily_returns(symbols):
     Every column covers the past year. The year before that is empty (NaN) for a stock that is too new.
     """
     names = list(dict.fromkeys([FUND, *symbols]))
-    with loading, ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(4) as pool:
         loaded = dict(zip(names, pool.map(load, names)))
     market = loaded.pop(FUND)
     if market is None or len(market) <= YEAR:
@@ -68,12 +58,8 @@ def daily_returns(symbols):
     days = market.index
     columns, left_out = {FUND: market}, {}
     for symbol, closes in loaded.items():
-        if closes is None:
-            left_out[symbol] = "Yahoo had no past prices for it"
-        elif closes.index[0] > days[-YEAR - 1]:
-            left_out[symbol] = "it has less than a year of prices"
-        elif days[-1] - closes.index[-1] > pd.Timedelta(days=7):
-            left_out[symbol] = "it has no recent prices"
+        if why := why_left_out(closes, days):
+            left_out[symbol] = why
         else:
             columns[symbol] = closes
     prices = pd.DataFrame(currencies.convert_closes({s: c.reindex(days, method="ffill") for s, c in columns.items()}, portfolios.current().currency))
@@ -81,8 +67,10 @@ def daily_returns(symbols):
 
 
 def latest_price(symbol):
-    """The last close that load found, in the portfolio's currency."""
-    closes = kept[symbol][1]
+    """The last finished close, in the portfolio's currency."""
+    closes = load(symbol)
+    if closes is None or closes.empty:
+        raise HTTPException(502, f"Yahoo didn't send prices for {symbol}. Try again in 15 minutes.")
     return float(closes.iloc[-1]) * currencies.rate(currencies.currency_of(symbol), portfolios.current().currency, closes.index[-1].strftime("%Y-%m-%d"))
 
 
@@ -141,9 +129,7 @@ def metrics_router(portfolio):
     """portfolio: app.py's, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/metrics.js")
-    def script():
-        return FileResponse(ROOT / "metrics.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "metrics.js")
 
     @router.get("/api/metrics")
     def metrics():

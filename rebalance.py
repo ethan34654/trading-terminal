@@ -1,11 +1,11 @@
 """Rebalancing: the trades that would bring the account back to the parts you chose. It never places a trade."""
 from contextlib import closing
 from math import ceil
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
+from shared import add_script
 
 MOST_TARGETS = 50
 
@@ -48,9 +48,7 @@ def rebalance_router(connect, clean, load, account):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/rebalance.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "rebalance.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "rebalance.js")
 
     @router.get("/api/targets")
     def saved():

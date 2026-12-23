@@ -26,7 +26,7 @@
       <div id="journalEdit"></div>
       <div id="journalMsg" role="status"></div>
       <div class="row listHead">
-        <p id="journalCount">Loading…</p>
+        <p id="journalCount" role="status">Loading…</p>
         <select id="journalShown" aria-label="How many journal trades to show">
           <option value="100">Last 100</option><option value="500">Last 500</option><option value="Infinity">All time</option>
         </select>
@@ -39,7 +39,6 @@
   $("panel-portfolio").append(section);
 
   // Notes are your own text and are never read as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const time = t => new Date(t.ts.replace(" ", "T") + "Z");    // saved in UTC
   const dates = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric"});
   const day = t => dates.format(time(t));
@@ -189,7 +188,7 @@
       await loadResults();
       if ($("journalMsg").textContent.startsWith("Couldn't")) $("journalMsg").textContent = "";
     } catch (e) {
-      $("journalMsg").textContent = `Couldn't update the results at ${clock()}: ${e.message}. You can still write notes.`;
+      $("journalMsg").textContent = `Couldn't update the results at ${clock()}: ${sentence(e.message)} You can still write notes.`;
     }
   }
 

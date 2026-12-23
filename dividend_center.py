@@ -3,16 +3,14 @@
 The score is a rule of thumb made of a few checks, all listed on the page. It isn't a forecast.
 """
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
 
 from corporate_actions import fetch_flows, fetch_payments
 from earnings import fetch_statements
 from performance import MARKET_TIME
+from shared import add_script, num
 from stock import FUNDS, company
-from suggest import num
 from upcoming import fetch_calendar, forecast, payments_a_year, remember, split_one_offs
 from valuation import clean
 
@@ -192,9 +190,7 @@ def dividend_center_router(portfolio):
     """portfolio: app.py's, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/dividend_center.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "dividend_center.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "dividend_center.js")
 
     @router.get("/api/dividend-center/{symbol}")
     def center(symbol: str):

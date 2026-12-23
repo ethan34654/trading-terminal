@@ -1,13 +1,10 @@
 """Where the account's profit came from, stock by stock. benchmarks.py compares it with indices and funds."""
 from contextlib import closing
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from portfolios import current
-
-ROOT = Path(__file__).parent
+from shared import add_script
 
 
 # ------------------------------------------------------------------ attribution
@@ -46,9 +43,7 @@ def results_router(connect, load_traded, account):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/results.js")
-    def script():
-        return FileResponse(ROOT / "results.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "results.js")
 
     @router.get("/api/attribution")
     def profit_by_stock():

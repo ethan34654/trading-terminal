@@ -10,10 +10,10 @@ from contextlib import asynccontextmanager, closing
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
 
-from suggest import num
+from shared import num, records, words
 from upcoming import remember
 
-from .common import day, head, open_company, records, words
+from .common import day, head, open_company
 
 CHECK_SECONDS = 24 * 3600
 SAVE_SECONDS = 7 * 24 * 3600    # between saves of one stock. Institutions report once a quarter.

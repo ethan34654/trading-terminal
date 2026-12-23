@@ -5,13 +5,13 @@ A copy of the headline and link is kept in trades.db, because news feeds drop ar
 import json
 from contextlib import closing
 from datetime import datetime
-from pathlib import Path
 from time import time
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
+
+from shared import add_script
 
 COLUMNS = ("id", "key", "kind", "about", "title", "source", "url", "time", "note", "saved")
 
@@ -56,9 +56,7 @@ def bookmarks_router(connect_trades):
         rows = con.execute(f"SELECT {', '.join(COLUMNS)} FROM bookmarks {where} ORDER BY saved DESC, id DESC", values)
         return [{**(row := dict(zip(COLUMNS, r))), "about": json.loads(row["about"])} for r in rows]
 
-    @router.get("/bookmarks.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "bookmarks.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "bookmarks.js")
 
     @router.get("/api/bookmarks")
     def listing():

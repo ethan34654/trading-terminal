@@ -5,14 +5,13 @@ rate alone. The rules are in tax_countries.py, and how each country works out a 
 """
 from contextlib import closing
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import currencies
 import portfolios
 from performance import fetch_from, trading_date
+from shared import add_script
 from tax_countries import COUNTRIES, NOT_ADVICE
 from tax_lots import DAYS, shift
 
@@ -90,9 +89,7 @@ def tax_router(connect, clean, load, account):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/tax.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "tax.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "tax.js")
 
     @router.get("/api/tax/countries")
     def countries():

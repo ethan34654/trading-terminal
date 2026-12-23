@@ -4,13 +4,12 @@ resistance levels.
 The Fibonacci levels and trendlines need nothing but the candles on screen, so technical.js works those out itself.
 """
 from datetime import datetime, timedelta
-from pathlib import Path
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from performance import MARKET_TIME
+from shared import add_script
 
 RANGE_DAYS = {"1mo": 31, "6mo": 184, "1y": 366, "5y": 1827}
 WARM_UP_DAYS = 300      # averages like the MACD's need earlier prices to settle, so the range's first day is already right
@@ -137,9 +136,7 @@ def technical_router(clean, history):
     """clean and history: app.py's, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/technical.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "technical.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "technical.js")
 
     @router.get("/api/technical/{symbol}")
     def technical(symbol: str, period: str = "1y"):

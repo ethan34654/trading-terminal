@@ -14,17 +14,15 @@ import logging
 import time
 from collections import defaultdict
 from contextlib import closing
-from pathlib import Path
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import forecast
 from forecast_models.base import RANGE
+from shared import add_script
 
-ROOT = Path(__file__).parent
 KEYS = ("symbol", "kind", "horizon", "model")
 TEST_COLUMNS = (*KEYS, "name", "baseline", "at", "years", "days", "predicted", "actual", "base", "in_range")
 SAVED_COLUMNS = (*KEYS, "start", "made", "name", "baseline", "price", "predicted", "low", "high", "path", "end", "actual", "moved")
@@ -58,7 +56,7 @@ def ratio(errors, base):
 
 def score_model(tests, horizon):
     """One model's result over several stocks. tests: rows with days, predicted, actual, base and in_range, one per stock."""
-    days, years, mine, theirs, stocks = [], [], [], [], []
+    days, mine, theirs, stocks = [], [], [], []
     hits = said = 0
     for t in tests:
         predicted, actual, base = (np.array(t[part], float) for part in ("predicted", "actual", "base"))
@@ -183,13 +181,10 @@ class ModelRecord:
     def __init__(self, connect_trades):
         self.connect_trades = connect_trades
         self.router = APIRouter()
-        self.router.add_api_route("/model_record.js", self.script, methods=["GET"])
+        add_script(self.router, "model_record.js")
         self.router.add_api_route("/api/models/record", self.record, methods=["GET"])
         self.router.add_api_route("/api/models/saved/remove", self.remove, methods=["POST"])
         forecast.finished.append(self.keep)
-
-    def script(self):
-        return FileResponse(ROOT / "model_record.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def connect(self):
         con = self.connect_trades()

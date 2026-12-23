@@ -5,12 +5,11 @@ Companies come from search.py. global_search.js finds the sections of the app by
 import json
 import re
 from contextlib import closing
-from pathlib import Path
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
 
 from screener import SECTORS
+from shared import add_script
 from transactions import query
 
 SHOWN = 6           # of each kind
@@ -106,9 +105,7 @@ def find_own(con, text):
 def global_search_router(connect):
     router = APIRouter()
 
-    @router.get("/global_search.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "global_search.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "global_search.js")
 
     @router.get("/api/global-search")
     def search(q: str):

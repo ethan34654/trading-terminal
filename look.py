@@ -4,11 +4,11 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 
+from shared import add_script
 from upcoming import remember
 
 # Free logos of US-listed companies and funds, by ticker. Other ones get their first letters instead, made in look.js
@@ -41,9 +41,7 @@ def look_router(clean, history):
     """clean checks a ticker, and history(symbol, period, adjust=False) downloads its daily prices."""
     router = APIRouter()
 
-    @router.get("/look.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "look.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "look.js")
 
     @router.get("/api/logo/{symbol}")
     def logo(symbol: str):

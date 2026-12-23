@@ -60,7 +60,6 @@
   const price = o => o.price === null ? "Market price" : o.limit_price ? `${money(o.price, o.currency)}, limit ${money(o.limit_price, o.currency)}` : money(o.price, o.currency);
   const notes = o => [o.triggered ? `Reached its stop, waiting for ${money(o.limit_price, o.currency)} or better` : "", o.note]
     .filter(Boolean).map(text => `<div class="note">${text}</div>`).join("");
-  const when = s => new Date(s * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
   let latest = 0;       // so an older, slower reply can't replace a newer one
   let list = "waiting", last = null;    // the list on screen, and the newest reply
   let filled = null;    // ids of the filled orders already seen, to notice new fills

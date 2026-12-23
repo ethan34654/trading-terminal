@@ -13,7 +13,7 @@
       </style>
       <p class="anHead" id="rcHead"></p>
       <div class="anStats" id="rcStats"></div>
-      <div class="anKey"><span><i style="background:${MARKET}"></i>Part of your money in stocks</span><span><i style="background:${YOURS}"></i>Part of the risk</span></div>
+      <div class="key"><span><i class="block" style="background:${MARKET}"></i>Part of your money in stocks</span><span><i class="block" style="background:${YOURS}"></i>Part of the risk</span></div>
       <div class="scroll" tabindex="0" role="region" aria-label="Risk of each holding"><table id="rcTable"></table></div>
       <div id="rcNotes"></div>`,
     load: () => api("/api/risk-by-holding"),
@@ -64,7 +64,7 @@
       </style>
       <p class="anHead" id="fxHead"></p>
       <div id="fxRows"></div>
-      <div class="anKey"><span>The line shows the likely range. A hollow dot can't be told from 0.</span></div>
+      <div class="key"><span>The line shows the likely range. A hollow dot can't be told from 0.</span></div>
       <h3>Each stock</h3>
       <div class="scroll" tabindex="0" role="region" aria-label="Factor exposure of each stock"><table id="fxTable"></table></div>
       <div id="fxNotes"></div>`,

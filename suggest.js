@@ -41,7 +41,6 @@
   $("panel-ideas").append(section);
 
   // Names and descriptions come from Yahoo, so they can't be trusted as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const pct = (n, digits = 0) => n == null ? "n/a" : fixed(n * 100, digits) + "%";
   const time = seconds => new Date(seconds * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -61,7 +60,7 @@
         ${fact(`Price at ${time(i.priced_at)}`, money(i.price))}
         ${fact("P/E", r.pe.toFixed(1))}
         ${fact("Dividend yield", r.dividend_yield ? pct(r.dividend_yield, 1) : "None")}
-        ${fact("Past year", pct(r.year_change))}
+        ${fact("Past year", change(r.year_change, 0))}
         ${fact("Worst drop in the past year", pct(r.worst_drop))}
       </dl>
       <div class="why">${list("In its favor", i.strengths, "No check stood out")}${list("Against it", i.weaknesses, "No check was weak, but the rules can't see everything")}</div>

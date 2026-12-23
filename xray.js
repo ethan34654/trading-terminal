@@ -68,10 +68,8 @@
   $("stale").after(banner);
 
   // Names come from Yahoo, so they can't be trusted as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const pct = n => n > 0 && n < 0.0005 ? "under 0.1%" : `${fixed(n * 100, 1)}%`;
   const two = n => fixed(Math.abs(n) < 0.005 ? 0 : n, 2);
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const list = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   const GREY = ["Smaller companies in your funds", "Funds", "Unknown sector", "Unknown country", "Unknown currency"];
   let latest = 0, latestCorr = 0;    // so an older, slower reply can't replace a newer one
@@ -131,7 +129,7 @@
     $("corrMore").textContent = `The average correlation between two of them is ${two(r.average)}. The closest pair is ${top.a} and ${top.b}, at ${two(top.value)}. ` +
       `Moves of the S&P 500 explain about ${Math.round(r.market * 100)}% of the ups and downs of your stocks together, and diversifying within US stocks removes little of that part.`;
     const color = v => `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;
-    $("corrTable").innerHTML = `<tr><th></th>${r.symbols.map(s => `<th scope="col">${s}</th>`).join("")}</tr>` + r.matrix.map((row, i) =>
+    $("corrTable").innerHTML = `<tr><th><span class="unseen">Name</span></th>${r.symbols.map(s => `<th scope="col">${s}</th>`).join("")}</tr>` + r.matrix.map((row, i) =>
       `<tr><th scope="row">${r.symbols[i]}</th>${row.map((v, j) => i === j ? `<td style="color:var(--dim)">–</td>`
         : `<td style="background:${color(v)}" title="${r.symbols[i]} and ${r.symbols[j]}: ${two(v)}">${two(v)}</td>`).join("")}</tr>`).join("");
     $("corrNote").textContent = `From daily moves between ${day(r.from)} and ${day(r.to)}, with dividends. In a market crash, stocks usually move together more than this.` +
