@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from alerts import AlertBook
+from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
@@ -412,6 +413,7 @@ app.include_router(optimize_router(portfolio, connect))
 app.include_router(xray_router(portfolio, connect))
 app.include_router(results_router(connect, load_traded, account, performance, START_CASH))
 app.include_router(montecarlo_router(portfolio))
+app.include_router(analytics_router(portfolio, performance, connect, clean, load_traded, account))    # portfolio analytics
 
 
 @app.get("/api/watchlist")
