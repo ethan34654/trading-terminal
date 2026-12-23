@@ -189,6 +189,7 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 .about>div{margin:8px 0;max-width:90ch}
 .about ul{margin:8px 0;padding-left:18px;max-width:90ch}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}    /* only for screen readers */
+:where(th:has(>.unseen)){position:relative}    /* so that it stays inside a table that scrolls sideways, and the page keeps its width */
 /* Messages: amber asks for something, red says what went wrong, green what was done. An empty table says so in gray */
 .failed{color:var(--down)!important}.failed::before{content:"✕ "}
 .done{color:var(--up)!important}.done::before{content:"✓ "}
