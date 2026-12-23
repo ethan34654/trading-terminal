@@ -419,7 +419,7 @@ const ink = color => isLight() && LIGHT_CHART[color] || color;
 const inkAll = x => typeof x === "string" ? ink(x) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inkAll(v)])) : x;
 const chartParts = new Map();    // {chart: [[it or one of its lines, its options for a dark page], ...]}
 function newChart(box, options) {
-  options = {...options, timeScale: {borderColor: "#2a3d50", ...options.timeScale}, rightPriceScale: {borderColor: "#2a3d50", ...options.rightPriceScale}};
+  options = {...options, timeScale: {borderColor: "#2a3d50", minBarSpacing: 0.01, ...options.timeScale}, rightPriceScale: {borderColor: "#2a3d50", ...options.rightPriceScale}};    // the usual spacing can't fit many years on a phone
   const chart = LightweightCharts.createChart(box, inkAll(options)), parts = [[chart, options]];
   for (const add of ["addLineSeries", "addCandlestickSeries", "addHistogramSeries"]) {
     const make = chart[add].bind(chart);

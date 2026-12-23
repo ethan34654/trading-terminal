@@ -41,7 +41,6 @@
       <table id="itStats"></table>
       <h3>Year by year</h3>
       <table id="itByYear"></table>
-      <h3>How the test works and what it leaves out</h3>
       <ul id="itNote" class="note"></ul>
       <details><summary>Stocks the rules picked each month</summary>
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks the rules picked each month"><table id="itPicks"></table></div>
@@ -66,7 +65,6 @@
       autoSize: true,
       handleScroll: false,
       handleScale: false,
-      timeScale: {minBarSpacing: 0.01},   // the default can't fit 10 years on screen
       layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
       grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
       localization: {priceFormatter: dollars}

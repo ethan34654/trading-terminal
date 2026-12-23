@@ -12,7 +12,7 @@
   const lines = r => [...(r.market ? [{values: r.market, color: MARKET}] : []), {values: r.yours, color: YOURS}];
   const sources = (id, r) => [
     who(id) === "Today's mix" && "These are not your account's results. They show today's stocks at today's percentages on every past day, without cash. You know now which stocks did well, so the past looks better than it would have been.",
-    who(id) !== "Today's mix" && "Cash you added or removed doesn't count as a rise or a fall.",
+    who(id) !== "Today's mix" && "Cash you added or withdrew doesn't count as a rise or a fall.",
     `Prices: Yahoo Finance, ${day(r.times[0])} to ${day(r.times.at(-1))}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`, leftOut(r)];
 
   function listen(id, view) {

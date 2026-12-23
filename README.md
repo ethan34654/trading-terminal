@@ -37,7 +37,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
-- **Cash flow:** cash added, cash removed and dividends by month or year.
+- **Cash flow:** cash added, cash withdrawn and dividends by month or year.
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
@@ -190,7 +190,7 @@ Amounts are before tax and come from Yahoo, so one can show up late or be correc
 
 **Reinvest my dividends** saves up each stock's new dividends until they cover a whole share, then buys it at the latest price. It checks every 15 minutes while the app is running, even if the page is closed. Until then the money stays in your cash. If you sell all of a stock, what it had saved up stays in cash.
 
-**Cash flow** adds up the cash you added, the cash you removed and your dividends by month or year.
+**Cash flow** adds up the cash you added, the cash you withdrew and your dividends by month or year.
 
 ### Tax estimate
 
@@ -232,7 +232,7 @@ Notes are saved in `trades.db` on your computer, next to your trades.
 
 ### Returns against benchmarks
 
-Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or remove doesn't count as a return.
+Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
@@ -257,7 +257,7 @@ Your mix stays as it is today, and cash earns nothing. Taxes, costs and inflatio
 
 Every percentage is a part of the whole account, cash included. Sectors come from Yahoo.
 
-The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or remove doesn't count as a rise or a drop.
+The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or withdraw doesn't count as a rise or a drop.
 
 **Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
 
@@ -669,7 +669,7 @@ This project is for education only and is not investment advice.
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
-| `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
+| `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |

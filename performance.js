@@ -89,7 +89,7 @@ const performanceNow = (() => {
 
     const early = days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "
       : days < 20 ? `Only ${days} trading days so far, which is too few to judge your trades by. ` : "";
-    const changes = !r.changes ? "" : ` Cash you added or removed goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, the most you have put in at one time.` +
+    const changes = !r.changes ? "" : ` Cash you added or withdrew goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, the most you have put in at one time.` +
       (points.some(p => p.sp500 < 0) ? " The S&P 500 line is below zero where you had taken out more than that side was worth." : "");
     const missing = r.missing.length ? `No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
     $("perfEarly").textContent = early + missing;

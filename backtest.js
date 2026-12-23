@@ -94,7 +94,6 @@
       autoSize: true,
       handleScroll: false,
       handleScale: false,
-      timeScale: {minBarSpacing: 0.01},   // the default can't fit 10 years on screen
       layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
       grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}},
       localization: {priceFormatter: n => "$" + Math.round(n).toLocaleString("en-US")}

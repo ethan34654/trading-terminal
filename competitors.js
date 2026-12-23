@@ -142,7 +142,6 @@
         handleScroll: false,    // always shows the whole period, so the page scrolls normally over it
         handleScale: false,
         layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-        timeScale: {minBarSpacing: 0.05},    // so five years also fit on a phone
         grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}}
       });
       chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());

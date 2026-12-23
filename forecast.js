@@ -78,7 +78,6 @@
       <div class="wide" tabindex="0" role="region" aria-label="Accuracy leaderboard"><table id="fcBoard"></table></div>
       <h3 id="fcPastTitle"></h3>
       <div id="fcPast"></div><div class="fcRead" id="fcPastRead"></div>
-      <h3>How the test works</h3>
       <ul id="fcNote" class="note"></ul>
     </div>`;
   section.classList.add("fc");

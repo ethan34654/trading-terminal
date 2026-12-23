@@ -75,7 +75,7 @@ class Lists:
         return [("Ex-dividend date", "date"), ("Stock", "text"), ("Shares", "number"), ("Per share", "price"), ("Amount", "money")], rows
 
     def cash(self):
-        rows = [[utc(c["ts"]), "Added" if c["amount"] > 0 else "Removed", c["amount"]] for c in self.rows("cash_changes", "SELECT ts, amount FROM cash_changes ORDER BY id DESC")]
+        rows = [[utc(c["ts"]), "Added" if c["amount"] > 0 else "Withdrawn", c["amount"]] for c in self.rows("cash_changes", "SELECT ts, amount FROM cash_changes ORDER BY id DESC")]
         return [("Time (UTC)", "time"), ("What", "text"), ("Amount", "money")], rows
 
     def transactions(self):
