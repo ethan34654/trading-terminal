@@ -170,6 +170,7 @@
     ask($("taxCountry").value);
     hide();
   };
+  addClear($("taxGo"), $("taxBody"), $("taxMsg"), () => hide());    // the answers stay
   // An estimate for other answers would be easy to misread
   $("taxFields").oninput = () => hide("Click Estimate my tax to use your new answers.");
   $("taxForm").onsubmit = e => {
