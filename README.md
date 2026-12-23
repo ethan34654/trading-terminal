@@ -328,7 +328,7 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 | **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
 | **Hidden Markov Model** | The price or volatility, from the chance that the stock is in a calm or a wild regime |
 
-**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow.
+**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow. It also has:
 
 The **Market regime** tool there shows whether a stock, or the market through SPY, is bullish, bearish or sideways, with low or high volatility, and how likely that is to change within a week or a month. Pick one of two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell. `python -m unittest test_regimes` checks it.
 
