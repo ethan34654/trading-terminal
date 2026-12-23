@@ -16,6 +16,7 @@ CLEAR_T = 2.0               # about 95% certain
 SITE = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 FILES = {"3": "F-F_Research_Data_Factors_daily_CSV.zip", "5": "F-F_Research_Data_5_Factors_2x3_daily_CSV.zip"}
 COLUMNS = {"3": ["Market", "Size", "Value"], "5": ["Market", "Size", "Value", "Profitability", "Investment"]}
+WORTH_SAYING = 0.1          # a weaker link can be certain and still too small to describe a stock by
 KEEP_SECONDS = 86400        # new months are added about once a month
 LIKE = {"Size": ("small companies", "large companies"), "Value": ("cheap value stocks", "expensive growth stocks"),
         "Profitability": ("very profitable companies", "less profitable companies"), "Investment": ("companies that invest cautiously", "companies that invest heavily")}
@@ -143,7 +144,7 @@ class FamaFrench(Report):
             exposure.append([symbol, *(f"{v:+.2f}" + ("" if c else " (unclear)") for v, c in zip(loads, clear[1:])), f"{explained:.0%}", f"{safe + loads @ premiums:.1%}"])
             drivers.append([symbol, f"{returns[symbol].mean() * YEAR:+.1%}", f"{factors.Safe.mean() * YEAR:+.1%}", *(f"{v:+.1%}" for v in loads * lately), f"{alpha * YEAR:+.1%}" + ("" if clear[0] else " (could be luck)")])
             if headline is None:
-                like = [LIKE[n][0 if loads[n] > 0 else 1] for n, c in zip(names[1:], clear[2:]) if c]
+                like = [LIKE[n][0 if loads[n] > 0 else 1] for n, c in zip(names[1:], clear[2:]) if c and abs(loads[n]) >= WORTH_SAYING]
                 headline = f"{symbol} moves like " + (", ".join(like[:-1]) + (" and " if len(like) > 1 else "") + like[-1] if like else "the market as a whole") + f". The {count} factors explain {explained:.0%} of its daily moves."
                 expected = factors.Safe + factors[names] @ loads
                 chart = {"title": f"$100 in {symbol}, and what the factors alone would have made of it", "dates": stamp(returns.index), "format": "money",
