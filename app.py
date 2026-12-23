@@ -26,7 +26,10 @@ from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
+from export import export_router
+from financial_calendar import calendar_router
 from forecast import forecast_router
+from global_search import global_search_router
 from holding_changes import create_table as create_changes, holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
 from intelligence import intelligence_router
@@ -52,6 +55,7 @@ from stock import details
 from suggest import Unavailable, suggest
 from tax import tax_router
 from technical import technical_router
+from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
 from workspace import workspace_router
@@ -367,7 +371,7 @@ def portfolio():
 
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
 app.include_router(Earnings(connect).router)    # past earnings against estimates
-app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
+app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
@@ -470,7 +474,8 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
-app.include_router(Economy(connect, clean).router)    # interest rates, inflation, jobs and growth in the US and Canada
+economy = Economy(connect, clean)
+app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
@@ -479,6 +484,10 @@ app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(dashboard_router(connect))    # the widgets on the dashboard
 app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
 app.include_router(intelligence_router(connect, portfolio))    # a company's scores
+app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
+app.include_router(transactions_router(connect, load_traded, account, START_CASH))    # everything that moved cash or shares
+app.include_router(export_router(connect, load_traded, account, portfolio, START_CASH))    # Excel and CSV files
+app.include_router(global_search_router(connect))
 
 
 @app.get("/news.js")

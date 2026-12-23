@@ -1,4 +1,5 @@
 """Smart alerts: tells you once when a stock's price, RSI, moving averages, drop or valuation reaches what you set.
+more_alerts.py adds alerts about the whole account, coming dates, and more prices and indicators.
 
 A background thread reads each stock's daily prices every two minutes while the market is open, so no browser tab has
 to be open. An alert goes off when its condition becomes true. If it is true already when you turn the alert on, the
@@ -13,10 +14,13 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
+import pandas as pd
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import more_alerts
+from more_alerts import ACCOUNT, ACCOUNT_KINDS, AT_CLOSE, DAILY, DATES, NEEDS_COST, Account, Unclear, judge_more
 from orders import LATE_MINUTES, is_open, opening
 from performance import MARKET_TIME
 from screener import last_session_end
@@ -37,14 +41,15 @@ KINDS = {
     "rsi_above": (50, 99, None), "rsi_below": (1, 50, None),
     "cross_above": (None, None, tuple(AVERAGES)), "cross_below": (None, None, tuple(AVERAGES)),
     "day_drop": (0.5, 99, None), "loss": (0.5, 99, None),
-    "ratio_below": (0.01, 10000, RATIOS),
+    "ratio_below": (0.01, 10000, RATIOS), "ratio_above": (0.01, 10000, RATIOS),
+    **more_alerts.KINDS,
 }
 PRICES = ("price_above", "price_below")
 COLUMNS = ("id", "symbol", "kind", "target", "option", "basis", "met", "start", "reading", "note", "status", "fired", "message", "seen")
 
 
 class NewAlert(BaseModel):
-    symbol: str
+    symbol: str = ""    # not used by the kinds about the whole account
     kind: str
     target: float | None = Field(None, allow_inf_nan=False)
     option: str | None = None
@@ -52,10 +57,6 @@ class NewAlert(BaseModel):
 
 class Seen(BaseModel):
     up_to: float
-
-
-class Unclear(Exception):
-    """The condition can't be judged right now. The text says why."""
 
 
 def rsi(closes, days=RSI_DAYS):
@@ -136,6 +137,9 @@ def judge(alert, stock, held, now):
     """
     symbol, kind, target, option = (alert[k] for k in ("symbol", "kind", "target", "option"))
     price = stock.price
+    if kind in more_alerts.KINDS:
+        closes = finished_closes(stock.days, stock.closes, now) if kind in AT_CLOSE else stock.closes
+        return judge_more(alert, stock, held, pd.Series(closes, dtype=float), datetime.fromtimestamp(now, MARKET_TIME).date())
     if kind in PRICES:
         high, low = stock.since(alert["start"])
         above = kind == "price_above"
@@ -170,7 +174,9 @@ def judge(alert, stock, held, now):
         change = (price / held[symbol] - 1) * 100
         return change <= -target, f"{change:+.1f}% from your cost", f"{symbol} is {percent(-change)} below your average cost of {dollars(held[symbol])}, at {dollars(price)}."
     value = ratio(symbol, option, price)
-    return value < target, f"{option} {value:.1f}", f"{symbol}'s {option} fell below {target:g}. It is {value:.2f}, at {dollars(price)}."
+    above = kind == "ratio_above"
+    return (value > target if above else value < target), f"{option} {value:.1f}", \
+        f"{symbol}'s {option} {'rose above' if above else 'fell below'} {target:g}. It is {value:.2f}, at {dollars(price)}."
 
 
 def ratio(symbol, name, price):
@@ -186,11 +192,13 @@ def ratio(symbol, name, price):
 
 
 class AlertBook:
-    def __init__(self, connect, clean, download, portfolio):
+    def __init__(self, connect, clean, download, portfolio, performance, risk):
         self.connect_trades = connect
         self.clean = clean
         self.download = download
         self.portfolio = portfolio
+        self.performance = performance
+        self.risk = risk
         self.stopping = threading.Event()
         self.tried = {}         # {symbol: when its prices were last asked for}
         self.failed = set()     # symbols whose last download failed
@@ -206,7 +214,7 @@ class AlertBook:
 
     def connect(self):
         con = self.connect_trades()
-        # target is in the shares of the day of basis. met is whether the condition was true at the last check, and
+        # symbol is empty for the whole account. target is in the shares of the day of basis. met is whether the condition was true at the last check, and
         # start is the newest day's prices when it last became untrue. basis and fired are in seconds.
         con.execute(
             "CREATE TABLE IF NOT EXISTS smart_alerts ("
@@ -236,6 +244,8 @@ class AlertBook:
                 "open": is_open(time.time()), "ratios": RATIOS}
 
     def load(self, symbol):
+        if symbol == ACCOUNT:
+            return Account(self.portfolio, self.performance, self.risk)
         data, splits, _ = self.download(symbol, "2y", False)
         return Stock(data, splits)
 
@@ -249,7 +259,7 @@ class AlertBook:
         alert.update(basis=now, start=stock.start(), met=False)
         try:
             # Without prices from before now, a price alert is judged by the latest price alone
-            alert["met"], alert["reading"], _ = judge(alert, stock, self.costs() if alert["kind"] == "loss" else {}, now)
+            alert["met"], alert["reading"], _ = judge(alert, stock, self.costs() if alert["kind"] in NEEDS_COST else {}, now)
         except Unclear as e:
             raise HTTPException(400, str(e))
         return alert
@@ -269,7 +279,7 @@ class AlertBook:
             raise HTTPException(400, "Pick one of the choices in the list")
         if lowest is not None and (new.target is None or not lowest <= new.target <= highest):
             raise HTTPException(400, f"Use a number from {lowest:g} to {highest:,g}")
-        symbol = self.clean(new.symbol)
+        symbol = ACCOUNT if new.kind in ACCOUNT_KINDS else self.clean(new.symbol)
         alert = self.begin({"symbol": symbol, "kind": new.kind, "target": new.target if lowest is not None else None,
                             "option": new.option if options else None}, self.load(symbol))
         with closing(self.connect()) as con:
@@ -340,7 +350,7 @@ class AlertBook:
         if not due:
             return
         held, held_problem = {}, ""
-        if any(a["kind"] == "loss" and a["symbol"] in due for a in alerts):
+        if any(a["kind"] in NEEDS_COST and a["symbol"] in due for a in alerts):
             try:
                 held = self.costs()
             except HTTPException as e:
@@ -358,7 +368,7 @@ class AlertBook:
             self.tried[symbol] = now
             for alert in alerts:
                 if alert["symbol"] == symbol:
-                    self.update(alert, stock, held, held_problem if alert["kind"] == "loss" and not problem else problem, now)
+                    self.update(alert, stock, held, held_problem if alert["kind"] in NEEDS_COST and not problem else problem, now)
         self.checked = time.time()
 
     def update(self, alert, stock, held, problem, now):
@@ -369,7 +379,7 @@ class AlertBook:
         if not problem:
             if alert["kind"] in PRICES:
                 adjust_for_splits(alert, stock, now)
-            if alert["kind"] == "day_drop" and alert["start"]["day"] != stock.days[-1]:
+            if alert["kind"] in DAILY and alert["start"]["day"] != stock.days[-1]:
                 alert.update(met=False, start=stock.start())    # a new day's drop counts, even if the day before had one too
             try:
                 met, alert["reading"], text = judge(alert, stock, held, now)
@@ -388,6 +398,6 @@ class AlertBook:
                             (time.time(), message, alert["id"], alert["basis"]))
 
     def split_doubt(self, alert, stock):
-        if alert["kind"].startswith("cross") or len(stock.closes) < 2 or abs(stock.price / stock.closes[-2] - 1) * 100 < BIG_MOVE:
+        if alert["kind"].startswith("cross") or alert["kind"] in AT_CLOSE + DATES or len(stock.closes) < 2 or abs(stock.price / stock.closes[-2] - 1) * 100 < BIG_MOVE:
             return ""
         return " The price moved more than 20% in a day. If the stock just split, this can be a false alarm."
