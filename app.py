@@ -51,6 +51,7 @@ from screener import Screener
 from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
+from market_network import network_router
 from splits import restate
 from stock import details
 from suggest import Unavailable, suggest
@@ -530,6 +531,7 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
+app.include_router(network_router(clean))    # what moves together in the market
 economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
