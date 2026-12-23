@@ -655,7 +655,7 @@ This project is for education only and is not investment advice.
 | --- | --- |
 | `app.py` | Web server, prices, paper trades and watchlist |
 | `dashboard.py`, `dashboard.js`, `dashboard_widgets.js` | The dashboard and its widgets. `dashboard.js` explains how to add a widget |
-| `index.html` | The page, its styles and what all sections share: `money`, `pct`, `change` and `day` to write numbers and dates, `table`, `pie`, `newChart`, and the classes `key` and `read` for a chart's legend and numbers |
+| `index.html` | The page and its tabs, price chart, portfolio and watchlist, its styles and what all sections share: `money`, `pct`, `change` and `day` to write numbers and dates, `table`, `pie`, `newChart`, and the classes `key` and `read` for a chart's legend and numbers |
 | `look.js` | Folding, dark and light, loading, error and success messages, and the bubble next to the mouse over a chart |
 | `elements.js` | Small helpers that the dashboard builds its page with |
 | `global_search.py`, `global_search.js` | The search box at the top of the page |
@@ -730,5 +730,4 @@ This project is for education only and is not investment advice.
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
-| `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
