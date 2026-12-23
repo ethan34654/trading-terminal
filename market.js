@@ -40,6 +40,7 @@
       #vixDay{min-height:20px}
       .scale{position:relative;height:8px;background:var(--line)}
       .scale i{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;background:var(--text)}
+      #moodBox{display:none!important}
       #moodScale{margin:16px 0 6px}
       #moodEnds{display:flex;justify-content:space-between;color:var(--dim);margin-bottom:12px}
       #moodTable td:first-child{white-space:normal}
@@ -296,7 +297,7 @@
       (index ? stat("S&P 500", `<span class="${tone(index.day)}">${percent(index.day)}</span>`, `${percent(index.ytd)} this year`) : "") +
       (s ? stat("Stocks rising", share(s.count ? s.rising / s.count : null), `${s.rising.toLocaleString()} of ${s.count.toLocaleString()}`) : "") +
       (v ? stat("VIX", v.vix.toFixed(1), `About ${v.daily.toFixed(1)}% a day expected`) : "") +
-      (r.mood ? stat("Mood", `${Math.round(r.mood.score)} of 100`, word(r.mood.score)) : "");
+      "";
     $("marketBody").hidden = false;
     $("marketBody").style.display = "";
     drawSectors(r);
