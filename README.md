@@ -18,7 +18,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
@@ -69,6 +69,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
+- **ETFs and funds:** what a fund holds, what it costs, and how much any two funds have in common, for US and Canadian funds.
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
@@ -252,6 +253,17 @@ Percentages count from the last close before your first trade, with dividends on
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
 **Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
+
+### ETFs and funds
+
+In the Research tab, or click **What it holds and overlap** on the page of any fund. Type a fund for its fee, size, holdings and sectors, then a second one to see how much they overlap.
+
+- **Overlap** adds up, for each company, the smaller of its two parts. If Apple is 8% of one fund and 5% of the other, that is 5% in common. Share classes and listings of one company count together, and a bond counts only if it is exactly the same bond.
+- **Funds of funds**, such as XEQT.TO, are followed into the funds they hold. VFV.TO holds VOO, so the two overlap completely.
+- **Full lists** come from the sites of iShares (US and Canada), Vanguard in the US, State Street (SPDR) and Invesco. Most are from the last trading day, and Vanguard's are from the end of a month.
+- **Other funds**, such as those of BMO, Global X and most of Vanguard Canada, have only Yahoo's list, usually the ten largest holdings. The overlap then says "at least", with the most it could be.
+- **Foreign stocks** often have no common ticker in these lists and are matched by name. Some are missed, so the overlap of two world funds can be a little higher than shown.
+- **Not counted:** the contracts of funds that multiply or reverse their market, such as TQQQ.
 
 ### Portfolio X-ray
 
@@ -680,6 +692,9 @@ This project is for education only and is not investment advice.
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
+| `funds.py`, `funds.js` | Fund pages and overlap: figures and their section of the page |
+| `fund_holdings.py` | What a fund holds, funds inside funds, matching companies between lists, and the overlap |
+| `fund_companies.py` | Readers of the fund companies' own lists |
 | `competitors.py`, `competitors.js` | Company comparison: measures, leaders and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility and the Market tab |
@@ -710,7 +725,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
