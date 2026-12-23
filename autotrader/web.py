@@ -17,7 +17,7 @@ from dcf import treasury_yield
 from performance import trading_date
 
 from . import history, risk, store
-from .engine import Engine
+from .engine import Engine, ny_day
 from .risk import Limits
 from .strategies import KINDS, MOST_STOCKS, checked, fields_of
 
@@ -70,6 +70,28 @@ class Cancelled(Exception):
 
 def model_choices():
     return [[m.key, m.name] for m in forecast.MODELS.values() if m.kind == "price" and not m.baseline]
+
+
+def day_line(times, bars, shares, cash, filled):
+    """What the account was worth at each of the times, from what it is now and the trades since then, undone one by one.
+
+    bars: {stock: its (start of the minute, open, ...)}. shares, cash: now. filled: the day's orders, oldest first.
+    """
+    shares, left, places, worth = dict(shares), list(filled), {s: len(rows) - 1 for s, rows in bars.items()}, []
+    for t in reversed(times):
+        while left and left[-1]["closed"] > t:
+            o = left.pop()
+            sign = 1 if o["side"] == "buy" else -1
+            cash += sign * o["qty"] * o["fill"]
+            shares[o["symbol"]] = shares.get(o["symbol"], 0) - sign * o["qty"]
+        value = cash
+        for symbol, qty in shares.items():
+            rows = bars[symbol]
+            while places[symbol] and rows[places[symbol]][0] > t:    # the newest price at that time, or the day's first one
+                places[symbol] -= 1
+            value += qty * rows[places[symbol]][1]
+        worth.append(value)
+    return worth[::-1]
 
 
 def autotrader_router(connect, clean, market_data, saved_trades, whole_account, portfolio, performance, path):
@@ -371,6 +393,31 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
         except HTTPException:
             pass    # the rest doesn't need it
         return result
+
+    @router.get("/api/autotrader/today")
+    def today():
+        """The account minute by minute on the latest trading day, next to the same money in the market. Worked out from
+        that day's trades and prices, so it has no gaps from when the app was closed."""
+        auto = account()
+        with portfolios.use(auto.portfolio):
+            now = portfolio()
+        with closing(connect()) as con:
+            filled = store.orders(con, "status = 'filled' ORDER BY id")
+        market = engine.minutes([forecast.MARKET])[forecast.MARKET]
+        if not market:
+            raise HTTPException(502, "Yahoo isn't sending the day's prices right now")
+        filled = [o for o in filled if o["closed"] >= market[0][0]]
+        shares = {h["symbol"]: h["qty"] for h in now["holdings"]}
+        bars = engine.minutes(sorted({*shares, *(o["symbol"] for o in filled)}))
+        missing = sorted(s for s, found in bars.items() if not found)
+        times = [t for t, *_ in market if t + 60 > auto.created]    # from the minute it was made in
+        if not times or missing:
+            return {"day": ny_day(market[0][0]), "points": [], "missing": missing}
+        account_at = day_line(times, bars, shares, now["cash"], filled)
+        account_at[-1] = now["total"]    # the newest price can be a little newer than the last minute's
+        worth = {t: price for t, price, *_ in market}
+        return {"day": ny_day(times[0]), "missing": [],
+                "points": [{"time": int(t), "account": a, "sp500": account_at[0] * worth[t] / worth[times[0]]} for t, a in zip(times, account_at)]}
 
     @router.get("/api/autotrader/trades")
     def trades(shown: int = PAGE):

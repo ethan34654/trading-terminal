@@ -1,5 +1,5 @@
 // The AutoTrader tab: strategies that trade by themselves in a paper account of their own.
-// Uses $, api, table, money, tone, fixed, stockCell, openChart, newChart, bringUp, watched and clock from index.html, and remover from elements.js.
+// Uses $, api, table, money, pie, tone, fixed, stockCell, openChart, newChart, bringUp, watched and clock from index.html, and remover from elements.js.
 (() => {
   const POLL_MS = 10 * 1000, FAR_MS = 60 * 1000;    // only asks the app, not Yahoo. Less often while another tab is open
   const ACCOUNT = "#c98500", SP500 = "#3987e5", WALK = "#00a888", STOCKS = "#8ea3b5";
@@ -48,7 +48,7 @@
       #atStop{background:var(--down);color:var(--bg)}
       #tab-autotrader[data-state=running]::after{content:"";display:inline-block;width:8px;height:8px;margin:0 0 1px 6px;border-radius:50%;background:var(--up)}
       #atTrades td:first-child{white-space:nowrap}#atTrades :is(td,th):nth-child(6){text-align:left;padding-left:20px}
-      #atTabs [aria-pressed=true]{border-color:var(--act);color:var(--act)}
+      :is(#atTabs,#atSpans) [aria-pressed=true]{border-color:var(--act);color:var(--act)}
     </style>
     <section id="atOverview"><h2>AutoTrader</h2>
       <p>Strategies that buy and sell by themselves, with paper money in an account of their own. Your other portfolios are never touched. No real trades are placed.</p>
@@ -62,12 +62,16 @@
         <div id="atState"><div><b></b><span></span></div><div class="row"><button type="button" data-to="running"></button><button type="button" class="plain" data-to="paused">Pause</button><button type="button" class="plain" data-to="stopped">Stop</button></div></div>
         <div class="atWarn"><b>It only trades while this app is open</b> and the computer is awake. You can close the browser page, but not the app's window. After a restart it stays off until you press Resume.</div>
         <div id="atStats" class="facts atStats"></div>
+        <h3>Progress</h3>
+        <div id="atSpans" class="row" role="group" aria-label="Which days to show"><button type="button" class="plain" data-span="today">Latest day</button><button type="button" class="plain" data-span="all">Since the start</button></div>
         <div id="atCurve" hidden>
           <div class="atKey"><span><i style="background:${ACCOUNT}"></i>AutoTrader</span><span><i style="background:${SP500}"></i>Same money in the S&amp;P 500</span></div>
           <div class="atChart"></div><div class="atRead"></div>
         </div>
-        <p id="atCurveNote"></p>
+        <p id="atCurveNote" role="status">Loading…</p>
         <div class="atWide"><table id="atBench"></table></div>
+        <h3>Where its money is</h3>
+        <div id="atPie" class="pie"></div>
         <h3>Recent activity</h3>
         <ul id="atFeed" class="atFeed"></ul>
       </div>
@@ -184,6 +188,7 @@
       <td>${gain(p.pnl)}<small>${pct(p.price / p.avg - 1)}</small></td><td>${p.stop ? money(p.stop) : "off"} / ${p.profit ? money(p.profit) : "off"}${p.paused ? "<small>Not guarded while its strategy is paused</small>" : ""}</td>
       <td title="${safe(p.reason && `Bought because ${p.reason}`)}">${safe(p.strategy)}${p.since ? `<small>since ${when(p.since)}</small>` : ""}</td>
       <td>${now.waiting.some(o => o.symbol === p.symbol) ? '<span class="dim">Order waiting</span>' : `<button type="button" class="plain" data-sell="${p.symbol}" aria-label="Sell all ${p.symbol}">Sell</button>`}</td></tr>`), "The AutoTrader owns no stocks right now.");
+    pie($("atPie"), [...a.positions, {name: "Cash", value: a.cash, color: "#8ea3b5"}], "The AutoTrader's money by stock", money);
     drawRows();
     drawUse();
   }
@@ -204,41 +209,56 @@
     chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
     return {chart, lines};
   };
-  let curve = null, points = [];
-  async function drawCurve() {
-    let r;
-    try {
-      r = await api("/api/autotrader/performance");
-    } catch (e) {
-      $("atCurveNote").textContent = `Couldn't draw the account's history: ${e.message}`;
-      return;
-    }
-    points = r.points;
-    $("atCurve").hidden = points.length < 2;
-    if (points.length < 2) {
-      $("atCurveNote").textContent = r.first_trade ? "The chart starts with the next trading day." : "The chart and the comparison start with its first trade.";
-      table($("atBench"), [], [], "");
-      $("atBench").innerHTML = "";
-      return;
-    }
-    const read = $("atCurve").querySelector(".atRead");
+  const DAYS_ENOUGH = 5;    // trading days before the chart opens on all of them instead of on the latest one
+  const minute = t => new Date(t * 1000).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
+  let curve = null, points = [], span = null, curveAsked = 0;
+  $("atSpans").onclick = e => { if (e.target.dataset.span) { span = e.target.dataset.span; drawCurve(); } };
+  function drawLine(found, chosen) {
+    points = found;
+    $("atCurve").hidden = !points.length;
+    if (!points.length) return;
+    const read = $("atCurve").querySelector(".atRead"), hint = "Point at the chart to see a value.";
     if (!curve) {
       curve = chartOf($("atCurve").querySelector(".atChart"), [SP500, ACCOUNT]);
+      curve.chart.applyOptions({localization: {timeFormatter: t => typeof t === "number" ? when(t) : day(t)}});
       curve.chart.subscribeCrosshairMove(e => {
         const p = points.find(p => p.time === e.time);
-        read.textContent = p ? `${day(p.time)}: AutoTrader ${money(p.account)}, S&P 500 ${money(p.sp500)}` : "Point at the chart to see a day's values.";
+        read.textContent = p ? `${typeof p.time === "number" ? when(p.time) : day(p.time)}: AutoTrader ${money(p.account)}, S&P 500 ${money(p.sp500)}` : hint;
       });
     }
+    curve.lines.forEach(line => line.setData([]));    // minutes and days can't be in one chart
+    // Minutes are seconds since 1970, which the chart would write in UTC
+    curve.chart.timeScale().applyOptions({timeVisible: chosen === "today", secondsVisible: false, tickMarkFormatter: chosen === "today" ? minute : undefined});
     curve.lines[0].setData(points.map(p => ({time: p.time, value: p.sp500})));
     curve.lines[1].setData(points.map(p => ({time: p.time, value: p.account})));
     curve.chart.timeScale().fitContent();
-    read.textContent = "Point at the chart to see a day's values.";
+    read.textContent = hint;
+  }
+  async function drawCurve() {
+    const id = ++curveAsked, problems = [];
+    const ask = url => api(url).catch(e => { problems.push(e.message); return null; });
+    const [r, today] = await Promise.all([ask("/api/autotrader/performance"), ask("/api/autotrader/today")]);
+    if (id !== curveAsked) return;
+    const days = r && r.points.length > 1 ? r.points : [];
+    let chosen = span || (days.length > DAYS_ENOUGH ? "all" : "today");
+    if (chosen === "all" && !days.length) chosen = "today";
+    $("atSpans").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === chosen));
+    $("atSpans").querySelector("[data-span=all]").disabled = !days.length;
+    drawLine(chosen === "all" ? days : today?.points || [], chosen);
+    const empty = !today || points.length ? "" : today.missing.length ? `Yahoo isn't sending the day's prices of ${today.missing.join(", ")} right now. ` : "The line starts when the market opens. ";
+    const about = chosen === "all" || !points.length ? "" : `${day(today.day)}, minute by minute. `;
+    const trouble = problems.length ? `Couldn't load all of its history: ${problems[0]}. ` : "";
+    if (!days.length) {
+      $("atCurveNote").textContent = trouble + empty + about + "The comparison with the market starts with its first trade.";
+      $("atBench").innerHTML = "";
+      return;
+    }
     const names = {account: "AutoTrader", SPY: "SPY, 500 large US companies", QQQ: "QQQ, 100 large Nasdaq companies"};
     const ratio = n => n == null ? "n/a" : fixed(n, 2);
     const rows = Object.entries(r.rows).map(([key, x]) => `<tr><td>${names[key]}</td><td>${change(x.return)}</td><td>${pct(x.worst_drop)}</td><td>${pct(x.volatility)}</td><td>${ratio(x.sharpe)}</td><td>${ratio(x.beta)}</td></tr>`);
-    if (r.own) rows.push(`<tr><td>${safe(r.own.name)}, your own trades</td><td>${change(r.own.return)}</td><td colspan="4" class="dim">${r.own.from > points[0].time ? `since ${day(r.own.from)}` : ""}</td></tr>`);
-    table($("atBench"), [`Since ${day(points[0].time)}`, "Return", "Biggest drop", "Volatility", "Sharpe ratio", "Beta"], rows);
-    $("atCurveNote").textContent = `These are its real paper results, dividends included. ` + (r.days < 20 ? `Only ${r.days} trading day${r.days === 1 ? "" : "s"} so far, far too few to judge it by. ` : "") +
+    if (r.own) rows.push(`<tr><td>${safe(r.own.name)}, your own trades</td><td>${change(r.own.return)}</td><td colspan="4" class="dim">${r.own.from > days[0].time ? `since ${day(r.own.from)}` : ""}</td></tr>`);
+    table($("atBench"), [`Since ${day(days[0].time)}`, "Return", "Biggest drop", "Volatility", "Sharpe ratio", "Beta"], rows);
+    $("atCurveNote").textContent = trouble + empty + about + `These are its real paper results, dividends included. ` + (r.days < 20 ? `Only ${r.days} trading day${r.days === 1 ? "" : "s"} so far, far too few to judge it by. ` : "") +
       (r.days < r.min_days ? `Volatility and the ratios appear after ${r.min_days} trading days.` : "");
   }
 
@@ -495,7 +515,7 @@
       $("atNewCash").value ||= r.start;
       $("atFeed").innerHTML = r.feed.map(feedRow).join("");
       const newest = r.feed[0]?.id;
-      if (isOpen() && (seen !== newest || !before?.exists)) { seen = newest; loadAccount(); loadHistory(); }
+      if (isOpen() && (seen !== newest || !before?.exists)) { seen = newest; loadAccount(); loadHistory(); drawCurve(); }
     } catch (e) {
       if (id !== latest) return;
       $("atMsg").textContent = `Couldn't reach the app at ${clock()}. If it was closed, the AutoTrader isn't trading. ${now ? "" : e.message}`;
@@ -522,7 +542,7 @@
     clearTimeout(timer);
     timer = setTimeout(async () => {
       if (!document.hidden) await update();
-      if (isOpen() && now?.exists && Date.now() - accountAt > FAR_MS) await loadAccount();
+      if (isOpen() && now?.exists && Date.now() - accountAt > FAR_MS) await Promise.all([loadAccount(), drawCurve()]);
       poll();
     }, isOpen() ? POLL_MS : FAR_MS);
   };
@@ -530,7 +550,6 @@
   const opened = () => { if (isOpen()) { if (!loaded) { loaded = true; loadAll(); } else update(); poll(); } };
   addEventListener("hashchange", () => setTimeout(opened));
   document.addEventListener("visibilitychange", opened);
-  document.addEventListener("autorefresh", () => { if (isOpen() && now?.exists) drawCurve(); });
   if (isOpen()) opened();
   else { update(); poll(); }
 })();
