@@ -15,7 +15,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
+| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
@@ -34,6 +34,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
+- **Risk and beta:** how much a stock moves with the market, how much of that comes from its debt (equity, asset and debt beta), and how that changed.
 - **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash withdrawn and dividends by month or year.
@@ -151,6 +152,18 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
 
 Company figures are kept for an hour.
+
+### Risk and beta
+
+Below the details of the stock on the chart. A beta of 1 means a stock moves as much as the S&P 500, and 2 means twice as much.
+
+- **Equity beta** is the beta of the shares: Yahoo's, over 5 years of months, which the DCF uses too. Funds, and stocks that don't trade in US dollars, get one measured here, because Yahoo compares those with their own market.
+- **Asset beta** is the beta of the business as if it had no debt: equity beta ÷ (1 + (1 − tax) × debt ÷ market value). Debt and tax are the DCF's. Banks, insurers, brokers and companies with lending arms have none, because their debt is part of the business. Neither do companies that don't trade and report in US dollars.
+- **Debt beta** is a rough estimate, because bond prices aren't free. It takes the rating that usually goes with the company's interest coverage, and divides what such companies pay above Treasury bonds by the 5% extra return of stocks that the DCF uses. It is left out for companies worth less than $5 billion, or that can hardly pay their interest.
+- **The charts** show how much of the beta comes from debt, how large the debt is next to the market value, each month next to the S&P 500, and the beta over the 2 years before each week.
+- **Other ways to measure beta** are in a table, with the likely range. They never agree exactly.
+
+The ratings table in `stock_risk.py` is [Aswath Damodaran's](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html) from January 2026. He updates it once a year.
 
 ### Technical analysis
 
@@ -632,6 +645,7 @@ This project is for education only and is not investment advice.
 | `global_search.py`, `global_search.js` | The search box at the top of the page |
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
+| `stock_risk.py`, `stock_risk.js` | Risk and beta of the stock on the chart |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
@@ -696,7 +710,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

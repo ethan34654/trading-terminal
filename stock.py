@@ -139,7 +139,7 @@ def company_groups(info, price):
         {"name": "Debt", "facts": debts},
         {"name": "Dividends and price swings", "facts": [
             *dividend_facts(info, price, year),
-            fact("Beta", get("beta"), "number", "How much it moves with the S&P 500, where 1 is the same. Past 5 years, by month"),
+            fact("Beta", get("beta"), "number", f"How much it moves with {'the S&P 500' if info.get('currency') == 'USD' else 'its home market'}, where 1 is the same. Past 5 years, by month"),
         ]},
     ]
 

@@ -96,24 +96,42 @@ def lends(sector, last):
     return sector in ("Consumer Cyclical", "Industrials") and owed > 0.3 * last["revenue"] and owed > 0.6 * debt and debt > 0.5 * last["revenue"]
 
 
+NO_DCF = {
+    "bank": "A DCF doesn't work for banks, because their free cash flow isn't meaningful",
+    "insurer": ("A DCF doesn't work for insurers, because much of the cash they hold is set aside for claims. "
+                "Residual income and comparable companies suit them better"),
+    "property": ("A DCF doesn't work for real estate trusts, because they pay for new buildings with new debt and shares, "
+                 "and count a yearly loss in value that buildings rarely have"),
+    "lender": ("A DCF doesn't work for this company, because much of its debt pays for loans to its customers. "
+               "The DCF would subtract that debt without counting the loans, so the value would be far too low"),
+    "no operating income": ("Yahoo has no operating income for it, which is usual for lenders and investment firms. "
+                            "A DCF can't be worked out without it"),
+}
+
+
+def special(data):
+    """What makes the company's debt or cash flow unlike an ordinary company's: a key of NO_DCF, or None."""
+    industry = (data["industry"] or "").lower()
+    if "bank" in industry:
+        return "bank"
+    if "insurance" in industry and "brokers" not in industry:
+        return "insurer"
+    if "reit" in industry.replace("-", " ").replace("—", " ").split():
+        return "property"
+    if data["lends"]:
+        return "lender"
+    return "no operating income" if data["years"][-1]["operating_income"] is None else None
+
+
 def unsuitable(data):
     """Why a DCF can't value this kind of company, or None."""
-    industry, last = (data["industry"] or "").lower(), data["years"][-1]
-    if "bank" in industry:
-        return "A DCF doesn't work for banks, because their free cash flow isn't meaningful"
-    if "insurance" in industry and "brokers" not in industry:
-        return ("A DCF doesn't work for insurers, because much of the cash they hold is set aside for claims. "
-                "Residual income and comparable companies suit them better")
-    if "reit" in industry.replace("-", " ").replace("—", " ").split():
-        return ("A DCF doesn't work for real estate trusts, because they pay for new buildings with new debt and shares, "
-                "and count a yearly loss in value that buildings rarely have")
-    if data["lends"]:
-        return ("A DCF doesn't work for this company, because much of its debt pays for loans to its customers. "
-                "The DCF would subtract that debt without counting the loans, so the value would be far too low")
-    if last["operating_income"] is None:
-        return ("Yahoo has no operating income for it, which is usual for lenders and investment firms. "
-                "A DCF can't be worked out without it")
-    return None
+    return NO_DCF.get(special(data))
+
+
+def tax_rate(last):
+    """The part of profit that went to tax in the company's last year, kept between 12% and 28%, or 21% if it isn't known."""
+    pretax, net = last["pretax_income"], last["net_income"]
+    return clamp(rnd(1 - net / pretax, 0.005), 0.12, 0.28) if net is not None and pretax else 0.21
 
 
 def statements(symbol):
@@ -196,8 +214,7 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
     margin = last["operating_income"] / revenue
     # A year's change in the bear and bull cases. Half a point is little for Microsoft, but a third of what a drug wholesaler earns
     step = min(0.005, 0.05 * abs(margin))
-    pretax, net = last["pretax_income"], last["net_income"]
-    tax = clamp(rnd(1 - net / pretax, 0.005), 0.12, 0.28) if net is not None and pretax else 0.21
+    tax = tax_rate(last)
     da = rnd(last["da"] / revenue, 0.005) if last["da"] else 0.04
     spend = [abs(y["capex"]) / y["revenue"] for y in years[-2:] if y["capex"] is not None]
     capex = rnd(sum(spend) / len(spend), 0.005) if spend else 0.05
