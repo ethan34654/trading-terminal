@@ -57,7 +57,7 @@
   const verdict = f => CHANGES.includes(f.name) ? tone(f.value) : "";
   const fact = f => `<div><dt>${safe(f.name)}</dt><dd>${f.value === null
     ? `<b class="none">Not available</b><small>${safe(f.missing)}</small>`
-    : `<b class="${verdict(f)}">${WRITE[f.kind](f.value)}</b><small>${safe(f.period)}</small>`}</dd></div>`;
+    : `<b class="${verdict(f)}" data-fact="${safe(f.name)}">${WRITE[f.kind](f.value)}</b><small>${safe(f.period)}</small>`}</dd></div>`;
 
   function draw(r) {
     currency = r.currency;
@@ -73,6 +73,7 @@
     $("stockNote").textContent = r.company_missing ? "Yahoo's company figures are unavailable right now, so only prices are shown. This tries again every 3 minutes."
       : "Figures come from Yahoo and can have gaps or mistakes. A high or low ratio means little by itself, so compare it with similar companies.";
     $("stockBody").hidden = false;
+    document.dispatchEvent(new CustomEvent("stockdrawn", {detail: r}));    // company_research/peers.js adds the industry's numbers
   }
 
   async function load(symbol) {

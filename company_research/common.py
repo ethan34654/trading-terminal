@@ -1,4 +1,4 @@
-"""What the four parts share."""
+"""What the parts share."""
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
