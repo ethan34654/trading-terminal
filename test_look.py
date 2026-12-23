@@ -30,7 +30,7 @@ class Today(unittest.TestCase):
         self.assertAlmostEqual(self.change(trades)["amount"], 50)
 
     def test_dividends_of_the_day_count(self):
-        paid = [{"date": "2026-12-22", "amount": 7}, {"date": "2026-12-23", "amount": 3}]
+        paid = [{"symbol": "KO", "date": "2026-12-22", "amount": 7}, {"symbol": "KO", "date": "2026-12-23", "amount": 3}]
         self.assertAlmostEqual(self.change([("2026-12-21", "KO", "buy", 10, 100)], dividends=paid)["amount"], 113)
 
     def test_added_and_withdrawn_cash_is_no_gain_or_loss(self):
@@ -47,6 +47,15 @@ class Today(unittest.TestCase):
     def test_stocks_sold_earlier_dont_count(self):
         trades = [("2026-12-21", "KO", "buy", 10, 100), ("2026-12-22", "KO", "sell", 10, 110)]
         self.assertEqual(self.change(trades)["amount"], 0)
+
+    def test_each_stock_has_its_part(self):
+        closes = {"KO": DAYS, "XOM": [("2026-12-22", 50.0), ("2026-12-23", 48.0)], "NEW": [("2026-12-23", 21.0)]}
+        trades = [("2026-12-21", "KO", "buy", 10, 100), ("2026-12-21", "XOM", "buy", 5, 50), ("2026-12-23", "XOM", "sell", 5, 49),
+                  ("2026-12-23", "NEW", "buy", 10, 20), ("2026-12-23", "NEW", "sell", 10, 22)]
+        today = self.change(trades, closes, [{"symbol": "KO", "date": "2026-12-23", "amount": 3}])
+        self.assertEqual([(s["symbol"], round(s["amount"], 6), round(s["percent"], 6)) for s in today["stocks"]],
+                         [("KO", 113, round(113 / 11, 6)), ("NEW", 20, 10), ("XOM", -5, -2)])
+        self.assertAlmostEqual(today["amount"], 128)
 
     def test_unknown_without_prices(self):
         self.assertIsNone(self.change([]))

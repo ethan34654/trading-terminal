@@ -71,6 +71,12 @@ const performanceNow = (() => {
     $("perfStats").innerHTML = stat("Your account", ACCOUNT, now.account) + stat("Same money in the S&amp;P 500", SP500, now.sp500) +
       `<div><span class="name">Difference</span><b>${money(Math.abs(gap))}</b>${gap === 0 ? "Level with the S&amp;P 500" : `${gap > 0 ? "Ahead of" : "Behind"} the S&amp;P 500`}</div>`;
 
+    if (days > 1) {
+      const moves = points.slice(1).map((p, i) => ({time: p.time, part: p.growth / points[i].growth - 1})).sort((a, b) => b.part - a.part);
+      const moved = (name, {time, part}) => `<div><span class="name">${name}</span><b>${change(part, 2)}</b>${day(time, true)}</div>`;
+      $("perfStats").innerHTML += moved("Your best day", moves[0]) + moved("Your worst day", moves.at(-1));
+    }
+
     if (!chart) makeChart();
     account.setData(points.map(p => ({time: p.time, value: p.account})));
     sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));

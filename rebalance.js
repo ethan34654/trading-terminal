@@ -4,7 +4,12 @@
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
-      #rebTargets{max-width:640px;margin:8px 0}
+      #rebTargets{margin:8px 0}
+      #rebTargets :is(th,td):nth-child(2){width:44%;padding-inline:24px}
+      #rebTargets .aim{position:relative;height:10px;background:var(--line);border-radius:0 4px 4px 0}
+      #rebTargets .aim i{display:block;height:100%;background:var(--fill);border-radius:0 4px 4px 0}
+      #rebTargets .aim b{position:absolute;top:-5px;width:3px;height:20px;margin-left:-1px;background:var(--text);border-radius:1px;box-shadow:0 0 0 1px var(--panel)}
+      @media (max-width:640px){#rebTargets :is(th,td):nth-child(2),#rebKey,#rebTable :is(th,td):nth-child(5){display:none}}    /* the bars, and the part after the trades */
       #rebTargets input{width:90px;text-align:right}
       #rebSum{margin:8px 0;font-weight:600}
       #rebSum.over{color:var(--down)}
@@ -15,7 +20,7 @@
       #rebForm label{color:var(--dim)}
     </style>
     <h2>Rebalance</h2>
-    <p>Choose how much of your account each stock should be. The app then lists the trades that get you there. It only suggests, and never trades.</p>
+    <p>You pick the percentages here: choose how much of your account each stock should be, and the app lists the trades that get you there. To let the app pick them, use Suggested mix. It only suggests, and never trades.</p>
     <form id="rebAdd" class="row">
       <label>Company or ticker<input id="rebSymbol" required></label>
       <button class="plain">Add a stock</button>
@@ -23,6 +28,7 @@
       <button type="button" id="rebCurrent" class="plain">Use today's mix</button>
     </form>
     <form id="rebForm">
+      <div id="rebKey" class="key" hidden><span><i class="block" style="background:var(--fill)"></i>Now</span><span><i style="width:3px;height:14px;background:var(--text)"></i>Your target</span></div>
       <table id="rebTargets"></table>
       <div id="rebSum" role="status"></div>
       <div class="row">
@@ -37,7 +43,7 @@
     <div id="rebMsg" role="status"></div>
     <div id="rebOut" hidden>
       <h3 id="rebHead"></h3>
-      <div class="scroll" tabindex="0" role="region" aria-labelledby="rebHead"><table id="rebTable"></table></div>
+      <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-labelledby="rebHead"><table id="rebTable" class="mix"></table></div>
       <p id="rebNote" class="note"></p>
     </div>`;
   ($("optForm") || $("holdings")).closest("section").after(section);
@@ -52,7 +58,14 @@
   const typed = s => (targets[s] ?? "") === "" ? null : Number(targets[s]);
 
   function sum() {
-    const now = held(), all = symbols();
+    const now = held(), all = symbols(), most = Math.max(1, ...all.map(s => Math.max(now[s] || 0, Math.min(typed(s) || 0, 100))));
+    for (const s of all) {
+      const [bar, mark] = section.querySelector(`[data-aim="${s}"]`).children;
+      bar.style.width = `${(now[s] || 0) / most * 100}%`;
+      mark.hidden = typed(s) === null;
+      mark.style.left = `${Math.max(0, Math.min(typed(s) || 0, 100)) / most * 100}%`;
+    }
+    $("rebKey").hidden = !all.length;
     const asked = all.reduce((n, s) => n + (typed(s) || 0), 0);
     const kept = all.reduce((n, s) => n + (typed(s) === null ? now[s] || 0 : 0), 0);
     const cash = 100 - asked - kept;
@@ -70,8 +83,8 @@
       return sum();
     }
     $("rebTargets").dataset.stocks = all.join();
-    table($("rebTargets"), ["Stock", "Now", "Target %", ""], all.map(s =>
-      `<tr><td>${s}</td><td data-now="${s}">${pct(now[s] || 0)}</td>
+    table($("rebTargets"), ["Stock", "", "Now", "Target %", ""], all.map(s =>
+      `<tr><td>${s}</td><td><div class="aim" data-aim="${s}"><i></i><b></b></div></td><td data-now="${s}">${pct(now[s] || 0)}</td>
         <td><input type="number" min="0" max="100" step="any" data-target="${s}" placeholder="Keep" aria-label="Target percent for ${s}"></td>
         <td>${s in now ? "" : `<button type="button" class="plain" data-drop="${s}" aria-label="Remove ${s}">Remove</button>`}</td></tr>`),
       "Buy a stock, or add one above to set a target for it.");
@@ -92,14 +105,13 @@
     const kept = r.stocks.filter(s => s.target === null).map(s => s.symbol);
     $("rebHead").textContent = trades.length ? `${trades.length} ${trades.length === 1 ? "trade" : "trades"} to reach your targets` : "No trades needed. Every stock is close enough to its target.";
     const order = [...sells, ...trades.filter(s => s.shares > 0), ...r.stocks.filter(s => !s.shares)];
-    table($("rebTable"), ["Stock", "Trade", "Amount", "Now", "Target", "After"], [
-      ...order.map(s => `<tr><td>${s.symbol}</td><td>${s.shares ? `<b>${s.shares > 0 ? "Buy" : "Sell"} ${Math.abs(s.shares).toLocaleString("en-US")}</b>` : "Keep"}</td>
-        <td>${s.shares ? money(Math.abs(s.shares) * s.price) : ""}</td><td>${pct(s.now)}</td><td>${s.target === null ? "None" : pct(s.target)}</td><td>${pct(s.after)}</td></tr>`),
-      `<tr><td>Cash</td><td></td><td></td><td>${pct(r.cash.now)}</td><td>${pct(r.cash.target)}</td><td>${pct(r.cash.after)}</td></tr>`]);
+    table($("rebTable"), ["Stock", "Shares you own", "Now", "Target", "After", "Change"], [
+      ...order.map(s => `<tr><td>${s.symbol}</td>${ownCell(s.owned, s.price)}<td>${pct(s.now)}</td><td>${s.target === null ? "None" : `<b>${pct(s.target)}</b>`}</td><td>${pct(s.after)}</td>${tradeCell(s.shares, s.owned, s.price)}</tr>`),
+      `<tr><td>Cash</td><td><small>${money(r.cash.owned)}</small></td><td>${pct(r.cash.now)}</td><td><b>${pct(r.cash.target)}</b></td><td>${pct(r.cash.after)}</td><td><small>${signed(r.cash.amount - r.cash.owned)}</small></td></tr>`]);
     $("rebNote").textContent = [
       sells.length && trades.length > sells.length ? "Sell first, so there is cash for the buys." : "",
       sells.length ? `The sells would lock in a ${profit < 0 ? "loss" : "profit"} of ${money(Math.abs(profit))}. The tax estimate on this tab shows what selling could mean for tax.` : "",
-      trades.length ? "Shares are whole, so the result can be slightly off target. Prices move, so ask again if you wait." : "",
+      trades.length ? "Shares are whole, so the result can be slightly off target. Prices move, so ask again if you wait. The percentage next to a change is of the shares you own now." : "",
       kept.length ? `No target, so left as is: ${kept.join(", ")}.` : "", "Your targets are saved."].filter(Boolean).join(" ");
     $("rebOut").hidden = false;
   }

@@ -84,6 +84,23 @@ def counts_from(ts):
     return (ny.replace(tzinfo=None) + timedelta(hours=8)).date().isoformat()
 
 
+def cash_days(start, trades, dividends, changes):
+    """[(date, cash at the end of that day), ...] for each day the cash changed, oldest first.
+
+    trades: in today's shares, as replay in app.py takes them. dividends and changes: account's in app.py
+    """
+    moves = {}
+    for day, _, side, qty, price, *_ in trades:
+        moves[day] = moves.get(day, 0) + float(qty * price) * (1 if side == "sell" else -1)
+    for x in [*dividends, *changes]:
+        moves[x["date"]] = moves.get(x["date"], 0) + x["amount"]
+    found, cash = [], start
+    for day in sorted(moves):
+        cash += moves[day]
+        found.append((day, round(cash, 2) + 0.0))
+    return found
+
+
 def cash_router(connect, load, account):
     """load and account: app.py's, passed in because app.py imports this file."""
     router = APIRouter()

@@ -40,7 +40,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
-- **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, and recent trades.
+- **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, what moved your account today, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
@@ -189,7 +189,7 @@ Amounts are before tax and come from Yahoo, so one can show up late or be correc
 
 **Reinvest my dividends** saves up each stock's new dividends until they cover a whole share, then buys it at the latest price. It checks every 15 minutes while the app is running, even if the page is closed. Until then the money stays in your cash. If you sell all of a stock, what it had saved up stays in cash.
 
-**Cash flow** adds up the cash you added, the cash you withdrew and your dividends by month or year.
+**Cash flow** adds up the cash you added, the cash you withdrew and your dividends by month or year. **Your cash over time** draws your balance at the end of each day.
 
 ### Tax estimate
 
@@ -216,7 +216,9 @@ The rates are for 2026, or the tax year that starts in 2026, and are used for ev
 
 ### Rebalancing
 
-Type a target percentage for each stock and click **Suggest trades**. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
+You pick the percentages here. **Suggested mix** is the other way around: the app picks them, looking for the split of your stocks that moves up and down the least.
+
+Type a target percentage for each stock and click **Suggest trades**. The table shows what you own now, and each change in shares, in money and as a percentage of the shares you own. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
 
 ### Trading journal
 
@@ -231,7 +233,7 @@ Notes are saved in `trades.db` on your computer, next to your trades.
 
 ### Returns against benchmarks
 
-Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
+Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. Each one is a line on the chart next to your account. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 

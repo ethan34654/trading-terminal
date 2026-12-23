@@ -160,6 +160,9 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 .jump select{display:none;width:100%}
 @media (max-width:640px){.jump>div{display:none}.jump select{display:flex}}
 .local{display:block;color:var(--dim);font-size:12px}
+/* What you own of each stock and what to buy or sell, in Suggested mix and Rebalance */
+.mix small{display:block;color:var(--dim);font-weight:400;white-space:nowrap}.mix b>small{display:inline;color:inherit}
+@media (max-width:640px){.mix :is(th,td){padding-inline:2px}.mix th{font-size:12px}.mix b>small{display:block}}
 #currencies h3{font-size:14px;margin:18px 0 4px}#currencies p{margin:8px 0 0;max-width:90ch}
 
 /* Sections that fold. look.js puts the title of a section in a button. What is folded keeps its size inside, because a
@@ -227,6 +230,17 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 }
   [data-group="commodities"] > div:nth-child(2) { max-height: 320px; overflow-y: auto; }
   [data-group="commodities"] tr:first-child th { position: sticky; top: 0; background: var(--panel); }
+  #holdingsCharts { display: flex; flex-wrap: wrap; gap: 8px 48px; align-items: flex-start; }
+  #moves { flex: 1 1 320px; min-width: 0; margin-top: 16px; }
+  #moves:empty { display: none; }
+  #moves h3 { margin: 0 0 6px; }
+  #moves .move { display: grid; grid-template-columns: 56px minmax(40px, 1fr) minmax(84px, auto) 64px; gap: 0 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; }
+  #moves .move:last-child { border: 0; }
+  #moves .link { justify-self: start; }
+  #moves .bar { position: relative; height: 10px; }
+  #moves .bar i { position: absolute; top: 0; height: 100%; border-radius: 0 4px 4px 0; background: var(--up); }
+  #moves .bar i.down { border-radius: 4px 0 0 4px; background: var(--down); }
+  #moves .bar b { position: absolute; top: -3px; width: 1px; height: 16px; background: var(--dim); }
   .pie { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; margin-top: 16px; }
   .pie svg { display: block; }
   .pie path { fill-rule: evenodd; stroke: var(--text); stroke-width: .35; stroke-linejoin: round; }
@@ -325,7 +339,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <section><h2>Holdings</h2>
   <div id="accountStats" class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
   <table id="holdings"><tr><td class="loading">Loading…</td></tr></table>
-  <div id="pie" class="pie"></div>
+  <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
   <div id="currencies" hidden>
     <h3>By currency</h3>
     <table id="currencyTable"></table>
@@ -691,6 +705,14 @@ const monthLine = symbol => `<span class="monthLine" data-line="${symbol}"></spa
 // An amount in the portfolio's currency, with what it was in the stock's own if that is another one
 const both = (own, local, currency) => accountMoney(own) + (currency === shownPortfolio.currency ? "" : `<small class="local">${money(local, currency)}</small>`);
 
+// The cells of a table with the class "mix": what you own of a stock, and how many shares to buy or sell with that as a part of what you own
+const ownCell = (owned, price) => owned ? `<td>${owned.toLocaleString("en-US")}<small>${accountMoney(owned * price)}</small></td>` : `<td class="dim">None</td>`;
+function tradeCell(shares, owned, price) {
+  if (!shares) return "<td>Keep</td>";
+  const part = !owned ? "New" : shares === -owned ? "−100%" : signedPct(shares / owned);
+  return `<td><b class="${tone(shares)}">${shares > 0 ? "Buy" : "Sell"} ${Math.abs(shares).toLocaleString("en-US")}<small> ${part}</small></b><small>${accountMoney(Math.abs(shares) * price)}</small></td>`;
+}
+
 // Trades are saved in UTC and shown in your computer's time zone, as in the transaction log
 const tradeTime = utc => new Date(utc.slice(0, 19).replace(" ", "T") + "Z").toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
 let recentTrades = [];
@@ -764,11 +786,23 @@ function drawCurrencies(p) {
 }
 
 // What the account gained or lost on the latest trading day. On a day without trading, that was an earlier one
+const tradingDay = date => date === new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"}) ? "today" : `on ${day(date, {weekday: "long"})}`;
 function drawToday(t) {
-  const day = t && new Date(t.date + "T00:00"), now = new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"});
   $("today").className = t ? tone(Math.round(t.amount * 100)) : "";
-  $("today").textContent = !t ? "" : `${signed(t.amount)}${t.percent === null ? "" : ` (${t.percent > 0.005 ? "+" : ""}${fixed(Math.abs(t.percent) < 0.005 ? 0 : t.percent, 2)}%)`} ${t.date === now ? "today" : `on ${day.toLocaleDateString("en-US", {weekday: "long"})}`}`;
+  $("today").textContent = !t ? "" : `${signed(t.amount)}${t.percent === null ? "" : ` (${t.percent > 0.005 ? "+" : ""}${fixed(Math.abs(t.percent) < 0.005 ? 0 : t.percent, 2)}%)`} ${tradingDay(t.date)}`;
   $("today").title = "Change since the close of the trading day before, without cash you added or removed";
+}
+
+// Each stock's part of that, next to the pie chart
+function drawMoves(t) {
+  const stocks = t ? t.stocks : [], low = Math.min(0, ...stocks.map(s => s.amount)), high = Math.max(0, ...stocks.map(s => s.amount)), span = high - low || 1;
+  const at = n => (n - low) / span * 100;
+  $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, amount, percent}) => {
+    const color = tone(Math.round(amount * 100));
+    return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${symbol}</button>
+      <div class="bar"><i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(amount) / span * 100}%"></i><b style="left:${at(0)}%"></b></div>
+      <span class="${color}">${signed(amount)}</span><span>${percent === null ? "" : change(percent / 100, 2)}</span></div>`;
+  }).join("");
 }
 
 let portfolioProblem = "";
@@ -793,6 +827,7 @@ async function refresh() {
         <td class="${tone(h.pnl)}">${signed(h.pnl)}${h.currency === p.currency ? "" : `<small class="local">${accountMoney(h.rate_pnl)} from the exchange rate</small>`}</td></tr>`));
     drawCurrencies(p);
     drawPie(p);
+    drawMoves(p.today);
     const oldPrice = h => `The newest price of ${h.symbol} is from ${new Date(h.price_date + "T00:00").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"})}, so its value may be wrong. It may have stopped trading, for example after a merger, which you can record under Corporate actions.`;
     $("splits").innerHTML = [...p.holdings.filter(h => h.old_price).map(oldPrice), ...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
@@ -879,7 +914,7 @@ $("watch").onsubmit = e => {
   });
 };
 $("watchRefresh").onclick = loadWatchlist;
-$("trades").onclick = $("holdings").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+$("trades").onclick = $("holdings").onclick = $("moves").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 $("watchlist").onclick = e => {
   const {show, remove} = e.target.dataset;
   if (show) openChart(show);
