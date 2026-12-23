@@ -22,6 +22,16 @@
       #sectorTable{border-collapse:separate;border-spacing:2px;min-width:680px}
       #sectorTable td,#sectorTable th{border:0;padding:7px 8px;white-space:nowrap}
       #sectorTable .index td{padding-top:12px}
+      #mapHead{justify-content:space-between}
+      #mapHead h2{margin:0}
+      #companyMap{position:relative;height:520px;margin-top:12px}
+      #companyMap button{position:absolute;padding:0;overflow:hidden;border:1px solid var(--panel);color:var(--text);line-height:1.15;font-weight:600}
+      #companyMap button span{display:block;font-weight:400;font-size:.8em}
+      #companyMap button:is(:hover,:focus-visible){outline:2px solid var(--act);outline-offset:-2px;z-index:1}
+      #mapDay{min-height:40px;margin-top:8px}
+      #mapList{margin-top:8px}
+      #mapList summary{cursor:pointer}
+      #mapTable{min-width:760px}
       #breadthBar{display:flex;gap:2px;height:14px;margin:12px 0 6px}
       #breadthBar i{min-width:2px}
       #breadthKey{display:flex;flex-wrap:wrap;gap:4px 20px;margin-bottom:16px}
@@ -46,6 +56,14 @@
     </section>
     <div id="marketBody" class="panel open" hidden>
       <section><h2>Sectors</h2><table id="sectorTable"></table><p id="sectorNote"></p></section>
+      <section id="mapBox">
+        <div id="mapHead" class="row"><h2>Companies in a sector</h2>
+          <div class="row"><select id="mapSector" aria-label="Sector"></select><select id="mapPeriod" aria-label="Length of time"></select></div></div>
+        <div id="companyMap" role="group" aria-label="Heatmap of the sector's companies"></div>
+        <div id="mapDay" class="dim">Loading…</div>
+        <details id="mapList"><summary>Show as a list</summary><div class="scroll" style="margin-top:8px" tabindex="0" role="region" aria-label="Companies in the sector"><table id="mapTable"></table></div></details>
+        <p id="mapNote"></p>
+      </section>
       <section id="stocksBox">
         <h2>Rising and falling stocks</h2>
         <div id="breadthBar" aria-hidden="true"></div><div id="breadthKey"></div>
@@ -76,25 +94,121 @@
 
   // The move that gets the full color, because 2% is a lot in a day and little in a year
   const PERIODS = {day: ["1 day", 2], week: ["1 week", 4], month: ["1 month", 8], quarter: ["3 months", 12], ytd: ["This year", 25], year: ["1 year", 25]};
-  function heat(part, full) {
-    if (part === null) return "<td>n/a</td>";
-    const strength = Math.min(Math.abs(part) * 100 / full, 1) * 45;    // stays dark enough to read the number on it
-    return `<td style="background:color-mix(in srgb, var(--${part >= 0 ? "up" : "down"}) ${strength.toFixed(0)}%, var(--bg))">${percent(part)}</td>`;
+  function color(part, full) {
+    const strength = Math.min(Math.abs(part || 0) * 100 / full, 1) * 45;    // stays dark enough to read the number on it
+    return `color-mix(in srgb, var(--${part >= 0 ? "up" : "down"}) ${strength.toFixed(0)}%, var(--bg))`;
   }
+  const heat = (part, full) => part === null ? "<td>n/a</td>" : `<td style="background:${color(part, full)}">${percent(part)}</td>`;
 
   function drawSectors(r) {
     $("sectorTable").innerHTML = `<tr><th>Sector</th>${Object.values(PERIODS).map(([name]) => `<th>${name}</th>`).join("")}<th>Stocks rising</th></tr>` +
       r.sectors.map(s => {
         const n = s.fund && r.stocks && r.stocks.sectors[s.name];
         const counted = n ? n.rising + n.falling + n.flat : 0;
-        const name = s.fund ? `<button class="link" data-show="${s.fund}" title="Show the chart of its fund, ${s.fund}">${s.name}</button>` : s.name;
+        const name = s.fund ? `<button class="link" data-sector="${s.name}" title="Show its companies">${s.name}</button>` : s.name;
         return `<tr${s.fund ? "" : ' class="index"'}><td>${name}</td>${Object.entries(PERIODS).map(([key, [, full]]) => heat(s[key], full)).join("")}
           <td>${counted ? `${n.rising} of ${counted}` : ""}</td></tr>`;
       }).join("");
     const missing = r.failed.prices.length;
-    $("sectorNote").textContent = (r.sectors.length ? "Each sector is measured by its SPDR fund, which holds the sector's companies in the S&P 500. Price only, without dividends. A stronger color is a bigger move for that length of time." : "Sector prices are unavailable right now.") +
+    $("sectorNote").textContent = (r.sectors.length ? "Each sector is measured by its SPDR fund, which holds the sector's companies in the S&P 500. Price only, without dividends. A stronger color is a bigger move for that length of time. Click a sector to see its companies." : "Sector prices are unavailable right now.") +
       (missing ? ` Yahoo didn't give prices for ${r.failed.prices.join(", ")}.` : "");
   }
+
+  // The heatmap of one sector's companies
+  const SECTORS = ["Technology", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare", "Industrials", "Basic Materials", "Real Estate", "Utilities"];
+  const COMPANY_FULL = 2;     // single companies move about twice as much as a whole sector
+  const SMALL_SCREEN = 30;    // companies shown on a phone, where more would be too small to tap
+  $("mapSector").replaceChildren(...SECTORS.map(s => new Option(s, s)));
+  $("mapPeriod").replaceChildren(...Object.entries(PERIODS).map(([key, [name]]) => new Option(name, key)));
+  let map = null, mapRequest = 0;
+
+  // Splits a box into tiles whose areas match the values, as close to squares as it can (a squarified treemap). values: largest first
+  function tiles(values, width, height) {
+    const scale = width * height / values.reduce((sum, v) => sum + v, 0);
+    const areas = values.map(v => v * scale), found = [];
+    let x = 0, y = 0, w = width, h = height;
+    for (let i = 0; i < areas.length;) {
+      const side = Math.min(w, h);
+      const worst = (row, sum) => Math.max(side * side * row[0] / (sum * sum), sum * sum / (side * side * row.at(-1)));
+      let row = [areas[i]], sum = areas[i];
+      while (i + row.length < areas.length) {
+        const next = areas[i + row.length];
+        if (worst([...row, next], sum + next) > worst(row, sum)) break;
+        row.push(next);
+        sum += next;
+      }
+      const thick = sum / side;
+      let along = 0;
+      for (const area of row) {
+        const long = area / thick;
+        found.push(w >= h ? {x, y: y + along, w: thick, h: long} : {x: x + along, y, w: long, h: thick});
+        along += long;
+      }
+      if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+      i += row.length;
+    }
+    return found;
+  }
+
+  const mapHint = () => $("mapDay").textContent = "Point at a company to see its name and value. Click it to open its chart.";
+  function drawMap() {
+    const box = $("companyMap"), width = box.clientWidth, height = box.clientHeight;
+    if (!map || !width) return;
+    const period = $("mapPeriod").value, full = PERIODS[period][1] * COMPANY_FULL;
+    const shown = map.companies.slice(0, width < 480 ? SMALL_SCREEN : map.companies.length);
+    box.replaceChildren(...tiles(shown.map(c => c.cap), width, height).map((t, i) => {
+      const c = shown[i], b = document.createElement("button");
+      b.type = "button";
+      b.dataset.show = c.symbol;
+      b.company = c;
+      b.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${color(c[period], full)};font-size:${Math.max(10, Math.min(26, t.w / 5, t.h / 3))}px`;
+      b.setAttribute("aria-label", `${c.name}, ${percent(c[period])}`);
+      if (t.w >= c.symbol.length * 7 + 4 && t.h >= 15) {
+        b.textContent = c.symbol;
+        if (t.w >= 46 && t.h >= 30) b.append(Object.assign(document.createElement("span"), {textContent: percent(c[period])}));
+      }
+      return b;
+    }));
+    mapHint();
+    $("mapTable").innerHTML = `<tr><th>Company</th><th>Worth</th>${Object.values(PERIODS).map(([name]) => `<th>${name}</th>`).join("")}</tr>` +
+      map.companies.map(c => `<tr><td><button class="link" data-show="${escaped(c.symbol)}" title="Show chart">${escaped(c.symbol)}</button> <span class="dim">${escaped(c.name)}</span></td><td>${worth(c.cap)}</td>
+        ${Object.keys(PERIODS).map(key => `<td class="${c[key] === null ? "" : tone(c[key])}">${percent(c[key])}</td>`).join("")}</tr>`).join("");
+    const blank = shown.filter(c => c[period] === null).length;
+    $("mapNote").innerHTML = `Shows the ${shown.length} largest of ${map.count.toLocaleString()} ${escaped(map.sector)} companies in Yahoo's list, including foreign ones that trade in the US. A bigger box is a company worth more, and a stronger color is a bigger move. Price only, without dividends.` +
+      (map.failed ? " Yahoo didn't give all the past prices. Try again in a few minutes." : blank ? ` ${blank} ${blank === 1 ? "has" : "have"} no price from that long ago, such as newly listed companies, and ${blank === 1 ? "stays" : "stay"} dark.` : "") +
+      ` <button class="link" data-show="${map.fund}">Show the chart of the sector's fund, ${map.fund}</button>`;
+  }
+
+  async function loadMap() {
+    const id = ++mapRequest, sector = $("mapSector").value;
+    if (map?.sector !== sector) {
+      map = null;
+      for (const part of ["companyMap", "mapTable", "mapNote"]) $(part).replaceChildren();
+      $("mapDay").textContent = `Loading ${sector} companies…`;
+    }
+    try {
+      const r = await api(`/api/market/companies?sector=${encodeURIComponent(sector)}`);
+      if (id !== mapRequest || JSON.stringify(r) === JSON.stringify(map)) return;    // redrawing would lose the focused box
+      map = r;
+      drawMap();
+    } catch (e) {
+      if (id === mapRequest) $("mapDay").textContent = `Couldn't update the companies at ${clock()}: ${e.message}`;
+    }
+  }
+  const describe = c => `${c.name} (${c.symbol}), worth ${worth(c.cap)}, price ${money(c.price)}. ` + Object.entries(PERIODS).map(([key, [name]]) => `${name}: ${percent(c[key])}`).join(", ");
+  for (const type of ["pointerover", "focusin"]) $("companyMap").addEventListener(type, e => {
+    const tile = e.target.closest("button");
+    if (tile) $("mapDay").textContent = describe(tile.company);
+  });
+  $("companyMap").onpointerleave = () => { if (map) mapHint(); };
+  $("mapSector").onchange = loadMap;
+  $("mapPeriod").onchange = drawMap;
+  let mapWidth = 0;
+  new ResizeObserver(([box]) => {
+    if (Math.abs(box.contentRect.width - mapWidth) < 1) return;
+    mapWidth = box.contentRect.width;
+    drawMap();
+  }).observe($("companyMap"));
 
   const stockRows = rows => rows.map(s => `<tr><td><button class="link" data-show="${escaped(s.symbol)}" title="Show chart">${escaped(s.symbol)}</button><div title="${escaped(s.name)}">${escaped(s.name)}</div></td>
     <td>${worth(s.cap)}</td><td>${money(s.price)}</td><td class="${tone(s.change)}">${percent(s.change / 100)}</td></tr>`);
@@ -200,6 +314,7 @@
       if (id !== latest) return;
       loaded = true;
       draw(r);
+      loadMap();
     } catch (e) {
       if (id === latest) $("marketMsg").textContent = `Couldn't update this at ${clock()}: ${e.message}`;
     } finally {
@@ -213,6 +328,14 @@
   addEventListener("hashchange", onOpen);
   document.addEventListener("autorefresh", () => { if (isOpen()) update(); });
   $("marketSize").onchange = $("marketRefresh").onclick = update;
-  panel.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+  panel.onclick = e => {
+    const {show, sector} = e.target.closest("button")?.dataset || {};
+    if (show) openChart(show);
+    if (sector) {
+      $("mapSector").value = sector;
+      $("mapBox").scrollIntoView({behavior: "smooth"});
+      loadMap();
+    }
+  };
   onOpen();
 })();

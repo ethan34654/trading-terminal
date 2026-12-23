@@ -309,6 +309,7 @@ Click a ticker to open its chart at the top of the Trade tab.
 Nothing is downloaded until you open the Market tab. Then it takes about 40 requests to Yahoo, and the answer is kept for 10 minutes, or until the next trading day once the market has closed.
 
 - **Sectors** are measured by the 11 SPDR sector funds, such as XLK for technology. Price only, without dividends.
+- **Companies in a sector:** click a sector for a heatmap of its 60 largest companies (30 on a phone). A bigger box is a company worth more. Click a box to open its chart. Each sector takes 3 more requests.
 - **Rising and falling stocks, biggest moves, and new highs and lows** count the companies in Yahoo's lists for the 11 sectors with a price above $5. Preferred shares and most funds are left out, and so are the few companies whose market value Yahoo doesn't give. Pick the smallest company size to count at the top of the tab.
 - **Volatility** compares the VIX, what traders expect, with how much the S&P 500 really moved.
 - **Market mood** is the app's own score from 0 (fear) to 100 (greed), not a published index. It averages five signs: the S&P 500 against its 125-day average, the VIX against its 50-day average, and three comparisons over 20 trading days (stocks with government bonds, risky with safe bonds, and the average company with the largest ones). Each is ranked against its own past year, so 50 is an ordinary day. It doesn't predict anything.
