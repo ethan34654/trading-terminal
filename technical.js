@@ -1,5 +1,5 @@
 // Technical analysis on the price chart: Bollinger Bands, RSI, MACD, Fibonacci levels, support and resistance, and
-// trendlines. Uses $, api, inCurrency, currentCurrency, chart, candles, current and shown from index.html.
+// trendlines. Uses $, api, inCurrency, currentCurrency, chart, candles, current, candleTime and shown from index.html.
 (() => {
   const money = n => inCurrency(n, currentCurrency);
   const TOOLS = {sma: "SMA 20", bands: "Bollinger Bands", rsi: "RSI", macd: "MACD", fib: "Fibonacci", levels: "Support and resistance"};
@@ -41,8 +41,8 @@
   $("chart").after(below);
 
   // ---------------------------------------------------------------- what is remembered, in this browser
-  // on: tools switched on. lines and fib: per stock, as {from, to, gap, start, end}. from and to are days and gap the
-  // trading days between them. start and end are prices divided by the opening price on the day `to`, because Yahoo
+  // on: tools switched on. lines and fib: per stock, as {from, to, gap, start, end}. from and to are the times of candles and gap how
+  // many candles are between them. start and end are prices divided by the opening price of the candle `to`, because Yahoo
   // rewrites past prices after a split or dividend, and this way a line stays on the same candles.
   const saved = {on: [], lines: {}, fib: {}};
   try {
@@ -56,7 +56,10 @@
     }
   };
   const on = tool => saved.on.includes(tool) !== (tool === "sma");
-  const lines = () => saved.lines[current] || [];
+  // Lines belong to the candles they were drawn on, because days, hours and minutes don't share their positions
+  const place = () => shown.interval === "1d" ? current : `${current} ${shown.interval}`;
+  const lines = () => saved.lines[place()] || [];
+  const unit = () => ({"1d": "day", "1h": "hour", "1m": "minute"})[shown.interval];
 
   let key = "";            // stock and range on the chart
   let bars = [];           // its candles
@@ -162,12 +165,12 @@
   }
   const line = (pane, color, more) => pane.addLineSeries({color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, ...more});
   const BUILD = {
-    rsi: () => makePane($("taRsi"), "RSI, 14 days", pane => {
+    rsi: () => makePane($("taRsi"), "RSI", pane => {
       const main = line(pane, VIOLET, {autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
       for (const price of [70, 30]) main.createPriceLine({price, color: ink(PALE), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ""});
       return {main, marks: layer(pane, main)};
     }),
-    macd: () => makePane($("taMacd"), "MACD, 12, 26 and 9 days", pane => {
+    macd: () => makePane($("taMacd"), "MACD", pane => {
       const bars = pane.addHistogramSeries({priceLineVisible: false, lastValueVisible: false});
       const signal = line(pane, AMBER), main = line(pane, BLUE);
       return {bars, signal, main, marks: layer(pane, main)};
@@ -214,19 +217,19 @@
   function drawHeads() {
     const bar = bars[hovered ?? bars.length - 1], d = bar && days.get(bar.time);
     const missing = problem || (data ? "not enough prices yet" : "loading…");
-    const when = hovered === null ? "" : ` on ${day(bar.time)}`;
+    const when = hovered === null ? "" : `${shown.interval === "1d" ? " on" : ","} ${candleTime(bar.time)}`;
     if (on("rsi")) {
       const last = data && data.divergences.filter(x => at.has(x.from)).at(-1);
       const zone = d && (d.rsi >= 70 ? ", overbought (70 or more)" : d.rsi <= 30 ? ", oversold (30 or less)" : ", between oversold (30) and overbought (70)");
-      $("taRsi").querySelector(".taHead").innerHTML = `RSI, 14 days: ${d && d.rsi !== null ? `<b>${d.rsi.toFixed(1)}</b>${zone}${when}` : missing}.` +
-        (!data ? "" : last ? ` Latest divergence: <b>${last.kind}</b>, ${day(last.from)} to ${day(last.to)}. The price made a ${last.kind === "bullish" ? "lower low while the RSI made a higher one" : "higher high while the RSI made a lower one"}.`
+      $("taRsi").querySelector(".taHead").innerHTML = `RSI, 14 ${unit()}s: ${d && d.rsi !== null ? `<b>${d.rsi.toFixed(1)}</b>${zone}${when}` : missing}.` +
+        (!data ? "" : last ? ` Latest divergence: <b>${last.kind}</b>, ${candleTime(last.from)} to ${candleTime(last.to)}. The price made a ${last.kind === "bullish" ? "lower low while the RSI made a higher one" : "higher high while the RSI made a lower one"}.`
           : " No divergences in this range.");
     }
     if (on("macd")) {
       const last = data && data.crossovers.filter(x => at.has(x.time)).at(-1);
       const value = (color, name, n) => `<i style="background:${ink(color)}"></i>${name} <b>${fixed(n, digits())}</b>`;
-      $("taMacd").querySelector(".taHead").innerHTML = `MACD, 12, 26 and 9 days:${d && d.signal !== null ? `${value(BLUE, "MACD", d.macd)}${value(AMBER, "signal", d.signal)}${when}` : ` ${missing}`}.` +
-        (!data ? "" : last ? ` Latest crossover: <b>${last.way}</b> on ${day(last.time)}.` : " No crossovers in this range.");
+      $("taMacd").querySelector(".taHead").innerHTML = `MACD, 12, 26 and 9 ${unit()}s:${d && d.signal !== null ? `${value(BLUE, "MACD", d.macd)}${value(AMBER, "signal", d.signal)}${when}` : ` ${missing}`}.` +
+        (!data ? "" : last ? ` Latest crossover: <b>${last.way}</b> on ${candleTime(last.time)}.` : " No crossovers in this range.");
     }
   }
 
@@ -236,7 +239,7 @@
     return i2 === undefined ? null : {i1: i2 - l.gap, i2, p1: l.start * bars[i2].open, p2: l.end * bars[i2].open};
   }
   function fibPoints() {
-    const own = saved.fib[current] && resolve(saved.fib[current]);
+    const own = saved.fib[place()] && resolve(saved.fib[place()]);
     if (own) return {...own, own: true};
     if (bars.length < 2) return null;
     let [high, low] = [0, 0];
@@ -271,13 +274,13 @@
 
     $("taFib").hidden = !on("fib");
     if (!$("taFib").hidden) {
-      const older = saved.fib[current] && !(fib && fib.own) ? " Your own points are from before this range, so these are the automatic ones." : "";
+      const older = saved.fib[place()] && !(fib && fib.own) ? " Your own points are from before this range, so these are the automatic ones." : "";
       const side = up => up ? "high" : "low";
-      const start = fib && (bars[fib.i1] ? ` on ${day(bars[fib.i1].time)}` : "");
+      const start = fib && (bars[fib.i1] ? ` on ${candleTime(bars[fib.i1].time)}` : "");
       $("taFib").firstElementChild.innerHTML = !fib ? "<b>Fibonacci:</b> not enough prices."
-        : fib.own ? `<b>Fibonacci</b> between your points, ${money(fib.p1)}${start} and ${money(fib.p2)} on ${day(bars[fib.i2].time)}.`
-        : `<b>Fibonacci</b> from the range's ${side(fib.p1 > fib.p2)} of ${money(fib.p1)}${start} to its ${side(fib.p2 > fib.p1)} of ${money(fib.p2)} on ${day(bars[fib.i2].time)}.${older}`;
-      $("taFibAuto").hidden = !saved.fib[current];
+        : fib.own ? `<b>Fibonacci</b> between your points, ${money(fib.p1)}${start} and ${money(fib.p2)} on ${candleTime(bars[fib.i2].time)}.`
+        : `<b>Fibonacci</b> from the range's ${side(fib.p1 > fib.p2)} of ${money(fib.p1)}${start} to its ${side(fib.p2 > fib.p1)} of ${money(fib.p2)} on ${candleTime(bars[fib.i2].time)}.${older}`;
+      $("taFibAuto").hidden = !saved.fib[place()];
     }
     const mine = lines(), older = mine.filter(l => !resolve(l)).length;
     $("taClear").hidden = !mine.length;
@@ -287,7 +290,7 @@
     $("chart").classList.toggle("picking", Boolean(picking));
     $("taHint").textContent = picking ? (picking.first ? "Now click the second point." : `Click the first point on the chart${picking.kind === "fib" ? ", where the move started" : ""}. It snaps to a candle's open, high, low or close when you are close to one.`)
       : selected ? "Line selected."
-      : older ? `${older === 1 ? "1 line was" : `${older} lines were`} drawn on days before this range. Pick a longer range to see ${older === 1 ? "it" : "them"}.` : "";
+      : older ? `${older === 1 ? "1 line was" : `${older} lines were`} drawn on candles before this range. Pick a longer range to see ${older === 1 ? "it" : "them"}.` : "";
   }
 
   document.addEventListener("themechange", () => draw());
@@ -321,18 +324,19 @@
       }));
     }
     levelLines.forEach(l => candles.removePriceLine(l));
-    const levels = on("levels") && data ? data.levels : [];
+    const levels = on("levels") && data?.levels || [];
     levelLines = levels.map(l => candles.createPriceLine({price: l.price, color: ink(l.kind === "support" ? UP : DOWN), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.kind === "support" ? "S" : "R"}));
 
     const waiting = problem || "loading…";
     const today = data && bars.length && days.get(bars.at(-1).time);
     $("taBands").hidden = !on("bands");
     $("taBands").innerHTML = `<b>Bollinger Bands</b> (blue): ` + (!data ? waiting : !today || today.upper === null ? "not enough prices yet."
-      : `${money(today.lower)} to ${money(today.upper)}, two standard deviations around the 20-day average. The latest price is ${bars.at(-1).close > today.upper ? "above" : bars.at(-1).close < today.lower ? "below" : "inside"} them.`);
+      : `${money(today.lower)} to ${money(today.upper)}, two standard deviations around the 20-${unit()} average. The latest price is ${bars.at(-1).close > today.upper ? "above" : bars.at(-1).close < today.lower ? "below" : "inside"} them.`);
     $("taLevels").hidden = !on("levels");
     const list = kind => levels.filter(l => l.kind === kind).sort((a, b) => b.price - a.price)
       .map(l => `${money(l.price)} (turned ${l.turns} times, last on ${day(l.last)})`).join(", ") || "none found";
-    $("taLevels").innerHTML = data ? `<b>Resistance</b> (R) above the price: ${list("resistance")}. <b>Support</b> (S) below it: ${list("support")}.` : `<b>Support and resistance:</b> ${waiting}`;
+    $("taLevels").innerHTML = data && !data.levels ? "<b>Support and resistance:</b> Yahoo didn't send the daily prices they come from. Try again in 15 minutes."
+      : data ? `<b>Resistance</b> (R) above the price: ${list("resistance")}. <b>Support</b> (S) below it: ${list("support")}.${shown.interval === "1d" ? "" : " They come from the past year of 1-day candles, because turns within a day are mostly noise."}` : `<b>Support and resistance:</b> ${waiting}`;
     drawHeads();
     drawShapes();
     align();
@@ -343,7 +347,7 @@
     if (!current || !FROM_APP.some(on)) return;
     const id = ++request, want = key;
     try {
-      const r = await api(`/api/technical/${encodeURIComponent(current)}?period=${shown.period}`);
+      const r = await api(`/api/technical/${encodeURIComponent(current)}?period=${shown.period}&interval=${shown.interval}`);
       if (id !== request || want !== key) return;
       data = r;
       days = new Map(r.days.map(d => [d.time, d]));
@@ -357,7 +361,7 @@
 
   // The price is written here whenever the chart loads or refreshes
   function changed() {
-    const now = `${current} ${shown.period}`;
+    const now = `${current} ${shown.period} ${shown.interval}`;
     if (now !== key) {    // one stock's lines shouldn't stay over another's candles
       key = now;
       data = picking = pointer = selected = hovered = null;
@@ -366,6 +370,11 @@
     }
     bars = candles.data();
     at = new Map(bars.map((b, i) => [b.time, i]));
+    if (shown.interval === "1m" && bars.length) {    // Yahoo has dropped these minutes, so the lines on them can never show again
+      const old = l => l.to < bars.at(-1).time - 14 * 86400;
+      if (lines().some(old)) remove(l => !old(l));
+      if (saved.fib[place()] && old(saved.fib[place()])) delete saved.fib[place()];
+    }
     draw();
     load();
   }
@@ -415,21 +424,21 @@
     }
     const first = {i: at.get(picking.first.time), price: picking.first.price};
     if (first.i === spot.i) {
-      $("taHint").textContent = "Pick a different day for the second point.";
+      $("taHint").textContent = "Pick a different candle for the second point.";
       return;
     }
     const [a, b] = first.i < spot.i ? [first, spot] : [spot, first];
     const made = {from: bars[a.i].time, to: bars[b.i].time, gap: b.i - a.i, start: a.price / bars[b.i].open, end: b.price / bars[b.i].open};
-    if (picking.kind === "fib") saved.fib[current] = made;
-    else saved.lines[current] = [...lines(), made];
+    if (picking.kind === "fib") saved.fib[place()] = made;
+    else saved.lines[place()] = [...lines(), made];
     picking = pointer = null;
     drawShapes();
     save();
   });
 
   function remove(keep) {
-    saved.lines[current] = lines().filter(keep);
-    if (!saved.lines[current].length) delete saved.lines[current];
+    saved.lines[place()] = lines().filter(keep);
+    if (!lines().length) delete saved.lines[place()];
     selected = null;
     drawShapes();
     save();
@@ -439,7 +448,7 @@
   $("taClear").onclick = () => remove(() => false);
   $("taFibPick").onclick = () => pick("fib");
   $("taFibAuto").onclick = () => {
-    delete saved.fib[current];
+    delete saved.fib[place()];
     drawShapes();
     save();
   };

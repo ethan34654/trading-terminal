@@ -13,8 +13,8 @@ import app as whole_app
 from dashboard import dashboard_router
 
 
-def widget(id="w1", type="chart", stock="MSFT", wide=(0, 0, 6, 7), narrow=None):
-    return {"id": id, "type": type, "stock": stock, "wide": dict(zip("xywh", wide)), "narrow": narrow}
+def widget(id="w1", type="chart", stock="MSFT", wide=(0, 0, 6, 7), narrow=None, pinned=False):
+    return {"id": id, "type": type, "stock": stock, "pinned": pinned, "wide": dict(zip("xywh", wide)), "narrow": narrow}
 
 
 class Dashboard(unittest.TestCase):
@@ -35,7 +35,7 @@ class Dashboard(unittest.TestCase):
         self.assertIsNone(self.saved())
 
     def test_comes_back_as_saved(self):
-        layout = [widget(), widget("w2", "news", None, (6, 0, 6, 8), {"y": 7, "h": 9})]
+        layout = [widget(pinned=True), widget("w2", "news", None, (6, 0, 6, 8), {"y": 7, "h": 9})]
         self.assertEqual(self.save(layout), 200)
         self.assertEqual(self.saved(), layout)
 

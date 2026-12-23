@@ -1,5 +1,6 @@
 """Technical analysis for the price chart: Bollinger Bands, RSI with divergences, MACD with crossovers, and support and
-resistance levels.
+resistance levels. On candles of an hour or a minute the same rules count candles instead of days. Only the levels always
+come from daily prices, because a price where a stock turned last month matters on every kind of candle.
 
 The Fibonacci levels and trendlines need nothing but the candles on screen, so technical.js works those out itself.
 """
@@ -8,10 +9,13 @@ from datetime import datetime, timedelta
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
+from candles import RANGES, SIZES, seconds, short_candles, within
 from performance import MARKET_TIME
 from shared import add_script
+from upcoming import remember
 
 RANGE_DAYS = {"1mo": 31, "6mo": 184, "1y": 366, "5y": 1827}
+LEVEL_SECONDS = 60 * 60    # how long short candles keep the daily prices that the levels come from
 WARM_UP_DAYS = 300      # averages like the MACD's need earlier prices to settle, so the range's first day is already right
 LEVEL_DAYS = 366        # support and resistance look back at least this far, because a month has too few turning points
 
@@ -87,8 +91,8 @@ def divergences(low, high, strength):
     return sorted(found, key=lambda d: d[1])
 
 
-def levels(low, high, close):
-    """Prices where the stock turned at least twice: the ones nearest to the latest price, on each side of it."""
+def levels(low, high, close, now=None):
+    """Prices where the stock turned at least twice: the ones nearest to the latest price, on each side of it. now: that price, if it is newer."""
     previous = close.shift()
     day_range = pd.concat([high, previous], axis=1).max(axis=1) - pd.concat([low, previous], axis=1).min(axis=1)
     near = min(max(float((day_range / close).median()), 0.005), 0.03)    # one normal day's move counts as the same price
@@ -100,7 +104,7 @@ def levels(low, high, close):
             groups[-1].append((price, i))
         else:
             groups.append([(price, i)])
-    now = float(close.iloc[-1])
+    now = now or float(close.iloc[-1])
     found = [{"price": sum(p for p, _ in g) / len(g), "turns": len(g), "last": max(i for _, i in g)}
              for g in groups if len(g) >= MIN_TURNS]
     for level in found:
@@ -109,17 +113,19 @@ def levels(low, high, close):
     return [level for kind in ("resistance", "support") for level in [x for x in found if x["kind"] == kind][:LEVELS_PER_SIDE]]
 
 
-def analyse(data, start, level_start):
-    """data: daily prices from well before start, the first day on the chart. Both starts are written as 2026-12-22."""
+def written(day):
+    return day.strftime("%Y-%m-%d")
+
+
+def indicators(data, start, name=written):
+    """data: prices from well before start, the first candle on the chart. name: how the page writes the time of a candle, as start is."""
     data = data[~data.index.duplicated(keep="last")]
-    days = [d.strftime("%Y-%m-%d") for d in data.index]
+    days = [name(d) for d in data.index]
     close = data.Close
     upper, lower = bollinger(close)
     strength = rsi(close)
     line, signal = macd(close)
     columns = zip(days, *(s.astype(object).where(s.notna(), None).tolist() for s in (upper, lower, strength, line, signal)))
-    recent = data[[d >= level_start for d in days]]
-    recent_days = [d for d in days if d >= level_start]
     lows, highs, rsis = data.Low.tolist(), data.High.tolist(), strength.tolist()
     return {
         "days": [dict(zip(("time", "upper", "lower", "rsi", "macd", "signal"), row)) for row in columns if row[0] >= start],
@@ -128,8 +134,14 @@ def analyse(data, start, level_start):
         "divergences": [{"kind": kind, "from": days[a], "to": days[b], "rsi": [rsis[a], rsis[b]],
                          "price": [lows[a], lows[b]] if kind == "bullish" else [highs[a], highs[b]]}
                         for a, b, kind in divergences(lows, highs, rsis) if days[a] >= start],
-        "levels": [{**level, "last": recent_days[level["last"]]} for level in levels(recent.Low, recent.High, recent.Close)],
     }
+
+
+def daily_levels(data, start, now=None):
+    """The levels in daily prices since start, with the day each one last turned the price."""
+    data = data[~data.index.duplicated(keep="last")]
+    recent = data[[written(d) >= start for d in data.index]]
+    return [{**level, "last": written(recent.index[level["last"]])} for level in levels(recent.Low, recent.High, recent.Close, now)] if len(recent) else []
 
 
 def technical_router(clean, history):
@@ -139,17 +151,23 @@ def technical_router(clean, history):
     add_script(router, "technical.js")
 
     @router.get("/api/technical/{symbol}")
-    def technical(symbol: str, period: str = "1y"):
+    def technical(symbol: str, period: str = "1y", interval: str = "1d"):
         symbol = clean(symbol)
-        if period not in RANGE_DAYS:
+        if interval not in SIZES or period not in RANGES[interval]:
             raise HTTPException(400, "Invalid period")
         today = datetime.now(MARKET_TIME).date()
 
         def back(days):
             return (today - timedelta(days=days)).isoformat()
 
+        if interval != "1d":
+            data, price = short_candles(symbol, interval)
+            daily, _ = remember(("levels", symbol), lambda: history(symbol, start=back(LEVEL_DAYS)), LEVEL_SECONDS)
+            return {"symbol": symbol, **indicators(data, seconds(within(data, period).index[0]), seconds),
+                    "levels": None if daily is None else daily_levels(daily, back(LEVEL_DAYS), price)}
+
         shown = RANGE_DAYS[period]
         data = history(symbol, start=back(max(shown + WARM_UP_DAYS, LEVEL_DAYS)))
-        return {"symbol": symbol, **analyse(data, back(shown), back(max(shown, LEVEL_DAYS)))}
+        return {"symbol": symbol, **indicators(data, back(shown)), "levels": daily_levels(data, back(max(shown, LEVEL_DAYS)))}
 
     return router

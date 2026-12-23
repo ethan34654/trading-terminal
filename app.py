@@ -18,8 +18,10 @@ from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
+from candles import RANGES, SIZES, candles_of
 from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
 from company_research import company_research_router
+from compare_chart import router as compare_chart_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
 from dashboard import dashboard_router
@@ -51,6 +53,7 @@ from reinvest import Reinvest
 from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
+from seasonality import router as seasonality_router
 from short_interest import short_interest_router
 from bookmarks import bookmarks_router
 from events import events_router
@@ -274,10 +277,13 @@ def index():
 
 
 @app.get("/api/quote/{symbol}")
-def quote(symbol: str, period: str = "1y"):
+def quote(symbol: str, period: str = "1y", interval: str = "1d"):
+    """Candles of a day, an hour or a minute each. Days count dividends, and the shorter ones can't."""
     symbol = clean(symbol)
-    if period not in ("1mo", "6mo", "1y", "5y"):
+    if interval not in SIZES or period not in RANGES[interval]:
         raise HTTPException(400, "Invalid period")
+    if interval != "1d":
+        return {"symbol": symbol, **candles_of(symbol, interval, period), "currency": currencies.currency_of(symbol)}
     data = history(symbol, period)
     candles = [
         {"time": d.strftime("%Y-%m-%d"), "open": r.Open, "high": r.High, "low": r.Low, "close": r.Close}
@@ -317,6 +323,8 @@ def stock(symbol: str):
 app.include_router(look_router(clean, history))    # logos and small price lines
 app.include_router(stock_risk_router)    # equity, asset and debt beta of the stock on the chart
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
+app.include_router(compare_chart_router)    # stocks and indexes as lines from the same start
+app.include_router(seasonality_router)    # how a stock did in each month of the year
 
 
 add_script(app, "backtest.js")
