@@ -59,6 +59,7 @@ from market_network import network_router
 from shared import add_script, answer_errors, clean, written
 from splits import restate
 from stock import details
+from stock_risk import router as stock_risk_router
 from suggest import Unavailable, suggest
 from tax import tax_router
 from technical import technical_router
@@ -314,6 +315,7 @@ def stock(symbol: str):
 
 
 app.include_router(look_router(clean, history))    # logos and small price lines
+app.include_router(stock_risk_router)    # equity, asset and debt beta of the stock on the chart
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 
 
