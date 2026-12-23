@@ -170,6 +170,7 @@
     $("btOut").hidden = true;
     $("btMsg").textContent = "";
   }
+  addClear($("backtest").querySelector("button"), $("btOut"), $("btMsg"), clear);
   $("btSymbol").oninput = clear;
   $("btPeriod").onchange = clear;
   $("btRule").onchange = $("btFast").oninput = $("btSlow").oninput = () => {

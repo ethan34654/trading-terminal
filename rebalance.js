@@ -42,6 +42,7 @@
   ($("optForm") || $("holdings")).closest("section").after(section);
 
   const pct = n => `${n.toFixed(1)}%`;
+  const submit = $("rebForm").querySelector("button:not([type])");
   let targets = null;      // {symbol: what is typed in its box}, once the saved ones have loaded
   let request = 0;         // so an older, slower reply can't replace a newer one
 
@@ -80,6 +81,7 @@
 
   function clear(text = "") {
     request++;
+    submit.disabled = false;
     $("rebMsg").textContent = $("rebOut").hidden ? "" : text;
     $("rebOut").hidden = true;
   }
@@ -137,10 +139,10 @@
     if (!targets) return;
     clear();
     if ($("rebSum").classList.contains("over")) return $("rebMsg").textContent = "Your targets add up to more than 100%.";
-    const id = request, button = e.submitter || $("rebForm").querySelector("button:not([type])");
+    const id = request;
     // An added stock that isn't owned and has no number would do nothing, so it counts as 0
     const wanted = Object.fromEntries(symbols().filter(s => typed(s) !== null || !(s in held())).map(s => [s, typed(s) || 0]));
-    button.disabled = true;
+    submit.disabled = true;
     $("rebMsg").textContent = "Working out the trades…";
     try {
       const r = await api("/api/rebalance", {targets: wanted, ignore: Number($("rebIgnore").value)});
@@ -150,9 +152,11 @@
     } catch (err) {
       if (id === request) $("rebMsg").textContent = err.message;
     } finally {
-      button.disabled = false;
+      if (id === request) submit.disabled = false;
     }
   };
+
+  addClear(submit, $("rebOut"), $("rebMsg"), () => clear());    // the targets stay
 
   async function load() {
     try {

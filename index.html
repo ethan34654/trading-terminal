@@ -241,6 +241,25 @@ function table(el, head, rows, empty = "Nothing yet. Buy a stock to get started.
     (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${empty}</td></tr>`);
 }
 
+// Adds a Clear button behind another button. It shows while there is a result or a message to clear, also during the
+// calculation. clear has to hide the result, put the first message back and drop a reply that is still on its way.
+function addClear(after, out, message, clear) {
+  const idle = message.textContent;
+  const button = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "Clear"});
+  button.setAttribute("aria-label", `Clear ${after.closest("section").querySelector("h2").textContent}`);
+  const update = () => button.hidden = out.hidden && message.textContent === idle;
+  button.onclick = () => {
+    clear();
+    after.form.querySelector("button:not([type])").focus();    // this button is about to disappear
+  };
+  const changes = new MutationObserver(update);
+  changes.observe(out, {attributes: true, attributeFilter: ["hidden"]});
+  changes.observe(message, {childList: true, characterData: true, subtree: true});
+  update();
+  after.after(button);
+  return button;
+}
+
 // Draws a list of trades in a scrolling box. Only touches the rows that changed, so a long list stays quick, and keeps
 // the row at the top of the box in place when new rows come in above it. rows: [[trade id, its cells], ...]
 function tradeList(list, head, rows) {
