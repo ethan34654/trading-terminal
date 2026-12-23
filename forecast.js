@@ -221,7 +221,7 @@
 
     const facts = byOrder.map(m => [m, offered.models.find(o => o.key === m.key)]);
     $("fcNote").innerHTML = [
-      "Each test only uses prices from before its first day. The models train on up to about four years before it, then the test moves forward.",
+      "Each test only uses prices from before its first day. The models train on up to four years before it, or eight for machine learning, then the test moves forward.",
       "A slow model isn't retrained for every test. It keeps its settings for up to about six months, and still sees every new price.",
       ...(r.late ? ["The stock is too new for the whole period, so the tests start once there are enough prices to train on."] : []),
       `“Clearly” means the difference would rarely come from luck alone (about 1 time in 20). It takes at least ${r.min_tests} tests.`,
