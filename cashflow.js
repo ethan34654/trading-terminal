@@ -5,7 +5,7 @@
   box.innerHTML = `
     <style>
       #flow h3{margin:0}
-      #flowHead{margin:18px 0 4px;gap:12px}
+      #flowHead{margin:18px 0 4px;padding-top:14px;border-top:1px solid var(--line);gap:12px}
       #flowPlot{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:150px;border-bottom:1px solid var(--line);margin-top:8px}
       #flowPlot div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline-offset:-2px}
       #flowPlot div:hover,#flowPlot div:focus-visible{background:rgba(142,163,181,.1)}

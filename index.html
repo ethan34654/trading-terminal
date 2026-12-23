@@ -45,6 +45,46 @@ h2{font-size:16px;margin:0 0 8px}
 #msg{min-height:20px;color:var(--act)}
 #updated,#splits{color:var(--dim)}
 #splits p{margin:8px 0 0}
+
+/* Shared looks. A new section gets these by itself */
+section{border-radius:6px}
+input,select,button,textarea{border-radius:4px}
+input[type=checkbox],input[type=radio]{accent-color:var(--act)}
+button{padding:8px 11px}.plain{padding:7px 10px}    /* a border is 1px, so all buttons and boxes in a row are equally tall */
+button:hover:enabled{filter:brightness(1.1)}
+.plain:hover:enabled{filter:none;border-color:var(--dim)}
+#tabs button{border-radius:0}
+:is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--act);outline-offset:1px}
+summary{width:fit-content;cursor:pointer}
+summary:hover{color:var(--act)}
+section h2+p:not([id]){color:var(--dim);margin:0 0 12px;max-width:90ch}
+section [role=status]:empty{min-height:0!important;margin:0!important}    /* no gap where a message could come */
+section div[role=status]:empty:has(+:not([hidden])){margin-bottom:12px!important}
+form.row{column-gap:12px}
+.hint{color:var(--dim)!important}    /* addClear sets this while a message line only says what the section does */
+#summary{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:6px}
+#summary small{display:block;color:var(--dim);font-size:12px}
+
+/* Drop-down menus. Group names can't be clicked, so they look like headings: smaller, dimmer and on their own background.
+   Browsers that can't restyle the open menu still use these colors, but not the lines and spacing further down. */
+option{background:var(--bg);color:var(--text);font-weight:400}
+optgroup{background:var(--panel);color:var(--dim);font-weight:600}
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select{align-items:center;min-width:90px;max-width:100%}
+  select:hover:enabled{border-color:var(--dim)}
+  select::picker-icon{content:"";width:7px;height:7px;margin:-4px 3px 0 auto;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg}
+  select:open::picker-icon{margin-top:4px;rotate:225deg}
+  select::picker(select){max-height:min(520px,100vh);margin:4px 0;padding:0;background:var(--bg);border:1px solid var(--dim);border-radius:6px;box-shadow:0 8px 24px #0008}
+  option{min-height:0;padding:8px 14px 8px 10px}
+  option::checkmark{color:var(--act)}
+  option:checked{color:var(--act)}
+  option:is(:hover,:focus-visible):enabled{background:var(--line);outline:0}
+  optgroup{padding:6px 0 0;font-size:12px}
+  optgroup option:first-of-type{margin-top:6px}
+  optgroup option{font-size:14px}
+  optgroup+optgroup{border-top:1px solid #46607a}
+}
 </style>
 </head>
 <body>
@@ -249,7 +289,10 @@ function addClear(after, out, message, clear) {
   const idle = message.textContent;
   const button = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "Clear"});
   button.setAttribute("aria-label", `Clear ${after.closest("section").querySelector("h2").textContent}`);
-  const update = () => button.hidden = out.hidden && message.textContent === idle;
+  const update = () => {
+    button.hidden = out.hidden && message.textContent === idle;
+    message.classList.toggle("hint", message.textContent === idle);
+  };
   button.onclick = () => {
     clear();
     after.form.querySelector("button:not([type])").focus();    // this button is about to disappear
@@ -320,7 +363,8 @@ async function refresh() {
     portfolioLoaded = true;
     $("stale").textContent = "";
     $("total").textContent = money(p.total);
-    $("summary").innerHTML = `<span class="${tone(p.return)}">Total return ${money(p.return)}</span>, cash ${money(p.cash)}, realized ${money(p.realized)}, dividends ${money(p.dividends.reduce((sum, d) => sum + d.amount, 0))}`;
+    $("summary").innerHTML = [["Total return", p.return, tone(p.return)], ["Cash", p.cash], ["Realized profit", p.realized], ["Dividends", p.dividends.reduce((sum, d) => sum + d.amount, 0)]]
+      .map(([name, value, color = ""]) => `<div><small>${name}</small><span class="${color}">${money(value)}</span></div>`).join("");
     table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr><td><button class="link" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button></td><td>${h.qty}</td><td>${money(h.avg)}</td><td>${money(h.price)}</td><td>${money(h.value)}</td><td class="${tone(h.pnl)}">${money(h.pnl)}</td></tr>`));
     $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]

@@ -25,7 +25,7 @@
       #mapHead{justify-content:space-between}
       #mapHead h2{margin:0}
       #companyMap{position:relative;height:520px;margin-top:12px}
-      #companyMap button{position:absolute;padding:0;overflow:hidden;border:1px solid var(--panel);color:var(--text);line-height:1.15;font-weight:600}
+      #companyMap button{border-radius:0;position:absolute;padding:0;overflow:hidden;border:1px solid var(--panel);color:var(--text);line-height:1.15;font-weight:600}
       #companyMap button span{display:block;font-weight:400;font-size:.8em}
       #companyMap button:is(:hover,:focus-visible){outline:2px solid var(--act);outline-offset:-2px;z-index:1}
       #mapDay{min-height:40px;margin-top:8px}

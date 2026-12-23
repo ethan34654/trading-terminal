@@ -9,6 +9,7 @@
       #backtest label>*{color:var(--text)}
       #backtest label[hidden]{display:none}
       #backtest input[type=number]{width:130px}
+      #btRuleText{color:var(--dim);margin:0 0 12px}
       #btMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #btHead{font-size:18px}
       #btLegend{gap:16px;margin-top:12px;min-height:20px}
