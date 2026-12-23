@@ -14,6 +14,7 @@ from alerts import AlertBook
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
+from competitors import competitors_router
 from dcf import router as dcf_router
 from earnings import Earnings
 from idea_test import router as idea_test_router
@@ -266,6 +267,7 @@ def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20)
 
 
 app.include_router(Screener(connect).router)    # stock screener and its alerts
+app.include_router(competitors_router(connect, clean, history))    # companies side by side
 
 
 @app.get("/suggest.js")

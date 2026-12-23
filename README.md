@@ -17,7 +17,7 @@ Your account total stays at the top of the page, and everything else is in six t
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | DCF valuation, valuation calculators, earnings analysis and strategy backtest |
+| **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
 | **News** | News for your stocks and the market |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 
@@ -47,6 +47,7 @@ Your account total stays at the top of the page, and everything else is in six t
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
+- **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
@@ -263,15 +264,26 @@ Trading costs, taxes and interest on cash are left out. Prices are kept for 12 h
 
 ### Stock screener
 
-Set limits on 11 figures, such as market value, P/E, dividend yield and price change, and pick sectors if you like. **Show matches** lists the stocks that pass. **Save and watch** keeps up to 10 screens and checks them by itself.
+Set limits on 15 figures, such as P/E, sales growth, return on equity, debt and free cash flow, and pick sectors if you like. **Show matches** lists the stocks that pass. **Save and watch** keeps up to 10 screens and checks them by itself.
 
 - **The stocks** come from Yahoo's lists for the 11 sectors: about 3,200 on the New York Stock Exchange and Nasdaq with a price above $5. The page says how many were checked and when. A watchlist stock outside those lists isn't included.
 - **Checks** run every 30 minutes of market hours and once after the close, while the app is running, even if the page is closed. Each one takes about 20 requests to Yahoo. Without a saved screen, nothing is downloaded until you click.
 - **New matches** show above the tabs and on the Ideas tab. The stocks that pass when you save or change a screen are its starting point, so they don't cause alerts. If you open the app after a break, stocks that started passing meanwhile are announced then.
 - **Missing figures** never count as passing. Those stocks are listed separately with what is missing. If a stock couldn't be checked for a while, it is compared with the last time it could be, so coming back isn't news by itself.
 - **A stock that keeps crossing a limit** is announced at most once a day per screen.
+- **Sales growth, profit margin, debt to equity and free cash flow** aren't in Yahoo's lists, so the app looks them up per company, and only for stocks that pass your other filters. The first time can take a minute or two. After that they are kept for two days.
+- **Free cash flow** is a part of sales, so it works for every currency. Type 0 under "At least" for companies with positive free cash flow. It says little about banks and insurers, and neither does their debt.
 
-Yahoo's lists don't include sales growth, profit margin or debt, so you can't filter on those. Just after a stock split, some of Yahoo's figures can be wrong for a while and cause a false match.
+Just after a stock split, some of Yahoo's figures can be wrong for a while and cause a false match.
+
+### Company comparison
+
+In the Research tab, add 2 to 5 companies by name or ticker. The best number in each row is highlighted, and the boxes on top show who leads the most measures in each category.
+
+- **The ratios** are the same as in the stock details. For value and debt the lowest number leads, apart from free cash flow yield and the current ratio. For growth, profit and returns the highest leads.
+- **A missing number** says why, and that company can't lead the row. A row needs at least two numbers to have a leader.
+- **Past performance** counts dividends. The chart starts on the first day that all the companies have prices for, up to five years back.
+- **Leading isn't a recommendation.** The cheapest company can be cheap for a reason, and normal debt and margins differ between industries.
 
 ### Strategy backtest
 
@@ -399,6 +411,8 @@ This project is for education only and is not investment advice.
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
+| `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
+| `competitors.py`, `competitors.js` | Company comparison: measures, leaders and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility, the mood score and the Market tab |
 | `events.py`, `events.js` | Events and news by stock, and their section of the page |
