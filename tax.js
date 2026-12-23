@@ -66,8 +66,8 @@
     $("taxSymbol").innerHTML = holdings.map(h => `<option>${h.symbol}</option>`).join("");
     if (holdings.some(h => h.symbol === chosen)) $("taxSymbol").value = chosen;
     $("taxSale").hidden = !holdings.length;
-    $("taxSaleMsg").textContent = holdings.length ? "" : "You don't own any stocks right now.";
     allShares();
+    if (!holdings.length) $("taxSaleMsg").textContent = "You don't own any stocks right now.";
   }
   function allShares() {
     const h = latestPortfolio?.holdings.find(h => h.symbol === $("taxSymbol").value);
@@ -77,6 +77,7 @@
   function clearSale() {
     saleRequest++;
     $("taxSaleOut").hidden = true;
+    $("taxSaleMsg").textContent = "";
   }
 
   function draw(r) {
@@ -129,6 +130,7 @@
     clearSale();
     load();
   };
+  addClear($("taxSale").querySelector("button"), $("taxSaleOut"), $("taxSaleMsg"), clearSale);
   $("taxSymbol").onchange = allShares;
   $("taxQty").oninput = clearSale;
   $("taxSale").onsubmit = async e => {

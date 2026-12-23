@@ -143,6 +143,12 @@
   document.addEventListener("autorefresh", update);
   $("dcf").onsubmit = e => { e.preventDefault(); run(); };
   $("dcfReset").onclick = () => { clear(); if ($("dcfSymbol").value.trim()) run(); };
+  // Keeps the ticker and the numbers the user typed
+  addClear($("dcfReset"), $("dcfOut"), $("dcfMsg"), () => {
+    const typed = Object.entries(fields).filter(([k, f]) => f.value !== filled[k]).map(([, f]) => [f, f.value]);
+    clear();
+    typed.forEach(([f, value]) => f.value = value);
+  });
   $("dcfSymbol").oninput = clear;    // one company's numbers shouldn't carry over to the next
   $("dcfSymbol").value = $("symbol").value;
   $("search").addEventListener("submit", () => {

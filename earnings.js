@@ -1,5 +1,6 @@
 // Earnings analysis of one company. Uses $, api, money, tone, current and goToTab from index.html, and stock.js's buttons.
 (() => {
+  const hint = "Shows how a company's results compared with what analysts expected, and what its stock did next.";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -31,7 +32,7 @@
       <label>Ticker<input id="epsSymbol" required maxlength="10"></label>
       <button>Show earnings</button>
     </form>
-    <div id="epsMsg" role="status">Shows how a company's results compared with what analysts expected, and what its stock did next.</div>
+    <div id="epsMsg" role="status">${hint}</div>
     <div id="epsOut" hidden>
       <div id="epsHead"></div>
       <div id="epsNext"></div>
@@ -159,7 +160,7 @@
     latest++;
     shown = null;
     $("epsOut").hidden = true;
-    $("epsMsg").textContent = "";
+    $("epsMsg").textContent = hint;
   }
 
   async function run() {
@@ -185,6 +186,7 @@
   }).observe($("epsPlot"));
 
   $("eps").onsubmit = e => { e.preventDefault(); run(); };
+  addClear($("eps").querySelector("button"), $("epsOut"), $("epsMsg"), clear);
   $("epsSymbol").oninput = clear;
   $("epsSymbol").value = $("symbol").value;
   $("search").addEventListener("submit", () => {
