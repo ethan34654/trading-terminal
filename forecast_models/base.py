@@ -105,7 +105,7 @@ class Report:
           headline  the answer in a sentence
           facts     [[label, value, explanation], ...]
           charts    [{"title", "dates", "format": "percent", "money" or "number", "series": [{"name", "values"}]}],
-                    with at most five series
+                    with at most five series. A series can have a "color" from 0 to 4: blue, orange, green, amber or pink
           tables    [{"title", "head": [...], "rows": [[...], ...]}]
           notes     [what it assumes or leaves out, ...]
         Raise ValueError with a sentence for the person if it can't answer.
