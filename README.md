@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-Your account total stays at the top of the page, and everything else is in six tabs:
+Your account total stays at the top of the page, and everything else is in seven tabs:
 
 | Tab | What's in it |
 | --- | --- |
@@ -18,6 +18,7 @@ Your account total stays at the top of the page, and everything else is in six t
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
+| **Forecast** | Forecasting models tested on past prices, and a volatility and risk tool |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 | **News** | News for your stocks and the market |
 
@@ -50,6 +51,7 @@ Your account total stays at the top of the page, and everything else is in six t
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
+- **Market Forecasting Lab:** ARIMA, SARIMA, exponential smoothing, GARCH and EWMA side by side on one chart, with a leaderboard of how right each would have been.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
@@ -76,7 +78,7 @@ You need [Python](https://www.python.org/downloads/) 3.10 or newer and an intern
 
 4. Open http://127.0.0.1:8000 in your browser. To stop the app, press **Ctrl+C** in the terminal.
 
-On Windows, after step 2 you can double-click `start.bat` instead. It starts the app and opens the page for you.
+On Windows, after step 1 you can double-click `start.bat` instead. It installs what is missing, starts the app and opens the page for you. The first start takes a few minutes.
 
 On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
@@ -310,6 +312,25 @@ Each signal trades at the next day's opening price, because a day's close isn't 
 
 The 50-day and 200-day rule often makes only a few trades in 10 years. That is too few to tell skill from luck.
 
+### Market Forecasting Lab
+
+In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days ahead, and up to five models. They run in the background, which takes from a few seconds to a few minutes.
+
+- **The chart** shows every model's forecast after the past prices. The bars on the right compare the ranges in which the price should land 8 times out of 10.
+- **The test is walk-forward.** It goes back 2, 5 or 10 years, gives each model only the prices known on that day, compares its forecast with what happened, and moves on. The tests don't overlap.
+- **The leaderboard** shows the average error (MAE), the error with large misses counting more (RMSE), how often the direction was right, how often the price landed in the range, and the Sharpe ratio of owning the stock only while the model expects a rise.
+- **Baselines** take no skill, such as "the price stays the same". A model only counts as better if the difference would rarely come from luck, in at least 20 tests. Most price models don't get there, because price moves are very hard to predict. Volatility is easier.
+
+| Model | Forecasts |
+| --- | --- |
+| **ARIMA, SARIMA** | The price, from its latest changes. SARIMA adds a weekly rhythm |
+| **Exponential smoothing (ETS)** | The price, from a level, trend or weekly rhythm in which the newest days count most |
+| **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
+
+**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow.
+
+To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
+
 ### Watchlist
 
 ![Watchlist with Apple's price and its change since the previous close](docs/screenshots/watchlist.png)
@@ -385,7 +406,7 @@ An alert goes off once, shows above the tabs, and can be turned on again. If its
 
 ### Automatic refresh
 
-While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF or valuation result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
+While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF or valuation result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest, the forecasts and the stock idea test update only when you run them.
 
 ## Limits
 
@@ -438,6 +459,9 @@ This project is for education only and is not investment advice.
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
 | `backtest.py` | Moving average backtest |
+| `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
+| `forecast_models/` | The forecasting models and tools, one file each |
+| `test_forecast.py` | Checks of the forecasting lab, including that no model sees the future |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

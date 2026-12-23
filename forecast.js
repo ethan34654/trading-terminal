@@ -1,0 +1,397 @@
+// Market Forecasting Lab and the forecast tools. Uses $, api, table, money and addClear from index.html.
+// The models and tools come from the server, so a new file in forecast_models shows up here by itself.
+(() => {
+  const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"];    // checked for color blindness in this order
+  const ACTUAL = "#e3ecf3", PLAIN = "#8ea3b5";
+  const POLL_MS = 700;
+  const section = document.createElement("section");
+  section.innerHTML = `
+    <style>
+      #fcForm,.fcTool form{align-items:end}
+      #fcForm label:not(.pick),.fcTool form label{display:grid;gap:4px;color:var(--dim)}
+      #fcForm label:not(.pick)>*,.fcTool form label>*{color:var(--text)}
+      #fcForm fieldset{flex-basis:100%;border:0;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px 28px;min-width:0}
+      #fcForm legend{padding:0 0 4px;color:var(--dim)}
+      #fcForm .pick{display:flex;gap:6px;align-items:center;cursor:pointer}
+      #fcForm .group{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+      #fcForm .group b{font-weight:400;color:var(--dim)}
+      #fcMsg,.fcMsg{min-height:20px;margin:8px 0;color:var(--act)}
+      #fcBar{height:4px;background:var(--line);margin:0 0 12px}
+      #fcBar i{display:block;height:100%;background:var(--act);width:0}
+      .fc p{margin:8px 0;max-width:100ch}
+      .fc .dim,.fc small{color:var(--dim)}
+      .fc small{display:block;font-size:12px;font-weight:400}
+      .fcHead{font-size:18px;max-width:90ch}
+      .fc h3{font-size:14px;margin:22px 0 4px}
+      .fc svg{display:block;width:100%;overflow:visible}
+      .fc svg text{fill:var(--dim);font-size:12px}
+      .fc svg .grid{stroke:#223446}
+      .fcRead{min-height:40px;color:var(--dim);margin-top:4px}
+      .fcRead b{color:var(--text);font-weight:400}
+      .fcKey{display:flex;flex-wrap:wrap;gap:6px 8px;margin:8px 0}
+      .fcKey>*{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;font-weight:400}
+      .fcKey>button{background:none;color:var(--text);border:1px solid var(--line)}
+      .fcKey>button[aria-pressed=true]{border-color:var(--act);background:var(--bg)}
+      .fc .line{display:inline-block;width:16px;height:0;border-top:3px solid;vertical-align:middle;flex:none}
+      .fc td .line{margin-right:8px}
+      .fc .wide{overflow-x:auto}
+      .fc .wide table{min-width:720px}
+      .fc td,.fc th{vertical-align:top}
+      .fc ul{color:var(--dim);padding-left:18px;max-width:100ch}
+      .fcFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+      .fcFacts>div{border:1px solid var(--line);padding:10px 12px}
+      .fcFacts b{display:block;font-size:18px;font-weight:600}
+    </style>
+    <h2>Market Forecasting Lab</h2>
+    <p class="dim">Run several forecasting models on one stock, compare them on one chart, and see how right each one would have been on past prices.</p>
+    <form id="fcForm" class="row">
+      <label>Stock<input id="fcSymbol" required placeholder="Company or ticker"></label>
+      <label>Forecast<select id="fcKind"><option value="price">Price</option><option value="volatility">Volatility</option></select></label>
+      <label>How far ahead<select id="fcHorizon"><option value="5">5 trading days</option><option value="30" selected>30 trading days</option><option value="90">90 trading days</option></select></label>
+      <label>Test on the past<select id="fcYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
+      <fieldset><legend id="fcMost"></legend><div id="fcModels" class="row" style="gap:6px 28px"></div></fieldset>
+      <button>Run models</button>
+    </form>
+    <div id="fcMsg" role="status"></div>
+    <div id="fcBar" hidden><i></i></div>
+    <div id="fcOut" hidden>
+      <div class="fcHead" id="fcHead"></div>
+      <p id="fcWhy"></p>
+      <h3 id="fcChartTitle"></h3>
+      <div class="fcKey" id="fcKey" role="group" aria-label="Model whose range and past forecasts are shown"></div>
+      <div id="fcChart"></div><div class="fcRead" id="fcChartRead"></div>
+      <div id="fcVolBox"><h3>Expected volatility per year</h3><div id="fcVol"></div><div class="fcRead" id="fcVolRead"></div></div>
+      <div class="wide" tabindex="0" role="region" aria-label="Forecasts"><table id="fcNow"></table></div>
+      <h3>Accuracy leaderboard</h3>
+      <p class="dim" id="fcTested"></p>
+      <div class="wide" tabindex="0" role="region" aria-label="Accuracy leaderboard"><table id="fcBoard"></table></div>
+      <h3 id="fcPastTitle"></h3>
+      <div id="fcPast"></div><div class="fcRead" id="fcPastRead"></div>
+      <h3>How the test works</h3>
+      <ul id="fcNote"></ul>
+    </div>`;
+  section.classList.add("fc");
+  $("panel-forecast").append(section);
+
+  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(digits)}%`;
+  const change = n => (n > 0.00005 ? "+" : "") + pct(Math.abs(n) < 0.00005 ? 0 : n);
+  const FORMATS = {percent: n => pct(n), money, number: n => n.toLocaleString("en-US", {maximumFractionDigits: 2})};
+  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const month = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", year: "numeric"});
+  const mark = m => `<i class="line" style="border-color:${m.color};border-top-style:${m.style || "solid"}"></i>`;
+
+  // Round steps for an axis between two values
+  function ticks(low, high) {
+    const raw = (high - low) / 4 || 1, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * size).find(s => s >= raw);
+    const first = Math.ceil(low / step - 1e-9);
+    return Array.from({length: Math.floor(high / step + 1e-9) - first + 1}, (_, i) => (first + i) * step);
+  }
+
+  /* Lines over shared positions 0 to count - 1. Empty values leave a gap.
+     series: [{name, color, style, values}], band: {low, high, color, name}, ends: ranges after the last position, [{color, low, high, center}],
+     at: [[position, text]] for the bottom axis, when(i): the position in words, idle: the text while nothing is pointed at */
+  function lines(box, read, c) {
+    const draw = () => {
+      const W = Math.max(box.clientWidth, 280), H = W < 600 ? 240 : 320, LEFT = 62, TOP = 10, BOTTOM = 26;
+      const RIGHT = 14 + (c.ends || []).length * 12;
+      const all = [...c.series.flatMap(s => s.values), ...(c.band ? [...c.band.low, ...c.band.high] : []), ...(c.ends || []).flatMap(e => [e.low, e.high])].filter(v => v !== null);
+      let low = Math.min(...all), high = Math.max(...all);
+      const room = (high - low || Math.abs(high) || 1) * 0.05;
+      low = low >= 0 ? Math.max(0, low - room) : low - room;
+      high += room;
+      const x = i => LEFT + i / Math.max(c.count - 1, 1) * (W - LEFT - RIGHT), y = v => TOP + (high - v) / (high - low) * (H - TOP - BOTTOM);
+      const path = values => {
+        let pen = "M";
+        return values.map((v, i) => {
+          if (v === null) { pen = "M"; return ""; }
+          const step = `${pen}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+          pen = "L";
+          return step;
+        }).join("");
+      };
+      const DASH = {dashed: "7 5", dotted: "2 4"};
+      let band = "";
+      if (c.band) {
+        const has = c.band.low.map((v, i) => i).filter(i => c.band.low[i] !== null);
+        band = `<path d="M${has.map(i => `${x(i).toFixed(1)},${y(c.band.high[i]).toFixed(1)}`).join("L")}L${has.reverse().map(i => `${x(i).toFixed(1)},${y(c.band.low[i]).toFixed(1)}`).join("L")}Z" fill="${c.band.color}" opacity=".18"/>`;
+      }
+      const every = Math.ceil(c.at.length * 90 / (W - LEFT - RIGHT));    // so the dates don't touch
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${safe(c.label)}">` +
+        ticks(low, high).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${c.axis(v)}</text>`).join("") +
+        c.at.filter((_, n) => n % every === 0).map(([i, text]) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${i > c.count * 0.93 ? "end" : i < c.count * 0.05 ? "start" : "middle"}">${safe(text)}</text>`).join("") +
+        band + (c.split === undefined ? "" : `<line class="grid" style="stroke:var(--dim)" stroke-dasharray="3 4" x1="${x(c.split)}" x2="${x(c.split)}" y1="${TOP}" y2="${H - BOTTOM}"/>`) +
+        c.series.map(s => `<path d="${path(s.values)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" ${DASH[s.style] ? `stroke-dasharray="${DASH[s.style]}"` : ""}/>`).join("") +
+        (c.ends || []).map((e, n) => {
+          const at = W - RIGHT + 12 + n * 12;
+          return `<path d="M${at},${y(e.low)}V${y(e.high)}M${at - 3},${y(e.low)}h6M${at - 3},${y(e.high)}h6" stroke="${e.color}" stroke-width="2" fill="none"/><circle cx="${at}" cy="${y(e.center)}" r="4" fill="${e.color}"/>`;
+        }).join("") +
+        `<line class="cross" y1="${TOP}" y2="${H - BOTTOM}" stroke="${ACTUAL}" visibility="hidden"/></svg>`;
+      read.textContent = c.idle;
+      const picture = box.firstChild, cross = picture.querySelector(".cross");
+      picture.onpointermove = e => {
+        const spot = picture.getBoundingClientRect();
+        const i = Math.max(0, Math.min(c.count - 1, Math.round(((e.clientX - spot.left) / spot.width * W - LEFT) / (W - LEFT - RIGHT) * (c.count - 1))));
+        cross.setAttribute("x1", x(i));
+        cross.setAttribute("x2", x(i));
+        cross.setAttribute("visibility", "visible");
+        read.innerHTML = `${safe(c.when(i))}: ` + c.series.filter(s => s.values[i] !== null)
+          .map(s => `${mark(s)} ${safe(s.name)} <b>${c.format(s.values[i])}</b>`).join(" &nbsp; ") +
+          (c.band && c.band.low[i] !== null ? ` &nbsp; Range of ${safe(c.band.name)} <b>${c.format(c.band.low[i])} to ${c.format(c.band.high[i])}</b>` : "");
+      };
+      picture.onpointerleave = () => {
+        cross.setAttribute("visibility", "hidden");
+        read.textContent = c.idle;
+      };
+    };
+    box.redraw = draw;
+    if (!box.watched) {
+      box.watched = new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== box.drawn) { box.drawn = box.clientWidth; box.redraw(); } });
+      box.watched.observe(box);
+    }
+    box.drawn = box.clientWidth;
+    draw();
+  }
+
+  // A few evenly spread dates for the bottom axis
+  const dates = (days, most = 7) => {
+    const count = Math.min(most, days.length);
+    return Array.from({length: count}, (_, n) => Math.round(n * (days.length - 1) / Math.max(count - 1, 1))).map(i => [i, month(days[i])]);
+  };
+
+  // ---------------------------------------------------------------- the lab
+  let offered = null, result = null, picked = null;
+  let latest = 0, running = null;    // so an older, slower run can't replace a newer one
+
+  const boxes = () => [...$("fcModels").querySelectorAll("input")];
+  function limit() {
+    const on = boxes().filter(b => b.checked).length;
+    boxes().forEach(b => b.disabled = !b.checked && on >= offered.most);
+  }
+  function showModels() {
+    const list = offered.models.filter(m => m.kind === $("fcKind").value && !m.baseline);
+    let left = offered.most;
+    $("fcModels").innerHTML = [...new Set(list.map(m => m.category))].map(name => `<div class="group"><b>${safe(name)}:</b>${list.filter(m => m.category === name)
+      .map(m => `<label class="pick" title="${safe(m.about)}"><input type="checkbox" value="${safe(m.key)}" ${m.checked && left-- > 0 ? "checked" : ""}>${safe(m.name)}</label>`).join("")}</div>`).join("");
+    $("fcMost").textContent = `Models, up to ${offered.most}. Simple baselines are always included.`;
+    limit();
+  }
+
+  const VERDICTS = {better: "Clearly better", worse: "Clearly worse", close: "Too close to call", few: "Too few tests"};
+  const listed = names => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+
+  function draw(r) {
+    result = r;
+    // A color belongs to a model for the whole result, whatever its place on the leaderboard
+    const order = offered.models.map(m => m.key), byOrder = [...r.models].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    const real = byOrder.filter(m => !m.baseline), plain = byOrder.filter(m => m.baseline);
+    real.forEach((m, i) => m.color = COLORS[i]);
+    plain.forEach((m, i) => Object.assign(m, {color: PLAIN, style: i ? "dotted" : "dashed"}));
+    r.ordered = [...real, ...plain];
+    const best = r.models.find(m => !m.baseline), base = r.models.find(m => m.name === r.against), {tests} = r;
+    picked = best || base;
+
+    const better = r.models.filter(m => !m.baseline && m.against === "better").map(m => m.name);
+    const versus = `“${r.against}”`, price = r.kind === "price";
+    $("fcHead").textContent = `${r.symbol}, ${r.horizon} trading days ahead: ` + (!best ? "none of the models could run." : tests.count < r.min_tests ? `only ${tests.count} past tests fit in this period, too few to tell skill from luck.`
+      : better.length ? `${listed(better)} clearly beat ${versus} in the past.` : `no model clearly beat ${versus} in the past.`);
+    const off = m => price ? pct(m.test.mae) : `${(m.test.mae * 100).toFixed(1)} percentage points`;
+    $("fcWhy").textContent = !best ? "" : `${best.name} came closest of the models, off by ${off(best)} on average over ${tests.count} tests. ${versus} was off by ${off(base)}. ` +
+      (better.length ? "With several models tried at once, one can look good by luck, and past accuracy can fade." : price ? "That is the usual result: price moves are very hard to predict. Treat the forecasts below as possibilities." : "Treat the forecasts below as rough estimates.");
+
+    $("fcChartTitle").textContent = price ? "Forecasts next to each other" : "How far the price could move";
+    $("fcVolBox").hidden = price;
+    $("fcKey").innerHTML = `<span>${mark({color: ACTUAL})}Actual price</span>` + r.ordered.map(m => `<button type="button" data-key="${safe(m.key)}">${mark(m)}${safe(m.name)}</button>`).join("");
+
+    const end = m => m.path.center.at(-1), last = r.history.closes.at(-1);
+    const range = m => `${money(m.path.low.at(-1))} to ${money(m.path.high.at(-1))}`;
+    const about = m => `<td>${mark(m)}${safe(m.name)}${m.note ? `<small>${safe(m.note)}</small>` : ""}</td>`;
+    table($("fcNow"), price ? ["Model", `Price in ${r.horizon} days`, "Change", "Likely range"] : ["Model", "Expected volatility per year", "Likely price range"],
+      r.ordered.map(m => `<tr>${about(m)}${price ? `<td>${money(end(m))}</td><td>${change(end(m) / last - 1)}</td>` : `<td>${pct(m.expected_volatility)}</td>`}<td>${range(m)}</td></tr>`));
+
+    $("fcTested").textContent = `${tests.count} forecasts of ${r.horizon} trading days each, one after another, from ${day(tests.from)} to ${day(tests.to)}. ` +
+      (price ? `The stock rose in ${pct(tests.rose, 0)} of them, so always guessing “up” would be right that often. ` + (tests.holding_sharpe === null ? "" : `Just holding it had a Sharpe ratio of ${tests.holding_sharpe.toFixed(2)}.`)
+        : "Errors are in percentage points of yearly volatility.");
+    const none = why => `<td title="${why}">n/a</td>`;
+    const direction = m => m.test.direction === null ? none("It expects no change, so it has no direction") : `<td>${pct(m.test.direction, 0)}</td>`;
+    const ratio = m => m.test.sharpe === null ? none("It never bought") : `<td>${m.test.sharpe.toFixed(2)}<small>Owned it ${pct(m.test.bought, 0)} of the time</small></td>`;
+    table($("fcBoard"), ["Model, best first", "Average error (MAE)", "Error, large misses count more (RMSE)", "Right direction", `Landed in range (aim: ${pct(r.range, 0)})`, ...(price ? ["Sharpe ratio of following it"] : []), `Against ${versus}`],
+      r.models.map((m, i) => `<tr><td>${i + 1}. ${mark(m)}${safe(m.name)}</td><td>${pct(m.test.mae, 2)}</td><td>${pct(m.test.rmse, 2)}</td>${direction(m)}<td>${pct(m.test.in_range, 0)}</td>${price ? ratio(m) : ""}` +
+        `<td class="${m.against === "better" ? "up" : m.against === "worse" ? "down" : ""}">${m.against ? VERDICTS[m.against] : "The bar to beat"}</td></tr>`));
+
+    const facts = byOrder.map(m => [m, offered.models.find(o => o.key === m.key)]);
+    $("fcNote").innerHTML = [
+      "Each test only uses prices from before its first day. The models train on up to about four years before it, then the test moves forward.",
+      "A slow model isn't retrained for every test. It keeps its settings for up to about six months, and still sees every new price.",
+      ...(r.late ? ["The stock is too new for the whole period, so the tests start once there are enough prices to train on."] : []),
+      `“Clearly” means the difference would rarely come from luck alone (about 1 time in 20). It takes at least ${r.min_tests} tests.`,
+      `The likely range should hold the real price in ${pct(r.range, 0)} of cases. Far below that, a model is too sure of itself.`,
+      ...(price ? ["Following a model means owning the stock only while it expects a rise, bought and sold at the next day's opening price. Cash earns the 10-year US Treasury yield of that time. Trading costs and taxes are left out."]
+        : ["The direction is whether volatility went up or down from its recent level. The volatility that really happened is measured from daily closing prices."]),
+      "Prices are adjusted for splits and dividends, up to the last finished trading day.",
+      ...facts.map(([m, o]) => `<b>${safe(m.name)}:</b> ${safe(o.about)} It assumes: ${safe(o.assumes)}`)
+    ].map(text => `<li>${text}</li>`).join("");
+    $("fcOut").hidden = false;
+    drawPicked();
+  }
+
+  // The charts that show one model's range or past forecasts
+  function drawPicked() {
+    const r = result, m = picked, price = r.kind === "price";
+    [...$("fcKey").querySelectorAll("button")].forEach(b => b.ariaPressed = String(b.dataset.key === m.key));
+    const before = Math.min(r.history.dates.length, Math.max(60, 2 * r.horizon)), count = before + r.horizon;
+    const past = r.history.closes.slice(-before), days = r.history.dates.slice(-before), last = past.at(-1);
+    const gap = n => Array(n).fill(null), future = values => [...gap(before - 1), last, ...values];
+    const when = i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`;
+    const at = [[0, day(days[0])], [Math.round(before / 2), day(days[Math.round(before / 2)])], ...(r.horizon / count > 0.2 ? [[before - 1, day(days.at(-1))]] : []), [count - 1, `+${r.horizon} days`]];
+    lines($("fcChart"), $("fcChartRead"), {
+      count, when, at, split: before - 1, format: money, axis: v => "$" + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: "Past price and the forecasts",
+      series: [...(price ? r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: future(o.path.center)})) : []), {name: "Actual price", color: ACTUAL, values: [...past, ...gap(r.horizon)]}],
+      band: {low: future(m.path.low), high: future(m.path.high), color: m.color, name: m.name},
+      ends: r.ordered.map(o => ({color: o.color, low: o.path.low.at(-1), high: o.path.high.at(-1), center: o.path.center.at(-1)})),
+      idle: `The shaded area is the likely range of ${m.name}: the price should land in it 8 times out of 10. The bars on the right compare every model's range on the last day. Pick another model above.`
+    });
+    if (!price) lines($("fcVol"), $("fcVolRead"), {
+      count, when, at, split: before - 1, format: n => pct(n), axis: v => pct(v, 0), label: "Past volatility and the forecasts",
+      series: [...r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: [...gap(before), ...o.volatility]})), {name: "Measured over 21 days", color: ACTUAL, values: [...r.history.volatility.slice(-before), ...gap(r.horizon)]}],
+      idle: "The white line is the volatility of the past 21 days. The other lines are what each model expects for each coming day."
+    });
+    const {tests} = r, t = m.test;
+    $("fcPastTitle").textContent = price ? `${m.name}: predicted and actual returns` : `${m.name}: predicted and actual volatility`;
+    lines($("fcPast"), $("fcPastRead"), {
+      count: tests.count, when: i => `${r.horizon} trading days to ${day(tests.days[i])}`, at: dates(tests.days), format: price ? change : n => pct(n), axis: v => pct(v, 0), label: "Predicted and actual in each test",
+      series: [{name: "Actual", color: ACTUAL, values: t.actual}, {name: `Predicted by ${m.name}`, color: m.color, style: m.style, values: t.predicted}],
+      band: price ? {low: t.low, high: t.high, color: m.color, name: m.name} : null,
+      idle: `White is what happened in each test, ${m.style || "colored"} is what the model said beforehand.${price ? " The shaded area is its likely range. A flat line means it hardly dared to predict a move." : ""}`
+    });
+  }
+  $("fcKey").onclick = e => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    picked = result.ordered.find(m => m.key === button.dataset.key);
+    drawPicked();
+  };
+
+  function stop() {
+    latest++;
+    if (running) api(`/api/forecast/runs/${running}`, null, "DELETE").catch(() => {});
+    running = null;
+    $("fcBar").hidden = true;
+  }
+  function clear() {
+    stop();
+    $("fcOut").hidden = true;
+    $("fcMsg").textContent = "";
+  }
+
+  $("fcForm").onsubmit = async e => {
+    e.preventDefault();
+    if (!offered) return;
+    clear();
+    const id = latest, models = boxes().filter(b => b.checked).map(b => b.value);
+    if (!models.length) {
+      $("fcMsg").textContent = "Pick at least one model.";
+      return;
+    }
+    $("fcMsg").textContent = "Getting past prices…";
+    try {
+      const run = await api("/api/forecast/runs", {symbol: $("fcSymbol").value, kind: $("fcKind").value, horizon: Number($("fcHorizon").value), years: Number($("fcYears").value), models});
+      if (id !== latest) {
+        api(`/api/forecast/runs/${run.id}`, null, "DELETE").catch(() => {});
+        return;
+      }
+      running = run.id;
+      while (true) {
+        await new Promise(done => setTimeout(done, POLL_MS));
+        if (id !== latest) return;
+        const now = await api(`/api/forecast/runs/${run.id}`);
+        if (id !== latest) return;
+        if (now.error) throw new Error(now.error);
+        if (now.result) {
+          stop();
+          draw(now.result);
+          $("fcMsg").textContent = Object.entries(now.result.errors).map(([name, why]) => `${name} was left out: ${why}.`).join(" ");
+          return;
+        }
+        if (now.progress.name) {
+          $("fcBar").hidden = false;
+          $("fcBar").firstChild.style.width = pct(now.progress.part);
+          $("fcMsg").textContent = `Testing ${now.progress.name} on past prices, ${pct(now.progress.part, 0)} done. This can take a few minutes, and the rest of the app keeps working.`;
+        }
+      }
+    } catch (err) {
+      if (id !== latest) return;
+      stop();
+      $("fcMsg").textContent = err.message;
+    }
+  };
+  addClear($("fcForm").querySelector("button"), $("fcOut"), $("fcMsg"), clear);
+  // A result for other choices than the ones in the boxes would be easy to misread
+  $("fcSymbol").oninput = $("fcHorizon").onchange = $("fcYears").onchange = clear;
+  $("fcKind").onchange = () => { clear(); if (offered) showModels(); };
+  $("fcModels").onchange = () => { clear(); limit(); };
+  $("fcSymbol").value = $("symbol").value;
+
+  // ---------------------------------------------------------------- the tools that aren't a forecast of one price
+  function addTools(reports) {
+    const tools = document.createElement("section");
+    tools.className = "fc fcTool";
+    tools.innerHTML = `<h2>Forecast tools</h2>
+      <form class="row"><label>Tool<select></select></label><span class="row" style="align-items:end"></span><button>Show</button></form>
+      <p class="dim"></p><div class="fcMsg" role="status"></div><div class="out" hidden></div>`;
+    $("panel-forecast").append(tools);
+    const find = s => tools.querySelector(s), form = find("form"), pick = find("select"), inputs = find("form span"), out = find(".out"), message = find(".fcMsg");
+    let request = 0;
+    pick.innerHTML = [...new Set(reports.map(r => r.category))].map(name => `<optgroup label="${safe(name)}">${reports.filter(r => r.category === name).map(r => `<option value="${safe(r.key)}">${safe(r.name)}</option>`).join("")}</optgroup>`).join("");
+    const wipe = () => {
+      request++;
+      out.hidden = true;
+      message.textContent = "";
+    };
+    const chosen = () => reports.find(r => r.key === pick.value);
+    const field = b => b.type === "select" ? `<select name="${safe(b.name)}">${b.options.map(([value, label]) => `<option value="${safe(value)}" ${value === b.value ? "selected" : ""}>${safe(label)}</option>`).join("")}</select>`
+      : `<input name="${safe(b.name)}" required ${b.type === "number" ? `type="number" step="any" ${b.min === undefined ? "" : `min="${b.min}"`} ${b.max === undefined ? "" : `max="${b.max}"`}` : b.type === "ticker" ? `data-ticker placeholder="Company or ticker"` : `placeholder="AAPL, MSFT"`} value="${safe(b.value || (b.type === "ticker" ? $("symbol").value : ""))}">`;
+    const show = () => {
+      wipe();
+      find("p").textContent = chosen().about;
+      inputs.innerHTML = chosen().inputs.map(b => `<label>${safe(b.label)}${field(b)}</label>`).join("");
+    };
+    pick.onchange = show;
+    inputs.oninput = wipe;
+    show();
+    addClear(form.querySelector("button"), out, message, wipe);
+
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const id = ++request;
+      message.textContent = "Working…";
+      try {
+        const r = await api(`/api/forecast/reports/${pick.value}`, Object.fromEntries([...inputs.querySelectorAll("[name]")].map(b => [b.name, b.value])));
+        if (id !== request) return;
+        const part = (tag, text) => text ? `<${tag}>${safe(text)}</${tag}>` : "";
+        out.innerHTML = (r.headline ? `<div class="fcHead">${safe(r.headline)}</div>` : "") +
+          (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(value)}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
+          (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="fcRead"></div>`).join("") +
+          (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(cell ?? "n/a")}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
+          (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
+        out.hidden = false;
+        const plots = out.querySelectorAll(".plot");
+        (r.charts || []).forEach((c, i) => lines(plots[i], plots[i].nextElementSibling, {
+          count: c.dates.length, when: n => day(c.dates[n]), at: dates(c.dates), format: FORMATS[c.format], axis: c.format === "percent" ? v => +(v * 100).toFixed(2) + "%" : FORMATS[c.format], label: c.title,
+          series: c.series.map((s, n) => ({...s, color: COLORS[n]})), idle: "Point at the chart for a day's values."
+        }));
+        message.textContent = "";
+      } catch (err) {
+        if (id !== request) return;
+        out.hidden = true;
+        message.textContent = err.message;
+      }
+    };
+  }
+
+  api("/api/forecast/models").then(found => {
+    offered = found;
+    showModels();
+    if (found.reports.length) addTools(found.reports);
+  }).catch(err => $("fcMsg").textContent = `Couldn't load the models: ${err.message}. Reload the page to try again.`);
+})();

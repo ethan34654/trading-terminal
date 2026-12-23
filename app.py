@@ -1,9 +1,12 @@
+import os
 import re
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")    # before numpy loads. The forecast models' matrices are so small that sharing them out costs more than it saves
 
 import yfinance as yf
 from fastapi import FastAPI, HTTPException
@@ -17,6 +20,7 @@ from cash import cash_changes, cash_router, counts_from, create_tables, pay_divi
 from competitors import competitors_router
 from dcf import router as dcf_router
 from earnings import Earnings
+from forecast import forecast_router
 from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
@@ -266,6 +270,7 @@ def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20)
     return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist(), fast, slow, start)}
 
 
+app.include_router(forecast_router(clean))    # forecasting lab
 app.include_router(Screener(connect).router)    # stock screener and its alerts
 app.include_router(competitors_router(connect, clean, history))    # companies side by side
 
