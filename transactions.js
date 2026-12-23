@@ -1,4 +1,4 @@
-// Transaction log: everything that moved cash or shares, and every order. Uses $, api, money, tone, table and clock from index.html.
+// Transaction log: everything that moved cash or shares, and every order. Uses $, api, money, accountMoney, tone, table and clock from index.html.
 (() => {
   const section = document.createElement("section");
   section.id = "txBox";
@@ -34,7 +34,7 @@
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const when = e => e.day ? new Date(e.day + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})
     : new Date(e.time * 1000).toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
-  const signed = n => Math.abs(n) < 0.005 ? "" : `<span class="${tone(n)}">${n > 0 ? "+" : ""}${money(n)}</span>`;
+  const signed = n => Math.abs(n) < 0.005 ? "" : `<span class="${tone(n)}">${n > 0 ? "+" : ""}${accountMoney(n)}</span>`;
   let log = null, limit = STEP, latest = 0;
 
   function draw() {
@@ -44,7 +44,7 @@
     const found = log.entries.filter(e => (!kind || e.kind === kind) && e.time >= since && text.every(t => `${e.symbol} ${log.kinds[e.kind]} ${e.text} ${e.ref} ${e.note}`.toLowerCase().includes(t)));
     table($("txTable"), ["When", "Kind", "Stock", "What happened", "Price", "Cash", "Cash after"], found.slice(0, limit).map(e =>
       `<tr><td>${when(e)}</td><td>${safe(log.kinds[e.kind])}</td><td>${safe(e.symbol)}</td><td>${safe(e.text)}${e.ref || e.note ? `<small>${safe([e.ref, e.note].filter(Boolean).join(". "))}</small>` : ""}</td>
-        <td>${e.price === null ? "" : money(e.price)}</td><td>${signed(e.amount)}</td><td>${e.balance === null ? "n/a" : money(e.balance)}</td></tr>`),
+        <td>${e.price === null ? "" : accountMoney(e.price)}${e.local ? `<small>${money(...e.local)}</small>` : ""}</td><td>${signed(e.amount)}</td><td>${e.balance === null ? "n/a" : accountMoney(e.balance)}</td></tr>`),
       log.entries.length ? "Nothing matches." : "Nothing yet. Your first trade or cash change shows up here.");
     const n = Math.min(found.length, limit);
     $("txCount").textContent = found.length ? `Showing ${n.toLocaleString("en-US")} of ${found.length.toLocaleString("en-US")}, newest first. Times are in your computer's time zone. Dividends and splits only have a date.` : "";
@@ -52,8 +52,8 @@
     $("txCheck").hidden = false;
     $("txCheck").className = log.problem || log.matches ? "" : "bad";
     $("txCheck").textContent = log.problem ? `Prices are unavailable, so splits, mergers and balances are left out: ${log.problem}`
-      : log.matches ? `Checked: ${money(log.start)} of starting cash plus every line below adds up to your ${money(log.cash)} in cash.`
-      : `These lines add up to ${money(log.entries[0]?.balance ?? log.start)}, but your cash is ${money(log.cash)}. Something is missing from this list.`;
+      : log.matches ? `Checked: ${accountMoney(log.start)} of starting cash plus every line below adds up to your ${accountMoney(log.cash)} in cash.`
+      : `These lines add up to ${accountMoney(log.entries[0]?.balance ?? log.start)}, but your cash is ${accountMoney(log.cash)}. Something is missing from this list.`;
   }
 
   async function update() {

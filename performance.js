@@ -1,5 +1,6 @@
-// Account value compared with the S&P 500. Uses $, api, money, tone and clock from index.html.
+// Account value compared with the S&P 500. Uses $, api, accountMoney, tone and clock from index.html.
 const performanceNow = (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const ACCOUNT = "#c98500", SP500 = "#3987e5";
   const section = document.createElement("section");
   section.innerHTML = `
@@ -23,7 +24,7 @@ const performanceNow = (() => {
     <div id="perfMsg" role="status"></div>`;
   $("holdings").closest("section").after(section);
 
-  const dollars = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
+  const dollars = n => accountMoney(n, 0);
   const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",
     {month: "short", day: "numeric", ...(year && {year: "numeric"})});
   const signed = n => (n > 0 ? "+" : "") + money(n);
@@ -89,7 +90,7 @@ const performanceNow = (() => {
     const changes = !r.changes ? "" : ` Cash you added or removed goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, the most you have put in at one time.` +
       (points.some(p => p.sp500 < 0) ? " The S&P 500 line is below zero where you had taken out more than that side was worth." : "");
     const missing = r.missing.length ? ` No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
-    $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${changes}${missing}`;
+    $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${shownPortfolio.currency === "USD" ? "" : ` The S&P 500 is counted in ${shownPortfolio.currency} too, at each day's exchange rate.`}${changes}${missing}`;
   }
 
   async function update() {

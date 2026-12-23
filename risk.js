@@ -1,5 +1,6 @@
-// How the account is spread out and its biggest drop. Uses $, api, money and clock from index.html.
+// How the account is spread out and its biggest drop. Uses $, api, accountMoney and clock from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const section = document.createElement("section");
   section.innerHTML = `
     <style>

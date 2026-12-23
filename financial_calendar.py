@@ -16,13 +16,13 @@ def stock_events(found):
     """found: load_upcoming's. Every report and dividend date it knows, for the stocks you hold and watch."""
     today = found["today"]
     events = [{"date": max(e["from"], today), "until": e["to"] if e["to"] != e["from"] else None, "kind": "earnings", "symbol": e["symbol"],
-               "held": e["held"], "sure": e["confirmed"], "eps": e["eps"]} for e in found["earnings"]["reports"]]
+               "held": e["held"], "sure": e["confirmed"], "eps": e["eps"], "currency": e["currency"]} for e in found["earnings"]["reports"]]
     paying = set()
     for stock in (found["dividends"] or {"stocks": []})["stocks"]:
         for p in stock["payments"]:
             paying.add((stock["symbol"], p["date"]))
             events.append({"date": p["date"], "kind": "dividend", "symbol": stock["symbol"], "held": True, "sure": p["listed"],
-                           "per_share": p["amount"], "amount": p["amount"] * stock["qty"]})
+                           "per_share": p["amount"], "amount": p["amount"] * stock["qty"] * stock["rate"]})
     return events, paying
 
 

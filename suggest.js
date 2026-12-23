@@ -71,10 +71,13 @@
     </article>`;
   }
 
+  // The ideas are US stocks, so another portfolio's cash is counted in dollars here
+  const cashOf = n => shownPortfolio.currency === "USD" ? `${money(n)} in cash` : `cash, which is ${money(n)} in US dollars`;
+
   function heading(r) {
-    if (r.ideas.length) return `${count(r.ideas.length, "idea")} for your ${money(r.cash)} in cash.${r.ideas.length > 1 ? " Scroll to see them all." : ""} Buying all of them would leave ${money(r.cash_left)}.`;
+    if (r.ideas.length) return `${count(r.ideas.length, "idea")} for your ${cashOf(r.cash)}.${r.ideas.length > 1 ? " Scroll to see them all." : ""} Buying all of them would leave ${money(r.cash_left)}.`;
     if (!r.passed) return "No stock passes the rules right now, so there is nothing to suggest. Keeping the cash is fine.";
-    return `${count(r.passed, "stock")} passed the rules, but none fits your ${money(r.cash)} in cash and the ${pct(r.rules.max_weight)} limit per stock.`;
+    return `${count(r.passed, "stock")} passed the rules, but none fits your ${cashOf(r.cash)} and the ${pct(r.rules.max_weight)} limit per stock.`;
   }
 
   function draw(r) {

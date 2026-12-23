@@ -10,6 +10,8 @@ from fractions import Fraction
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+import currencies
+import portfolios
 from performance import MARKET_TIME
 
 COLUMNS = ("id", "kind", "symbol", "date", "new_symbol", "new_shares", "per_shares", "cash", "price", "part")
@@ -29,15 +31,13 @@ class Change(BaseModel):
 
 
 # ------------------------------------------------------------------ saved changes
-def create_table(con):
-    # new_shares of new_symbol, and cash dollars per share, for every per_shares of symbol. price: the new stock's on that day, in
-    # that day's shares. part: how much of the cost goes to a spun-off company. Both are saved so that the past never moves.
-    con.execute("CREATE TABLE IF NOT EXISTS holding_changes (id INTEGER PRIMARY KEY, kind TEXT, symbol TEXT, date TEXT, new_symbol TEXT,"
-                "new_shares REAL, per_shares REAL, cash REAL, price REAL, part REAL)")
-
-
 def saved_changes(con):
-    """Every recorded merger and spin-off, oldest first."""
+    """Every recorded merger and spin-off, oldest first.
+
+    Holders got new_shares of new_symbol for every per_shares of symbol, and cash per share. price is the new stock's on that
+    day, in that day's shares, and part is how much of the cost goes to a spun-off company. Both are saved so that the past
+    never moves. cash and price are in the portfolio's currency.
+    """
     return [dict(zip(COLUMNS, row)) for row in con.execute(f"SELECT {', '.join(COLUMNS)} FROM holding_changes ORDER BY date, id")]
 
 
@@ -135,7 +135,7 @@ def price_before(closes, splits, day):
 
 
 def money(x):
-    return f"${x:,.2f}"
+    return currencies.money(x, portfolios.current().currency)
 
 
 def fits(change, closes, splits):
@@ -227,6 +227,8 @@ def holding_changes_router(connect, clean, load, account):
             raise HTTPException(400, f"You didn't own {symbol} before that day, so nothing would change")
         if item.kind == "spin-off" and (near := [d for d, r in splits[symbol] if looks_odd(r) and r > 1 and days_apart(d, day) <= MATCH_DAYS]):
             change["date"] = day = min(near, key=lambda d: days_apart(d, day))    # the prices changed on Yahoo's day
+        if change["cash"]:    # typed in the stock's own currency
+            change["cash"] *= currencies.rate(currencies.currency_of(symbol), portfolios.current().currency, day)
         change["price"], change["part"] = fits(change, closes, splits)
         with closing(connect()) as con:
             con.execute("BEGIN IMMEDIATE")    # no trade can come in between until this is saved. An error undoes it.
@@ -234,7 +236,7 @@ def holding_changes_router(connect, clean, load, account):
                 raise HTTPException(400, f"You already recorded a change to {symbol} around that day. Remove it first.")
             had_cash = account(con, *data)["cash"]
             names = COLUMNS[1:]
-            made = con.execute(f"INSERT INTO holding_changes ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})",
+            made = con.execute(f"INSERT INTO main.holding_changes (portfolio, {', '.join(names)}) VALUES (this_portfolio(), {', '.join('?' * len(names))})",
                                [change[n] for n in names]).lastrowid
             now = account(con, *data)
             did = next((s for s in now["swaps"] if s["id"] == made), None)
@@ -254,10 +256,10 @@ def holding_changes_router(connect, clean, load, account):
             if not change:
                 raise HTTPException(404, "That record doesn't exist anymore")
             had_cash = account(con, *data)["cash"]
-            con.execute("DELETE FROM holding_changes WHERE id = ?", (change_id,))
+            con.execute("DELETE FROM main.holding_changes WHERE portfolio = this_portfolio() AND id = ?", (change_id,))
             if data[0].get(change["new_symbol"]):
                 # cash.py keeps a paid dividend even if it can't work it out anymore, so drop them first. The ones that still count come back.
-                con.execute("DELETE FROM dividends WHERE symbol = ? AND date >= ?", (change["new_symbol"], change["date"]))
+                con.execute("DELETE FROM main.dividends WHERE portfolio = this_portfolio() AND symbol = ? AND date >= ?", (change["new_symbol"], change["date"]))
             check(con, account(con, *data), had_cash)
             con.execute("COMMIT")
         return {"id": change_id}

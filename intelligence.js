@@ -77,7 +77,7 @@
   };
 
   function drawPicks() {
-    const mine = [...new Set([...(latestPortfolio?.holdings || []).map(h => h.symbol), ...watched.map(w => w.symbol)])].slice(0, 12);
+    const mine = [...new Set([...(latestPortfolio?.holdings || []), ...watched].filter(s => s.currency === "USD").map(s => s.symbol))].slice(0, 12);
     picks.replaceChildren(...(mine.length ? [dim("Yours:"), ...mine.map(s => button(s, () => location.hash = `intelligence/${s}`))] : []));
   }
   for (const event of ["portfolio", "watchlistchanged"]) document.addEventListener(event, drawPicks);

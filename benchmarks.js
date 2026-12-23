@@ -1,0 +1,201 @@
+// The account next to indices and funds from the benchmark library. Uses $, api, table, tone and clock from index.html.
+(() => {
+  const ACCOUNT = "#c98500", FUND = "#3987e5";
+  const benchmarks = document.createElement("section");
+  benchmarks.innerHTML = `
+    <style>
+      #benchHead{font-size:18px;margin:0 0 8px}
+      #benchKey{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:14px}
+      #benchKey i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+      #benchChart{height:220px;margin:8px 0}
+      #benchDay{min-height:20px}
+      #benchDay,#benchNote,#benchTable .dim,#libraryTable .dim,#libraryNote{color:var(--dim)}
+      #benchTable .dim,#libraryTable .dim{display:block}
+      #benchMsg{color:var(--act)}
+      #benchNote{max-width:100ch;margin-top:8px}
+      #benchPicks{margin-top:12px}
+      #benchPicks span{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
+      #benchPicks span button{background:none;color:var(--dim);padding:4px 8px}
+      #benchPicks form{display:flex;gap:8px}
+      #benchPicks input{width:130px}
+      #benchLibrary{margin-top:12px}
+      #libraryTable td:first-child{max-width:340px}
+      #libraryTable tr.group th{text-align:left;color:var(--text);font-weight:600;padding-top:14px}
+      #libraryTable label{display:flex;gap:8px;align-items:baseline;cursor:pointer}
+    </style>
+    <h2>Your returns against benchmarks</h2>
+    <div id="benchBody" hidden>
+      <p id="benchHead"></p>
+      <table id="benchTable"></table>
+      <div id="benchKey"><span><i style="background:${ACCOUNT}"></i>Your account</span>
+        <span><i style="background:${FUND}"></i><select id="benchFund" aria-label="Fund to draw in the chart"></select></span></div>
+      <div id="benchChart"></div>
+      <div id="benchDay"></div>
+    </div>
+    <div id="benchNote">Loading…</div>
+    <div id="benchPicks" class="row" hidden>
+      <div id="benchPicked" class="row"></div>
+      <select id="benchAdd" aria-label="Add a benchmark"></select>
+      <form id="benchOther"><input placeholder="Another ticker" aria-label="Ticker of another stock or fund to compare with" required maxlength="12"><button class="plain">Add</button></form>
+    </div>
+    <div id="benchMsg" role="status"></div>
+    <details id="benchLibrary"><summary>Benchmark library: past returns of every index and fund</summary>
+      <p id="libraryNote">Loading…</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Benchmark library" style="max-height:560px"><table id="libraryTable"></table></div>
+    </details>`;
+  $("perfBody").closest("section").after(benchmarks);
+
+  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const sign = n => n > 0 ? "+" : "";
+  const percent = (n, digits = 2) => { const p = n * 100, flat = Math.abs(p) < 0.5 / 10 ** digits ? 0 : p; return `${sign(flat)}${flat.toFixed(digits)}%`; };
+  const two = n => n === null ? "–" : (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+  const list = (names, word) => names.length > 1 ? `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}` : names[0];
+
+  // ---------------------------------------------------------------- funds
+  let chart, accountLine, fundLine, shown = null;
+  let latest = 0;    // so an older, slower reply can't replace a newer one
+
+  function makeChart() {
+    chart = LightweightCharts.createChart($("benchChart"), {
+      autoSize: true,
+      handleScroll: false,    // always shows the whole history, so the page scrolls normally over it
+      handleScale: false,
+      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
+      grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
+      localization: {priceFormatter: n => `${sign(n)}${n.toFixed(1)}%`}
+    });
+    const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false});
+    fundLine = line(FUND);
+    accountLine = line(ACCOUNT);
+    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
+    chart.subscribeCrosshairMove(e => showDay(shown ? shown.times.indexOf(e.time) : -1));
+  }
+
+  function showDay(i) {
+    const fund = $("benchFund").value;
+    $("benchDay").textContent = i < 0 ? "Point at the chart to see a day's returns."
+      : `${day(shown.times[i])}: your account ${percent(shown.lines.account[i] - 1)}` + (fund ? `, ${fund} ${percent(shown.lines[fund][i] - 1)}` : "");
+  }
+
+  function drawChart() {
+    if (!chart) makeChart();
+    const points = name => name ? shown.lines[name].map((v, i) => ({time: shown.times[i], value: (v - 1) * 100})) : [];
+    accountLine.setData(points("account"));
+    fundLine.setData(points($("benchFund").value));
+    chart.timeScale().fitContent();
+    showDay(-1);
+  }
+  $("benchFund").onchange = drawChart;
+
+  function drawFunds(r) {
+    drawPicks(r);
+    $("benchBody").hidden = !r.days;
+    if (!r.days) {
+      $("benchNote").textContent = "Nothing to compare yet. This starts the trading day after your first trade.";
+      return;
+    }
+    shown = r;
+    const funds = Object.keys(r.rows).filter(name => name !== "account"), own = r.rows.account.return;
+    const beaten = funds.filter(name => own > r.rows[name].return);
+    $("benchHead").textContent = !funds.length ? `Your account returned ${percent(own)}.`
+      : `Your account returned ${percent(own)}, ` + (beaten.length === funds.length ? `more than ${list(funds, "and")}.`
+        : beaten.length ? `more than ${list(beaten, "and")} but not ${list(funds.filter(f => !beaten.includes(f)), "or")}.` : `less than ${list(funds, "and")}.`);
+    const enough = r.days >= r.min_days;
+    const row = (name, title, about) => {
+      const m = r.rows[name];
+      return `<tr><td>${title}<span class="dim">${about}</span></td><td class="${tone(m.return)}">${percent(m.return)}</td><td>${name === "account" ? "" : percent(own - m.return)}</td><td>${percent(m.worst_drop)}</td>` +
+        (enough ? `<td>${(m.volatility * 100).toFixed(1)}%</td><td>${two(m.sharpe)}</td><td>${two(m.sortino)}</td><td>${two(m.beta)}</td>` : "") + "</tr>";
+    };
+    table($("benchTable"), ["", "Return", "You against it", "Biggest drop", ...(enough ? ["Volatility", "Sharpe", "Sortino", "Beta"] : [])],
+      [row("account", "Your account", "Cash included"), ...funds.map(name => row(name, safe(name), safe(r.about[name])))]);
+    const picked = $("benchFund").value;
+    $("benchFund").innerHTML = funds.map(name => `<option>${safe(name)}</option>`).join("");
+    if (funds.includes(picked)) $("benchFund").value = picked;
+    drawChart();
+    $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
+      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%, and under a few years chance can move them a lot. Beta is against SPY. `
+        : `Volatility, Sharpe, Sortino and beta of your own results appear after ${r.min_days} trading days, because fewer say almost nothing. Until then, Portfolio risk shows them for the stocks you hold today. `) +
+      "Dividends count on every side, unless a line says otherwise. Cash you add or remove doesn't count as a return, so this can differ a little from the percentage above, which is your profit as part of the money you put in." +
+      (shownPortfolio.currency === "USD" ? "" : ` Everything is counted in ${shownPortfolio.currency}, at each day's exchange rate.`) +
+      (r.missing.length ? ` Yahoo had no usable prices for ${r.missing.join(", ")}.` : "");
+  }
+
+  // ---------------------------------------------------------------- picking them
+  let picked = [], most = 0;
+
+  function drawPicks(r) {
+    ({picked, most} = r);
+    $("benchPicks").hidden = false;
+    $("benchPicked").innerHTML = picked.map(n => `<span title="${safe(r.about[n])}">${safe(n)}${picked.length > 1 ? `<button type="button" data-drop="${safe(n)}" aria-label="Stop comparing with ${safe(n)}">✕</button>` : "&nbsp;&nbsp;"}</span>`).join("");
+    $("benchAdd").innerHTML = `<option value="">Add from the library</option>` + Object.entries(r.library).map(([group, funds]) =>
+      `<optgroup label="${safe(group)}">${Object.entries(funds).map(([n, about]) => `<option value="${safe(n)}" ${picked.includes(n) ? "disabled" : ""}>${safe(n)}: ${safe(about)}</option>`).join("")}</optgroup>`).join("");
+    $("benchAdd").disabled = $("benchOther").querySelector("button").disabled = picked.length >= most;
+    $("libraryTable").querySelectorAll("input").forEach(markPicked);
+  }
+
+  function markPicked(box) {
+    box.checked = picked.includes(box.value);
+    box.disabled = box.checked ? picked.length === 1 : picked.length >= most;
+  }
+
+  async function pick(names) {
+    $("benchMsg").textContent = "Loading…";
+    try {
+      await api("/api/benchmarks", {names}, "PUT");
+      await updateFunds();
+      return true;
+    } catch (e) {
+      $("benchMsg").textContent = e.message;
+      $("libraryTable").querySelectorAll("input").forEach(markPicked);
+    }
+  }
+  $("benchPicked").onclick = e => { if (e.target.dataset.drop) pick(picked.filter(n => n !== e.target.dataset.drop)); };
+  $("benchAdd").onchange = () => { if ($("benchAdd").value) pick([...picked, $("benchAdd").value]); };
+  $("benchOther").onsubmit = async e => {
+    e.preventDefault();
+    const box = $("benchOther").querySelector("input");
+    if (await pick([...picked, box.value])) box.value = "";
+  };
+
+  // ---------------------------------------------------------------- the whole library
+  let libraryLoaded = false;
+  $("benchLibrary").ontoggle = async () => {
+    if (!$("benchLibrary").open || libraryLoaded) return;
+    $("libraryNote").textContent = "Loading up to 10 years of prices…";
+    try {
+      const r = await api("/api/benchmarks/library");
+      libraryLoaded = true;
+      const cell = (n, digits = 1) => n === null ? "<td>–</td>" : `<td class="${tone(n)}">${percent(n, digits)}</td>`;
+      const head = ["Compare with", "1 month", "This year", "1 year", "5 years, per year", "10 years, per year", "Biggest drop", "Volatility"];
+      table($("libraryTable"), head, Object.entries(r.groups).flatMap(([group, funds]) => [`<tr class="group"><th colspan="${head.length}">${safe(group)}</th></tr>`,
+        ...Object.entries(funds).map(([n, x]) => `<tr><td><label><input type="checkbox" value="${safe(n)}"><span>${safe(n)}<span class="dim">${safe(x.about)}</span></span></label></td>
+          ${cell(x.month)}${cell(x.this_year)}${cell(x.year)}${cell(x.five)}${cell(x.ten)}<td>${percent(x.worst_drop, 0)}</td><td>${x.volatility === null ? "–" : (x.volatility * 100).toFixed(0) + "%"}</td></tr>`)]));
+      $("libraryTable").querySelectorAll("input").forEach(markPicked);
+      $("libraryNote").textContent = `Up to ${day(r.to)}, counted in ${r.currency} at each day's exchange rate, so the same fund shows other returns in a portfolio with another currency. The biggest drop is over the past 10 years, or since the fund started, and volatility over the past year. A dash means that it is too new. Past returns say little about future ones. Prices come from Yahoo.` +
+        (r.missing.length ? ` Yahoo had no prices for ${list(r.missing, "and")}.` : "");
+    } catch (e) {
+      $("libraryNote").textContent = `Couldn't load the library: ${e.message}. Close this and open it again to retry.`;
+    }
+  };
+  $("libraryTable").onchange = e => pick(e.target.checked ? [...picked, e.target.value] : picked.filter(n => n !== e.target.value));
+
+  async function updateFunds() {
+    const id = ++latest;
+    try {
+      const r = await api("/api/benchmarks");
+      if (id !== latest) return;
+      drawFunds(r);
+      $("benchMsg").textContent = "";
+    } catch (e) {
+      if (id !== latest) return;
+      if ($("benchNote").textContent === "Loading…") $("benchNote").textContent = "";
+      $("benchMsg").textContent = `Couldn't update the comparison at ${clock()}: ${e.message}`;
+    }
+  }
+
+  document.addEventListener("autorefresh", updateFunds);
+  document.addEventListener("traded", updateFunds);
+  document.addEventListener("cashchanged", updateFunds);
+  updateFunds();
+})();

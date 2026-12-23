@@ -1,4 +1,4 @@
-// Trading journal: a note for each trade, and which reasons worked. Uses $, api, money, tone, table, tradeList and clock from index.html.
+// Trading journal: a note for each trade, and which reasons worked. Uses $, api, money, accountMoney, tone, table, tradeList and clock from index.html.
 (() => {
   // A reason gets a result once it has this many buys, in this many stocks, each made at least this many days ago
   const ENOUGH_BUYS = 10, ENOUGH_STOCKS = 5, ENOUGH_DAYS = 30;
@@ -43,7 +43,7 @@
   const time = t => new Date(t.ts.replace(" ", "T") + "Z");    // saved in UTC
   const dates = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric"});
   const day = t => dates.format(time(t));
-  const did = t => `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.price)}`;
+  const did = t => `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.price, t.currency)}`;
   const percent = (profit, cost) => `${(profit / cost * 100).toFixed(1)}%`;
 
   let trades = [], reasons = {buy: [], sell: []};
@@ -112,7 +112,7 @@
     const r = results[t.id];
     if (!r) return `<span class="dim">…</span>`;
     if (r.error) return `<span class="dim">${r.error}</span>`;
-    return `<span class="${tone(r.profit)}">${money(r.profit)} (${percent(r.profit, r.cost)})</span><div class="dim">${r.state}</div>`;
+    return `<span class="${tone(r.profit)}">${accountMoney(r.profit)} (${percent(r.profit, r.cost)})</span><div class="dim">${r.state}</div>`;
   }
 
   function draw() {
@@ -153,7 +153,7 @@
     if (known.some(r => !r)) return "…";
     if (known.some(r => r.error)) return "Some prices are missing";
     const profit = known.reduce((sum, r) => sum + r.profit, 0), cost = known.reduce((sum, r) => sum + r.cost, 0);
-    return `${known.filter(r => r.profit > 0).length} of ${known.length} made money, <span class="${tone(profit)}">${money(profit)} (${percent(profit, cost)}) in total</span>`;
+    return `${known.filter(r => r.profit > 0).length} of ${known.length} made money, <span class="${tone(profit)}">${accountMoney(profit)} (${percent(profit, cost)}) in total</span>`;
   }
 
   async function loadTrades() {

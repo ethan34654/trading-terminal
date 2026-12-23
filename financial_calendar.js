@@ -1,4 +1,4 @@
-// Financial calendar: earnings, dividends and economic announcements by month. Uses $, api, money, clock and openChart from index.html.
+// Financial calendar: earnings, dividends and economic announcements by month. Uses $, api, money, accountMoney, clock and openChart from index.html.
 (() => {
   const HOUR = 60 * 60 * 1000, COMING = 12, IN_CELL = 3;
   const KINDS = {earnings: "Earnings", dividend: "Dividends", economy: "Economy"};
@@ -70,8 +70,8 @@
       return {...e, day: iso(new Date(e.time)), title: e.name, detail: [`${COUNTRY[e.country]}, ${time(e)}`, e.period, numbers && numbers[0].toUpperCase() + numbers.slice(1)].filter(Boolean).join(". ")};
     }
     const own = e.held ? "You own it" : "On your watchlist", sure = e.kind === "earnings" ? (e.sure ? "Confirmed date" : "Estimated date") : e.sure ? "Date listed by Yahoo" : "Estimated date and amount";
-    if (e.kind === "earnings") return {...e, day: e.date, title: `${e.symbol} earnings`, detail: [own, e.until ? `Some day until ${brief(e.until)}` : sure, e.eps !== null && `Expected profit ${money(e.eps)} a share`].filter(Boolean).join(". ")};
-    return {...e, day: e.date, title: `${e.symbol} ex-dividend`, detail: [own, sure, e.amount && `About ${money(e.amount)} for your shares`].filter(Boolean).join(". ")};
+    if (e.kind === "earnings") return {...e, day: e.date, title: `${e.symbol} earnings`, detail: [own, e.until ? `Some day until ${brief(e.until)}` : sure, e.eps !== null && `Expected profit ${money(e.eps, e.currency)} a share`].filter(Boolean).join(". ")};
+    return {...e, day: e.date, title: `${e.symbol} ex-dividend`, detail: [own, sure, e.amount && `About ${accountMoney(e.amount)} for your shares`].filter(Boolean).join(". ")};
   }
   const sorted = events => events.map(read).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.time || "") < (b.time || "") ? -1 : (a.time || "") > (b.time || "") ? 1 : a.title < b.title ? -1 : 1);
   const line = (e, withDay) => `<li><span class="dim">${withDay ? brief(e.day) : e.time ? time(e) : ""}</span><div><i class="cal-dot ${e.kind}" title="${KINDS[e.kind]}"></i>${e.symbol

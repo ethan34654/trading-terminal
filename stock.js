@@ -41,13 +41,14 @@
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const short = n => n.toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2});
   const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${(Math.abs(n) * 100).toFixed(digits)}%`;
+  let currency = "USD";    // what the stock trades in
   const WRITE = {
     times: n => `${n.toFixed(n < 10 ? 2 : 1)}×`,
     percent: n => pct(n),
     "small percent": n => pct(n, 2),
     change: n => (n > 0 ? "+" : "") + pct(n),
-    money,
-    "big money": n => `$${short(n)}`,
+    money: n => money(n, currency),
+    "big money": n => `${currencySign(currency)}${short(n)}`,
     count: short,
     number: n => n.toFixed(2)
   };
@@ -59,10 +60,11 @@
     : `<b>${WRITE[f.kind](f.value)}</b><small>${safe(f.period)}</small>`}</dd></div>`;
 
   function draw(r) {
+    currency = r.currency;
     $("stockName").textContent = r.name === r.symbol ? r.symbol : `${r.name} (${r.symbol})`;
     $("stockKind").textContent = r.kind;
-    const move = r.change === null ? "" : `<span class="${tone(r.change)}">${r.change < 0 ? "−" : "+"}${money(Math.abs(r.change))} (${pct(r.percent, 2)})</span> since the previous close. `;
-    $("stockPrice").innerHTML = `<b>${money(r.price)}</b>${move}Price from ${r.price_date}.`;
+    const move = r.change === null ? "" : `<span class="${tone(r.change)}">${r.change < 0 ? "−" : "+"}${money(Math.abs(r.change), currency)} (${pct(r.percent, 2)})</span> since the previous close. `;
+    $("stockPrice").innerHTML = `<b>${money(r.price, currency)}</b>${move}Price from ${r.price_date}.`;
     $("stockGroups").innerHTML = r.groups.map(g => `<h3>${safe(g.name)}</h3><dl>${g.facts.map(fact).join("")}</dl>`).join("");
     $("stockDcf").hidden = r.fund;
     $("stockAbout").hidden = !r.about;

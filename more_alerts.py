@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
 
+from currencies import money
 from performance import MARKET_TIME
 from technical import BAND_DAYS, SIGNAL, SLOW, bollinger, macd
 from upcoming import fetch_calendar, next_earnings, remember
@@ -38,10 +39,6 @@ DATES = ("earnings_soon", "ex_dividend_soon")
 
 class Unclear(Exception):
     """The condition can't be judged right now. The text says why."""
-
-
-def dollars(n):
-    return f"${n:,.2f}"
 
 
 def weekdays_until(day, today):
@@ -83,6 +80,7 @@ class Account:
 def judge_account(alert, account):
     """As alerts.judge, for the kinds about the whole account."""
     kind, target, total = alert["kind"], alert["target"], account.price
+    dollars = lambda n: money(n, alert["currency"])
     if kind in ("total_above", "total_below"):
         above = kind == "total_above"
         return (total >= target if above else total <= target), dollars(total), f"Your account {'rose' if above else 'fell'} to {dollars(total)}. You asked to be told at {dollars(target)}."
@@ -138,6 +136,7 @@ def judge_date(alert, today):
 def judge_more(alert, stock, held, closes, today):
     """As alerts.judge, for the kinds in this file. closes: pandas closes, without today's unfinished one for AT_CLOSE kinds."""
     symbol, kind, target, price = alert["symbol"], alert["kind"], alert["target"], stock.price
+    dollars = lambda n: money(n, alert["currency"])
     if kind in ACCOUNT_KINDS:
         return judge_account(alert, stock)
     if kind in DATES:
@@ -150,8 +149,9 @@ def judge_more(alert, stock, held, closes, today):
     if kind == "gain":
         if symbol not in held:
             raise Unclear(f"You don't hold {symbol}")
-        change = (price / held[symbol] - 1) * 100
-        return change >= target, f"{change:+.1f}% from your cost", f"{symbol} is {change:.1f}% above your average cost of {dollars(held[symbol])}, at {dollars(price)}."
+        cost, counted = held[symbol]
+        change = (price / cost - 1) * 100
+        return change >= target, f"{change:+.1f}% from your cost", f"{symbol} is {change:.1f}% above your average cost of {dollars(cost)}{counted}, at {dollars(price)}."
     if kind in ("year_high", "year_low"):
         if len(stock.days) <= YEAR_DAYS:
             raise Unclear("It needs a year of prices")

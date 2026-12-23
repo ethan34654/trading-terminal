@@ -1,4 +1,4 @@
-// Smart alerts. Uses $, api, table, current and goToTab from index.html, and openChart to open a stock.
+// Smart alerts. Uses $, api, table, current and goToTab from index.html, openChart to open a stock and showPortfolio from portfolios.js.
 (() => {
   const POLL_MS = 30 * 1000;    // only asks the app, not Yahoo
   const section = document.createElement("section");
@@ -99,10 +99,10 @@
 
   // unit: before the number box, and after: behind it. first: what the box starts with. hint: when it goes off. account: about no single stock
   // range: the lowest and highest number, and the step, if they aren't those of a percentage. none: takes no number
-  const DOLLARS = [0.01, 1e12, 0.01], WHOLE = [1, 100, 1];
+  const AMOUNT = [0.01, 1e12, 0.01], OWN = currencySign(shownPortfolio.currency), WHOLE = [1, 100, 1];
   const KINDS = {
-    price_above: {name: a => `Rises to ${money(a.target)}`, unit: "$", hint: "Goes off when the price reaches your target or passes it."},
-    price_below: {name: a => `Falls to ${money(a.target)}`, unit: "$", hint: "Goes off when the price reaches your target or passes it."},
+    price_above: {name: a => `Rises to ${money(a.target, a.currency)}`, unit: "Price", hint: "Goes off when the price reaches your target or passes it."},
+    price_below: {name: a => `Falls to ${money(a.target, a.currency)}`, unit: "Price", hint: "Goes off when the price reaches your target or passes it."},
     day_drop: {name: a => `Falls ${a.target}% in one day`, unit: "%", first: 5, hint: "Compares the latest price with the previous close."},
     loss: {name: a => `Falls ${a.target}% below your cost`, unit: "%", first: 10, hint: "For a stock you hold. Compares the latest price with your average cost, without dividends."},
     rsi_above: {name: a => `RSI rises above ${a.target}`, unit: "RSI", first: 70, hint: "RSI runs from 0 to 100 and shows how one-sided the recent price moves were. Above 70 is often called overbought. A strong stock can stay there for weeks."},
@@ -121,16 +121,16 @@
     band_below: {name: () => "Price falls below the lower Bollinger Band", none: true, hint: "The band is two standard deviations below the 20-day average, and moves with the price during the day."},
     earnings_soon: {name: a => `Earnings report within ${weekdays(a.target)}`, unit: "Within", after: "weekdays", first: 3, range: [1, 30, 1], hint: "Uses the date in Yahoo's calendar, which can be an estimate and can move."},
     ex_dividend_soon: {name: a => `Ex-dividend date within ${weekdays(a.target)}`, unit: "Within", after: "weekdays", first: 3, range: [1, 30, 1], hint: "You need to own the stock before the ex-dividend date to get the dividend. Yahoo lists the date once the company has announced it."},
-    total_above: {account: true, name: a => `Rises to ${money(a.target)}`, unit: "$", range: DOLLARS, hint: "Everything in your account, cash included. Adding cash counts too."},
-    total_below: {account: true, name: a => `Falls to ${money(a.target)}`, unit: "$", range: DOLLARS, hint: "Everything in your account, cash included. Removing cash counts too."},
+    total_above: {account: true, name: a => `Rises to ${accountMoney(a.target)}`, unit: OWN, range: AMOUNT, hint: "Everything in your account, cash included. Adding cash counts too."},
+    total_below: {account: true, name: a => `Falls to ${accountMoney(a.target)}`, unit: OWN, range: AMOUNT, hint: "Everything in your account, cash included. Removing cash counts too."},
     account_day_drop: {account: true, name: a => `Falls ${a.target}% in one day`, unit: "%", first: 3, hint: "Compares your account with the previous close. Cash you add or remove doesn't count."},
     account_drawdown: {account: true, name: a => `Falls ${a.target}% below its high`, unit: "%", first: 10, hint: "Compares your account with its highest value since your first trade. Cash you add or remove doesn't count."},
     stock_weight: {account: true, name: a => `One stock is more than ${a.target}%`, unit: "%", first: 20, range: WHOLE, hint: "Goes off when your largest holding is more than this part of the account, cash included."},
     sector_weight: {account: true, name: a => `One sector is more than ${a.target}%`, unit: "%", first: 40, range: WHOLE, hint: "Goes off when your largest sector is more than this part of the account, cash included. What is inside funds isn't counted."},
-    cash_below: {account: true, name: a => `Cash falls below ${money(a.target)}`, unit: "$", range: DOLLARS, hint: "Goes off after a trade or an order leaves less cash than this."}
+    cash_below: {account: true, name: a => `Cash falls below ${accountMoney(a.target)}`, unit: OWN, range: AMOUNT, hint: "Goes off after a trade or an order leaves less cash than this."}
   };
   const weekdays = n => n === 1 ? "1 weekday" : `${n} weekdays`;
-  const whose = a => a.symbol || "Your account";
+  const whose = a => a.symbol || a.name || "Your account";
   const crossing = (a, way) => {
     const [fast, slow] = a.option.split("/");
     return `${fast === "1" ? "Price" : `${fast}-day average`} crosses ${way} the ${slow}-day average`;
@@ -170,20 +170,22 @@
       <button class="plain" data-delete="${a.id}" aria-label="Delete the ${safe(whose(a))} alert">Delete</button></td></tr>`));
 
     const unseen = r.done.filter(a => !a.seen);
-    banner.hidden = !r.unseen;
-    const text = !r.unseen ? "" : r.unseen === 1 ? `Alert: ${unseen[0].message} ` : `${r.unseen} alerts went off. The newest: ${unseen[0].message} `;
+    const other = r.elsewhere[0];    // the newest one from another portfolio, if there is none from this one
+    banner.hidden = !r.unseen && !other;
+    const text = !r.unseen && other ? `Alert in ${other.name}: ${other.message} ` : !r.unseen ? "" : r.unseen === 1 ? `Alert: ${unseen[0].message} ` : `${r.unseen} alerts went off. The newest: ${unseen[0].message} `;
     if (banner.dataset.text !== text) {    // rewriting it would make a screen reader say it again
       banner.dataset.text = text;
-      banner.innerHTML = text && `${safe(text)}<button class="link">See ${r.unseen === 1 ? "it" : "them"}</button>`;
+      banner.innerHTML = text && `${safe(text)}<button class="link">${r.unseen ? `See ${r.unseen === 1 ? "it" : "them"}` : `Open ${safe(other.name)}`}</button>`;
+      banner.dataset.portfolio = r.unseen ? "" : other.portfolio;
     }
 
     const key = a => `alert-${a.id}-${a.fired}`;
     if (known && "Notification" in window && Notification.permission === "granted")
-      unseen.filter(a => !known.has(key(a))).forEach(a => {
+      [...unseen, ...r.elsewhere].filter(a => !known.has(key(a))).forEach(a => {
         const note = new Notification(`${whose(a)} alert`, {body: a.message, tag: key(a)});    // the tag stops two open pages from both showing it
-        note.onclick = () => { window.focus(); see(); };
+        note.onclick = () => { window.focus(); see(a.portfolio); };
       });
-    known = new Set(r.done.map(key));
+    known = new Set([...r.done, ...r.elsewhere].map(key));
   }
 
   async function update() {
@@ -198,11 +200,12 @@
     }
   }
 
-  function see() {
+  function see(portfolio) {
+    if (portfolio) return showPortfolio(portfolio, "trade");
     goToTab("trade");
     $("alertDoneBox").scrollIntoView({behavior: "smooth", block: "center"});
   }
-  banner.onclick = e => { if (e.target.tagName === "BUTTON") see(); };
+  banner.onclick = e => { if (e.target.tagName === "BUTTON") see(Number(banner.dataset.portfolio)); };
 
   function showKind() {
     const kind = $("alertKind").value, {unit, after, first, averages, ratio, hint, range, none, account} = KINDS[kind];

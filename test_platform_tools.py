@@ -55,14 +55,14 @@ class Whole(unittest.TestCase):
             con.execute(sql, values)
 
     def trade(self, day, symbol, side, qty, price):
-        self.run_sql("INSERT INTO trades (ts, symbol, side, qty, price) VALUES (?, ?, ?, ?, ?)", f"{day} 16:00:00", symbol, side, qty, price)
+        self.run_sql("INSERT INTO main.trades (portfolio, ts, symbol, side, qty, price) VALUES (this_portfolio(), ?, ?, ?, ?, ?)", f"{day} 16:00:00", symbol, side, qty, price)
 
 
 class Transactions(Whole):
     def test_adds_up_to_the_cash(self):
         self.market["AAA"] = 50, [("2026-02-02", 1.5)], [("2026-02-10", 0.5)]
         self.trade("2026-01-12", "AAA", "buy", 5, 75)      # 7.5 shares after the split, so half a share is paid out
-        self.run_sql("INSERT INTO cash_changes (ts, amount) VALUES ('2026-01-20 15:00:00', -1000)")
+        self.run_sql("INSERT INTO main.cash_changes (portfolio, ts, amount) VALUES (1, '2026-01-20 15:00:00', -1000)")
         self.trade("2026-03-02", "AAA", "sell", 2, 50)
         r = self.web.get("/api/transactions").json()
         self.assertTrue(r["matches"])
@@ -80,8 +80,8 @@ class Transactions(Whole):
     def test_merger(self):
         self.market.update(OLD=(50, [], []), NEW=(20, [], []))
         self.trade("2026-01-12", "OLD", "buy", 10, 50)
-        self.run_sql("INSERT INTO holding_changes (kind, symbol, date, new_symbol, new_shares, per_shares, cash, price, part) "
-                     "VALUES ('merger', 'OLD', '2026-02-02', 'NEW', 2, 1, 10, 20, 1)")
+        self.run_sql("INSERT INTO main.holding_changes (portfolio, kind, symbol, date, new_symbol, new_shares, per_shares, cash, price, part) "
+                     "VALUES (1, 'merger', 'OLD', '2026-02-02', 'NEW', 2, 1, 10, 20, 1)")
         r = self.web.get("/api/transactions").json()
         self.assertTrue(r["matches"])
         self.assertEqual((r["entries"][0]["kind"], r["entries"][0]["amount"]), ("change", 100))
@@ -118,7 +118,7 @@ class Export(Whole):
         book = self.book("portfolio")
         self.assertEqual(book.sheetnames, ["About", "Holdings", "Transaction log", "Trades", "Orders", "Dividends", "Cash changes"])
         self.assertEqual([c.value for c in book["Holdings"][2]][:7], ["AAA", 5, 50, 60, 250, 300, 50])
-        note = book["Trades"]["I2"]
+        note = book["Trades"]["K2"]
         self.assertEqual((note.value, note.data_type), ("=SUM(A1)", "s"))    # text, and not a formula
         self.assertEqual(book["Trades"]["B2"].value, datetime(2026, 1, 12, 16))
         self.assertEqual(self.read_csv("trades")[1][-1], "'=SUM(A1)")
@@ -201,7 +201,7 @@ class Alerts(Whole):
         return Account(lambda: {"total": total, "cash": cash}, lambda: {"points": list(points)}, lambda: {"stocks": list(stocks), "sectors": list(sectors), "drop": drop})
 
     def judge(self, account, kind, target):
-        return judge_more({"symbol": "", "kind": kind, "target": target, "met": False}, account, {}, None, date.today())
+        return judge_more({"symbol": "", "kind": kind, "target": target, "met": False, "currency": "USD"}, account, {}, None, date.today())
 
     def test_account_kinds(self):
         today = datetime.now(MARKET_TIME).date().isoformat()
@@ -227,7 +227,7 @@ class Alerts(Whole):
 
     def judge_stock(self, closes, kind, target=None, held={}, start=None):
         stock = self.stock(closes)
-        alert = {"symbol": "AAA", "kind": kind, "target": target, "met": False, "start": start or stock.start()}
+        alert = {"symbol": "AAA", "kind": kind, "target": target, "met": False, "currency": "USD", "start": start or stock.start()}
         return judge_more(alert, stock, held, pd.Series(closes, dtype=float), date.today())[0]
 
     def test_stock_kinds(self):
@@ -240,7 +240,7 @@ class Alerts(Whole):
         self.assertTrue(self.judge_stock([*flat, 110], "macd_above"))
         self.assertTrue(self.judge_stock([*flat, 90], "macd_below"))
         self.assertTrue(self.judge_stock([100, 106], "day_rise", 5))
-        self.assertTrue(self.judge_stock([100, 106], "gain", 5, {"AAA": 100}))
+        self.assertTrue(self.judge_stock([100, 106], "gain", 5, {"AAA": (100, "")}))
         for kind in ("year_high", "macd_above", "band_above", "gain"):
             with self.assertRaises(Unclear):
                 self.judge_stock([100, 106], kind, 5)
@@ -248,7 +248,7 @@ class Alerts(Whole):
     def test_coming_dates(self):
         friday = date(2026, 3, 6)
         self.assertEqual([weekdays_until(date(2026, 3, d), friday) for d in (6, 7, 9, 13)], [0, 0, 1, 5])
-        alert = {"symbol": "AAA", "kind": "earnings_soon", "target": 3, "met": False}
+        alert = {"symbol": "AAA", "kind": "earnings_soon", "target": 3, "met": False, "currency": "USD"}
         for day, due in (((2026, 3, 11), True), ((2026, 3, 12), False)):
             with patch.object(more_alerts, "remember", lambda key, fetch: ({"Earnings Date": [date(*day)]}, 0)):
                 self.assertEqual(judge_more(alert, self.stock([1]), {}, None, friday)[0], due)

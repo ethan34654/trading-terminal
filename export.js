@@ -1,4 +1,4 @@
-// Export of your portfolio and research to Excel or CSV. Uses $ and api from index.html.
+// Export of your portfolio and research to Excel or CSV. Uses $, api and shownPortfolio from index.html.
 (() => {
   const section = document.createElement("section");
   section.id = "exportBox";
@@ -9,7 +9,7 @@
       #exportBox .dim{color:var(--dim);margin:8px 0 0;max-width:90ch}
     </style>
     <h2>Export</h2>
-    <p>Save your data as a file for Excel, Google Sheets or Numbers. An Excel file has every list on its own sheet, and a CSV file has one list.</p>
+    <p>Save the open portfolio or your research as a file for Excel, Google Sheets or Numbers. An Excel file has every list on its own sheet, and a CSV file has one list.</p>
     <div class="row">
       <button type="button" data-book="portfolio">Portfolio to Excel</button>
       <button type="button" data-book="research">Research to Excel</button>
@@ -35,7 +35,7 @@
     buttons.forEach(b => b.disabled = true);
     $("exportMsg").textContent = "Making the file…";
     try {
-      const reply = await fetch(`/api/export/${path}`);
+      const reply = await fetch(`/api/export/${path}`, {headers: {"X-Portfolio": shownPortfolio.id}});
       if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).detail || "The app couldn't make the file");
       const name = /filename="([^"]+)"/.exec(reply.headers.get("Content-Disposition"))[1];
       const link = Object.assign(document.createElement("a"), {href: URL.createObjectURL(await reply.blob()), download: name});

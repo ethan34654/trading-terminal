@@ -76,7 +76,7 @@
           autoSize: true, handleScroll: false, handleScale: false,
           layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
           grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-          localization: {priceFormatter: n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0})}
+          localization: {priceFormatter: n => accountMoney(n, 0)}
         });
         const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});
         const lines = {sp500: line("#3987e5"), account: line("#c98500")};
@@ -84,7 +84,7 @@
         box.dashLines = {chart, text, ...lines};
       }
       const {chart, text, account, sp500} = box.dashLines;
-      const key = (color, name, value) => el("span", {style: "margin-right:18px;display:inline-block"}, el("i", {style: `display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:${color}`}), `${name} `, el("strong", {}, money(value)));
+      const key = (color, name, value) => el("span", {style: "margin-right:18px;display:inline-block"}, el("i", {style: `display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:${color}`}), `${name} `, el("strong", {}, accountMoney(value)));
       text.replaceChildren(key("#c98500", "Your account", now.account), key("#3987e5", "Same money in the S&P 500", now.sp500));
       account.setData(points.map(p => ({time: p.time, value: p.account})));
       sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
@@ -98,7 +98,7 @@
     async draw(box) {
       const p = await nextAccount();
       list(box, ["Stock", "Shares", "Value", "Unrealized"], p.holdings.toSorted((a, b) => b.value - a.value).map(h =>
-        row(stock(h.symbol), h.qty, money(h.value), colored(h.pnl, money(h.pnl)))), "You don't own any stocks yet.");
+        row(stock(h.symbol), h.qty, accountMoney(h.value), colored(h.pnl, accountMoney(h.pnl)))), "You don't own any stocks yet.");
       return accountInfo();
     }
   });
@@ -121,8 +121,8 @@
     id: "trades", name: "Recent trades", group: "Portfolio", size: [6, 7], on: ["portfolio"], open: openAt("portfolio", "trades"),
     async draw(box) {
       await nextAccount();
-      list(box, ["Stock", "Side", "Shares", "Price", "Time (UTC)"], recentTrades.slice(0, 20).map(([time, symbol, side, qty, price]) =>
-        row(stock(symbol), side, qty, money(price), time.slice(0, 16))), "No trades yet.");
+      list(box, ["Stock", "Side", "Shares", "Price", "Time (UTC)"], recentTrades.slice(0, 20).map(([time, symbol, side, qty, , , currency, price]) =>
+        row(stock(symbol), side, qty, money(price, currency), time.slice(0, 16))), "No trades yet.");
       return {source: "The latest 20", at: accountAt || Date.now()};
     }
   });
@@ -132,7 +132,7 @@
     async draw(box, {get}) {
       const r = await get("/api/orders");
       list(box, ["Stock", "Order", "Shares", "Price"], r.waiting.map(o =>
-        row(stock(o.symbol), `${o.side === "buy" ? "Buy" : "Sell"}, ${o.kind}`, o.qty, o.price === null ? "Market price" : money(o.price))), "No orders are waiting.");
+        row(stock(o.symbol), `${o.side === "buy" ? "Buy" : "Sell"}, ${o.kind}`, o.qty, o.price === null ? "Market price" : money(o.price, o.currency))), "No orders are waiting.");
       return r.waiting.length && !r.open ? "The market is closed" : "";
     }
   });
@@ -150,7 +150,7 @@
         await new Promise(done => document.addEventListener("watchlistdrawn", done, {once: true}));
       }
       list(box, ["Stock", "Price", "Change", "Change %"], watched.map(w => w.error ? el("tr", {}, el("td", {}, stock(w.symbol)), el("td", {colSpan: 3}, w.error))
-        : row(stock(w.symbol), money(w.price), w.change === null ? "n/a" : colored(w.change, money(w.change)), w.change === null ? "n/a" : colored(w.change, `${w.percent.toFixed(2)}%`))),
+        : row(stock(w.symbol), money(w.price, w.currency), w.change === null ? "n/a" : colored(w.change, money(w.change, w.currency)), w.change === null ? "n/a" : colored(w.change, `${w.percent.toFixed(2)}%`))),
         "Your watchlist is empty.");
       return {source: PRICES, at: watchedAt};
     }
@@ -172,7 +172,7 @@
         box.dashCandles = {chart, text, series: chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"})};
       }
       const {chart, text, series} = box.dashCandles, first = q.candles[0];
-      text.replaceChildren(el("strong", {}, money(q.price)), " ", change(q.price / first.close - 1), ` since ${new Date(first.time + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}, including dividends`);
+      text.replaceChildren(el("strong", {}, money(q.price, q.currency)), " ", change(q.price / first.close - 1), ` since ${new Date(first.time + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}, including dividends`);
       series.setData(q.candles);
       chart.timeScale().fitContent();
       return PRICES;
@@ -184,7 +184,7 @@
     async draw(box, {get}) {
       const r = await get("/api/alerts");
       list(box, ["Stock", "What happened", "When"], r.done.slice(0, 20).map(a =>
-        row(stock(a.symbol), a.message, new Date(a.fired * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))),
+        row(a.symbol ? stock(a.symbol) : "Your account", a.message, new Date(a.fired * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))),
         r.on.length ? "None yet." : "No alerts are on. You can set them on the Trade tab.", {className: "words"});
       return `${r.on.length} ${r.on.length === 1 ? "alert is" : "alerts are"} on`;
     }

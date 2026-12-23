@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import yfinance as yf
 
+from currencies import SMALL_UNITS
 from suggest import num
 
 COMPANY_SECONDS = 3600    # company figures change once a quarter. Ratios still use the latest price.
@@ -83,7 +84,9 @@ def company_groups(info, price):
     at = f"at {ended}" if ended else "at the end of the latest quarter"
 
     get = lambda key: num(info.get(key))
-    quoted, cap = get("currentPrice") or price, get("marketCap")
+    priced_in, units = SMALL_UNITS.get(info.get("currency"), (info.get("currency") or "USD", 1))
+    quoted, cap = get("currentPrice"), get("marketCap")
+    quoted = quoted / units if quoted else price
     value = cap / quoted * price if cap else None
     eps, ahead, book = get("trailingEps"), get("forwardEps"), get("bookValue")
     sales, profit, cash_flow = get("totalRevenue"), get("netIncomeToCommon"), get("freeCashflow")
@@ -118,10 +121,10 @@ def company_groups(info, price):
             if f["name"] in ("EV/EBITDA", "Free cash flow yield", "Debt to EBITDA"):
                 f.update(value=None, missing="Not a useful measure for most financial companies")
     reports_in = info.get("financialCurrency") or "USD"
-    if reports_in != "USD":
-        # These mix a price in dollars with company figures in another currency
+    if reports_in != priced_in:
+        # These mix a price in one currency with company figures in another
         for f in priced:
-            f.update(value=None, missing=f"The company reports in {reports_in} and its price is in dollars")
+            f.update(value=None, missing=f"The company reports in {reports_in} and its price is in {priced_in}")
 
     return [
         {"name": "Value", "facts": [fact("Market value", value, "big money", "All its shares at the latest price"), *priced]},

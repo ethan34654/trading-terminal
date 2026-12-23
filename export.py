@@ -1,6 +1,7 @@
 """Export: your portfolio and research as Excel workbooks, or one list at a time as CSV.
 
-Everything comes from trades.db and the latest prices. Times are UTC. Nothing leaves the computer.
+Everything comes from trades.db and the latest prices. The portfolio lists are about the open portfolio, with amounts in its
+currency unless a column names another. Times are UTC. Nothing leaves the computer.
 """
 import csv
 import io
@@ -14,6 +15,8 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, Response
 
+import currencies
+import portfolios
 from transactions import KINDS, load_log, query
 
 CELL = 32_000               # Excel holds 32,767 characters in a cell
@@ -46,25 +49,25 @@ class Lists:
     def holdings(self):
         now = self.portfolio()
         total = now["total"] or 1
-        rows = [[h["symbol"], h["qty"], h["avg"], h["price"], h["qty"] * h["avg"], h["value"], h["pnl"], h["price"] / h["avg"] - 1 if h["avg"] else None, h["value"] / total]
+        rows = [[h["symbol"], h["qty"], h["avg"], h["price"], h["qty"] * h["avg"], h["value"], h["pnl"], h["price"] / h["avg"] - 1 if h["avg"] else None, h["value"] / total, h["currency"], h["local_price"]]
                 for h in now["holdings"]]
-        rows.append(["Cash", None, None, None, None, now["cash"], None, None, now["cash"] / total])
+        rows.append(["Cash", None, None, None, None, now["cash"], None, None, now["cash"] / total, now["currency"], None])
         return [("Stock", "text"), ("Shares", "number"), ("Average cost", "price"), ("Latest price", "price"), ("Total cost", "money"), ("Value", "money"),
-                ("Unrealized profit", "money"), ("Unrealized profit %", "percent"), ("Part of account", "percent")], rows
+                ("Unrealized profit", "money"), ("Unrealized profit %", "percent"), ("Part of account", "percent"), ("Trades in", "text"), ("Latest price there", "price")], rows
 
     def trades(self):
         noted = {n["trade_id"]: n for n in self.rows("journal", "SELECT trade_id, reason, note FROM journal")}
-        rows = [[t["id"], utc(t["ts"]), t["symbol"], t["side"], t["qty"], t["price"], t["qty"] * t["price"],
+        rows = [[t["id"], utc(t["ts"]), t["symbol"], t["side"], t["qty"], t["price"], t["qty"] * t["price"], t["currency"], t["local_price"],
                  noted.get(t["id"], {}).get("reason", ""), noted.get(t["id"], {}).get("note", "")]
-                for t in self.rows("trades", "SELECT id, ts, symbol, side, qty, price FROM trades ORDER BY id DESC")]
-        return [("Trade", "number"), ("Time (UTC)", "time"), ("Stock", "text"), ("Side", "text"), ("Shares", "number"), ("Price", "price"), ("Amount", "money"),
+                for t in self.rows("trades", "SELECT id, ts, symbol, side, qty, price, currency, local_price FROM trades ORDER BY id DESC")]
+        return [("Trade", "number"), ("Time (UTC)", "time"), ("Stock", "text"), ("Side", "text"), ("Shares", "number"), ("Price", "price"), ("Amount", "money"), ("Trades in", "text"), ("Price there", "price"),
                 ("Reason", "text"), ("Note", "long")], rows
 
     def orders(self):
-        rows = [[o["id"], utc(o["placed"]), o["symbol"], o["side"], o["kind"], o["qty"], o["price"], o["limit_price"], o["status"], utc(o["closed"]), o["fill"], o["note"]]
+        rows = [[o["id"], utc(o["placed"]), o["symbol"], o["side"], o["kind"], o["qty"], o["price"], o["limit_price"], o["status"], utc(o["closed"]), o["fill"], o["currency"], o["note"]]
                 for o in self.rows("orders", "SELECT * FROM orders ORDER BY id DESC")]
         return [("Order", "number"), ("Placed (UTC)", "time"), ("Stock", "text"), ("Side", "text"), ("Type", "text"), ("Shares", "number"), ("Price", "price"),
-                ("Limit price", "price"), ("Status", "text"), ("Filled or cancelled (UTC)", "time"), ("Filled at", "price"), ("Note", "long")], rows
+                ("Limit price", "price"), ("Status", "text"), ("Filled or cancelled (UTC)", "time"), ("Filled at", "price"), ("Prices are in", "text"), ("Note", "long")], rows
 
     def dividends(self):
         rows = [[day(d["date"]), d["symbol"], d["shares"], d["per_share"], d["amount"]]
@@ -195,15 +198,17 @@ def write_book(about, sheets):
     return out.getvalue()
 
 
-def export_router(connect, load, account, portfolio, start):
+def export_router(connect, load, account, portfolio):
     router = APIRouter()
 
     def lists(con):
-        return Lists(con, portfolio, lambda: load_log(connect, load, account, start))
+        return Lists(con, portfolio, lambda: load_log(connect, load, account))
 
     def send(content, name, kind):
+        if name in PORTFOLIO | BOOKS and name != "research" and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
+            name = "-".join([re.sub(r"[^a-z0-9]+", "-", portfolios.current().name.lower()).strip("-") or f"portfolio-{portfolios.current().id}", name])
         stamp = datetime.now().strftime("%Y-%m-%d")
-        return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="{name}-{stamp}.{"xlsx" if kind == EXCEL else "csv"}"', "Cache-Control": "no-store"})
+        return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="trading-terminal-{name}-{stamp}.{"xlsx" if kind == EXCEL else "csv"}"', "Cache-Control": "no-store"})
 
     @router.get("/export.js")
     def script():
@@ -226,7 +231,7 @@ def export_router(connect, load, account, portfolio, start):
                 except HTTPException as e:
                     sheets[title] = f"Not included: {e.detail}"
         if book == "portfolio":
-            about += [("Prices", "Yahoo Finance. The latest price can be delayed by 15 minutes or more, or be the last close"), ("Currency", "US dollars")]
+            about += [("Prices", "Yahoo Finance. The latest price can be delayed by 15 minutes or more, or be the last close"), ("Portfolio", portfolios.current().name), ("Currency", currencies.NAMES[portfolios.current().currency])]
             try:
                 now = portfolio()
                 about += [("Account total", float(now["total"])), ("Cash", float(now["cash"])), ("Total return", float(now["return"])), ("Realized profit", float(now["realized"]))]
@@ -234,13 +239,13 @@ def export_router(connect, load, account, portfolio, start):
                 about.append(("Account total", f"Not included: {e.detail}"))
         else:
             about.append(("Amounts per share", "In the shares of the day you saved them. A stock split since then isn't counted here"))
-        return send(write_book(about, sheets), f"trading-terminal-{book}", EXCEL)
+        return send(write_book(about, sheets), book, EXCEL)
 
     @router.get("/api/export/{name}.csv")
     def one_list(name: str):
         if name not in PORTFOLIO | RESEARCH:
             raise HTTPException(404, "There is no such list")
         with closing(connect()) as con:
-            return send(write_csv(*getattr(lists(con), name)()), f"trading-terminal-{name}", "text/csv; charset=utf-8")
+            return send(write_csv(*getattr(lists(con), name)()), name, "text/csv; charset=utf-8")
 
     return router

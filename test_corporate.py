@@ -46,7 +46,7 @@ class Account(unittest.TestCase):
 
     def trade(self, day, symbol, side, qty, price):
         con = app.connect()
-        con.execute("INSERT INTO trades (ts, symbol, side, qty, price) VALUES (?, ?, ?, ?, ?)", (f"{day} 16:00:00", symbol, side, qty, price))
+        con.execute("INSERT INTO main.trades (ts, symbol, side, qty, price) VALUES (?, ?, ?, ?, ?)", (f"{day} 16:00:00", symbol, side, qty, price))
         con.close()
 
     def saved(self):

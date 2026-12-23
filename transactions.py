@@ -1,6 +1,6 @@
 """Transaction log: everything that ever moved cash or shares in the account, and every order, with the cash after each step.
 
-It is worked out from the saved trades, orders, cash changes and dividends each time, so it can't drift away from them.
+It covers the open portfolio, with amounts in its currency. It is worked out from the saved trades, orders, cash changes and dividends each time, so it can't drift away from them.
 The last balance is checked against the cash the rest of the app shows.
 """
 from contextlib import closing
@@ -10,6 +10,8 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+import portfolios
+from currencies import money
 from holding_changes import saved_changes
 from orders import opening
 
@@ -38,9 +40,9 @@ def shares(n):
 
 
 def order_text(o):
-    price = f"${o['price']:,.2f}"
+    price = money(o["price"], o["currency"])    # orders are in the stock's own currency
     if o["kind"] == "stop-limit" and o["limit_price"]:
-        price += f", limit ${o['limit_price']:,.2f}"
+        price += f", limit {money(o['limit_price'], o['currency'])}"
     return f"{o['kind'].capitalize()} order to {o['side']} {shares(o['qty'])} at {price}"
 
 
@@ -52,20 +54,21 @@ def entries(con, start, now=None):
     """
     found = []
 
-    def add(when, kind, text, symbol="", amount=0.0, qty=None, price=None, ref="", note="", day=None):
-        # day: for what has a date but no time. It counts from the market's opening.
-        found.append({"time": when, "day": day, "kind": kind, "symbol": symbol, "text": text, "qty": qty, "price": price,
+    def add(when, kind, text, symbol="", amount=0.0, qty=None, price=None, ref="", note="", day=None, local=None):
+        # local: (price, currency) if the stock trades in another one. day: for what has a date but no time. It counts from the market's opening.
+        found.append({"time": when, "day": day, "kind": kind, "symbol": symbol, "text": text, "qty": qty, "price": price, "local": local,
                       "amount": float(amount), "ref": ref, "note": note})
 
-    orders = query(con, "orders", "SELECT id, placed, symbol, side, kind, qty, price, limit_price, status, closed, note, trade_id FROM orders ORDER BY id")
+    orders = query(con, "orders", "SELECT id, placed, symbol, side, kind, qty, price, limit_price, status, closed, note, trade_id, currency FROM orders ORDER BY id")
     by_order = {o["trade_id"]: o for o in orders if o["trade_id"]}
     reinvested = {r["trade_id"] for r in query(con, "reinvested", "SELECT trade_id FROM reinvested WHERE trade_id IS NOT NULL")}
-    for t in query(con, "trades", "SELECT id, ts, symbol, side, qty, price FROM trades ORDER BY id"):
+    for t in query(con, "trades", "SELECT id, ts, symbol, side, qty, price, currency, local_price FROM trades ORDER BY id"):
         order = by_order.get(t["id"])
         how = f"order {order['id']} filled" if order else "reinvested dividends" if t["id"] in reinvested else "at the latest price"
         cost = t["qty"] * t["price"]
         add(seconds(t["ts"]), t["side"], f"{'Bought' if t['side'] == 'buy' else 'Sold'} {shares(t['qty'])}, {how}", t["symbol"],
-            -cost if t["side"] == "buy" else cost, t["qty"], t["price"], f"Trade {t['id']}")
+            -cost if t["side"] == "buy" else cost, t["qty"], t["price"], f"Trade {t['id']}",
+            local=None if t["currency"] == portfolios.current().currency else (t["local_price"], t["currency"]))
     for o in orders:
         add(o["placed"], "order", f"{order_text(o)}, placed", o["symbol"], ref=f"Order {o['id']}", note=o["note"] if o["status"] == "waiting" else "")
         if o["status"] == "cancelled":
@@ -96,9 +99,9 @@ def entries(con, start, now=None):
     return found
 
 
-def load_log(connect, load, account, start):
+def load_log(connect, load, account):
     """The log, newest first, and whether it adds up to the account's cash."""
-    now, problem = None, None
+    now, problem, start = None, None, portfolios.current().start
     try:
         _, data = load()
     except HTTPException as e:
@@ -115,7 +118,7 @@ def load_log(connect, load, account, start):
             "cash": now and now["cash"], "matches": bool(now) and abs(last - now["cash"]) < 0.011}
 
 
-def transactions_router(connect, load, account, start):
+def transactions_router(connect, load, account):
     router = APIRouter()
 
     @router.get("/transactions.js")
@@ -124,6 +127,6 @@ def transactions_router(connect, load, account, start):
 
     @router.get("/api/transactions")
     def listing():
-        return load_log(connect, load, account, start)
+        return load_log(connect, load, account)
 
     return router

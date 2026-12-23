@@ -24,9 +24,9 @@
     <h2>Monte Carlo simulator</h2>
     <p>Plays out 10,000 possible futures for your account, using how the stocks you hold have really moved, one by one and together.</p>
     <form id="mcForm" class="row">
-      <label>Amount you want to reach ($)<input id="mcTarget" type="number" min="1" step="any" required></label>
+      <label>Amount you want to reach (${shownPortfolio.currency})<input id="mcTarget" type="number" min="1" step="any" required></label>
       <label>In how many years<input id="mcYears" type="number" min="1" max="30" step="1" value="10" required></label>
-      <label>Added each month ($)<input id="mcMonthly" type="number" min="0" step="any" value="0" required></label>
+      <label>Added each month (${shownPortfolio.currency})<input id="mcMonthly" type="number" min="0" step="any" value="0" required></label>
       <button>Run the simulation</button>
     </form>
     <div id="mcMsg" role="status"></div>
@@ -46,8 +46,8 @@
   ($("optForm") || $("riskBody")).closest("section").after(section);
 
   const COLOR = "#3987e5", W = 520, H = 260, LEFT = 58, RIGHT = 12, TOP = 22, BOTTOM = 26;
-  const short = n => (n < 0 ? "-" : "") + "$" + new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: Math.abs(n) >= 1e6 ? 2 : Math.abs(n) >= 1e4 ? 0 : 1}).format(Math.abs(n));
-  const whole = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});    // cents would look more exact than a simulation is
+  const short = n => (n < 0 ? "-" : "") + currencySign(shownPortfolio.currency) + new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: Math.abs(n) >= 1e6 ? 2 : Math.abs(n) >= 1e4 ? 0 : 1}).format(Math.abs(n));
+  const whole = n => accountMoney(n, 0);    // cents would look more exact than a simulation is
   const chance = n => n > 0 && n < 0.01 ? "under 1%" : n < 1 && n > 0.99 ? "over 99%" : `${Math.round(n * 100)}%`;
   const pct = n => `${(n * 100).toFixed(1)}%`;
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});

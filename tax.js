@@ -129,7 +129,7 @@
     $("taxNote").innerHTML = [
       ...(r.other_years ? [`Every year shown uses the ${r.rates_label} rates, so other years are less exact.`] : []),
       ...r.notes.slice(0, -1),
-      ...(r.currency === "USD" ? [] : [`Each trade and dividend is converted to ${r.currency} at that day's exchange rate, so a stock can have a gain even if its US price didn't move. The latest rate is ${r.rate.toFixed(4)} per US dollar (${day(r.rate_date)}). Gains on US dollars you hold as cash are left out.`]),
+      ...(r.currency === r.own ? [] : [`Each trade and dividend is converted to ${r.currency} at that day's exchange rate, so a stock can have a gain even if its price didn't move. The latest rate is ${r.rate.toFixed(4)} for 1 ${r.own} (${day(r.rate_date)}). Gains on the ${r.own} you hold as cash are left out.`]),
       r.notes.at(-1),
     ].map(text => `<li>${text}</li>`).join("");
     $("taxBody").hidden = false;

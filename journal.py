@@ -83,9 +83,9 @@ class Journal:
     def listing(self):
         """Every trade with its note, newest first. Needs no prices, so notes work when Yahoo doesn't."""
         with closing(self.connect()) as con:
-            rows = con.execute("SELECT id, ts, symbol, side, qty, price, COALESCE(reason, ''), COALESCE(note, '') "
+            rows = con.execute("SELECT id, ts, symbol, side, qty, local_price, currency, COALESCE(reason, ''), COALESCE(note, '') "
                                "FROM trades LEFT JOIN journal ON trade_id = id ORDER BY id DESC").fetchall()
-        names = ("id", "ts", "symbol", "side", "qty", "price", "reason", "note")
+        names = ("id", "ts", "symbol", "side", "qty", "price", "currency", "reason", "note")
         return {"trades": [dict(zip(names, row)) for row in rows], "reasons": REASONS}
 
     def results(self):
