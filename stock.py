@@ -99,6 +99,10 @@ def company_groups(info, price):
         # Right after a stock split, profit per share can still be in old shares. The stock ideas check for this too.
         pe, pe_missing = None, "Yahoo's profit per share and total profit don't match, so it can't be trusted"
     book_missing = "It owes more than it owns" if book is not None and book <= 0 else NO_FIGURE
+    equity = over(debt * 100 if debt else None, debt_to_equity)
+    if book and book > 0 and value and equity and not 1 / 3 < book * value / price / equity < 3:
+        # Yahoo can give the book value of another share class, such as Berkshire's class A for a class B share
+        book, book_missing = None, "Yahoo's book value per share doesn't match the company's total, so it can't be trusted"
     ebitda_missing = "Earnings before interest, tax and depreciation were negative" if ebitda is not None and ebitda <= 0 else NO_FIGURE
 
     priced = [
