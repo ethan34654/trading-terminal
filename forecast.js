@@ -10,6 +10,7 @@
       #fcForm,.fcTool form{align-items:end}
       #fcForm label:not(.pick),.fcTool form label{display:grid;gap:4px;color:var(--dim)}
       #fcForm label:not(.pick)>*,.fcTool form label>*{color:var(--text)}
+      .fcTool form label,.fcTool select{max-width:100%}
       #fcForm fieldset{flex-basis:100%;border:0;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px 28px;min-width:0}
       #fcForm legend{padding:0 0 4px;color:var(--dim)}
       #fcForm .pick{display:flex;gap:6px;align-items:center;cursor:pointer}

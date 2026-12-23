@@ -326,8 +326,24 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 | **ARIMA, SARIMA** | The price, from its latest changes. SARIMA adds a weekly rhythm |
 | **Exponential smoothing (ETS)** | The price, from a level, trend or weekly rhythm in which the newest days count most |
 | **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
+| **Kalman filter** | The price, from a hidden trend that fades back to the average pace |
+| **Bayesian regression** | The price, from ordinary stock growth that signals only change as far as past prices support it |
+| **VAR** | The price, from the latest moves of the stock, the S&P 500, Treasury yields, the Canadian dollar and oil together |
 
 **Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow.
+
+Its finance models answer other questions than where one price goes:
+
+| Tool | Shows |
+| --- | --- |
+| **Black-Scholes** | What an option should cost, how that changes, and the volatility its real price implies |
+| **Implied volatility** | How much movement real option prices from Yahoo expect, next to the past year's |
+| **CAPM** | The fair return for a stock's market risk, and whether it earned more than that |
+| **Fama-French** | How much of stocks' returns comes from the market, size, value, profitability and investment. The factor data comes from Kenneth French's website |
+| **VAR** | How a stock, the S&P 500, yields, the dollar, oil, gold or the VIX move together, and whether one's past helps predict another |
+| **Kalman trend** | The trend below a price's noise, and how the stock's beta changed |
+| **Bayesian chances** | The chance of each return, from your own belief updated with every past day |
+| **Extreme value theory** | How bad a very rare day could be |
 
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
 
@@ -462,6 +478,7 @@ This project is for education only and is not investment advice.
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
 | `forecast_models/` | The forecasting models and tools, one file each |
 | `test_forecast.py` | Checks of the forecasting lab, including that no model sees the future |
+| `test_finance_models.py` | Checks of the finance models against known answers |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
