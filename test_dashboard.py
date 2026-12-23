@@ -40,6 +40,10 @@ class Dashboard(unittest.TestCase):
         self.save([])
         self.assertEqual(self.saved(), [])
 
+    def test_widgets_that_are_gone_are_left_out(self):
+        self.save([widget(type="intelligence"), widget("w2"), widget("w3", "research", None)])
+        self.assertEqual(self.saved(), [widget("w2")])
+
     def test_start_over(self):
         self.save([widget()])
         self.save(None)

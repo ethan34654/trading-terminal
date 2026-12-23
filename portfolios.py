@@ -1,7 +1,7 @@
 """Several separate paper accounts, called portfolios, in one trades.db.
 
 Trades, cash, dividends, orders, alerts, reinvesting, targets and recorded mergers belong to one portfolio. The
-watchlist, research, saved articles and screens are shared by all of them.
+watchlist, saved articles and screens are shared by all of them.
 
 connect() opens trades.db for one portfolio. Reading from trades, orders and so on then gives only what belongs to it,
 because temporary views with those names stand in front of the real tables. Views can't be written to, so code that

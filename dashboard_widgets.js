@@ -194,12 +194,11 @@
   add({
     id: "market", name: "Market today", group: "Markets and news", size: [4, 6], open: openAt("market"),
     async draw(box, {get}) {
-      const r = await get("/api/market?size=2"), index = r.sectors.find(s => !s.fund), {stocks, volatility, mood} = r;
+      const r = await get("/api/market?size=2"), index = r.sectors.find(s => !s.fund), {stocks, volatility} = r;
       box.replaceChildren(el("div", {className: "dashStats"},
         index && stat("S&P 500", percent(index.day), ["On ", day(index.date)]),
         stocks && stat("Stocks rising", stocks.count ? `${Math.round(stocks.rising / stocks.count * 100)}%` : "n/a", `Of ${stocks.count.toLocaleString("en-US")}`),
-        volatility && stat("VIX", volatility.vix.toFixed(1), "Expected swings"),
-        mood && stat("Mood", `${Math.round(mood.score)} of 100`, "The app's own score")));
+        volatility && stat("VIX", volatility.vix.toFixed(1), "Expected swings")));
       return {source: "Source: Yahoo", at: r.at * 1000};
     }
   });

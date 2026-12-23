@@ -179,7 +179,6 @@ class Accounts(unittest.TestCase):
         self.assertEqual([self.send("GET", "reinvest", None, p)["on"] for p in (1, second)], [False, True])
         self.assertEqual([len(self.send("GET", "journal", None, p)["trades"]) for p in (1, second)], [1, 1])
         self.assertEqual([self.send("GET", "orders", None, p)["counts"]["waiting"] for p in (1, second)], [0, 1])
-        self.assertEqual([len(self.send("GET", "workspace", None, p)["log"]) for p in (1, second)], [1, 1])
         self.send("POST", "trade", {"symbol": "USA", "side": "sell", "qty": 3}, second, status=400)    # has 2, the other one 7
 
         both = self.send("GET", "portfolios/values")
@@ -331,7 +330,7 @@ class Accounts(unittest.TestCase):
         self.assertIn("USA,buy,10,15.0,150.0,USD,10.0", rows[1])
         self.assertIn('trading-terminal-canada-trades-', saved("trades.csv", second).headers["Content-Disposition"])
         self.assertIn('trading-terminal-trades-', saved("trades.csv", 1).headers["Content-Disposition"])
-        self.assertIn('trading-terminal-memos-', saved("memos.csv", second).headers["Content-Disposition"])    # research is shared
+        self.assertIn('trading-terminal-watchlist-', saved("watchlist.csv", second).headers["Content-Disposition"])    # shared by all
 
         import openpyxl
         about = {row[0].value: row[1].value for row in openpyxl.load_workbook(io.BytesIO(saved("portfolio.xlsx", second).content))["About"]}

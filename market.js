@@ -38,13 +38,6 @@
       #breadthKey i{display:inline-block;width:10px;height:10px;margin-right:6px}
       #vixChart{height:200px;margin:14px 0 4px}
       #vixDay{min-height:20px}
-      .scale{position:relative;height:8px;background:var(--line)}
-      .scale i{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;background:var(--text)}
-      #moodBox{display:none!important}
-      #moodScale{margin:16px 0 6px}
-      #moodEnds{display:flex;justify-content:space-between;color:var(--dim);margin-bottom:12px}
-      #moodTable td:first-child{white-space:normal}
-      #moodTable td:last-child,#moodTable th:last-child{width:34%;min-width:120px;padding-left:20px}
     </style>
     <section>
       <div id="marketHead" class="row"><h2 id="marketTitle">Market today</h2>
@@ -78,10 +71,6 @@
       </section>
       <section id="vixBox"><h2>Volatility</h2><div id="vixStats" class="marketStats"></div>
         <div id="vixChart"></div><div id="vixDay" class="dim"></div><p id="vixNote"></p></section>
-      <section id="moodBox"><h2>Market mood</h2><div id="moodStats" class="marketStats"></div>
-        <div id="moodScale" class="scale" aria-hidden="true"><i></i></div><div id="moodEnds"><span>0, fear</span><span>50, ordinary</span><span>100, greed</span></div>
-        <table id="moodTable"></table>
-        <p>This is the app's own score, not a published index. It compares each sign with its own past year and takes the average, so 50 is an ordinary day. It describes the mood now and doesn't predict what comes next.</p></section>
     </div>`;
   $("marketBody").style.display = "none";    // .panel sets its own display, which beats the hidden attribute
 
@@ -266,28 +255,6 @@
   }
   const showDay = p => $("vixDay").textContent = p ? `${day(p.time)}: VIX ${p.value.toFixed(2)}` : "The VIX over the past year. Point at the chart to see a day's value.";
 
-  const word = score => score < 25 ? "Strong fear" : score < 45 ? "Fear" : score <= 55 ? "Neutral" : score <= 75 ? "Greed" : "Strong greed";
-  const SIGNS = {
-    trend: ["Price trend", v => `The S&P 500 is ${percent(Math.abs(v), 1).replace("+", "")} ${v >= 0 ? "above" : "below"} its 125-day average`],
-    vix: ["Expected swings", v => `The VIX is ${percent(Math.abs(v), 0).replace("+", "")} ${v >= 0 ? "above" : "below"} its 50-day average`],
-    bonds: ["Stocks or safe bonds", v => gap("The S&P 500", "government bonds", v)],
-    junk: ["Risky or safe bonds", v => gap("Risky company bonds", "government bonds", v)],
-    broad: ["Many stocks or a few", v => gap("The average S&P 500 company", "the index, which the largest companies lead,", v)],
-  };
-  const gap = (one, other, v) => Math.abs(v) < 0.0005 ? `${one} did about as well as ${other} over 20 trading days` : `${one} did ${Math.abs(v * 100).toFixed(1)} percentage points ${v >= 0 ? "better" : "worse"} than ${other} over 20 trading days`;
-
-  function drawMood(m) {
-    show("moodBox", m);
-    if (!m) return;
-    const then = (name, score) => stat(name, Math.round(score), word(score));
-    $("moodStats").innerHTML = then("Now", m.score) + then("A week ago", m.week_ago) + then("A month ago", m.month_ago);
-    $("moodScale").firstElementChild.style.left = `${m.score}%`;
-    $("moodTable").innerHTML = "<tr><th>Sign</th><th>Score</th><th></th></tr>" + m.signals.map(s => {
-      const [name, says] = SIGNS[s.key];
-      return `<tr><td>${name}<div class="dim">${says(s.value)}</div></td><td>${Math.round(s.score)}</td><td><div class="scale" aria-hidden="true"><i style="left:${s.score}%"></i></div></td></tr>`;
-    }).join("") + (m.signals.length < m.of ? `<tr><td colspan="3">${m.of - m.signals.length} of ${m.of} signs couldn't be read, so the score leaves them out.</td></tr>` : "");
-  }
-
   function draw(r) {
     const s = r.stocks, v = r.volatility, index = r.sectors.find(x => !x.fund);
     const date = s?.day || index?.date || v?.date;
@@ -296,14 +263,12 @@
     $("marketStats").innerHTML =
       (index ? stat("S&P 500", `<span class="${tone(index.day)}">${percent(index.day)}</span>`, `${percent(index.ytd)} this year`) : "") +
       (s ? stat("Stocks rising", share(s.count ? s.rising / s.count : null), `${s.rising.toLocaleString()} of ${s.count.toLocaleString()}`) : "") +
-      (v ? stat("VIX", v.vix.toFixed(1), `About ${v.daily.toFixed(1)}% a day expected`) : "") +
-      "";
+      (v ? stat("VIX", v.vix.toFixed(1), `About ${v.daily.toFixed(1)}% a day expected`) : "");
     $("marketBody").hidden = false;
     $("marketBody").style.display = "";
     drawSectors(r);
     drawStocks(r);
     drawVolatility(v);
-    drawMood(r.mood);
   }
 
   let latest = 0, loaded = false;    // latest: so an older, slower reply can't replace a newer one

@@ -528,7 +528,7 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
-economy = Economy(connect, clean)
+economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))

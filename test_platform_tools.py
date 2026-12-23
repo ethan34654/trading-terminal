@@ -130,12 +130,14 @@ class Export(Whole):
         self.assertIn("Not included", book["Holdings"]["A1"].value)
         self.assertEqual(book["Trades"]["C2"].value, "AAA")
 
-    def test_research_book(self):
-        self.web.post("/api/workspace/company/AAA/memos", json={"title": "Long", "body": "x" * (CELL + 5)})
-        self.web.post("/api/workspace/company/AAA/arguments", json={"side": "for", "text": "Cheap"})
-        book = self.book("research")
-        self.assertEqual(book["Arguments"]["C2"].value, "Cheap")
-        self.assertEqual("".join(book["Memos"][f"C{i}"].value for i in (2, 3)), "x" * (CELL + 5))
+    def test_saved_book(self):
+        self.run_sql("INSERT INTO watchlist (symbol) VALUES ('AAA')")
+        book = self.book("saved")
+        self.assertEqual(book.sheetnames, ["About", "Watchlist", "Saved articles"])
+        self.assertEqual(book["Watchlist"]["A2"].value, "AAA")
+
+    def test_a_text_too_long_for_a_cell_gets_more_rows(self):
+        self.assertEqual([len(row[0]) for row in in_parts([], [["x" * (CELL + 5)]])], [CELL, 5])
 
     def test_short_rows_stay_whole(self):
         self.assertEqual(list(in_parts([], [["a", 1, None]])), [["a", 1, None]])
@@ -166,10 +168,14 @@ class Search(Whole):
         self.assertEqual(self.web.get("/api/global-search?q=cloud").json()["own"], [])    # nothing was ever saved
         self.trade("2026-01-12", "AAA", "buy", 5, 50)
         self.web.put("/api/journal/1", json={"note": "Cloud is growing"})
-        self.web.post("/api/workspace/company/AAA/memos", json={"title": "The cloud", "body": "word " * 100 + "backlog here"})
+        with closing(app.connect()) as con:    # saved by the research workspace, which is gone. It stays in the file but isn't found
+            con.execute("CREATE TABLE research_memos (id INTEGER PRIMARY KEY, symbol TEXT, title TEXT, body TEXT, created REAL, updated REAL)")
+            con.execute("INSERT INTO research_memos (symbol, title) VALUES ('AAA', 'The cloud')")
         found = self.web.get("/api/global-search?q=cloud").json()["own"]
-        self.assertEqual([(f["kind"], f["opens"]) for f in found], [("Memo", "company"), ("Journal note", "journal")])
-        self.assertIn("backlog", self.web.get("/api/global-search?q=backlog").json()["own"][0]["text"])
+        self.assertEqual([(f["kind"], f["opens"]) for f in found], [("Journal note", "journal")])
+        self.assertIn("growing", found[0]["text"])
+        with closing(app.connect()) as con:
+            self.assertEqual(con.execute("SELECT title FROM research_memos").fetchall(), [("The cloud",)])
 
     def test_snippet(self):
         self.assertEqual(snippet("short text", ["text"]), "short text")
