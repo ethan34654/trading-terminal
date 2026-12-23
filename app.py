@@ -36,6 +36,7 @@ from export import export_router
 from financial_calendar import calendar_router
 from football_field import football_field_router
 from forecast import forecast_router
+from funds import funds_router
 from global_search import global_search_router
 from holding_changes import holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
@@ -478,6 +479,7 @@ def portfolio():
 
 
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
+app.include_router(funds_router())    # what funds hold and cost, and their overlap
 app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
 app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
