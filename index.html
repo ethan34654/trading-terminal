@@ -789,8 +789,8 @@ const names = {};
 
 // A ring of parts and a list of them, for stocks and what they are worth. Point at a part for its name, click it for its chart.
 // parts: [{symbol, value}, ...], or {name, value, color} for one that isn't a stock. show: how to write money
-function pie(box, parts, title, show) {
-  const held = parts.filter(h => h.value > 0).sort((a, b) => b.value - a.value);
+function pie(box, parts, title, show) {    // a part with last: true comes after the larger ones too
+  const held = parts.filter(h => h.value > 0).sort((a, b) => !!a.last - !!b.last || b.value - a.value);
   const total = held.reduce((n, h) => n + h.value, 0);
   const stocks = held.filter(h => !h.color);    // so that cash in the list doesn't change the color of a stock
   const color = h => h.color || `hsl(${(210 + stocks.indexOf(h) * 137.5) % 360} 60% 58%)`;
