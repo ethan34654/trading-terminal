@@ -151,14 +151,21 @@ def fetch_fred(name):
 
 SOURCES = {"fed": fetch_fed, "boc": fetch_boc, "statcan": fetch_statcan, **{f"fred {name}": (lambda name=name: fetch_fred(name)) for name in FRED}}
 SOURCE_NAMES = {"fed": "the Federal Reserve", "boc": "the Bank of Canada", "statcan": "Statistics Canada", "fred": "FRED",
-                "bis": "the Bank for International Settlements", "country": "FRED"}
+                "bis": "the Bank for International Settlements", "country": "FRED", "ecb": "FRED", "eurostat": "Eurostat"}
 
 
 def other_sources(codes):
     """The downloads for the countries that were added. The BIS sends all countries at once."""
-    return {"bis policy": lambda: others.fetch_bis("policy", ask, rows_of, weekly, first_day()),
-            "bis cpi": lambda: others.fetch_bis("cpi", ask, rows_of, weekly, first_day()),
-            **{f"country {code}": (lambda code=code: others.fetch_fred(code, ask, read_fred, FRED_URL, first_day())) for code in codes}}
+    found = {}
+    if any(code != "eu" and code not in others.EURO for code in codes):
+        found["bis policy"] = lambda: others.fetch_bis("policy", ask, rows_of, weekly, first_day())
+    if any(code != "eu" for code in codes):
+        found["bis cpi"] = lambda: others.fetch_bis("cpi", ask, rows_of, weekly, first_day())
+    if any(code == "eu" or code in others.EURO for code in codes):
+        found["ecb"] = lambda: {"XM": weekly(fetch_fred(others.ECB_RATE)[others.ECB_RATE])}
+    if "eu" in codes:
+        found["eurostat"] = lambda: others.fetch_eurostat(ask, rows_of, first_day())
+    return {**found, **{f"country {code}": (lambda code=code: others.fetch_fred(code, ask, read_fred, FRED_URL, first_day())) for code in codes}}
 
 
 # ------------------------------------------------------------------ working the figures out
@@ -400,9 +407,10 @@ class Economy:
             with self.loading["countries"]:
                 found, failed = self.refresh(other_sources(wanted), KEEP_SECONDS)
         value = lambda name: found[name][1] if name in found else {}
-        series = {}
+        series, policy = {}, {**value("bis policy"), **value("ecb")}
         for code in wanted:
-            series.update(others.figures(code, value("bis policy"), value("bis cpi"), value(f"country {code}"), yearly))
+            own = {**value(f"country {code}"), **(value("eurostat") if code == "eu" else {})}
+            series.update(others.figures(code, policy, value("bis cpi"), own, yearly, annualized))
         return {"names": {code: about[0] for code, about in others.COUNTRIES.items()}, "lacking": others.LACKING, "series": series,
                 "failed": sorted({SOURCE_NAMES[name.split()[0]] for name in failed})}
 

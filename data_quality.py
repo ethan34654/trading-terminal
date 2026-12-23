@@ -106,7 +106,7 @@ def check_fred():
 def check_bis():
     start = today() - timedelta(days=60)
     found = economy.others.fetch_bis("policy", economy.ask, economy.rows_of, economy.weekly, start)
-    return read_series(found, sorted({economy.others.bis_area(code) for code in economy.others.COUNTRIES}), {}, today())
+    return read_series(found, economy.others.POLICY_AREAS, {}, today())
 
 
 def market_days(period):
