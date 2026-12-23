@@ -10,13 +10,13 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-Your account total and a search box are at the top of the page, and everything else is in twelve tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in twelve tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, owners and SEC filings, company comparison, DCF valuation, valuation calculators, earnings analysis and reactions, dividend center and strategy backtest |
 | **Scores** | Stock Intelligence: a company scored on its results, price trend, valuation and risk |
@@ -37,14 +37,16 @@ Your account total and a search box are at the top of the page, and everything e
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash removed and dividends by month or year.
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
-- **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
+- **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
+- **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
+- **Paper trading:** buy and sell whole shares, with holdings, average cost, profit and loss, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
 - **Export:** your portfolio or your research as an Excel file, or one list as CSV.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
-- **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ and XIU.
+- **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
 - **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
@@ -102,7 +104,9 @@ On Windows, after step 1 you can double-click `start.bat` instead. It installs w
 
 On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
-Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To start over with $100,000, stop the app and delete that file.
+Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To try something new, create another portfolio. To erase everything and start over with $100,000, stop the app and delete that file.
+
+The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it.
 
 ## A closer look
 
@@ -115,6 +119,18 @@ Click **Customize** to add, remove, drag and resize widgets. With a keyboard, us
 - **A click on a widget's title** opens the full section.
 
 The layout is kept in `trades.db`.
+
+### Portfolios and currencies
+
+**Manage**, next to the switcher at the top, lists your portfolios and creates, renames and removes them. Removing one saves a copy of `trades.db` first. Your first portfolio can't be removed.
+
+- **Its own in each portfolio:** cash, trades, orders, alerts, dividends, reinvestment, targets, recorded mergers and journal. Orders, alerts and reinvestment keep working in the portfolios you aren't looking at.
+- **Shared by all:** watchlist, research, saved screens and articles, and the dashboard's layout.
+- **Currency:** you choose it when you create a portfolio, and it can't be changed later. The first one is in US dollars.
+- **Stocks in another currency** are converted at the exchange rate of the day, without a fee. Holdings show both amounts, and how much of a gain comes from the exchange rate alone.
+- **Tickers** from other markets need Yahoo's ending, such as `RY.TO` for Toronto or `VOD.L` for London.
+
+Rates come from Yahoo and can be delayed.
 
 ### Stock details
 
@@ -206,9 +222,9 @@ The journal and Recent trades show your last 100 trades. Pick **Last 500** or **
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
-### Returns against SPY, QQQ and XIU
+### Returns against benchmarks
 
-Percentages count from the last close before your first trade, with dividends on every side. XIU trades in Canadian dollars, so its result is turned into US dollars. Cash you add or remove doesn't count as a return.
+Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or remove doesn't count as a return.
 
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
@@ -506,7 +522,7 @@ In the News tab. It shows the coming earnings and dividends of the stocks you ho
 
 ### Transaction log and export
 
-Both are at the bottom of the Portfolio tab. The log is worked out from your saved trades, orders, dividends and cash changes, and checks that they add up to your cash. It can't be edited.
+Both are at the bottom of the Portfolio tab, and are about the portfolio that is open, in its currency. The log is worked out from your saved trades, orders, dividends and cash changes, and checks that they add up to your cash. It can't be edited.
 
 An Excel file has each list on its own sheet, and CSV files hold one list. They include your notes and memos, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
 
@@ -552,6 +568,8 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 ## Limits
 
 - Prices come from Yahoo and can be delayed.
+- Orders that wait for a price, and alerts about a stock, only work for US and Canadian markets.
+- Scores, DCF, valuation calculators, company comparison, stock ideas and the strategy backtest only cover stocks that trade in US dollars.
 - The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. The other orders only fill during market hours. Neither has fees.
 - Dividends arrive on the ex-dividend date, earlier than in real life, and before tax.
 - Mergers and spin-offs only change your holdings after you record them under Corporate actions.
@@ -575,7 +593,10 @@ This project is for education only and is not investment advice.
 | `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
 | `metrics.py`, `metrics.js` | Volatility, beta, Sharpe ratio and Sortino ratio of today's holdings, inside the portfolio risk section |
-| `results.py`, `results.js` | Returns against SPY, QQQ and XIU, the profit of each stock, and their sections of the page |
+| `portfolios.py`, `portfolios.js` | Separate portfolios, the change of an older `trades.db`, and the switcher. Read the top of `portfolios.py` before you write to `trades.db` |
+| `currencies.py` | Exchange rates, and which currency each stock trades in |
+| `benchmarks.py`, `benchmarks.js` | Your returns against benchmarks, and the library |
+| `results.py`, `results.js` | The profit of each stock, and its section of the page |
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
@@ -626,7 +647,7 @@ This project is for education only and is not investment advice.
 | `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_intelligence.py`, `test_options.py`, `test_workspace.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_intelligence.py`, `test_options.py`, `test_portfolios.py`, `test_workspace.py` | Checks of the features they are named after |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |

@@ -6,7 +6,7 @@
   box.id = "gs";
   box.innerHTML = `
     <style>
-      #gs{position:relative;margin-bottom:12px}
+      #gs{position:relative;flex:1 1 280px}
       #gsBox{width:100%;padding:9px 12px}
       #gsBox::placeholder{color:var(--dim)}
       #gsList{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);max-height:min(560px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--dim);border-radius:6px;box-shadow:0 8px 24px #0008}
@@ -26,7 +26,7 @@
     <input id="gsBox" type="search" role="combobox" autocomplete="off" spellcheck="false" aria-label="Search everything" aria-autocomplete="list" aria-expanded="false" aria-controls="gsList"
       placeholder="Search companies, sectors, metrics, sections and your notes (press /)">
     <div id="gsList" role="listbox" aria-label="Search results" hidden></div>`;
-  $("total").before(box);
+  $("pfBar").append(box);    // next to the portfolio switcher, or below it on a small screen
   $("total").closest("section").style.overflow = "visible";    // the results hang over the edge of this section
   const input = $("gsBox"), list = $("gsList");
 

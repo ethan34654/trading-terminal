@@ -18,7 +18,8 @@ function showPortfolio(id, tab) {
   box.innerHTML = `
     <style>
       #pfBar{margin-bottom:10px}
-      #pfPick{min-width:200px}
+      #pfPick{flex:0 1 200px;min-width:120px}
+      @media (max-width:640px){#pfPick{flex:1 1 120px}}
       #pfPanel{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
       #pfPanel h3{font-size:14px;margin:18px 0 8px}
       #pfPanel .dim{color:var(--dim)}
@@ -34,7 +35,7 @@ function showPortfolio(id, tab) {
     </style>
     <div id="pfBar" class="row">
       <select id="pfPick" aria-label="Portfolio"></select>
-      <button type="button" class="plain" id="pfManage" aria-expanded="false" aria-controls="pfPanel">Manage portfolios</button>
+      <button type="button" class="plain" id="pfManage" aria-label="Manage portfolios" aria-expanded="false" aria-controls="pfPanel">Manage</button>
     </div>`;
   const panel = document.createElement("div");
   panel.id = "pfPanel";
@@ -127,7 +128,7 @@ function showPortfolio(id, tab) {
   $("pfManage").onclick = () => {
     panel.hidden = !panel.hidden;
     $("pfManage").setAttribute("aria-expanded", !panel.hidden);
-    $("pfManage").textContent = panel.hidden ? "Manage portfolios" : "Done managing";
+    $("pfManage").textContent = panel.hidden ? "Manage" : "Done";
     if (!panel.hidden) { drawList(); load().catch(e => $("pfMsg").textContent = e.message); loadValues(); }
   };
   $("pfNew").onsubmit = e => {
