@@ -315,6 +315,7 @@ def compare(symbol, kind, horizon, years, keys, prices, extra, safe, progress=la
 # slow each other and the rest of the app down.
 runs = {}
 working = Lock()
+finished = []            # called with each result for a stock. model_record.py keeps them
 
 
 def work(run, ask, account=None):
@@ -342,7 +343,11 @@ def work(run, ask, account=None):
                     pass    # only the models that need it fail
             found = compare(name, ask.kind, ask.horizon, ask.years, set(ask.models), prices,
                             on_same_days(extra, prices.index), safe_rates(prices.index), progress)
-            run["result"] = clean_numbers({**found, "portfolio": held})
+            result = clean_numbers({**found, "portfolio": held})
+            if not account:
+                for tell in finished:
+                    tell(result)
+            run["result"] = result
         except Cancelled:
             run["error"] = "Stopped."
         except Problem as e:

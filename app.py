@@ -24,6 +24,7 @@ from company_research import company_research_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
 from dashboard import dashboard_router
+from data_quality import DataQuality
 from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
@@ -41,6 +42,7 @@ from orders import OrderBook
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
+from model_record import ModelRecord
 from montecarlo import montecarlo_router
 from optimize import optimize_router
 from reactions import reactions_router
@@ -539,6 +541,8 @@ app.include_router(calendar_router(connect, portfolio, economy.calendar))    # e
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
 app.include_router(global_search_router(connect))
+app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
+app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
 
 
 @app.get("/news.js")
