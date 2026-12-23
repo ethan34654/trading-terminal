@@ -15,7 +15,7 @@ Your account total stays at the top of the page, and everything else is in six t
 | Tab | What's in it |
 | --- | --- |
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
+| **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation, valuation calculators, earnings analysis and strategy backtest |
 | **News** | News for your stocks and the market |
@@ -31,7 +31,11 @@ Your account total stays at the top of the page, and everything else is in six t
 - **Smart alerts:** a message when a stock reaches a price, RSI level, moving average crossover, drop or valuation you set.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
-- **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
+- **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ and XIU.
+- **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
+- **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
+- **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
+- **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
@@ -134,13 +138,36 @@ The journal and Recent trades show your last 100 trades. Pick **Last 500** or **
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
+### Returns against SPY, QQQ and XIU
+
+Percentages count from the last close before your first trade, with dividends on every side. XIU trades in Canadian dollars, so its result is turned into US dollars. Cash you add or remove doesn't count as a return.
+
+Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
+
+**Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
+
+### Portfolio X-ray
+
+- **Funds:** if you own QQQ, the part of it in Apple counts as Apple. Yahoo lists only a fund's largest holdings, usually ten, so the rest is one row. It gives a fund's sectors, but not its countries or currencies. Funds that use borrowed money or bet against the market are counted as if they were ordinary ones.
+- **Country and currency** are where a company has its head office and what it reports its results in. Many companies also earn money elsewhere.
+- **Warnings** start at 20% of your account in one company and 40% in one sector, and you can change both. They also show at the top of the page.
+- **How your stocks move together** uses the past year of daily prices. "As well as 2 unrelated stocks" is the diversification ratio squared: with equal amounts of unrelated, equally jumpy stocks, it is the number of stocks.
+
+### Monte Carlo simulator
+
+Pick an amount, a number of years and, if you like, money to add each month. Each simulated month is 21 trading days in a row from up to 10 years of real prices, and all your stocks take the same days. That keeps their real swings and correlations.
+
+Nobody knows the average return to come, and it matters most. So every result is shown twice: with your stocks' past average, and with an ordinary return, which is the 10-year US Treasury yield plus 5% a year times your stocks' beta. The past average usually flatters stocks that were picked after they did well.
+
+Your mix stays as it is today, and cash earns nothing. Taxes, costs and inflation are left out. The history starts when your newest stock did, and a stock with less than a year of prices is left out.
+
 ### Portfolio risk
 
-Every percentage is a part of the whole account, cash included. Sectors come from Yahoo, and funds such as ETFs are grouped as "Funds" because one fund can hold many sectors.
+Every percentage is a part of the whole account, cash included. Sectors come from Yahoo.
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or remove doesn't count as a rise or a drop.
 
-**Volatility, beta and Sharpe ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the Sharpe ratio leaves it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
+**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
 
 ### Suggested mix
 
@@ -331,9 +358,12 @@ This project is for education only and is not investment advice.
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
-| `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
+| `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
-| `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
+| `metrics.py`, `metrics.js` | Volatility, beta, Sharpe ratio and Sortino ratio of today's holdings, inside the portfolio risk section |
+| `results.py`, `results.js` | Returns against SPY, QQQ and XIU, the profit of each stock, and their sections of the page |
+| `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
+| `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
 | `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |

@@ -1,4 +1,4 @@
-// Volatility, beta and Sharpe ratio, at the end of the Portfolio risk section. Uses $, api, table and clock from index.html.
+// Volatility, beta, Sharpe ratio and Sortino ratio, at the end of the Portfolio risk section. Uses $, api, table and clock from index.html.
 (() => {
   const box = document.createElement("div");
   box.innerHTML = `
@@ -42,14 +42,15 @@
         `Your stocks without the cash: ${pct(r.together.volatility)}. S&amp;P 500: ${pct(r.market.volatility)}.`) +
       stat("Beta of your account", two(r.account.beta),
         `When the S&amp;P 500 moved 1%, your account would have moved about ${move.toFixed(2)}% ${way}. Your stocks without the cash: ${two(r.together.beta)}.`) +
-      stat("Sharpe ratio of your stocks", two(r.together.sharpe), `S&amp;P 500: ${two(r.market.sharpe)}. Higher is better, but one year is too short to trust it.`);
+      stat("Sharpe ratio of your stocks", two(r.together.sharpe), `S&amp;P 500: ${two(r.market.sharpe)}. Higher is better, but one year is too short to trust it.`) +
+      stat("Sortino ratio of your stocks", two(r.together.sortino), `S&amp;P 500: ${two(r.market.sortino)}. Like the Sharpe ratio, but only falls count as risk.`);
   }
 
   function draw(r) {
     $("metricIntro").textContent = `These are not your account's results. They show how the stocks you hold today would have moved from ${day(r.from)} to ${day(r.to)}.`;
     $("metricStats").innerHTML = stats(r);
-    const row = (name, m) => `<tr><td>${name}</td><td>${pct(m.volatility)}</td><td>${two(m.beta)}</td><td>${two(m.sharpe)}</td></tr>`;
-    table($("metricTable"), ["", "Volatility", "Beta", "Sharpe ratio"], [
+    const row = (name, m) => `<tr><td>${name}</td><td>${pct(m.volatility)}</td><td>${two(m.beta)}</td><td>${two(m.sharpe)}</td><td>${two(m.sortino)}</td></tr>`;
+    table($("metricTable"), ["", "Volatility", "Beta", "Sharpe ratio", "Sortino ratio"], [
       ...(r.together ? [row("Your stocks together", r.together)] : []), ...r.stocks.map(s => row(s.symbol, s)), row("S&amp;P 500", r.market)
     ]);
     $("metricNote").innerHTML = [
@@ -58,7 +59,8 @@
       `<b>Sharpe ratio</b> is the yearly return above a safe rate, divided by volatility. The safe rate is ${(r.risk_free * 100).toFixed(2)}%, ` +
         (r.risk_free_day ? `the 10-year US Treasury yield on ${day(r.risk_free_day)}.` : "a stand-in, because today's Treasury yield wasn't available.") +
         " Over a single year, chance alone can easily move it by 1 or more. It leaves out your cash, which earns nothing in this app.",
-      "The mix is kept at today's percentages all year. You chose these stocks knowing how their year went, so the Sharpe ratio is probably flattering.",
+      "<b>Sortino ratio</b> divides by the size of the falls instead of all moves, so big gains don't count against a stock. Chance moves it at least as much.",
+      "The mix is kept at today's percentages all year. You chose these stocks knowing how their year went, so both ratios are probably flattering.",
       "The S&amp;P 500 is the fund SPY. Dividends count on both sides."
     ].map(text => `<li>${text}</li>`).join("");
     const missing = Object.entries(r.left_out);
