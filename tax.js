@@ -14,7 +14,7 @@
       #taxStats b{display:block;font-size:20px;font-weight:600}
       #taxBody h3{font-size:14px;margin:18px 0 6px}
       #taxSaleOut{border-left:3px solid var(--act);padding:2px 0 2px 10px;max-width:90ch}
-      #taxNote{padding-left:18px;max-width:100ch}
+      #taxNote{padding-left:18px;max-width:90ch}
       #taxYears td,#taxYears th,#taxSales td,#taxSales th{white-space:nowrap}
       #taxSales .denied{color:var(--dim)}
     </style>

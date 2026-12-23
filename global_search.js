@@ -117,7 +117,7 @@
       {name: "Companies and funds", items: companies.map(c => (
         {title: c.name, note: c.symbol, detail: `${c.kind === "ETF" ? "ETF" : c.exchange || "Stock"}, open its chart`, go: () => openChart(c.symbol), score: c.symbol.toLowerCase() === typed ? (upper ? 4 : 2.5) : score(c.name)}))},
       {name: "Sectors", items: r.sectors.map(s => ({title: s, note: "Market", detail: "Its largest companies and how they moved", go: () => { choose($("mapSector"), s); reveal("market", () => $("mapBox")); }}))},
-      {name: "Financial metrics", items: r.metrics.flatMap((m, i) => [{title: m.name, note: m.fact ? `See it for ${current || $("symbol").value}` : "Stock screener", detail: m.meaning, go: () => openMetric(m), score: m.exact ? 5 : undefined},
+      {name: "Financial metrics", items: r.metrics.flatMap((m, i) => [{title: m.name, note: m.fact ? current ? `See it for ${current}` : "Trade tab, once a stock is open" : "Stock screener", detail: m.meaning, go: () => openMetric(m), score: m.exact ? 5 : undefined},
         ...(m.fact && m.filter && !i ? [{title: `Find stocks by ${m.name === "P/E" ? m.name : m.name[0].toLowerCase() + m.name.slice(1)}`, note: "Stock screener", go: () => openFilter(m), score: 0}] : [])])},
       {name: "Sections of the app", items: findSections(text)},
       {name: "Your notes and saved items", items: r.own.map(o => ({title: o.title, note: [o.kind, o.symbol].filter(Boolean).join(", "), detail: o.text, go: () => openOwn[o.opens](o)}))},

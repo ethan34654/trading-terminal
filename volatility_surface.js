@@ -29,7 +29,7 @@
     <h2>Volatility surface explorer</h2>
     <p>Implied volatility is how much movement the price of an option expects. It differs from strike to strike and from date to date, and this shows the whole picture for one stock.</p>
     <form id="vsForm" class="row">
-      <label>Stock<input id="vsSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="vsSymbol" data-ticker required></label>
       <button>Show surface</button>
     </form>
     <div id="vsMsg" class="msg" role="status"></div>
@@ -86,7 +86,7 @@
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const shortDay = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "2-digit"});
   const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${(n * 100).toFixed(digits)}%`;
+  const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(n * 100, digits)}%`;
   const points = n => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${Math.abs(n * 100).toFixed(1)}`;
   const days = n => { const d = Math.ceil(n); return `${d} ${d === 1 ? "day" : "days"}`; };
   const place = p => Math.abs(p - 1) < 1e-6 ? "Today" : `${p > 1 ? "+" : "−"}${+Math.abs((p - 1) * 100).toFixed(1)}%`;
@@ -406,11 +406,6 @@
   });
   $("vsView").onchange = drawView;
   $("vsOne").onchange = $("vsTwo").onchange = drawSmile;
-  // It follows the stock of the option chain until it shows one itself
-  const follow = () => { if (!data) $("vsSymbol").value = $("ocSymbol").value; };
-  follow();
-  $("ocForm").addEventListener("submit", follow);
-  $("search").addEventListener("submit", follow);
 
   let width = 0;    // the charts are drawn to the width they have
   new ResizeObserver(() => {

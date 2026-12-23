@@ -8,11 +8,11 @@
       #optForm label{display:grid;gap:4px;color:var(--dim)}
       #optForm select{color:var(--text)}
       #optMsg{min-height:20px;margin:8px 0;color:var(--act)}
-      #optHead{font-size:18px;max-width:80ch}
+      #optHead{font-size:18px;max-width:90ch}
       #optOut p{margin:8px 0;max-width:90ch}
       #optCheck{border-left:3px solid var(--act);padding:2px 0 2px 10px}
       #optOut h3{font-size:14px;margin:16px 0 4px}
-      #optNote{color:var(--dim);padding-left:18px;max-width:100ch}
+      #optNote{color:var(--dim);padding-left:18px;max-width:90ch}
     </style>
     <h2>Suggested mix</h2>
     <p>Looks for a steadier way to split the money you have in stocks. It only suggests. It never trades, and it leaves your cash alone.</p>
@@ -33,7 +33,7 @@
     </div>`;
   $("riskBody").closest("section").after(section);
 
-  const pct = n => `${(n * 100).toFixed(1)}%`;
+  const pct = n => `${fixed(n * 100, 1)}%`;
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const SMALL = 0.01;    // a smaller difference in volatility isn't worth trading for
   let latest = 0;        // so an older, slower reply can't replace a newer one

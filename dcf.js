@@ -1,16 +1,16 @@
 // DCF valuation section. Uses $, api, money, tone and clock from index.html.
 (() => {
-  const hint = "Leave a box empty to use a number worked out from the company's own history.";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
       #dcf label{display:grid;gap:4px;color:var(--dim)}
-      #dcf label input{color:var(--text);width:130px}
+      #dcf label input{color:var(--text)}
+      #dcf input[type=number]{width:130px}
       #dcf{align-items:end}
       #dcfMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #dcfCases{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
       #dcfCases>div{border:1px solid var(--line);padding:12px}
-      #dcfCases b{display:block;font-size:24px;font-weight:600}
+      #dcfCases b{display:block;font-size:20px;font-weight:600}
       #dcfCases span:first-child,#dcfNote{color:var(--dim)}
       #dcfTable{margin:12px 0}
       #dcfOut h3{font-size:14px;margin:20px 0 4px}
@@ -21,15 +21,16 @@
       #dcfWarn{color:var(--act);margin:8px 0;padding-left:18px}
     </style>
     <h2>DCF valuation</h2>
+    <p>Estimates what a share is worth from the cash the company could make in the future. Leave a percentage empty to use one worked out from the company's own history.</p>
     <form id="dcf" class="row">
-      <label>Ticker<input id="dcfSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="dcfSymbol" required maxlength="10"></label>
       <label>Year 1 growth %<input id="dcfGrowth" type="number" step="any" min="-50" max="100" placeholder="Auto"></label>
       <label>Discount rate %<input id="dcfDiscount" type="number" step="any" min="0.1" max="50" placeholder="Auto"></label>
       <label>Terminal growth %<input id="dcfTerminal" type="number" step="any" min="-5" max="10" placeholder="Auto"></label>
       <button>Calculate value</button>
       <button type="button" id="dcfReset" class="plain">Reset to auto</button>
     </form>
-    <div id="dcfMsg" role="status">${hint}</div>
+    <div id="dcfMsg" role="status"></div>
     <div id="dcfOut" hidden>
       <div id="dcfHead"></div>
       <div id="dcfCases"></div>
@@ -43,7 +44,8 @@
   $("panel-research").append(section);
 
   const fields = {growth: $("dcfGrowth"), discount: $("dcfDiscount"), terminal: $("dcfTerminal")};
-  const pct = (n, digits = 1) => n == null ? "n/a" : (n * 100).toFixed(digits) + "%";
+  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const pct = (n, digits = 1) => n == null ? "n/a" : fixed(n * 100, digits) + "%";
   const cash = n => n == null ? "n/a" : money(n);
   const upside = n => n == null ? "n/a" : `${pct(Math.abs(n))} ${n >= 0 ? "above" : "below"} market`;
   let filled = {};   // numbers the model put in the boxes, so only the user's own are sent back
@@ -56,7 +58,7 @@
     filled = {};
     latest++;
     $("dcfOut").hidden = true;
-    $("dcfMsg").textContent = hint;
+    $("dcfMsg").textContent = "";
   }
 
   function draw(r) {
@@ -76,9 +78,9 @@
     const a = r.assumptions;
     const investments = r.includes_investments ? "Cash includes short-term investments but not long-term ones."
       : "Cash leaves out short-term investments, so this undervalues companies that hold them.";
-    const treasury = r.yield_date ? `The automatic discount rate starts from the 10-year US Treasury yield, ${pct(a.risk_free, 2)} on ${r.yield_date}. ` : "";
+    const treasury = r.yield_date ? `The automatic discount rate starts from the 10-year US Treasury yield, ${pct(a.risk_free, 2)} on ${day(r.yield_date)}. ` : "";
     $("dcfNote").textContent = `Discount rate ${pct(r.inputs.discount)} in all cases. Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` + treasury +
-      `Based on the fiscal year ended ${r.fiscal_year_end}. ${investments} ` +
+      `Based on the fiscal year ended ${day(r.fiscal_year_end)}. ${investments} ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;
   }
@@ -149,9 +151,4 @@
     typed.forEach(([f, value]) => f.value = value);
   });
   $("dcfSymbol").oninput = clear;    // one company's numbers shouldn't carry over to the next
-  $("dcfSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("dcfSymbol").value = $("symbol").value;
-  });
 })();

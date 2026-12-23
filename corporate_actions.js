@@ -48,7 +48,7 @@
     <h3>What happened to your stocks</h3>
     <form id="ca" class="row">
       <select id="caStocks" aria-label="Which stocks"><option value="held">Stocks you own</option><option value="watched">Your watchlist</option><option value="one">One stock</option></select>
-      <input id="caSymbol" maxlength="10" size="10" placeholder="Ticker" aria-label="Ticker" hidden>
+      <input id="caSymbol" data-ticker aria-label="Company or ticker" hidden>
       <button>Show actions</button>
       <select id="caKind" aria-label="Kind of action"><option value="main">All but buybacks</option><option value="">All kinds</option>${Object.entries(KINDS).map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}</select>
     </form>
@@ -199,7 +199,7 @@
     const one = $("caStocks").value === "one";
     $("caSymbol").hidden = !one;
     $("caSymbol").required = one;
-    if (one) $("caSymbol").value ||= $("symbol").value;
+    if (one) $("caSymbol").focus();
   };
   $("caSymbol").oninput = clear;
   addClear($("ca").querySelector("button"), $("caOut"), $("caMsg"), clear);

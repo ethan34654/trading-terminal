@@ -98,7 +98,7 @@
     async draw(box) {
       const p = await nextAccount();
       list(box, ["Stock", "Shares", "Value", "Unrealized"], p.holdings.toSorted((a, b) => b.value - a.value).map(h =>
-        row(stock(h.symbol), h.qty, accountMoney(h.value), colored(h.pnl, accountMoney(h.pnl)))), "You don't own any stocks yet.");
+        row(stock(h.symbol), h.qty, accountMoney(h.value), colored(h.pnl, signed(h.pnl)))), "You don't own any stocks yet.");
       return accountInfo();
     }
   });
@@ -150,7 +150,7 @@
         await new Promise(done => document.addEventListener("watchlistdrawn", done, {once: true}));
       }
       list(box, ["Stock", "Price", "Change", "Change %"], watched.map(w => w.error ? el("tr", {}, el("td", {}, stock(w.symbol)), el("td", {colSpan: 3}, w.error))
-        : row(stock(w.symbol), money(w.price, w.currency), w.change === null ? "n/a" : colored(w.change, money(w.change, w.currency)), w.change === null ? "n/a" : colored(w.change, `${w.percent.toFixed(2)}%`))),
+        : row(stock(w.symbol), money(w.price, w.currency), w.change === null ? "n/a" : colored(w.change, signed(w.change, w.currency)), w.change === null ? "n/a" : colored(w.change, `${w.percent > 0 ? "+" : ""}${fixed(w.percent, 2)}%`))),
         "Your watchlist is empty.");
       return {source: PRICES, at: watchedAt};
     }
@@ -190,7 +190,7 @@
     }
   });
 
-  const percent = n => n === null ? "n/a" : colored(n, `${n > 0 ? "+" : ""}${(n * 100).toFixed(2)}%`);
+  const percent = n => n === null ? "n/a" : colored(n, `${n > 0 ? "+" : ""}${fixed(n * 100, 2)}%`);
   add({
     id: "market", name: "Market today", group: "Markets and news", size: [4, 6], open: openAt("market"),
     async draw(box, {get}) {

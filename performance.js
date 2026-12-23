@@ -28,7 +28,7 @@ const performanceNow = (() => {
   const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",
     {month: "short", day: "numeric", ...(year && {year: "numeric"})});
   const signed = n => (n > 0 ? "+" : "") + money(n);
-  const percent = part => { const p = part * 100; return `${p > 0 ? "+" : ""}${p.toFixed(2)}%`; };
+  const percent = part => { const p = part * 100; return `${p > 0 ? "+" : ""}${fixed(p, 2)}%`; };
 
   let chart, account, sp500;
   let points = [];

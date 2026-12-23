@@ -15,8 +15,7 @@
     </style>
     <h2>Cash and dividends</h2>
     <form id="cashForm" class="row">
-      <label for="cashAmount">Amount in ${shownPortfolio.currency}</label>
-      <input id="cashAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="5000">
+      <label>Amount in ${shownPortfolio.currency}<input id="cashAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label>
       <button name="kind" value="add">Add cash</button>
       <button name="kind" value="remove" class="plain">Remove cash</button>
     </form>

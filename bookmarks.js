@@ -5,7 +5,7 @@ const savedItems = (() => {
   section.id = "savedBox";
   section.innerHTML = `
     <style>
-      .saveItem{background:none;color:var(--act);padding:0;text-decoration:underline;font-weight:400}
+      .saveItem{background:none;color:var(--dim);padding:0;text-decoration:underline;font-weight:400}
       #savedBox .dim,#savedMsg{color:var(--dim)}
       #savedMsg:not(:empty){margin:8px 0}
       #savedList article{padding:12px 0;border-top:1px solid var(--line)}

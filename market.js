@@ -74,7 +74,7 @@
     </div>`;
   $("marketBody").style.display = "none";    // .panel sets its own display, which beats the hidden attribute
 
-  const percent = (part, digits = 2) => part === null ? "n/a" : `${part > 0 ? "+" : ""}${(part * 100).toFixed(digits)}%`;
+  const percent = (part, digits = 2) => part === null ? "n/a" : `${part > 0 ? "+" : ""}${fixed(part * 100, digits)}%`;
   const share = part => part === null ? "n/a" : `${Math.round(part * 100)}%`;
   const day = (iso, options = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso + "T00:00").toLocaleDateString("en-US", options);
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
@@ -232,7 +232,7 @@
     if (!v) return;
     const calm = v.vix_3m === null ? "" : v.vix < v.vix_3m ? "Below that of the next 3 months, which is usual" : "Above that of the next 3 months, a sign of stress";
     $("vixStats").innerHTML =
-      stat("VIX, expected over the next month", v.vix.toFixed(1), v.change === null ? "" : `${v.change > 0 ? "+" : ""}${v.change.toFixed(1)} since the day before`) +
+      stat("VIX, expected over the next month", v.vix.toFixed(1), v.change === null ? "" : `${v.change > 0 ? "+" : ""}${fixed(v.change, 1)} since the day before`) +
       stat("Compared with the past year", v.rank === null ? "n/a" : `Higher than ${share(v.rank)}`, "of the days") +
       (v.vix_3m === null ? "" : stat("Expected over the next 3 months", v.vix_3m.toFixed(1), calm)) +
       (v.actual === null ? "" : stat("S&P 500, past 20 trading days", v.actual.toFixed(1), "How much it really moved")) +

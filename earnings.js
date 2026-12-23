@@ -1,6 +1,5 @@
 // Earnings analysis of one company. Uses $, api, money, tone, current and goToTab from index.html, and stock.js's buttons.
 (() => {
-  const hint = "Shows how a company's results compared with what analysts expected, and what its stock did next.";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -28,11 +27,12 @@
       #stockDcf[hidden]~:is(#stockEps,#stockVal){display:none}
     </style>
     <h2>Earnings analysis</h2>
+    <p>Shows how a company's results compared with what analysts expected, and what its stock did next.</p>
     <form id="eps" class="row">
-      <label>Ticker<input id="epsSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="epsSymbol" required maxlength="10"></label>
       <button>Show earnings</button>
     </form>
-    <div id="epsMsg" role="status">${hint}</div>
+    <div id="epsMsg" role="status"></div>
     <div id="epsOut" hidden>
       <div id="epsHead"></div>
       <div id="epsNext"></div>
@@ -160,7 +160,7 @@
     latest++;
     shown = null;
     $("epsOut").hidden = true;
-    $("epsMsg").textContent = hint;
+    $("epsMsg").textContent = "";
   }
 
   async function run() {
@@ -188,11 +188,6 @@
   $("eps").onsubmit = e => { e.preventDefault(); run(); };
   addClear($("eps").querySelector("button"), $("epsOut"), $("epsMsg"), clear);
   $("epsSymbol").oninput = clear;
-  $("epsSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("epsSymbol").value = $("symbol").value;
-  });
 
   // Next to the DCF and backtest buttons in the stock details
   const button = (id, text, form, input) => {

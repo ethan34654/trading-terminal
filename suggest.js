@@ -3,24 +3,24 @@
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
-      #ideasIntro,#ideasNote,#ideas .dim{color:var(--dim)}
+      #ideasIntro,#ideasNote,#ideasList .dim{color:var(--dim)}
       #ideasIntro{margin:0 0 8px}
       #ideasMsg{min-height:20px;color:var(--act)}
       #ideasHead{font-size:18px;margin:8px 0}
-      #ideas{max-height:min(620px,75vh);margin:12px 0}
-      #ideas article{border:1px solid var(--line);padding:14px;margin:0 0 12px}
-      #ideas article:last-child{margin:0}
-      #ideas .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:start}
-      #ideas h3{font-size:16px;margin:0}
-      #ideas .amount{font-size:20px;font-weight:600}
-      #ideas dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px;margin:12px 0}
-      #ideas dt{color:var(--dim)}
-      #ideas dd{margin:0}
-      #ideas .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
-      #ideas h4{font-size:14px;margin:0}
-      #ideas ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
-      #ideas details{margin:4px 0 12px}
-      #ideas details p{margin:6px 0 0;max-width:75ch}
+      #ideasList{max-height:min(620px,75vh);margin:12px 0}
+      #ideasList article{border:1px solid var(--line);padding:14px;margin:0 0 12px}
+      #ideasList article:last-child{margin:0}
+      #ideasList .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:start}
+      #ideasList h3{font-size:16px;margin:0}
+      #ideasList .amount{font-size:20px;font-weight:600}
+      #ideasList dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px;margin:12px 0}
+      #ideasList dt{color:var(--dim)}
+      #ideasList dd{margin:0}
+      #ideasList .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
+      #ideasList h4{font-size:14px;margin:0}
+      #ideasList ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
+      #ideasList details{margin:4px 0 12px}
+      #ideasList details p{margin:6px 0 0;max-width:90ch}
       #ideasOut summary{cursor:pointer}
       #ideasOthers td,#ideasOthers th{text-align:left}
       #ideasRules,#ideasRest{margin-top:12px}
@@ -31,7 +31,7 @@
     <div id="ideasMsg" role="status">Checking companies. The first time can take a minute…</div>
     <div id="ideasOut" hidden>
       <div id="ideasHead"></div>
-      <div id="ideas" class="scroll" tabindex="0" role="region" aria-label="Stock ideas"></div>
+      <div id="ideasList" class="scroll" tabindex="0" role="region" aria-label="Stock ideas"></div>
       <div id="ideasNote"></div>
       <details id="ideasRules"><summary>How the rules work</summary><ul></ul></details>
       <details id="ideasRest"><summary>Stocks that were checked but not suggested</summary>
@@ -42,7 +42,7 @@
 
   // Names and descriptions come from Yahoo, so they can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = (n, digits = 0) => n == null ? "n/a" : (n * 100).toFixed(digits) + "%";
+  const pct = (n, digits = 0) => n == null ? "n/a" : fixed(n * 100, digits) + "%";
   const time = seconds => new Date(seconds * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   let latest = 0;    // so an older, slower reply can't replace a newer one
@@ -80,13 +80,13 @@
   }
 
   function draw(r) {
-    const open = [...$("ideas").querySelectorAll("details[open]")].map(d => d.dataset.about);
-    const place = $("ideas").scrollTop;    // a refresh shouldn't move the list while it's being read
+    const open = [...$("ideasList").querySelectorAll("details[open]")].map(d => d.dataset.about);
+    const place = $("ideasList").scrollTop;    // a refresh shouldn't move the list while it's being read
     $("ideasHead").textContent = heading(r);
-    $("ideas").innerHTML = r.ideas.map(card).join("");
-    $("ideas").querySelectorAll("details").forEach(d => d.open = open.includes(d.dataset.about));
-    $("ideas").hidden = !r.ideas.length;
-    $("ideas").scrollTop = place;
+    $("ideasList").innerHTML = r.ideas.map(card).join("");
+    $("ideasList").querySelectorAll("details").forEach(d => d.open = open.includes(d.dataset.about));
+    $("ideasList").hidden = !r.ideas.length;
+    $("ideasList").scrollTop = place;
     const failed = r.failed.length ? ` Yahoo's data was unavailable for ${r.failed.join(", ")}.` : "";
     $("ideasNote").textContent = `Checked ${count(r.checked, "stock")}. Company figures are from ${time(r.checked_at)} or later, and are checked again every 6 hours. Prices of the ideas update every 3 minutes.${failed}`;
     const x = r.rules;
@@ -115,7 +115,7 @@
     }
   }
 
-  $("ideas").onclick = async e => {
+  $("ideasList").onclick = async e => {
     const {idea, shares} = e.target.dataset;
     if (!idea) return;
     await openChart(idea);

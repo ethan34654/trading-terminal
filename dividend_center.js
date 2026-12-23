@@ -1,7 +1,6 @@
 // Dividend center of one stock: history, growth, payout, sustainability score, dates and expected income.
 // Uses $, api, money, tone, current, addClear and goToTab from index.html, and stock.js's buttons.
 (() => {
-  const hint = "Shows how a stock's dividend has grown, whether the company can afford it, and what it could pay you.";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -30,11 +29,12 @@
       #dcPayouts,#dcPlanRows{min-width:560px}
     </style>
     <h2>Dividend center</h2>
+    <p>Shows how a stock's dividend has grown, whether the company can afford it, and what it could pay you.</p>
     <form id="dc" class="row">
-      <label>Ticker<input id="dcSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="dcSymbol" data-ticker required placeholder="Company or ticker"></label>
       <button>Show dividends</button>
     </form>
-    <div id="dcMsg" role="status">${hint}</div>
+    <div id="dcMsg" role="status"></div>
     <div id="dcOut" hidden>
       <div id="dcHead"></div>
       <div id="dcBody">
@@ -197,7 +197,7 @@
     planned++;
     shown = null;
     $("dcOut").hidden = true;
-    $("dcMsg").textContent = hint;
+    $("dcMsg").textContent = "";
   }
 
   $("dc").onsubmit = async e => {
@@ -225,11 +225,6 @@
 
   addClear($("dc").querySelector("button"), $("dcOut"), $("dcMsg"), clear);
   $("dcSymbol").oninput = clear;
-  $("dcSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("dcSymbol").value = $("symbol").value;
-  });
 
   const button = Object.assign(document.createElement("button"), {id: "stockDividends", textContent: "See its dividends", className: "plain"});
   function openCenter(symbol) {

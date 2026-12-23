@@ -8,9 +8,8 @@
       #alerts .dim{color:var(--dim)}
       #alerts p{margin:0 0 10px;max-width:90ch}
       #alerts h3{font-size:14px;margin:18px 0 8px}
-      #alerts label{display:flex;align-items:center;gap:6px}
       #alerts label[hidden]{display:none}
-      #alertSymbol,#alertTarget{width:110px}
+      #alertTarget{width:110px}
       #alertForm select{max-width:100%}
       #alertHint{margin:8px 0 0!important;min-height:20px}
       #alertMsg{min-height:20px;margin:4px 0 8px;color:var(--act)}
@@ -26,8 +25,8 @@
     <h2>Smart alerts</h2>
     <p class="dim">Get told once when a stock or your account does what you are waiting for. An alert never trades. <strong>Alerts are only checked while the app is running</strong> and your computer is awake.</p>
     <form id="alertForm" class="row">
-      <label id="alertSymbolBox">Stock <input id="alertSymbol" required maxlength="10"></label>
-      <select id="alertKind" aria-label="What to watch for">
+      <label id="alertSymbolBox">Company or ticker<input id="alertSymbol" data-chart required></label>
+      <label>What to watch for<select id="alertKind">
         <optgroup label="Price">
           <option value="price_above">Price rises to</option>
           <option value="price_below">Price falls to</option>
@@ -69,14 +68,14 @@
           <option value="sector_weight">One sector is more than</option>
           <option value="cash_below">Cash falls below</option>
         </optgroup>
-      </select>
-      <select id="alertAverages" aria-label="Which averages">
+      </select></label>
+      <label>Averages<select id="alertAverages">
         <option value="1/20">Price and its 20-day average</option>
         <option value="20/50">20-day and 50-day averages</option>
         <option value="50/200" selected>50-day and 200-day averages</option>
-      </select>
-      <select id="alertRatio" aria-label="Which ratio"></select>
-      <label id="alertTargetBox"><span></span> <input id="alertTarget" type="number" required> <span></span></label>
+      </select></label>
+      <label>Ratio<select id="alertRatio"></select></label>
+      <label id="alertTargetBox"><span></span><input id="alertTarget" type="number" required></label>
       <button>Set alert</button>
     </form>
     <p id="alertHint" class="dim"></p>
@@ -176,7 +175,7 @@
     if (banner.dataset.text !== text) {    // rewriting it would make a screen reader say it again
       banner.dataset.text = text;
       banner.innerHTML = text && `${safe(text)}<button class="link">${r.unseen ? `See ${r.unseen === 1 ? "it" : "them"}` : `Open ${safe(other.name)}`}</button>`;
-      banner.dataset.portfolio = r.unseen ? "" : other.portfolio;
+      banner.dataset.portfolio = r.unseen || !other ? "" : other.portfolio;
     }
 
     const key = a => `alert-${a.id}-${a.fired}`;
@@ -210,11 +209,10 @@
   function showKind() {
     const kind = $("alertKind").value, {unit, after, first, averages, ratio, hint, range, none, account} = KINDS[kind];
     $("alertSymbolBox").hidden = $("alertSymbol").disabled = !!account;
-    $("alertAverages").hidden = !averages;
-    $("alertRatio").hidden = !ratio;
+    $("alertAverages").parentElement.hidden = !averages;
+    $("alertRatio").parentElement.hidden = !ratio;
     $("alertTargetBox").hidden = $("alertTarget").disabled = !!(averages || none);
-    $("alertTargetBox").firstElementChild.textContent = unit === "%" ? "" : unit || "";
-    $("alertTargetBox").lastElementChild.textContent = unit === "%" ? "%" : after || "";
+    $("alertTargetBox").firstElementChild.textContent = unit === "%" ? "Percent" : after ? `${unit}, ${after}` : unit || "Value";
     const [min, max, step] = range ? range : kind.startsWith("price") ? [0.01, 1000000, 0.01] : kind === "rsi_above" ? [50, 99, 1] : kind === "rsi_below" ? [1, 50, 1]
       : ratio ? [0.01, 10000, "any"] : [0.5, 99, 0.5];
     Object.assign($("alertTarget"), {min, max, step, value: first ?? ""});
@@ -222,13 +220,6 @@
   }
   $("alertKind").onchange = showKind;
   showKind();
-
-  // The stock follows the chart until you type one yourself
-  let typed = false;
-  $("alertSymbol").oninput = () => typed = $("alertSymbol").value !== "";
-  const follow = () => { if (!typed) $("alertSymbol").value = current || $("symbol").value; };
-  new MutationObserver(follow).observe($("quote"), {childList: true});
-  follow();
 
   // Runs one change at a time
   async function work(status, job) {
@@ -249,10 +240,9 @@
     e.preventDefault();
     const kind = $("alertKind").value, {averages, ratio, none, account} = KINDS[kind];
     work("Setting…", async () => {
-      const a = await api("/api/alerts", {symbol: account ? "" : $("alertSymbol").value, kind, target: averages || none ? null : Number($("alertTarget").value),
+      const a = await api("/api/alerts", {symbol: account ? "" : $("alertSymbol").value.trim() || current, kind, target: averages || none ? null : Number($("alertTarget").value),
         option: averages ? $("alertAverages").value : ratio ? $("alertRatio").value : null});
-      typed = false;
-      follow();
+      $("alertSymbol").value = "";
       showKind();
       return isOn(a);
     });

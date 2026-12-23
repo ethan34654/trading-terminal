@@ -1,6 +1,5 @@
 // What a stock does after its earnings reports. Uses $, api, money, tone, current, addClear and goToTab from index.html, and stock.js's buttons.
 (() => {
-  const hint = "Shows how a stock moved in the days and weeks after past reports, and how much more it swings then.";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -27,11 +26,12 @@
       #reKey svg{width:26px;height:10px;margin-right:6px}
     </style>
     <h2>Earnings reactions</h2>
+    <p>Shows how a stock moved in the days and weeks after past reports, and how much more it swings then.</p>
     <form id="re" class="row">
-      <label>Ticker<input id="reSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="reSymbol" data-ticker required placeholder="Company or ticker"></label>
       <button>Show reactions</button>
     </form>
-    <div id="reMsg" role="status">${hint}</div>
+    <div id="reMsg" role="status"></div>
     <div id="reOut" hidden>
       <div id="reHead"></div>
       <div id="reBody">
@@ -143,7 +143,7 @@
     latest++;
     shown = null;
     $("reOut").hidden = true;
-    $("reMsg").textContent = hint;
+    $("reMsg").textContent = "";
   }
 
   $("re").onsubmit = async e => {
@@ -171,11 +171,6 @@
 
   addClear($("re").querySelector("button"), $("reOut"), $("reMsg"), clear);
   $("reSymbol").oninput = clear;
-  $("reSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("reSymbol").value = $("symbol").value;
-  });
 
   const button = Object.assign(document.createElement("button"), {id: "stockReactions", textContent: "See how it reacts to earnings", className: "plain"});
   button.onclick = () => {

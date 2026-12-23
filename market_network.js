@@ -11,7 +11,7 @@
     <style>
       #network h3{font-size:14px;margin:24px 0 4px}
       #network .dim,#network p{color:var(--dim)}
-      #network p{margin:8px 0;max-width:100ch}
+      #network p{margin:8px 0;max-width:90ch}
       #netForm label,#netAdd label{display:grid;gap:4px;color:var(--dim)}
       #netForm,#netAdd{align-items:end;gap:10px 16px}
       #netForm select{color:var(--text)}
@@ -78,7 +78,7 @@
         <div id="netInfo" tabindex="0" role="region" aria-label="Closest links"></div>
       </div>
       <p id="netNote"></p>
-      <form id="netAdd" class="row"><label>Add a stock or fund<input id="netSymbol" data-ticker required placeholder="Company or ticker"></label><button>Add</button>
+      <form id="netAdd" class="row"><label>Company or ticker to add<input id="netSymbol" data-ticker required></label><button>Add</button>
         <button type="button" id="netMine" class="plain">Add what I own</button><div id="netAdded"></div></form>
       <h3>Do sectors stick together?</h3>
       <div class="netWide"><table id="netSectors" style="min-width:560px"></table></div>

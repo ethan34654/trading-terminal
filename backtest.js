@@ -21,7 +21,7 @@
     <h2>Strategy backtest</h2>
     <p id="btRuleText"></p>
     <form id="backtest" class="row">
-      <label>Ticker<input id="btSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="btSymbol" required maxlength="10"></label>
       <label>Rule<select id="btRule">
         <option value="1 20">Price and its 20-day average</option>
         <option value="20 50">20-day and 50-day averages</option>
@@ -78,12 +78,13 @@
     $("btRuleText").textContent = `Buy when ${fast && slow ? crossing(fast, slow) : "the short average crosses above the long one"}, and sell when it falls back below. How would that have done against just holding the stock?`;
   }
 
-  const pct = n => (n * 100).toFixed(1) + "%";
+  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const pct = n => fixed(n * 100, 1) + "%";
   let chart, strategy, hold, last;
   let latest = 0;
 
-  function legend(day, a, b) {
-    $("btDay").textContent = day;
+  function legend(date, a, b) {
+    $("btDay").textContent = date ? day(date) : "";
     $("btStrategy").textContent = money(a);
     $("btHold").textContent = money(b);
   }
@@ -113,7 +114,7 @@
     const s = r.strategy, h = r.hold;
     const gap = s.final - h.final;
     last = r.curve[r.curve.length - 1];
-    $("btHead").textContent = `${r.symbol}, ${r.curve[0].time} to ${last.time}: ` +
+    $("btHead").textContent = `${r.symbol}, ${day(r.curve[0].time)} to ${day(last.time)}: ` +
       (Math.abs(gap) < 0.005 ? "the rule and just holding ended level."
         : `the rule ended ${money(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} just holding.`);
     $("btOut").hidden = false;
@@ -179,9 +180,4 @@
     describe();
   };
   describe();
-  $("btSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("btSymbol").value = $("symbol").value;
-  });
 })();

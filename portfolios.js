@@ -74,7 +74,7 @@ function showPortfolio(id, tab) {
     table($("pfList"), ["Name", "Currency", "Worth", "Total return", "Cash", ""], all.map(p => {
       const v = values[p.id], shown = p.id === shownPortfolio.id;
       const amounts = !v ? "<td>…</td><td></td><td></td>" : v.error ? `<td colspan="3" class="dim">${safe(v.error)}</td>`
-        : `<td>${inCurrency(v.total, p.currency)}</td><td class="${tone(v.return)}">${inCurrency(v.return, p.currency)}${v.put_in > 0 ? ` (${(v.return / v.put_in * 100).toFixed(2)}%)` : ""}</td><td>${inCurrency(v.cash, p.currency)}</td>`;
+        : `<td>${inCurrency(v.total, p.currency)}</td><td class="${tone(v.return)}">${inCurrency(v.return, p.currency)}${v.put_in > 0 ? ` (${fixed(v.return / v.put_in * 100, 2)}%)` : ""}</td><td>${inCurrency(v.cash, p.currency)}</td>`;
       if (p.id === renaming) return `<tr><td colspan="5"><input id="pfName" value="${safe(p.name)}" maxlength="40" aria-label="New name"></td>
         <td><button type="button" data-save="${p.id}">Save</button> <button type="button" class="plain" data-stop>Cancel</button></td></tr>`;
       return `<tr><td>${safe(p.name)}${shown ? ' <span class="dim">open now</span>' : ""}</td><td>${p.currency}</td>${amounts}

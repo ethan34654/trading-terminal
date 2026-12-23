@@ -22,7 +22,7 @@
         #efPick{margin:14px 0 6px}
       </style>
       <form id="efAdd" class="row">
-        <label>Add a stock<input id="efSymbol" data-ticker required placeholder="Company or ticker"></label>
+        <label>Company or ticker to add<input id="efSymbol" data-ticker required></label>
         <button class="plain">Add</button>
         <button type="button" id="efMine" class="plain">Stocks I own and watch</button>
       </form>

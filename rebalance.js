@@ -17,7 +17,7 @@
     <h2>Rebalance</h2>
     <p>Choose how much of your account each stock should be. The app then lists the trades that get you there. It only suggests, and never trades.</p>
     <form id="rebAdd" class="row">
-      <input id="rebSymbol" required placeholder="Company or ticker" aria-label="Company name or ticker to add a target for">
+      <label>Company or ticker<input id="rebSymbol" required></label>
       <button class="plain">Add a stock</button>
       <button type="button" id="rebEqual" class="plain">Split equally</button>
       <button type="button" id="rebCurrent" class="plain">Use today's mix</button>

@@ -20,14 +20,14 @@
       #mrSaved details{border-top:1px solid var(--line);padding:10px 0}#mrSaved summary{width:auto}
       #mrSaved summary small{display:block;padding-left:15px}
       #mrSaved .row{margin-top:8px}
-      #panel-quality ul{color:var(--dim);padding-left:18px;max-width:100ch}
+      #panel-quality ul{color:var(--dim);padding-left:18px;max-width:90ch}
     </style>
     <div class="row dqHead"><h2>Model scorecard</h2><div class="row">
       <select id="mrKind" aria-label="What the models forecast"><option value="price">Price</option><option value="volatility">Volatility</option></select>
       <select id="mrHorizon" aria-label="How far ahead"><option value="5">5 trading days ahead</option><option value="30" selected>30 trading days ahead</option><option value="90">90 trading days ahead</option></select></div></div>
-    <p>How good the models of the Forecast tab were on past prices, over all the stocks you tested them on. Every run of the forecasting lab on a stock adds to this.</p>
+    <p class="dim">How good the models of the Forecast tab were on past prices, over all the stocks you tested them on. Every run of the forecasting lab on a stock adds to this.</p>
     <form id="mrRun" class="row">
-      <label>Stocks to test<input id="mrStocks" required placeholder="AAPL, MSFT"></label>
+      <label>Stocks to test<input id="mrStocks" required placeholder="e.g. AAPL, KO, JPM"></label>
       <label>Models<select id="mrModels"><option value="all">All of them</option><option value="usual">Only the usual ones, quicker</option></select></label>
       <label>Test on the past<select id="mrYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
       <button>Test models</button><button type="button" id="mrStop" class="plain" hidden>Stop</button>
@@ -218,11 +218,11 @@
     }
   };
 
-  // Starts with your largest holdings, as long as nothing was typed
+  // The example in the empty box is your largest holdings
   const suggest = () => {
-    if ($("mrStocks").value || !latestPortfolio) return;
+    if (!latestPortfolio) return;
     const held = latestPortfolio.holdings.filter(h => h.currency === "USD").sort((a, b) => b.value - a.value).map(h => h.symbol);
-    $("mrStocks").value = [...new Set([...held, ...(held.length < 3 ? ["AAPL", "KO", "JPM"] : [])])].slice(0, 5).join(", ");
+    $("mrStocks").placeholder = "e.g. " + [...new Set([...held, ...(held.length < 3 ? ["AAPL", "KO", "JPM"] : [])])].slice(0, 5).join(", ");
   };
   const onOpen = () => { if (panel.classList.contains("open")) { suggest(); if (!job) load(); } };
   document.addEventListener("portfolio", suggest);

@@ -10,7 +10,7 @@
     .opt label input,.opt label select{color:var(--text)}
     .opt .row{align-items:end}
     .opt h3{font-size:14px;margin:20px 0 6px}
-    .opt p{margin:8px 0;max-width:100ch}
+    .opt p{margin:8px 0;max-width:90ch}
     .opt .msg{min-height:20px;margin:8px 0;color:var(--act)}
     .opt .dim{color:var(--dim)}
     .opt .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:12px 0}
@@ -57,7 +57,7 @@
     <h2>Option chain</h2>
     <p>A call is the right to buy a stock at a set price, the strike. A put is the right to sell at it. One contract is for 100 shares.</p>
     <form id="ocForm" class="row">
-      <label>Stock<input id="ocSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="ocSymbol" data-ticker required></label>
       <button>Show options</button>
     </form>
     <div id="ocMsg" class="msg" role="status"></div>
@@ -74,7 +74,7 @@
     </div>`);
   const builder = add(`
     <h2>Strategy builder</h2>
-    <p id="osHint">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
+    <p id="osHint" class="dim">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
     <div id="osBody" hidden>
       <div class="row">
         <label>Strategy<select id="osPick"></select></label>
@@ -123,7 +123,7 @@
 
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${(n * 100).toFixed(digits)}%`;
+  const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(n * 100, digits)}%`;
   const count = n => n == null ? "–" : n.toLocaleString("en-US");
   const price = n => n == null ? "–" : n.toFixed(2);
   const signed = (n, digits) => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(digits)}`;
@@ -272,8 +272,6 @@
     hideChain();
     $("ocMsg").textContent = "";
   });
-  $("ocSymbol").value = current || $("symbol").value;
-  $("search").addEventListener("submit", () => { if (!chain) $("ocSymbol").value = $("symbol").value; });
 
   $("ocTable").onclick = e => {
     const {kind, strike} = e.target.dataset;

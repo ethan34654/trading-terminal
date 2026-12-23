@@ -12,7 +12,7 @@
       #benchDay,#benchNote,#benchTable .dim,#libraryTable .dim,#libraryNote{color:var(--dim)}
       #benchTable .dim,#libraryTable .dim{display:block}
       #benchMsg{color:var(--act)}
-      #benchNote{max-width:100ch;margin-top:8px}
+      #benchNote{max-width:90ch;margin-top:8px}
       #benchPicks{margin-top:12px}
       #benchPicks span{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
       #benchPicks span button{background:none;color:var(--dim);padding:4px 8px}
@@ -36,7 +36,7 @@
     <div id="benchPicks" class="row" hidden>
       <div id="benchPicked" class="row"></div>
       <select id="benchAdd" aria-label="Add a benchmark"></select>
-      <form id="benchOther"><input placeholder="Another ticker" aria-label="Ticker of another stock or fund to compare with" required maxlength="12"><button class="plain">Add</button></form>
+      <form id="benchOther"><input data-ticker aria-label="Company or ticker of another stock or fund to compare with" required><button class="plain">Add</button></form>
     </div>
     <div id="benchMsg" role="status"></div>
     <details id="benchLibrary"><summary>Benchmark library: past returns of every index and fund</summary>
@@ -48,8 +48,8 @@
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const sign = n => n > 0 ? "+" : "";
-  const percent = (n, digits = 2) => { const p = n * 100, flat = Math.abs(p) < 0.5 / 10 ** digits ? 0 : p; return `${sign(flat)}${flat.toFixed(digits)}%`; };
-  const two = n => n === null ? "–" : (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+  const percent = (n, digits = 2) => { const p = n * 100, flat = Math.abs(p) < 0.5 / 10 ** digits ? 0 : p; return `${sign(flat)}${fixed(flat, digits)}%`; };
+  const two = n => n === null ? "–" : fixed(Math.abs(n) < 0.005 ? 0 : n, 2);
   const list = (names, word) => names.length > 1 ? `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}` : names[0];
 
   // ---------------------------------------------------------------- funds
@@ -63,7 +63,7 @@
       handleScale: false,
       layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
       grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-      localization: {priceFormatter: n => `${sign(n)}${n.toFixed(1)}%`}
+      localization: {priceFormatter: n => `${sign(n)}${fixed(n, 1)}%`}
     });
     const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false});
     fundLine = line(FUND);

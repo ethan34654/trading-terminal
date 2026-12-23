@@ -1,6 +1,18 @@
 // Finds a stock by company name in every box that takes a ticker. Uses $, api and current from index.html.
 (() => {
   const BOXES = "#symbol,#watchSymbol,#orderSymbol,#alertSymbol,#dcfSymbol,#valSymbol,#epsSymbol,#btSymbol,#rebSymbol,#rivalSymbol,#fcSymbol,[data-ticker]";
+  // An empty box only has a dimmed example: the stock on the chart, or AAPL before there is one. data-chart: the box uses
+  // the stock on the chart when it is left empty. data-example: the box has its own example.
+  function examples() {
+    for (const input of document.querySelectorAll(BOXES)) {
+      input.autocomplete = "off";    // some browsers fill in the last ticker after a reload
+      if ("chart" in input.dataset) input.required = !current;
+      if (!("example" in input.dataset)) input.placeholder = "chart" in input.dataset && current ? `${current} if left empty` : exampleTicker();
+    }
+  }
+  addEventListener("DOMContentLoaded", examples);    // after every section has added its boxes
+  new MutationObserver(examples).observe($("quote"), {childList: true});    // the chart writes its price here
+
   const WAIT_MS = 200;    // after the last key, so not every letter is a search
   const list = document.createElement("div");
   list.id = "matches";
@@ -9,7 +21,7 @@
   list.hidden = true;
   const style = document.createElement("style");
   style.textContent = `
-    #matches{position:absolute;z-index:10;min-width:280px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--act)}
+    #matches{position:absolute;z-index:10;min-width:280px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--dim);border-radius:6px;box-shadow:0 8px 24px #0008}
     #matches div{display:flex;gap:10px;padding:8px 10px;cursor:pointer}
     #matches div[aria-selected=true],#matches div:hover{background:var(--line)}
     #matches b{min-width:52px}
@@ -89,7 +101,6 @@
   document.addEventListener("focusin", e => {
     if (!e.target.matches(BOXES) || e.target.role === "combobox") return;
     e.target.removeAttribute("maxlength");    // names are longer than tickers
-    e.target.autocomplete = "off";
     e.target.role = "combobox";
     e.target.setAttribute("aria-autocomplete", "list");
     e.target.setAttribute("aria-controls", "matches");

@@ -6,10 +6,10 @@
   section.innerHTML = `
     <style>
       #xray h3{font-size:14px;margin:0 0 4px}
-      #xray p{margin:8px 0;max-width:100ch}
+      #xray p{margin:8px 0;max-width:90ch}
       #xray .dim,#xrayNote,#corrNote{color:var(--dim)}
       #xrayWarn{list-style:none;padding:0;margin:0 0 12px}
-      #xrayWarn li{border-left:3px solid var(--down);padding:2px 0 2px 10px;margin:8px 0;max-width:100ch}
+      #xrayWarn li{border-left:3px solid var(--down);padding:2px 0 2px 10px;margin:8px 0;max-width:90ch}
       #xrayWarn li.fine{border-color:var(--up)}
       #xrayLimits{margin:12px 0}
       #xrayLimits input{width:76px}
@@ -31,6 +31,7 @@
       #corrKey{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;color:var(--dim)}
       #corrKey i{width:120px;height:10px;background:linear-gradient(90deg in oklab,#2370cd,#383838,#b8383a)}
       #xrayMsg,#limitMsg,#corrMsg{color:var(--act)}
+      #xrayLimits{align-items:center}
     </style>
     <h2>Portfolio X-ray</h2>
     <p>What your account really depends on. If a fund you own holds a company, that part of the fund counts towards the company.</p>
@@ -68,8 +69,8 @@
 
   // Names come from Yahoo, so they can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = n => n > 0 && n < 0.0005 ? "under 0.1%" : `${(n * 100).toFixed(1)}%`;
-  const two = n => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+  const pct = n => n > 0 && n < 0.0005 ? "under 0.1%" : `${fixed(n * 100, 1)}%`;
+  const two = n => fixed(Math.abs(n) < 0.005 ? 0 : n, 2);
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const list = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   const GREY = ["Smaller companies in your funds", "Funds", "Unknown sector", "Unknown country", "Unknown currency"];
