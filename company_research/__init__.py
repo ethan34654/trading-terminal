@@ -27,6 +27,5 @@ def company_research_router(connect):
     router.add_api_route("/api/company/{symbol}/statements", statements.report, methods=["GET"])
     router.add_api_route("/api/company/{symbol}/estimates", estimates.report, methods=["GET"])
     router.add_api_route("/api/company/{symbol}/filings", filings.report, methods=["GET"])
-    router.add_api_route("/api/insider-form/{cik}/{accession}/{document}", filings.insider_form, methods=["GET"])
     router.include_router(ownership.router)
     return router

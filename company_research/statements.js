@@ -13,8 +13,8 @@
       <div id="fsBarsBox"><h3 class="first" id="fsTitle"></h3><div id="fsBars"></div></div>
       <div class="wide" tabindex="0" role="region" aria-label="Figures by period" style="margin-top:16px"><table id="fsTable"></table></div>
       <p class="dim" id="fsNote"></p>
-      <div id="fsLong" hidden><h3>Longer history, by fiscal year</h3><div id="fsLongPick"></div><div id="fsLongBars" style="margin-top:12px"></div>
-        <p class="dim">From the annual reports the company filed with the SEC. Net income here includes what belongs to all kinds of shares.</p></div>
+      <div id="fsLong" hidden><h3>Longer history</h3><div class="bar"><div id="fsLongPick"></div><div id="fsLongSpan"></div></div><div class="bar"><span class="dim">Show</span><div id="fsLongView"></div></div><div id="fsLongBars"></div>
+        <p class="dim">Source: the company's own reports to the SEC, in USD. A quarter that a company only reported as part of a longer period is worked out from the difference. Net income here can include the part for preferred shares, so it can be slightly higher than above.</p></div>
       ${foot(r, `${r.currency ? `Amounts are in ${safe(r.currency)}. ` : ""}Figures can have gaps or mistakes, so check the company's own report before relying on one.`)}`;
     let which = "income", span = "years", view = "values", row = null;
 
@@ -67,10 +67,19 @@
     draw();
 
     if (r.long) {
-      const showLong = name => bars($("fsLongBars"), r.long.find(l => l.name === name).points.map(([end, v]) => [end.slice(0, 4), v]), n => plain(compact(n)), name);
+      let name = r.long.years[0].name, by = "years", growing = false;
+      const drawLong = () => {
+        const figure = r.long[by].find(l => l.name === name) || r.long[by][0];
+        name = figure.name;
+        const label = end => by === "years" ? end.slice(0, 4) : day(end, {month: "short", year: "2-digit"}).replace(" ", " ’");
+        bars($("fsLongBars"), figure.points.map(([end, value, change]) => [label(end), growing ? change : value]), n => plain(growing ? pct(n, 0) : compact(n)), name);
+      };
+      const drawFigures = () => pick($("fsLongPick"), "Figure", r.long[by].map(l => [l.name, l.name]), r.long[by].some(l => l.name === name) ? name : r.long[by][0].name, key => { name = key; drawLong(); });
       $("fsLong").hidden = false;
-      pick($("fsLongPick"), "Figure", r.long.map(l => [l.name, l.name]), r.long[0].name, showLong);
-      showLong(r.long[0].name);
+      drawFigures();
+      pick($("fsLongSpan"), "Period", [["years", "By year"], ["quarters", "By quarter"]].filter(o => r.long[o[0]].length), by, key => { by = key; drawFigures(); drawLong(); });
+      pick($("fsLongView"), "What to show", [[false, "Amounts"], [true, "Change on a year earlier"]], growing, key => { growing = key; drawLong(); });
+      drawLong();
     }
   });
 })();

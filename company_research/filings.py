@@ -1,25 +1,26 @@
 """One company's filings with the SEC: annual and quarterly reports, announcements, proxy statements and insider trades.
 
-The SEC's own list is complete. Yahoo's list adds older reports, and stands in when the SEC doesn't answer.
+The SEC's own list is complete. Yahoo's list adds older reports and gives the SEC's number for the company, and stands in when the SEC doesn't answer.
 """
 import re
-import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import date, timedelta
 
 import yfinance as yf
 from fastapi import HTTPException
 
-from suggest import num
+from events import insider_events
 from upcoming import remember
 
 from . import sec
-from .common import head, open_company, words
+from .common import head, open_company, records, words
 
 ARCHIVE = "https://www.sec.gov/Archives/edgar/data"
 MAX_OLDER = 4            # extra pages of older filings to read. Banks file thousands a year.
 WANTED_DAYS = 5 * 365
 FILINGS_SECONDS = 3600
-MAX_LISTED = 1500
+MAX_LISTED = 2000
+MAX_PRICE_SHEETS = 50    # banks file thousands, one for each note they sell
 
 GROUPS = {"annual": "Annual reports", "quarterly": "Quarterly reports", "announcement": "Announcements", "proxy": "Proxy statements",
           "insider": "Insider trades", "owner": "Large owners", "offering": "New shares and debt", "other": "Other"}
@@ -42,9 +43,6 @@ ITEMS = {    # what an 8-K is about
     "4.01": "New auditor", "4.02": "Past results can't be relied on", "5.01": "Change of control", "5.02": "Change of directors or executives",
     "5.03": "Change to the company's rules", "5.07": "Results of a shareholder vote", "7.01": "Information for investors", "8.01": "Other events",
 }
-CODES = {"P": "Bought on the market", "S": "Sold on the market", "A": "Award from the company", "M": "Used options or units", "F": "Shares kept back for tax",
-         "G": "Gift", "D": "Returned to the company", "C": "Converted", "X": "Used options"}
-
 
 # ------------------------------------------------------------------ list
 def kind_of(form):
@@ -57,7 +55,7 @@ def filing(cik, accession, form, filed, period="", document="", about=""):
     group, name = kind_of(form)
     folder = f"{ARCHIVE}/{cik}/{accession.replace('-', '')}"
     return {"id": accession, "form": form, "group": group, "name": name, "filed": filed, "period": period or None, "about": about,
-            "url": f"{folder}/{document}" if document else f"{folder}/{accession}-index.htm", "document": document}
+            "url": f"{folder}/{document}" if document else f"{folder}/{accession}-index.htm"}
 
 
 def from_sec(cik, columns):
@@ -70,14 +68,14 @@ def from_sec(cik, columns):
 
 
 def fetch_sec(cik):
-    data = sec.get_json(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")["filings"]
-    found = from_sec(cik, data["recent"])
+    company = sec.get_json(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")
+    found = from_sec(cik, company["filings"]["recent"])
     enough = (date.today() - timedelta(days=WANTED_DAYS)).isoformat()
-    for page in data.get("files", [])[:MAX_OLDER]:
+    for page in company["filings"].get("files", [])[:MAX_OLDER]:
         if found and found[-1]["filed"] < enough:
             break
         found += from_sec(cik, sec.get_json(f"https://data.sec.gov/submissions/{page['name']}"))
-    return found
+    return {"tickers": company.get("tickers") or [], "filings": found}
 
 
 def from_yahoo(rows):
@@ -87,12 +85,41 @@ def from_yahoo(rows):
         match = re.search(r"/(\d{10}-\d{2}-\d{6})_(\d+)$", row.get("edgarUrl") or "")
         if match and row.get("type") and isinstance(row.get("date"), date):
             about = words(row.get("title")) if row["type"].startswith(("8-K", "6-K")) else ""
-            found.append(filing(int(match[2]), match[1], row["type"], row["date"].isoformat(), about=about))
+            found.append({**filing(int(match[2]), match[1], row["type"], row["date"].isoformat(), about=about), "cik": int(match[2])})
     return found
 
 
 def fetch_yahoo(symbol):
-    return from_yahoo(yf.Ticker(symbol).sec_filings or [])
+    found = from_yahoo(yf.Ticker(symbol).sec_filings or [])
+    if not found and symbol.endswith("-B"):
+        found = from_yahoo(yf.Ticker(symbol[:-1] + "A").sec_filings or [])    # Yahoo lists some companies' filings under one kind of share only
+    return found
+
+
+def official_list(cik):
+    return remember(("SEC filings", cik), lambda: fetch_sec(cik), FILINGS_SECONDS)
+
+
+def number_of(symbol):
+    """(the SEC's number for the company or None, Yahoo's list of its filings, when that was downloaded).
+
+    A company's list can hold filings under another one's number, as for a subsidiary, so the SEC has to know the ticker under that number.
+    """
+    yahoo, checked = remember(("Yahoo filings", symbol), lambda: fetch_yahoo(symbol), FILINGS_SECONDS)
+    for cik, _ in Counter(f["cik"] for f in yahoo or []).most_common(3):
+        official, _ = official_list(cik)
+        if official and symbol.replace(".", "-") in official["tickers"]:
+            return cik, yahoo, checked
+    return None, yahoo, checked
+
+
+def trades_by_day(symbol):
+    """{day: what insiders did on it}, from Yahoo. The SEC's list has the forms but not what they say."""
+    rows, _ = remember(("insider trades", symbol), lambda: records(yf.Ticker(symbol).insider_transactions))
+    found = {}
+    for e in insider_events(rows or []):
+        found.setdefault(e["time"], []).append(e["title"])
+    return found
 
 
 def merge(first, second):
@@ -101,57 +128,25 @@ def merge(first, second):
     return sorted(kept.values(), key=lambda f: (f["filed"], f["id"]), reverse=True)
 
 
+def with_trades(found, trades):
+    """Adds what insiders did on the day an insider form is about. One day can have several forms, so they share the day's trades."""
+    return [{**f, "trades": trades.get(f["period"], [])} if f["group"] == "insider" else f for f in found]
+
+
 def report(symbol: str):
     symbol, info = open_company(symbol)
-    cik, answered = sec.number_of(symbol)
-    yahoo, yahoo_checked = remember(("Yahoo filings", symbol), lambda: fetch_yahoo(symbol), FILINGS_SECONDS)
-    official = checked = None
-    if cik:
-        official, checked = remember(("SEC filings", cik), lambda: fetch_sec(cik), FILINGS_SECONDS)
+    cik, yahoo, yahoo_checked = number_of(symbol)
+    official, checked = official_list(cik) if cik else (None, None)
     canadian = info.get("country") == "Canada"
     if official is None and not yahoo:
-        if answered and not cik:
-            raise HTTPException(404, f"{symbol} doesn't file with the SEC" + (". Canadian companies file on SEDAR+, at sedarplus.ca." if canadian else "."))
-        raise HTTPException(502, f"Filings of {symbol} are unavailable right now. Try again in 15 minutes.")
-    found = merge(official or [], yahoo or [])
-    return {**head(symbol, info, "SEC EDGAR" if official is not None else "Yahoo Finance", checked if official is not None else yahoo_checked),
-            "complete": official is not None, "canadian": canadian, "cik": cik or int(re.search(r"/data/(\d+)/", found[0]["url"])[1]),
-            "groups": GROUPS, "filings": found[:MAX_LISTED], "left_out": max(0, len(found) - MAX_LISTED),
-            "complete_since": official[-1]["filed"] if official else None}
-
-
-# ------------------------------------------------------------------ insider trades
-def read_form(xml):
-    """Who filed a form 3, 4 or 5 and what they traded."""
-    root = ET.fromstring(xml)
-    text = lambda node, path: words(node.findtext(path))
-    number = lambda node, path: num(float(value)) if re.fullmatch(r"-?\d*\.?\d+", value := text(node, path)) else None
-    people = []
-    for owner in root.iter("reportingOwner"):
-        relation = "reportingOwnerRelationship/"
-        true = lambda name: text(owner, relation + name).lower() in ("1", "true")
-        roles = [text(owner, relation + "officerTitle") or "Officer"] if true("isOfficer") else []
-        roles += ["Director"] if true("isDirector") else []
-        roles += ["Owner of over 10%"] if true("isTenPercentOwner") else []
-        people.append({"name": text(owner, "reportingOwnerId/rptOwnerName").title(), "role": ", ".join(roles)})
-    trades = []
-    for t in root.iter("nonDerivativeTransaction"):
-        amounts = "transactionAmounts/"
-        code = text(t, "transactionCoding/transactionCode")
-        trades.append({"date": text(t, "transactionDate/value")[:10], "what": CODES.get(code, f"Other (code {code})"),
-                       "got": text(t, amounts + "transactionAcquiredDisposedCode/value") == "A", "shares": number(t, amounts + "transactionShares/value"),
-                       "price": number(t, amounts + "transactionPricePerShare/value"),
-                       "after": number(t, "postTransactionAmounts/sharesOwnedFollowingTransaction/value")})
-    return {"people": people, "trades": trades, "options": sum(1 for _ in root.iter("derivativeTransaction")),
-            "planned": text(root, "aff10b5One").lower() in ("1", "true")}
-
-
-def insider_form(cik: int, accession: str, document: str):
-    """The contents of one insider form. document: its file name, without the folder that only styles it."""
-    if not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession) or not re.fullmatch(r"[\w-][\w.-]*\.xml", document):
-        raise HTTPException(400, "Not an insider form")
-    url = f"{ARCHIVE}/{cik}/{accession.replace('-', '')}/{document}"
-    found, _ = remember(("insider form", accession), lambda: read_form(sec.get(url)), 30 * 24 * 3600)    # a filed form never changes
-    if found is None:
-        raise HTTPException(502, "The SEC didn't send this form. Open it on the SEC's website instead.")
-    return found
+        raise HTTPException(502, f"No SEC filings found for {symbol}. " + ("Canadian companies often file only on SEDAR+, at sedarplus.ca." if canadian
+                                                                             else "Yahoo, which gives the company's number at the SEC, may not have it or not be answering."))
+    listed = official["filings"] if official else []
+    found = merge(listed, yahoo or [])
+    sheets = {f["id"] for f in [f for f in found if f["form"].startswith(("424B", "FWP"))][MAX_PRICE_SHEETS:]}
+    shown = [f for f in found if f["id"] not in sheets][:MAX_LISTED]
+    if any(f["group"] == "insider" for f in shown):
+        shown = with_trades(shown, trades_by_day(symbol))
+    return {**head(symbol, info, "SEC EDGAR" if official else "Yahoo Finance", checked if official else yahoo_checked),
+            "complete": official is not None, "canadian": canadian, "cik": cik or found[0]["cik"], "groups": GROUPS, "filings": shown,
+            "left_out": len(found) - len(shown), "price_sheets": len(sheets), "complete_since": listed[-1]["filed"] if listed else None}

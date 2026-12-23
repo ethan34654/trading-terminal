@@ -10,17 +10,6 @@ from company_research.common import growth
 
 Y25, Y24, Y23 = date(2025, 12, 31), date(2024, 12, 31), date(2023, 12, 31)
 
-FORM = """<ownershipDocument><aff10b5One>1</aff10b5One>
-<reportingOwner><reportingOwnerId><rptOwnerName>DOE JANE</rptOwnerName></reportingOwnerId>
-<reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>true</isOfficer><officerTitle>CFO</officerTitle></reportingOwnerRelationship></reportingOwner>
-<nonDerivativeTable><nonDerivativeTransaction><transactionDate><value>2026-11-02</value></transactionDate>
-<transactionCoding><transactionCode>S</transactionCode></transactionCoding>
-<transactionAmounts><transactionShares><value>1500</value></transactionShares><transactionPricePerShare><value>20.5</value></transactionPricePerShare>
-<transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode></transactionAmounts>
-<postTransactionAmounts><sharesOwnedFollowingTransaction><value>8500</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
-</nonDerivativeTransaction></nonDerivativeTable>
-<derivativeTable><derivativeTransaction/></derivativeTable></ownershipDocument>"""
-
 
 class Statements(unittest.TestCase):
     parts = {
@@ -76,7 +65,18 @@ class LongHistory(unittest.TestCase):
                      row("2023-01-01", "2023-12-31", 20, "2024-02-01"), row("2023-01-01", "2023-12-31", 21, "2025-02-01"),    # corrected a year later
                      row("2023-10-01", "2023-12-31", 6, "2024-02-01"), row("2024-01-01", "2024-12-31", 99, "2025-02-01"),
                      row("2022-01-01", "2022-12-31", 7, "2023-02-01", "10-Q")]}}}
-        self.assertEqual(sec.yearly_values(facts, ("New", "Old")), [("2023-12-31", 21), ("2024-12-31", 30)])
+        self.assertEqual(sec.points(facts, ("New", "Old"), sec.years), [("2023-12-31", 21), ("2024-12-31", 30)])
+
+    def test_quarters_from_running_totals(self):
+        row = lambda start, end, value: {"start": start, "end": end, "val": value, "filed": "2026-02-01", "form": "10-K" if end[5:] == "12-31" else "10-Q"}
+        rows = [row("2025-01-01", "2025-12-31", 100), row("2025-01-01", "2025-03-31", 10), row("2025-01-01", "2025-06-30", 30), row("2025-01-01", "2025-09-30", 60),
+                row("2025-07-01", "2025-09-30", 31)]    # given on its own, which wins over the difference
+        self.assertEqual(sec.quarters(rows), {"2025-03-31": 10, "2025-06-30": 20, "2025-09-30": 31, "2025-12-31": 40})
+
+    def test_growth_needs_the_same_quarter(self):
+        found = sec.with_growth([("2024-09-28", 100), ("2025-06-28", 90), ("2025-09-27", 120)])
+        self.assertAlmostEqual(found[2][2], 0.2)
+        self.assertIsNone(found[1][2])
 
 
 class Estimates(unittest.TestCase):
@@ -132,13 +132,12 @@ class Filings(unittest.TestCase):
             {"type": "10-K", "date": date(2022, 10, 30), "title": "y", "edgarUrl": "https://finance.yahoo.com/sec-filing/AAPL/0000320193-22-000001_320193"},
             {"type": "10-K", "date": date(2022, 10, 30), "title": "z", "edgarUrl": "https://example.com/nothing"}])
         merged = filings.merge(official, yahoo)
-        self.assertEqual([(f["form"], f["document"]) for f in merged], [("8-K", "a.htm"), ("10-K", "")])
+        self.assertEqual([(f["form"], f["about"]) for f in merged], [("8-K", "Results"), ("10-K", "")])
 
-    def test_insider_form(self):
-        found = filings.read_form(FORM)
-        self.assertEqual(found["people"], [{"name": "Doe Jane", "role": "CFO, Director"}])
-        self.assertEqual(found["trades"], [{"date": "2026-11-02", "what": "Sold on the market", "got": False, "shares": 1500, "price": 20.5, "after": 8500}])
-        self.assertEqual((found["options"], found["planned"]), (1, True))
+    def test_insider_forms_get_the_trades_of_their_day(self):
+        forms = [filings.filing(1, "a", "4", "2026-11-04", "2026-11-02"), filings.filing(1, "b", "4", "2026-11-04", "2026-11-01"), filings.filing(1, "c", "10-Q", "2026-11-04", "2026-11-02")]
+        found = filings.with_trades(forms, {"2026-11-02": ["Jane Doe sold 5 shares"]})
+        self.assertEqual([f.get("trades") for f in found], [["Jane Doe sold 5 shares"], [], None])
 
 
 if __name__ == "__main__":

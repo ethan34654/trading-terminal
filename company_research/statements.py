@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from suggest import num
 from upcoming import remember
 
-from . import sec
+from . import filings, sec
 from .common import growth, head, open_company
 
 # (key, name, Yahoo's names for it, how to write it, whether it's a total)
@@ -177,4 +177,4 @@ def report(symbol: str):
     financial = info.get("sector") == "Financial Services"
     return {**head(symbol, info, "Yahoo Finance", checked), "currency": info.get("financialCurrency"),
             "years": span_report(found["years"], "years", financial), "quarters": span_report(found["quarters"], "quarters", financial),
-            "long": sec.long_history(symbol)}
+            "long": sec.long_history(symbol, filings.number_of(symbol)[0])}

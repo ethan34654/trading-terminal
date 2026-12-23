@@ -19,7 +19,7 @@ const companyResearch = (() => {
       #co button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
       .coPart{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
       .coPart h3{font-size:14px;margin:26px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
-      .coPart h3:first-child,.coPart .first{margin-top:0;padding-top:0;border-top:0}
+      .coPart>h3:first-child,.coPart .first{margin-top:0;padding-top:0;border-top:0}
       .coPart p{margin:8px 0;max-width:90ch}
       .coPart .bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px}
       .coStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 32px;margin:0 0 4px}
@@ -92,10 +92,10 @@ const companyResearch = (() => {
           const x = slot * (i + 0.5), size = Math.abs(v ?? 0) * scale, up = (v ?? 0) >= 0, y = up ? zero - size : zero;
           const r = Math.min(4, size, wide / 2), left = x - wide / 2;
           const shape = up ? `M${left} ${zero}V${y + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${zero}z` : `M${left} ${zero}V${zero + size - r}q0 ${r} ${r} ${r}h${wide - 2 * r}q${r} 0 ${r} ${-r}V${zero}z`;
-          const said = (points.length - 1 - i) % every === 0;
+          const said = (points.length - 1 - i) % every === 0, at = Math.max(28, Math.min(x, width - 28));    // so the outer labels aren't cut off
           return `<g><title>${safe(label)}: ${v == null ? "not available" : write(v)}</title><rect x="${slot * i}" y="0" width="${slot}" height="${height}" fill="transparent"/>` +
             (v ? `<path d="${shape}" fill="#338ced"/>` : "") +
-            (said ? `<text class="value" x="${x}" y="${up ? y - 6 : zero + size + 14}" text-anchor="middle">${v == null ? "n/a" : write(v)}</text><text x="${x}" y="${height - 5}" text-anchor="middle">${safe(label)}</text>` : "") + "</g>";
+            (said ? `<text class="value" x="${at}" y="${up ? y - 6 : zero + size + 14}" text-anchor="middle">${v == null ? "n/a" : write(v)}</text><text x="${at}" y="${height - 5}" text-anchor="middle">${safe(label)}</text>` : "") + "</g>";
         }).join("") + `<line x1="0" x2="${width}" y1="${zero}" y2="${zero}" stroke="var(--dim)"/></svg>`;
     };
     draw();
