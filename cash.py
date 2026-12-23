@@ -98,6 +98,10 @@ def cash_router(connect, load, account):
     def script():
         return FileResponse(Path(__file__).parent / "cash.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
+    @router.get("/cashflow.js")
+    def flow_script():
+        return FileResponse(Path(__file__).parent / "cashflow.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @router.post("/api/cash")
     def change(item: Change):
         amount = round(item.amount, 2)

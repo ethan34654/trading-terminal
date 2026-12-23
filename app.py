@@ -24,6 +24,8 @@ from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
 from montecarlo import montecarlo_router
 from optimize import optimize_router
+from rebalance import rebalance_router
+from reinvest import Reinvest
 from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
@@ -33,6 +35,7 @@ from market import Market
 from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest
+from tax import tax_router
 from technical import technical_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
@@ -184,9 +187,13 @@ class Watch(BaseModel):
     symbol: str
 
 
-app.include_router(Journal(connect, closes_and_splits).router)
+journal = Journal(connect, closes_and_splits)
+app.include_router(journal.router)
 app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # orders that wait for a price
 app.include_router(cash_router(connect, load_traded, account))    # adding and removing cash
+app.include_router(Reinvest(journal.connect, load_traded, account).router)    # buys shares with dividends
+app.include_router(rebalance_router(connect, clean, load_traded, account))
+app.include_router(tax_router(connect, clean, load_traded, account))
 
 
 @app.get("/")
