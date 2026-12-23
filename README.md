@@ -18,7 +18,7 @@ Your account total stays at the top of the page, and everything else is in seven
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
-| **Forecast** | Forecasting models tested on past prices, a volatility and risk tool, and the market regime |
+| **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 | **News** | News for your stocks and the market |
 
@@ -51,7 +51,8 @@ Your account total stays at the top of the page, and everything else is in seven
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
-- **Market Forecasting Lab:** ARIMA, exponential smoothing, linear regression, random forest, XGBoost, an LSTM neural network, GARCH and more side by side on one chart, with a leaderboard of how right each would have been.
+- **Market Forecasting Lab:** ARIMA, exponential smoothing, linear regression, random forest, XGBoost, an LSTM neural network, GARCH and more, up to five side by side on one chart, with a leaderboard of how right each would have been.
+- **Forecast tools:** the market regime, mean reversion, a momentum ranking, pairs trading, option prices, CAPM, Fama-French factors and the risk of a rare crash.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
@@ -328,17 +329,26 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 | **Linear regression** | The price, from the latest moves of the stock, the market, its sector, interest rates and the dollar, and trading volume |
 | **Random forest, XGBoost** | The price, from many small decision trees that look at past returns, RSI, moving averages, volume and volatility |
 | **LSTM neural network** | The price, from the last 20 days read in order |
+| **Kalman filter** | The price, from a hidden trend that fades back to the average pace |
+| **Bayesian regression** | The price, from ordinary stock growth that signals only change as far as past prices support it |
+| **VAR** | The price, from the latest moves of the stock, the S&P 500, Treasury yields, the Canadian dollar and oil together |
+| **Mean reversion** | The price, from how fast it used to return to its two-year average (an Ornstein-Uhlenbeck process) |
+| **Momentum** | The price, from its trend over 1, 3, 6 and 12 months and how much of such trends carried on |
 | **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
 | **Hidden Markov Model** | The price or volatility, from the chance that the stock is in a calm or a wild regime |
 
-**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow. It also has:
+The machine learning models train on up to eight years of prices and again after every 126 trading days of a test. The newest quarter of those prices is held back at first, to see when to stop learning and how wide the range should be. Each one shows its chance of a rise, and all but the LSTM show which signals counted most. The LSTM is written in numpy, because PyTorch would be a download of over 100 MB.
 
-The **Market regime** tool there shows whether a stock, or the market through SPY, is bullish, bearish or sideways, with low or high volatility, and how likely that is to change within a week or a month. Pick one of two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell. `python -m unittest test_regimes` checks it.
-
-Its finance models answer other questions than where one price goes:
+**Forecast tools**, below the lab, answer other questions than where one price goes:
 
 | Tool | Shows |
 | --- | --- |
+| **Volatility and risk** | A stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow |
+| **Market regime** | Whether a stock, or the market through SPY, is bullish, bearish or sideways, with low or high volatility, and how likely that is to change within a week or a month |
+| **Mean reversion** | How far the price is from its 20, 50 or 200-day average, whether anything pulls it back, and what happened after earlier gaps that large |
+| **Momentum ranking** | 3 to 30 stocks ranked by their returns over 1, 3, 6 and 12 months, next to the S&P 500, and whether buying the strongest every month beat holding the whole list |
+| **Pairs trading** | Whether two stocks, or any pair from a list of up to 12, keep a steady price relation (cointegration), the gap between them now, and a past test of trading such gaps |
+| **What a stock moves with** | How much of its weekly moves the market, a sector, bonds, the dollar or other tickers explain |
 | **Black-Scholes** | What an option should cost, how that changes, and the volatility its real price implies |
 | **Implied volatility** | How much movement real option prices from Yahoo expect, next to the past year's |
 | **CAPM** | The fair return for a stock's market risk, and whether it earned more than that |
@@ -348,7 +358,10 @@ Its finance models answer other questions than where one price goes:
 | **Bayesian chances** | The chance of each return, from your own belief updated with every past day |
 | **Extreme value theory** | How bad a very rare day could be |
 
-To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
+- **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
+- **Pairs trading** is for learning only, because the app can't short stocks.
+
+To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check. Prices are kept until the next trading day has finished.
 
 ### Watchlist
 
@@ -481,6 +494,8 @@ This project is for education only and is not investment advice.
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
 | `forecast_models/` | The forecasting models and tools, one file each |
 | `test_forecast.py`, `test_learning.py` | Checks of the forecasting lab and its machine learning models, including that no model sees the future |
+| `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
+| `test_finance_models.py` | Checks of the finance models against known answers |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
