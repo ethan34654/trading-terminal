@@ -15,7 +15,7 @@
       #atState[data-state=running] b{color:var(--up)}#atState[data-state=paused] b{color:var(--act)}
       #atState .bad{color:var(--down)}
       .atMsg{min-height:20px;margin:8px 0;color:var(--act)}
-      .atStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+      .atStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:640px){.atStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
       .atChart{height:260px;margin:12px 0 6px}
       .atKey{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;color:var(--dim)}
       .atKey i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
@@ -26,29 +26,29 @@
       .atFeed time{color:var(--dim)}
       .atFeed .fill b.up,.atFeed .fill b.down{font-weight:600}
       @media (max-width:640px){.atFeed li{grid-template-columns:1fr}}
-      .atWide{overflow-x:auto}.atWide table{min-width:760px}
+      .atWide{overflow-x:auto}.atWide table,#atTrades{min-width:760px}
       #panel-autotrader td small{display:block;color:var(--dim);font-size:12px}
       #atRows td:last-child{white-space:nowrap}
       #atRows td:last-child .row{justify-content:flex-end;flex-wrap:nowrap}
       .atPill{display:inline-block;padding:1px 9px;border:1px solid var(--edge);border-radius:10px;font-size:12px;color:var(--dim)}
       .atPill.on{border-color:var(--up);color:var(--up)}
-      .atWarn{border:1px solid var(--line);border-left:3px solid var(--act);padding:8px 14px;margin:12px 0;max-width:90ch;background:var(--bg)}
       #atEditor,#atTest{margin-top:16px;padding:14px;border:1px solid var(--edge);border-radius:6px}
       #atEditor h3,#atTest h3{margin-top:0}
       #atEditor input[type=number],#atLimits input[type=number]{width:120px}
       #atEditor .wide{flex:1 1 100%}#atEditor .wide input{width:100%}
       #atEditor label small{max-width:220px;font-size:12px}
       #atBar{height:4px;background:var(--line);margin:8px 0}#atBar i{display:block;height:100%;width:0;background:var(--act)}
-      .atUse{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px 24px;margin:12px 0 20px}
-      .atUse>div>div{display:flex;justify-content:space-between;gap:12px}.atUse span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atUse span+span{flex:none;color:var(--dim)}
+      .atUse{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 24px;margin:12px 0 20px}
+      .atUse>div>div{display:flex;justify-content:space-between;gap:12px}.atUse span+span{flex:none;color:var(--dim)}
       .atUse i{display:block;height:6px;margin-top:5px;border-radius:3px;background:linear-gradient(90deg,var(--c,var(--fill)) var(--part),var(--line) var(--part))}
       #atLimits fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
       #atLimits legend{padding:0 0 6px;font-weight:600}
-      #atLimits .row{gap:12px 16px}
+      #atLimits .row{gap:12px 16px;align-items:end}#atLimits label.row{min-height:36px;gap:8px;align-items:center}
       #atStop{background:var(--down);color:var(--bg)}
       #tab-autotrader[data-state=running]::after{content:"";display:inline-block;width:8px;height:8px;margin:0 0 1px 6px;border-radius:50%;background:var(--up)}
-      #atTrades td:first-child{white-space:nowrap}#atTrades :is(td,th):nth-child(6){text-align:left;padding-left:20px}
-      :is(#atTabs,#atSpans) [aria-pressed=true]{border-color:var(--act);color:var(--act)}
+      #atTrades td:not(:nth-child(n+6)){white-space:nowrap}#atTrades :is(td,th):is(:nth-child(2),:nth-child(6)){text-align:left;padding-left:20px}
+      #atCurveNote{color:var(--dim)}
+      .atOver label{display:grid;gap:4px;color:var(--dim)}.atOver input{color:var(--text)}
     </style>
     <section id="atOverview"><h2>AutoTrader</h2>
       <p>Strategies that buy and sell by themselves, with paper money in an account of their own. Your other portfolios are never touched. No real trades are placed.</p>
@@ -60,13 +60,13 @@
       </form>
       <div id="atBody" hidden>
         <div id="atState"><div><b></b><span></span></div><div class="row"><button type="button" data-to="running"></button><button type="button" class="plain" data-to="paused">Pause</button><button type="button" class="plain" data-to="stopped">Stop</button></div></div>
-        <div class="atWarn"><b>It only trades while this app is open</b> and the computer is awake. You can close the browser page, but not the app's window. After a restart it stays off until you press Resume.</div>
+        <div class="warn"><b>It only trades while this app is open</b> and the computer is awake. You can close the browser page, but not the app's window. After a restart it stays off until you press Resume.</div>
         <div id="atStats" class="facts atStats"></div>
-        <form id="atCash" class="row" style="margin-top:12px"><label>Amount in US dollars<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label><button class="plain">Add cash</button></form>
+        <form id="atCash" class="row" style="margin-top:12px"><label>Amount in US dollars<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label><button>Add cash</button></form>
         <div id="atCashMsg" class="atMsg" role="status"></div>
         <h3>Progress</h3>
         <p class="dim" style="margin-top:0">What it has gained or lost in dollars. Cash you add doesn't count.</p>
-        <div id="atSpans" class="row" role="group" aria-label="Which days to show"><button type="button" class="plain" data-span="today">Latest day</button><button type="button" class="plain" data-span="all">Since the start</button></div>
+        <div id="atSpans" class="picks" role="group" aria-label="Which days to show"><button type="button" data-span="today">Latest day</button><button type="button" data-span="all">Since the start</button></div>
         <div id="atCurve" hidden>
           <div class="atKey"><span><i style="background:${ACCOUNT}"></i>AutoTrader</span><span><i style="background:${SP500}"></i>Same money in the S&amp;P 500</span></div>
           <div class="atChart"></div><div class="atRead"></div>
@@ -99,8 +99,8 @@
       <p class="note">Sell places an order that fills within a few minutes while the market is open, also when the AutoTrader is paused or stopped. While the market is closed it waits for the next opening, as long as the app stays open.</p>
     </section>
     <section id="atHistory" hidden><h2>Trade history</h2>
-      <div id="atTabs" class="row" role="group" aria-label="What to show" style="margin-bottom:8px">
-        <button type="button" class="plain" data-list="trades">Trades</button><button type="button" class="plain" data-list="activity">Activity</button><button type="button" class="plain" data-list="everything">Every decision</button>
+      <div id="atTabs" class="picks" role="group" aria-label="What to show" style="margin-bottom:8px">
+        <button type="button" data-list="trades">Trades</button><button type="button" data-list="activity">Activity</button><button type="button" data-list="everything">Every decision</button>
       </div>
       <div class="scroll" style="max-height:480px" tabindex="0" role="region" aria-label="Trade history"><table id="atTrades"></table><ul id="atLog" class="atFeed" hidden></ul></div>
       <div class="row" style="margin-top:8px"><button type="button" id="atMore" class="plain" hidden>Show older</button></div>
@@ -116,7 +116,7 @@
       <button type="button" id="atStop">Stop everything</button>
       <h3>Start over</h3>
       <p class="dim">Empties this account and gives it new cash. Strategies and limits stay, and the app first saves a copy of everything next to trades.db.</p>
-      <div class="row"><label for="atNewCash">New starting cash</label><input id="atNewCash" type="number" min="100" max="1000000000" step="0.01"></div>
+      <div class="row atOver" style="align-items:end"><label>New starting cash, US dollars<input id="atNewCash" type="number" min="100" max="1000000000" step="0.01"></label></div>
       <div id="atOverMsg" class="atMsg" role="status"></div>
       <p class="note">The daily limits, on trades and on losses, only hold back buying. Selling always stays possible, so that a stop-loss can do its work. The daily loss counts from the last close.</p>
       <p class="note">After the daily loss limit nothing is bought until the next trading day, even if you press Resume.</p>
@@ -124,6 +124,9 @@
     </section>`;
 
   const safe = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  // A text from the log or a reason, which have days like 2026-12-01
+  const prose = text => safe(text).replace(/\d{4}-\d\d-\d\d/g, day).replace(/(^|\s)-(?=\d)/g, "$1−");
+  const sentence = text => prose(text && text[0].toUpperCase() + text.slice(1));
   const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed((Math.abs(n) < 5 * 10 ** -(digits + 3) ? 0 : n) * 100, digits)}%`;
   const change = (n, digits = 2) => n == null ? "n/a" : `<span class="${tone(Number((n * 100).toFixed(digits)))}">${Number((n * 100).toFixed(digits)) > 0 ? "+" : ""}${pct(n, digits)}</span>`;
   const gain = n => n == null ? "" : `<span class="${tone(Math.round(n * 100))}">${n >= 0.005 ? "+" : ""}${money(Math.abs(n) < 0.005 ? 0 : n)}</span>`;
@@ -151,7 +154,7 @@
   }
   const feedRow = r => {
     const [, first, rest] = r.kind === "fill" ? /^(BUY|SELL)([^]*)$/.exec(r.text) || [, "", r.text] : [, "", r.text];
-    return `<li class="${r.kind}"><time>${when(r.at)}</time><span>${first ? `<b class="${first === "BUY" ? "up" : "down"}">${first}</b>` : ""}${safe(rest)}${r.strategy ? ` <span class="dim">${safe(r.strategy)}</span>` : ""}</span></li>`;
+    return `<li class="${r.kind}"><time>${when(r.at)}</time><span>${first ? `<b class="${first === "BUY" ? "up" : "down"}">${first}</b>` : ""}${prose(rest)}${r.strategy ? ` <span class="dim">${safe(r.strategy)}</span>` : ""}</span></li>`;
   };
 
   async function change_(url, body, method, message = $("atMsg")) {
@@ -198,10 +201,10 @@
       ["Trades", a.trades, `${money(a.costs)} in trading costs`]
     ].map(([name, value, about]) => `<div>${name}<b>${value}</b>${about}</div>`).join("");
 
-    table($("atHeld"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized", "Stop-loss / take-profit", "Strategy", ""], a.positions.map(p => `<tr>${stockCell(p.symbol)}
-      <td>${p.qty}</td><td>${money(p.avg)}</td><td>${money(p.price)}</td><td>${money(p.value)}<small>${pct(p.weight)} of the account</small></td>
+    table($("atHeld"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized", "Stop-loss / take-profit", "Strategy", ""], a.positions.map(p => `<tr>${stockCell(p.symbol)}
+      <td>${monthLine(p.symbol)}</td><td>${p.qty}</td><td>${money(p.avg)}</td><td>${money(p.price)}</td><td>${money(p.value)}<small>${pct(p.weight)} of the account</small></td>
       <td>${gain(p.pnl)}<small>${pct(p.price / p.avg - 1)}</small></td><td>${p.stop ? money(p.stop) : "off"} / ${p.profit ? money(p.profit) : "off"}${p.paused ? "<small>Not guarded while its strategy is paused</small>" : ""}</td>
-      <td title="${safe(p.reason && `Bought because ${p.reason}`)}">${safe(p.strategy)}${p.since ? `<small>since ${when(p.since)}</small>` : ""}</td>
+      <td title="${prose(p.reason && `Bought because ${p.reason}`)}">${safe(p.strategy)}${p.since ? `<small>since ${when(p.since)}</small>` : ""}</td>
       <td>${now.waiting.some(o => o.symbol === p.symbol) ? '<span class="dim">Order waiting</span>' : `<button type="button" class="plain" data-sell="${p.symbol}" aria-label="Sell all ${p.symbol}">Sell</button>`}</td></tr>`), "The AutoTrader owns no stocks right now.");
     pie($("atPie"), [...a.positions, {name: "Cash", value: a.cash, color: "#8ea3b5"}], "The AutoTrader's money by stock", money);
     drawRows();
@@ -282,12 +285,12 @@
   // ---------------------------------------------------------------- strategies
   const kindOf = key => now.kinds.find(k => k.key === key);
   const shown = (f, value) => f.options ? (f.options.find(([v]) => String(v) === String(value)) || [, value])[1] : value;
-  const inWords = (f, value) => { const [, name, unit] = /^(.*?)(?:, (days|%))?$/.exec(f.label); return `${name} ${shown(f, value)}${unit ? unit === "%" ? "%" : " days" : ""}`; };
-  const settingsOf = s => kindOf(s.kind).fields.map(f => inWords(f, s.settings[f.name])).join(", ");
+  const inWords = (f, value) => { const [, name, unit] = /^(.*?)(?:, (days|%))?$/.exec(f.label); return `${name} ${f.options && isNaN(value) && f.name !== "model" ? shown(f, value).toLowerCase() : shown(f, value)}${unit ? unit === "%" ? "%" : " days" : ""}`; };
+  const settingsOf = s => kindOf(s.kind).fields.map(f => inWords(f, s.settings[f.name])).map((text, i) => i && !text.startsWith("RSI") ? text[0].toLowerCase() + text.slice(1) : text).join(", ");
   function drawRows() {
     const results = Object.fromEntries((account?.strategies || []).map(r => [r.id, r]));
     const figures = r => !r ? "<td></td><td></td><td></td>" : `<td>${change(r.return)}<small>${gain(r.profit) || money(0)}</small></td><td>${r.positions}</td>
-      <td>${r.closed || "none"}<small>${r.closed ? `${pct(r.wins / r.closed, 0)} won, ${money(r.realized / r.closed)} on average` : ""}</small></td>`;
+      <td>${r.closed || "None"}<small>${r.closed ? `${pct(r.wins / r.closed, 0)} won, ${money(r.realized / r.closed)} on average` : ""}</small></td>`;
     table($("atRows"), ["Strategy", "Status", "Return", "Open", "Finished trades", ""], [...now.strategies.map(s => `<tr>
       <td><b>${safe(s.name)}</b><small>${safe(settingsOf(s))}</small><small>${s.symbols.join(", ")}. ${s.size}% of the account per stock</small></td>
       <td><span class="atPill ${s.status === "active" ? "on" : ""}">${s.status === "active" ? "Active" : "Paused"}</span></td>${figures(results[s.id])}
@@ -316,7 +319,7 @@
     $("atEditor").innerHTML = `<h3 class="wide">${s.id ? `Edit ${safe(s.name)}` : "New strategy"}</h3>
       ${s.id ? "" : `<label>Kind<select name="kind">${now.kinds.map(k => `<option value="${k.key}" ${k.key === s.kind ? "selected" : ""}>${safe(k.name)}</option>`).join("")}</select></label>`}
       <label>Name<input name="name" maxlength="40" value="${safe(s.name)}" placeholder="${safe(kind.name)}"></label>
-      <p class="wide dim" style="margin:0">${safe(kind.about)}</p>${kind.warning ? `<div class="wide atWarn" style="margin:0">${safe(kind.warning)}</div>` : ""}
+      <p class="wide dim" style="margin:0">${safe(kind.about)}</p>${kind.warning ? `<div class="wide warn" style="margin:0">${safe(kind.warning)}</div>` : ""}
       <label class="wide">Stocks it may trade, up to ${now.most_stocks} tickers with commas in between<input name="symbols" value="${s.symbols.join(", ")}" placeholder="e.g. AAPL, MSFT, JPM" required></label>
       ${kind.fields.map(f => `<label title="${safe(f.hint)}">${safe(f.label)}${input({...f, value: s.settings[f.name] ?? f.value})}</label>`).join("")}
       <label>In each stock, % of the account<input name="size" type="number" min="0.5" max="100" step="0.5" value="${s.size}" required></label>
@@ -372,7 +375,7 @@
     const box = $("atTest");
     if (testChart) { chartParts.delete(testChart.chart); testChart.chart.remove(); testChart = null; }
     box.innerHTML = `<h3>${safe(s.name)} on past prices</h3>
-      <div class="atWarn"><b>This is a calculation about the past.</b> It is not what the AutoTrader has earned, and past results don't predict future ones.</div>
+      <div class="warn"><b>This is a calculation about the past.</b> It is not what the AutoTrader has earned, and past results don't predict future ones.</div>
       <form class="row"><label>Period<select>${now.test_years.map(y => `<option value="${y}" ${y === 5 ? "selected" : ""}>${y} years</option>`).join("")}</select></label><button>Run the test</button><button type="button" class="plain">Close</button></form>
       <div class="atMsg" role="status"></div><div id="atBar" hidden><i></i></div><div class="out"></div>`;
     box.hidden = false;
@@ -412,7 +415,7 @@
     const VERDICT = {better: "That is clearly better", worse: "That is clearly worse", close: "That is no clear difference", few: "There were too few tests to tell"};
     out.innerHTML = `<p><b>${w.return > m.return ? "Walk-forward, it beat the S&amp;P 500" : "Walk-forward, it did worse than the S&amp;P 500"}: ${change(w.return, 1)} against ${change(m.return, 1)}</b> from ${day(r.from)} to ${day(r.to)}.
         It had ${pct(r.facts.walk.invested, 0)} of its money in stocks on average${r.facts.walk.invested < 0.8 ? ", so it could neither win nor lose as much" : ""}.</p>
-      ${r.current ? "" : '<p class="atWarn">You changed this strategy after the test. Run it again to test the new settings.</p>'}
+      ${r.current ? "" : '<p class="warn">You changed this strategy after the test. Run it again to test the new settings.</p>'}
       ${f ? `<p>Its forecasts were off by ${pct(f.error, 2)} on average, and guessing “the price stays the same” by ${pct(f.same, 2)}. ${VERDICT[f.verdict]}, over ${f.tests} tests.</p>` : ""}
       <div class="atKey">${Object.values(NAMES).map(([name, color]) => `<span><i style="background:${color}"></i>${safe(name)}</span>`).join("")}</div><div class="atChart"></div><div class="atRead"></div>
       <div class="atWide"><table class="sum"></table></div>
@@ -451,7 +454,7 @@
         const count = more ? $("atTrades").rows.length - 1 + 100 : 100, r = await api(`/api/autotrader/trades?shown=${count}`);
         if (id !== list) return;
         table($("atTrades"), ["Time", "Trade", "Price", "Costs", "Profit", "Why", "Strategy"], r.trades.map(t => `<tr><td>${when(t.closed)}</td><td>${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol}</td>
-          <td>${money(t.price)}<small>${money(t.fill)} with costs</small></td><td>${money(t.costs)}</td><td>${gain(t.profit)}</td><td>${safe(t.reason)}</td><td>${safe(t.strategy)}</td></tr>`), "No trades yet.");
+          <td>${money(t.price)}<small>${money(t.fill)} with costs</small></td><td>${money(t.costs)}</td><td>${gain(t.profit)}</td><td>${sentence(t.reason)}</td><td>${safe(t.strategy)}</td></tr>`), "No trades yet.");
         $("atMore").hidden = r.trades.length >= r.count;
       } else {
         const r = await api(`/api/autotrader/log?everything=${list === "everything"}&before=${more ? older.at(-1).id : 0}`);
@@ -497,7 +500,7 @@
     $("atLimitsMsg").textContent = "Saved. They count from now on.";
     if (account) drawAccount();
   };
-  $("atNewCash").after(elements.remover("Start over", "Click again to start over", async () => {
+  $("atNewCash").parentElement.after(elements.remover("Start over", "Click again to start over", async () => {
     try {
       const r = await api("/api/autotrader/start-over", {start: Number($("atNewCash").value)});
       $("atOverMsg").textContent = `Started over. The copy from before is ${r.copy}.`;

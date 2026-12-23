@@ -120,8 +120,8 @@
     id: "trades", name: "Recent trades", group: "Portfolio", size: [6, 7], on: ["portfolio"], open: openAt("portfolio", "trades"),
     async draw(box) {
       await nextAccount();
-      list(box, ["Stock", "Side", "Shares", "Price", "Time (UTC)"], recentTrades.slice(0, 20).map(([time, symbol, side, qty, , , currency, price]) =>
-        row(stock(symbol), side, qty, money(price, currency), time.slice(0, 16))), "No trades yet.");
+      list(box, ["Stock", "Side", "Shares", "Price", "Time"], recentTrades.slice(0, 20).map(([time, symbol, side, qty, , , currency, price]) =>
+        row(stock(symbol), side === "buy" ? "Buy" : "Sell", qty, money(price, currency), tradeTime(time))), "No trades yet.");
       return {source: "The latest 20", at: accountAt || Date.now()};
     }
   });

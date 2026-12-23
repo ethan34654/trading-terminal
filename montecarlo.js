@@ -40,7 +40,6 @@
         <div><h3 id="mcBarsTitle"></h3><div id="mcBars"></div><div class="mcRead" id="mcBarsRead"></div></div>
       </div>
       <details><summary>The values year by year</summary><div class="scroll" tabindex="0" role="region" aria-label="Values year by year"><table id="mcYearly"></table></div></details>
-      <h3>What it assumes</h3>
       <ul id="mcNote" class="note"></ul>
     </div>`;
   ($("optForm") || $("riskBody")).closest("section").after(section);

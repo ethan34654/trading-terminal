@@ -5,10 +5,7 @@ const analytics = (() => {
   section.id = "analytics";
   section.innerHTML = `
     <style>
-      #anTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-      #anTabs button{background:none;color:var(--dim);border:1px solid var(--line);font-weight:400}
-      #anTabs button:hover{color:var(--text)}
-      #anTabs button[aria-selected=true]{color:var(--text);border-color:var(--act);font-weight:600}
+      #anTabs{margin:12px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
       #analytics p{margin:0 0 12px;max-width:90ch}
       #analytics h3{font-size:14px;margin:20px 0 6px}
       #analytics form,.anControls{align-items:end;margin-bottom:8px}
@@ -30,7 +27,7 @@ const analytics = (() => {
     </style>
     <h2>Portfolio analytics</h2>
     <p>Where your risk comes from, what could go wrong, and how else your money could be split. Everything here is worked out from past prices and never trades.</p>
-    <div id="anTabs" role="tablist" aria-label="Portfolio analytics"></div>
+    <div id="anTabs" class="picks" role="tablist" aria-label="Portfolio analytics"></div>
     <div id="anViews"></div>`;
   $("riskBody").closest("section").after(section);
 

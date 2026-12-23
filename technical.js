@@ -12,8 +12,6 @@
   tools.innerHTML = `
     <style>
       #taTools{margin-top:12px}
-      #taTools button{font-weight:400;padding:5px 10px}
-      #taTools [aria-pressed=true]{border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
       #taHint{color:var(--act)}
       #taHint:not(:empty){margin-top:8px}
       #chart.picking{cursor:crosshair}
@@ -25,7 +23,7 @@
       #taText p{margin:0 0 6px}
       #taText b{color:var(--text);font-weight:600}
     </style>
-    <div class="row" id="taTools" role="group" aria-label="Technical analysis">
+    <div class="picks" id="taTools" role="group" aria-label="Technical analysis">
       ${Object.entries(TOOLS).map(([key, name]) => `<button type="button" class="plain" data-tool="${key}">${name}</button>`).join("")}
       <button type="button" class="plain" id="taDraw">Draw trendline</button>
       <button type="button" class="plain" id="taRemove" hidden>Remove selected line</button>

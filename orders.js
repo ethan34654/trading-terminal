@@ -13,7 +13,6 @@
       #orders .note{color:var(--dim);font-size:12px}
       #orderForm label[hidden]{display:none}
       #ordersTabs{margin-bottom:8px}
-      #ordersTabs [aria-pressed=true]{border-color:var(--act);color:var(--act)}
       #ordersMore{color:var(--dim);margin:8px 0 0}
       #ordersMore:empty{display:none}
     </style>
@@ -36,7 +35,7 @@
     </form>
     <p id="ordersHint"></p>
     <div id="ordersMsg" role="status"></div>
-    <div id="ordersTabs" class="row" role="group" aria-label="Which orders to show">
+    <div id="ordersTabs" class="picks" role="group" aria-label="Which orders to show">
       <button type="button" class="plain" data-list="waiting">Waiting</button>
       <button type="button" class="plain" data-list="filled">Filled</button>
       <button type="button" class="plain" data-list="cancelled">Cancelled</button>

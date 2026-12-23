@@ -16,8 +16,8 @@
   };
   const LABELS = {dcf: "DCF", comparable: "Comparable companies", dividends: "Dividend discount", residual: "Residual income"};
 
-  const stat = (name, value, note) => `<div><small style="color:var(--dim)">${name}</small><div style="font-size:20px;font-weight:600">${value}</div><small>${note}</small></div>`;
-  const STATS = '<div data-stats style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">';
+  const stat = (name, value, note) => `<div>${name}<b>${value}</b>${note}</div>`;
+  const STATS = '<div class="facts" data-stats style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">';
 
   box.querySelector("form").onsubmit = async e => {
     e.preventDefault();
@@ -29,7 +29,7 @@
       const [r, extra] = await Promise.all([api(`/api/valuation/${wanted}`), api(`/api/football-field/${wanted}`).catch(e => ({failed: e.message}))]);
       if (id !== latest) return;
       const m = r.market;
-      const known = (v, write) => v == null ? "not available" : write(v);
+      const known = (v, write) => v == null ? "Not available" : write(v);
       out.innerHTML = "<div data-field></div><div data-takeovers></div>";
       const field = out.querySelector("[data-field]");
       const draw = () => drawField(field, r, extra);
@@ -38,9 +38,9 @@
       out.insertAdjacentHTML("beforeend", `
         <h3>Short interest</h3>
         ${STATS}
-        ${stat("Share of float sold short", known(m.shortPercentOfFloat, v => (v * 100).toFixed(2) + "%"), "of the shares that trade")}
-        ${stat("Days to cover", known(m.shortRatio, v => v.toFixed(1)), "at the usual daily volume")}
-        ${stat("Shares short", known(m.sharesShort, v => v.toLocaleString()), "a month earlier: " + known(m.sharesShortPriorMonth, v => v.toLocaleString()))}
+        ${stat("Share of float sold short", known(m.shortPercentOfFloat, v => (v * 100).toFixed(2) + "%"), "Of the shares that trade")}
+        ${stat("Days to cover", known(m.shortRatio, v => v.toFixed(1)), "At the usual daily volume")}
+        ${stat("Shares short", known(m.sharesShort, v => v.toLocaleString()), "A month earlier: " + known(m.sharesShortPriorMonth, v => v.toLocaleString()))}
         </div><div data-short></div>`);
       shortInterest.show(out.querySelector("[data-stats]"), out.querySelector("[data-short]"), r.symbol, stat);
     } catch (error) {
@@ -65,7 +65,7 @@
     }
     rows.push(["52-week trading range", m.fiftyTwoWeekLow, m.fiftyTwoWeekHigh], ["Analyst targets", m.targetLowPrice, m.targetHighPrice]);
     const shown = rows.filter(([, low, high]) => low != null && high != null);
-    field.innerHTML = `<p>${r.symbol} now: <b style="color:var(--act)">$${r.price.toFixed(2)}</b> (dashed line). Scroll sideways to see the rest.</p>
+    field.innerHTML = `<p>${r.symbol} now: <b style="color:var(--act)">$${r.price.toFixed(2)}</b> (dashed line).<span data-more hidden> Scroll sideways to see the rest.</span></p>
       <div style="display:flex"><div data-names style="flex:0 0 170px;color:var(--dim)"></div><div data-plot style="flex:1;min-width:0;overflow-x:auto"></div></div>`;
     const plot = field.querySelector("[data-plot]");
     const view = plot.clientWidth || 800;
@@ -87,12 +87,13 @@
       `<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)" stroke-width="4"/>`;
     const bars = shown.map(([, low, high], i) => {
       const y = i * ROW + 14, mid = y + 19, left = at(low), right = at(high);
-      return `<rect x="${left}" y="${y}" width="${Math.max(right - left, 3)}" height="28" rx="3" fill="#5b8def"/>` +
+      return `<rect x="${left}" y="${y}" width="${Math.max(right - left, 3)}" height="28" rx="3" fill="#3987e5"/>` +
         text(left - 8, mid, "end", usd(low)) + text(right + 8, mid, "start", usd(high));
     }).join("");
     const price = `<line x1="${at(r.price)}" x2="${at(r.price)}" y1="0" y2="${H}" stroke="var(--act)" stroke-width="4" stroke-dasharray="14 9"/>`;
     field.querySelector("[data-names]").innerHTML = shown.map(([name]) => `<div style="height:${ROW}px;line-height:${ROW}px">${name}</div>`).join("");
     plot.innerHTML = `<svg width="${W}" height="${H + 30}" style="display:block" role="img" aria-label="${shown.map(([n, l, h]) => `${n}: ${usd(l)} to ${usd(h)}`).join(", ")}">${grid}${bars}${price}</svg>`;
+    field.querySelector("[data-more]").hidden = W <= view + 1;
     plot.scrollLeft = at(r.price) - view / 2;
     if (notes.length) {
       const note = Object.assign(document.createElement("div"), {className: "hint"});

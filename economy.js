@@ -340,10 +340,10 @@
       const r = await api("/api/economy/prices");
       for (const {group, made} of priceCharts) {
         made.rows = r[group];
-        made.status.textContent = made.rows.length ? "" : "Yahoo didn't send these prices. Try again in 15 minutes.";
+        const late = r.failed.filter(name => made.rows.some(row => row.name === name));
+        made.status.textContent = made.rows.length ? late.length ? `Yahoo didn't update ${late.join(", ")}, so the last known prices are shown.` : "" : "Yahoo didn't send these prices. Try again in 15 minutes.";
         made.draw();
       }
-      if (r.failed.length) priceCharts[0].made.status.textContent = `Yahoo didn't update ${r.failed.join(", ")}.`;
     } catch (e) {
       for (const {made} of priceCharts) made.status.textContent = `Couldn't update these at ${clock()}: ${e.message}`;
     }

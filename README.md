@@ -575,7 +575,7 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 
 ### AutoTrader
 
-Strategies that trade by themselves with paper money. The AutoTrader has its own account, apart from your portfolios: its own cash, stocks, orders, history and results. It never touches your portfolios, isn't in the switcher and never places a real trade.
+Strategies that trade by themselves with paper money. The AutoTrader has its own account, apart from your portfolios: its own cash, stocks, orders, history and results, and its tab stands apart from the others. It never touches your portfolios, isn't in the switcher and never places a real trade.
 
 Choose the starting cash, check the strategies and the limits, then press **Start**. From then on it doesn't ask about single trades.
 

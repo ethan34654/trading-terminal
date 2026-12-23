@@ -178,7 +178,7 @@ def get_expiries(symbol, now):
             expiries[symbol] = (time.time(), days)
     days = [d for d in days if seconds_left(d, now) > 0]
     if not days:
-        raise HTTPException(404, f"Yahoo has no options for {symbol}")
+        raise HTTPException(404, f"Yahoo has no options for {symbol} right now. Many stocks outside the US have none. Otherwise try again in a few minutes")
     return days
 
 

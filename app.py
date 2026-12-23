@@ -113,7 +113,7 @@ def download(symbol, period=None, adjust=True, start=None):
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
     if data.empty:
-        raise HTTPException(404, f"No data for {symbol}")
+        raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
     _, units = currencies.learn(symbol, unit)
     if units != 1:    # London prices come in pence
         columns = ["Open", "High", "Low", "Close"]
@@ -377,7 +377,7 @@ def trade(order: Order):
     data = load_traded(symbol)[1]
     closes = data[0]
     if not closes[symbol]:
-        raise HTTPException(404, f"No data for {symbol}")
+        raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
     day, price = closes[symbol][-1]
     currency = currencies.currency_of(symbol)
     local = price / currencies.rate(currency, portfolios.current().currency, day)
@@ -411,7 +411,7 @@ def portfolio():
     holdings = []
     for symbol, (qty, avg) in positions.items():
         if not closes[symbol]:
-            raise HTTPException(404, f"No data for {symbol}")
+            raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
         day, price = closes[symbol][-1]
         currency = currencies.currency_of(symbol)
         row = {"symbol": symbol, "qty": qty, "avg": avg, "price": price, "value": qty * price, "pnl": qty * (price - avg),
