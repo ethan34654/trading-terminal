@@ -51,7 +51,7 @@ Your account total stays at the top of the page, and everything else is in seven
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
-- **Market Forecasting Lab:** ARIMA, SARIMA, exponential smoothing, GARCH and EWMA side by side on one chart, with a leaderboard of how right each would have been.
+- **Market Forecasting Lab:** ARIMA, exponential smoothing, linear regression, random forest, XGBoost, an LSTM neural network, GARCH and more side by side on one chart, with a leaderboard of how right each would have been.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
@@ -325,9 +325,14 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 | --- | --- |
 | **ARIMA, SARIMA** | The price, from its latest changes. SARIMA adds a weekly rhythm |
 | **Exponential smoothing (ETS)** | The price, from a level, trend or weekly rhythm in which the newest days count most |
+| **Linear regression** | The price, from the latest moves of the stock, the market, its sector, interest rates and the dollar, and trading volume |
+| **Random forest, XGBoost** | The price, from many small decision trees that look at past returns, RSI, moving averages, volume and volatility |
+| **LSTM neural network** | The price, from the last 20 days read in order |
 | **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
 
-**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow.
+The machine learning models train on up to eight years of prices and again after every 126 trading days of a test. The newest quarter of those prices is held back at first, to see when to stop learning and how wide the range should be. Each one shows its chance of a rise, and all but the LSTM show which signals counted most. The LSTM is written in numpy, because PyTorch would be a download of over 100 MB.
+
+**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow. **What a stock moves with** shows how much of its weekly moves the market, a sector, bonds, the dollar or other tickers explain.
 
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
 
@@ -461,7 +466,7 @@ This project is for education only and is not investment advice.
 | `backtest.py` | Moving average backtest |
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
 | `forecast_models/` | The forecasting models and tools, one file each |
-| `test_forecast.py` | Checks of the forecasting lab, including that no model sees the future |
+| `test_forecast.py`, `test_learning.py` | Checks of the forecasting lab and its machine learning models, including that no model sees the future |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
