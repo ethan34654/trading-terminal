@@ -3,6 +3,7 @@
 The ratios are the ones on the stock's own page, from stock.py, so the two always agree. Yearly growth comes from figures.py and
 past performance from daily prices. A company without a figure can't lead on it, and the page says why it is missing.
 """
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -12,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from figures import Figures
-from stock import NO_FIGURE, company, company_groups, fact, written
+from stock import NO_FIGURE, company, company_groups, fact, incomplete, written
 
 FEWEST, MOST = 2, 5
 YEARS = 3       # of yearly growth. Yahoo has about 4 fiscal years, which is 3 steps
@@ -100,8 +101,12 @@ def competitors_router(connect, clean, history):
             prices = history(symbol, "5y")
         except HTTPException as e:
             raise HTTPException(e.status_code, f"{symbol}: {e.detail}")
-        info = company(symbol)
-        if info is None:
+        for wait in (0, 1, 3):    # Yahoo sometimes refuses the first requests after the app starts
+            time.sleep(wait)
+            info = company(symbol)
+            if info and not incomplete(info):
+                break
+        else:
             raise HTTPException(502, f"Yahoo's company figures for {symbol} are unavailable, try again shortly")
         if info["quoteType"] != "EQUITY":
             raise HTTPException(400, f"{symbol} isn't a single company, so its figures can't be compared")

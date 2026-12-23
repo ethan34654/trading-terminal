@@ -16,6 +16,11 @@ NO_FIGURE = "Yahoo has no figure for it"
 cache = {}    # symbol -> (time, info)
 
 
+def incomplete(info):
+    """Whether Yahoo sent a company's prices but refused its statements, which it does at times. Asking again usually works."""
+    return info["quoteType"] == "EQUITY" and "sector" not in info and "profitMargins" not in info
+
+
 def company(symbol):
     """Yahoo's company data, or None if it doesn't answer."""
     hit = cache.get(symbol)
@@ -26,7 +31,8 @@ def company(symbol):
         info["quoteType"]    # missing when Yahoo doesn't really answer
     except Exception:
         return None
-    cache[symbol] = (time.time(), info)
+    if not incomplete(info):
+        cache[symbol] = (time.time(), info)
     return info
 
 

@@ -180,6 +180,7 @@ Set limits on 15 figures, such as P/E, sales growth, return on equity, debt and 
 - **A stock that keeps crossing a limit** is announced at most once a day per screen.
 - **Sales growth, profit margin, debt to equity and free cash flow** aren't in Yahoo's lists, so the app looks them up per company, and only for stocks that pass your other filters. The first time can take a minute or two. After that they are kept for two days.
 - **Free cash flow** is a part of sales, so it works for every currency. Type 0 under "At least" for companies with positive free cash flow. It says little about banks and insurers, and neither does their debt.
+- **Debt and free cash flow can differ from the stock details.** The screener works them out from the financial statements, and Yahoo's own ratios there can count them another way, such as with leases.
 
 Just after a stock split, some of Yahoo's figures can be wrong for a while and cause a false match.
 
