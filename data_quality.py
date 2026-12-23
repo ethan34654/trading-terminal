@@ -24,6 +24,7 @@ import economy
 import figures
 import news
 import search
+import short_interest
 from company_research import filings, sec
 from forecast import finished_day
 from forecast_models.factors import load_factors
@@ -159,6 +160,15 @@ def check_sec():
     return Reading(date.fromisoformat(max(sec.get_json("https://data.sec.gov/submissions/CIK0000320193.json")["filings"]["recent"]["filingDate"])))
 
 
+def check_finra():
+    return Reading(date.fromisoformat(short_interest.fetch_finra(COMPANY)[-1]["date"]))
+
+
+def check_fees():
+    short_interest.fetch_fees()    # an error if the list can't be read
+    return Reading()
+
+
 SOURCES = [
     Source("yahoo prices", "Yahoo prices", "Daily prices, splits and dividends", "Almost everywhere", check_prices, 2),
     Source("yahoo company", "Yahoo company data", "Ratios, sectors and descriptions", "Trade, Ideas, Portfolio", check_company, 110),
@@ -180,6 +190,8 @@ SOURCES = [
     Source("statcan", "Statistics Canada", "Canadian inflation, jobs and growth", "Economy",
            lambda: read_series(economy.fetch_statcan(), economy.STATCAN, {}, today()), 60),
     Source("sec", "SEC", "Company filings", "Research", check_sec, 45),
+    Source("finra", "FINRA", "Short interest reports, twice a month", "Research", check_finra, 30),
+    Source("borrow fees", "Interactive Brokers' list", "Borrow fees for short sellers", "Research", check_fees),
     Source("french", "Kenneth French's data library", "Factor returns", "Forecast, Portfolio", lambda: Reading(load_factors("5").index[-1].date()), 70),
 ]
 

@@ -58,8 +58,8 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, who owns the company, and its SEC filings.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
-- **Valuation football field:** the value ranges from several methods on one chart, next to today's price.
-- **Short interest:** how much of a stock is sold short, days to cover, and the change from a month earlier.
+- **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
+- **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
 - **Earnings reactions:** how a stock moved in the days and weeks after past reports, after beats and after misses.
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
@@ -317,7 +317,15 @@ The dividend and residual income methods discount at the 10-year US Treasury yie
 
 In the Research tab. Type a ticker to see the range of values from the DCF, comparable companies, dividend discount and residual income methods, next to the 52-week trading range and analysts' price targets. The dashed line is today's price.
 
-**Short interest** shows the share of the float sold short, the days to cover and the shares short now and a month earlier. Yahoo's free data has no longer history and no borrow fees.
+- **Its own past multiples** are the middle half of the stock's price to earnings, sales and operating cash flow over up to five years, applied to its last four quarters. They need quarterly reports at the SEC, which most foreign companies don't file.
+- **Takeovers (precedent transactions)** have no reliable free source. Add the multiples you know, up to 20 per company, and they become a bar on the chart. They are kept in `trades.db`.
+- **A method without a value** is named below the chart with the reason.
+
+**Short interest** shows the share of the float sold short, the days to cover and what the shorted shares are worth.
+
+- **Past reports** come from FINRA, twice a month, for up to five years. If FINRA doesn't answer, Yahoo's two latest reports are shown instead. Every part of the float uses today's float.
+- **The borrow fee** comes from Interactive Brokers' public list. Other brokers can charge something else. If the list can't be read, or doesn't have the stock, the page says so and doesn't estimate.
+- **Signs of a short squeeze** compare six figures with common rules of thumb. Most stocks that reach them never squeeze, so this isn't a prediction.
 
 ### Earnings analysis
 
@@ -642,7 +650,8 @@ This project is for education only and is not investment advice.
 | `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `financial_calendar.py`, `financial_calendar.js` | Financial calendar |
 | `dcf.py` | DCF model and sensitivity table |
-| `football.js` | Valuation football field and short interest, with the figures from `valuation.py` |
+| `football.js`, `football_field.py`, `takeovers.js` | Valuation football field, with past multiples and the takeovers you add |
+| `short_interest.py`, `short_interest.js` | Short interest, borrow fees and signs of a squeeze |
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
 | `reactions.py`, `reactions.js` | Earnings reactions, and their section of the page |
@@ -661,7 +670,7 @@ This project is for education only and is not investment advice.
 | `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py` | Checks of the features they are named after |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
