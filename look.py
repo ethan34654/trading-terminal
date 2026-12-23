@@ -70,12 +70,13 @@ def look_router(clean, history):
     return router
 
 
-def day_change(trades, closes, dividends, total):
+def day_change(trades, closes, dividends, total, changes=()):
     """How much the account gained or lost on the latest trading day, or None if it can't be told.
 
     trades: (date, symbol, side, qty, price, ...) in today's shares. closes: {symbol: [(date, close), ...]}, latest prices last.
     Both in the portfolio's currency. Shares you had before count from the previous close, and shares traded since then from
     the price they were traded at. Cash you added or removed isn't a gain or a loss.
+    changes: [(date, amount), ...], added and removed cash. Removed cash still counts for the percent on its day, as in performance.compare.
     """
     held, before = {}, {}
     symbols = {t[1] for t in trades}
@@ -100,5 +101,5 @@ def day_change(trades, closes, dividends, total):
             return None
         amount += (now * rows[-1][1] if now else 0) - (had * earlier[-1] if had else 0)
     amount += sum(d["amount"] for d in dividends if d["date"] >= day)
-    start = total - amount
+    start = total - amount - sum(change for when, change in changes if change < 0 and when >= day)
     return {"date": day, "amount": amount, "percent": amount / start * 100 if start > 0 else None}

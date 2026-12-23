@@ -15,7 +15,7 @@ from currencies import money
 from holding_changes import saved_changes
 from orders import opening
 
-KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or removed", "order": "Order", "split": "Stock split", "change": "Merger or spin-off"}
+KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off"}
 
 
 def has(con, table):
@@ -74,7 +74,7 @@ def entries(con, start, now=None):
         if o["status"] == "cancelled":
             add(o["closed"], "order", f"{order_text(o)}, cancelled", o["symbol"], ref=f"Order {o['id']}", note=o["note"] or "")
     for c in query(con, "cash_changes", "SELECT id, ts, amount FROM cash_changes ORDER BY id"):
-        add(seconds(c["ts"]), "cash", "You added cash" if c["amount"] > 0 else "You removed cash", amount=c["amount"], ref=f"Cash {c['id']}")
+        add(seconds(c["ts"]), "cash", "You added cash" if c["amount"] > 0 else "You withdrew cash", amount=c["amount"], ref=f"Cash {c['id']}")
     dividends = now["dividends"] if now else query(con, "dividends", "SELECT symbol, date, shares, per_share, amount FROM dividends ORDER BY date, symbol")
     for d in dividends:
         add(opening(d["date"]), "dividend", f"Dividend for {shares(d['shares'])}", d["symbol"], d["amount"], d["shares"], d["per_share"], day=d["date"])

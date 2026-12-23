@@ -62,10 +62,10 @@
         <div id="atState"><div><b></b><span></span></div><div class="row"><button type="button" data-to="running"></button><button type="button" class="plain" data-to="paused">Pause</button><button type="button" class="plain" data-to="stopped">Stop</button></div></div>
         <div class="atWarn"><b>It only trades while this app is open</b> and the computer is awake. You can close the browser page, but not the app's window. After a restart it stays off until you press Resume.</div>
         <div id="atStats" class="facts atStats"></div>
-        <form id="atCash" class="row" style="margin-top:12px"><label>Amount in US dollars<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label><button class="plain">Add cash</button></form>
+        <form id="atCash" class="row" style="margin-top:12px"><label>Amount in USD<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label><button class="plain" value="add">Add cash</button><button class="plain" value="remove">Withdraw cash</button></form>
         <div id="atCashMsg" class="atMsg" role="status"></div>
         <h3>Progress</h3>
-        <p class="dim" style="margin-top:0">What it has gained or lost in dollars. Cash you add doesn't count.</p>
+        <p class="dim" style="margin-top:0">What it has gained or lost in dollars. Cash you add or withdraw doesn't count.</p>
         <div id="atSpans" class="row" role="group" aria-label="Which days to show"><button type="button" class="plain" data-span="today">Latest day</button><button type="button" class="plain" data-span="all">Since the start</button></div>
         <div id="atCurve" hidden>
           <div class="atKey"><span><i style="background:${ACCOUNT}"></i>AutoTrader</span><span><i style="background:${SP500}"></i>Same money in the S&amp;P 500</span></div>
@@ -81,7 +81,8 @@
       <p class="note"><b>Pause</b> stops new trades at once and keeps everything as it is. <b>Stop</b> also cancels orders that haven't filled. Neither sells anything, and while it is off, stop-losses don't work either.</p>
       <p class="note">It trades without asking you, within the limits under Risk and settings. Every half minute of market hours it looks at new prices. Signals use the closing prices of finished days, and stop-losses use the newest price.</p>
       <p class="note">An order fills at the opening price of the first full minute after it, plus half the spread, slippage and a commission. Prices come from Yahoo and can be delayed. If they are missing or more than 20 minutes old, it doesn't trade until they are back.</p>
-      <p class="note">Cash you add isn't a gain, so it doesn't change the returns or use up the daily loss limit. The S&amp;P 500 line gets the same amount at the same time. On the day you add it, percentages count the new cash as if it had been there all day.</p>
+      <p class="note">Cash you add isn't a gain, and cash you withdraw isn't a loss, so neither counts in the returns or the daily loss limit. The S&amp;P 500 line gets or loses the same amount at the same time. On that day, percentages count the cash as if it had been there all day.</p>
+      <p class="note">You can withdraw cash that isn't invested or set aside for a waiting order. To take out more, sell something first.</p>
       <p class="note">Only stocks that trade in US dollars. It buys whole shares with cash it has, so it can't borrow or bet on falling prices.</p>
     </section>
     <section id="atStrategies" hidden><h2>Strategies</h2>
@@ -177,20 +178,20 @@
 
   $("atCash").onsubmit = async e => {
     e.preventDefault();
-    const form = e.target, button = form.querySelector("button");
-    button.disabled = true;
-    const r = await change_("/api/autotrader/cash", {amount: Number(form.amount.value)}, "POST", $("atCashMsg"));
-    button.disabled = false;
+    const form = e.target, buttons = form.querySelectorAll("button"), kind = e.submitter?.value || "add";
+    buttons.forEach(b => b.disabled = true);
+    const r = await change_("/api/autotrader/cash", {kind, amount: Number(form.amount.value)}, "POST", $("atCashMsg"));
+    buttons.forEach(b => b.disabled = false);
     if (!r) return;
     form.reset();
-    $("atCashMsg").textContent = `Added ${money(r.amount)}.`;
+    $("atCashMsg").textContent = `${kind === "add" ? "Added" : "Withdrew"} ${money(Math.abs(r.amount))}.`;
   };
 
   // ---------------------------------------------------------------- what it is worth
   function drawAccount() {
     const a = account, today = a.today && a.today.date === new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"}) ? a.today : null;
     $("atStats").innerHTML = [
-      ["Account value", money(a.total), `Started with ${money(a.start)}${a.added ? `, you added ${money(a.added)}` : ""}`],
+      ["Account value", money(a.total), `Started with ${money(a.start)}${a.added ? `, you added ${money(a.added)}` : ""}${a.withdrawn ? `, you withdrew ${money(a.withdrawn)}` : ""}`],
       ["Total return", change(a.return), gain(a.profit) || money(0)],
       ["Today", today ? change((today.percent || 0) / 100) : pct(0, 2), today ? gain(today.amount) : "No price moves yet today"],
       ["Cash", money(a.cash), `${pct(a.total ? a.cash / a.total : 0, 0)} of the account`],

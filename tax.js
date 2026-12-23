@@ -43,7 +43,7 @@
       <h3>How it is worked out</h3>
       <ul id="taxNote" class="note"></ul>
     </div>`;
-  $("cashForm").closest("section").after(section);
+  $("cashSum").closest("section").after(section);
 
   let currency = "USD";
   const cash = n => (Math.abs(n) < 0.005 ? 0 : n).toLocaleString(currency === "INR" ? "en-IN" : "en-US", {style: "currency", currency});

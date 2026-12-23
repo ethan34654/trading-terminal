@@ -8,6 +8,7 @@ import json
 import time
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import portfolios
 
@@ -75,6 +76,12 @@ def set_state(con, state, note="", owner=None):
 def log(con, kind, text, strategy=None, symbol=None, key=None):
     """Adds a line to the activity log. A line with a key that is there already is left out."""
     con.execute("INSERT OR IGNORE INTO main.autotrader_log (at, kind, strategy, symbol, text, key) VALUES (?, ?, ?, ?, ?, ?)", (time.time(), kind, strategy, symbol, text, key))
+
+
+def change_cash(con, portfolio, amount, now):
+    """Saved like cash added to or removed from any other portfolio, so it is never counted as a gain or a loss."""
+    ts = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    con.execute("INSERT INTO main.cash_changes (portfolio, ts, amount) VALUES (?, ?, ?)", (portfolio, ts, amount))
 
 
 def strategies(con, deleted=False):

@@ -431,7 +431,7 @@ def portfolio():
         return float(sum(qty * price for _, _, s, qty, price, *_ in now["trades"] if s == side)) - swapped
 
     return {"currency": mine.currency, "cash": cash, "total": total, "return": total - mine.start - added,    # added cash isn't profit
-            "today": day_change(now["trades"], closes, now["dividends"], total),
+            "today": day_change(now["trades"], closes, now["dividends"], total, [(counts_from(c["ts"]), c["amount"]) for c in now["changes"]]),
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
             "realized": now["realized"], "holdings": holdings, "trades": trades,

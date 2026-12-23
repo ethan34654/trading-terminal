@@ -505,7 +505,43 @@ class Page(Live):
         self.check()
         self.assertEqual(self.state(), "paused")
 
+    def test_withdrawn_cash_is_no_loss(self):
+        self.begin(limits={"position": 50, "invested": 100, "sector": 100, "daily_loss": 3, "stop_loss": 0}, size=50)
+        self.check()    # the order waits
+        waiting, = self.orders()
+        reply = self.send("POST", "autotrader/cash", {"kind": "remove", "amount": 25000}, status=400)["detail"]
+        self.assertIn("set aside for orders", reply)
+        self.check(2)
+        self.prices["AAA"] = 102.0    # a loss of about 1.5% of the account
+        self.check()
+        before = self.send("GET", "autotrader/account")
+        self.assertLess(before["return"], -0.01)
+        self.send("POST", "autotrader/cash", {"kind": "remove", "amount": round(before["cash"] + 0.01, 2)}, status=400)
+        self.assertEqual(self.send("POST", "autotrader/cash", {"kind": "remove", "amount": 12000}), {"amount": -12000})
+        self.check()
+        self.assertEqual(self.state(), "running")    # the same loss of a smaller account isn't past the limit
+        after = self.send("GET", "autotrader/account")
+        self.assertAlmostEqual(after["cash"], before["cash"] - 12000)
+        self.assertAlmostEqual(after["profit"], before["profit"])
+        self.assertAlmostEqual(after["today"]["percent"], before["today"]["percent"])
+        self.assertAlmostEqual(after["use"]["daily_loss"], before["use"]["daily_loss"])
+        self.assertAlmostEqual(after["strategies"][0]["return"], before["strategies"][0]["return"])
+        self.assertEqual((after["added"], after["withdrawn"]), (0, 12000))
+        points = self.send("GET", "autotrader/today")["points"]
+        self.assertAlmostEqual(points[-1]["account"] - points[-1]["put_in"], after["profit"])
+        self.assertAlmostEqual(points[-1]["sp500"] - points[-1]["put_in"], 0)
+        self.assertIn("You withdrew $12,000.00 in cash.", self.log())
+
+    def test_withdrawing_everything(self):
+        self.send("POST", "autotrader/cash", {"kind": "remove", "amount": 1}, status=404)
+        self.send("POST", "autotrader", {"start": 1000, "starters": False})
+        self.send("POST", "autotrader/cash", {"kind": "remove", "amount": 1000})
+        self.send("POST", "autotrader/cash", {"kind": "remove", "amount": 0.01}, status=400)
+        now = self.send("GET", "autotrader/account")
+        self.assertEqual((now["total"], now["return"]), (0, 0))
+
     def test_the_market_gets_the_same_cash(self):
+        self.assertEqual(market_line([60, 120, 180], [10, 20, 40], 100, [(90, -50)]), [100, 150, 300])
         self.assertEqual(market_line([60, 120, 180], [10, 20, 40], 100, [(30, 7), (90, 40), (500, 8)]), [100, 240, 488])
         self.assertEqual(day_line([60, 120, 180], {}, {}, 148, [], [(30, 7), (90, 40), (500, 8)]), [100, 140, 140])
 
