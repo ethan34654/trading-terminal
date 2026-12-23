@@ -7,7 +7,7 @@
   section.innerHTML = `
     <style>
       #sea [hidden]{display:none}
-      #seaPlot svg{display:block;width:100%;height:300px;touch-action:pan-y}
+      #seaPlot svg{display:block;width:100%;touch-action:pan-y}
       #seaPlot text{fill:var(--dim);font-size:12px}
       #seaPlot text.few{fill:var(--act)}
       #seaMsg{color:var(--act)}
@@ -39,12 +39,13 @@
   function plot() {
     const box = $("seaPlot"), wide = box.clientWidth;
     if (!drawn || !wide) return;
-    const tall = 300, left = 44, right = 4, top = 10, bottom = 46, {months, few} = drawn;
+    const left = 44, right = 4, top = 10, slot = (wide - left - right) / 12, narrow = slot < 40;    // on a phone the years have their own row
+    const tall = narrow ? 316 : 300, bottom = narrow ? 62 : 46, names = tall - bottom + 22, {months, few} = drawn;
     const some = months.filter(m => m.years);
     const values = some.flatMap(m => m.years >= 4 ? [m.low, m.high, m.median] : [m.median]).concat(0);
     const least = Math.min(...values), most = Math.max(...values), room = (most - least) * 0.06 || 0.01;
     const low = least < 0 ? least - room : 0, high = most > 0 ? most + room : 0;
-    const y = v => top + (high - v) / (high - low) * (tall - top - bottom), slot = (wide - left - right) / 12, bar = Math.min(slot - 4, 44);
+    const y = v => top + (high - v) / (high - low) * (tall - top - bottom), bar = Math.min(slot - 4, 44);
     const step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2].find(s => (high - low) / s < 7) || 5;
     const ticks = [];
     for (let v = Math.ceil(low / step); v * step <= high; v++) ticks.push(v * step);
@@ -54,13 +55,14 @@
       ${ticks.map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${Math.abs(v) < 1e-9 ? "edge" : "grid"})"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${pct(v, step < 0.01 ? 1 : 0)}</text>`).join("")}
       ${months.map((m, i) => {
         const x = left + slot * (i + 0.5), weak = m.years < few;
-        if (!m.years) return `<text x="${x}" y="${tall - 24}" text-anchor="middle">${short(i).slice(0, slot < 28 ? 1 : 3)}</text>`;
+        if (!m.years) return `<text x="${x}" y="${names}" text-anchor="middle">${short(i).slice(0, slot < 28 ? 1 : 3)}</text>`;
         const color = m.median >= 0 ? "up" : "down", from = Math.min(y(0), y(m.median));
         return `<rect x="${x - bar / 2}" width="${bar}" y="${from}" height="${Math.max(1, Math.abs(y(m.median) - y(0)))}" rx="2" fill="${weak ? `url(#sea${color === "up" ? "Up" : "Down"}Few)` : `var(--${color})`}"/>` +
           (m.years >= 4 ? `<line x1="${x}" x2="${x}" y1="${y(m.high)}" y2="${y(m.low)}" stroke="var(--panel)" stroke-width="5"/><line x1="${x}" x2="${x}" y1="${y(m.high)}" y2="${y(m.low)}" stroke="var(--text)" stroke-width="2"/>` : "") +
-          `<text x="${x}" y="${tall - 24}" text-anchor="middle">${short(i).slice(0, slot < 28 ? 1 : 3)}</text><text x="${x}" y="${tall - 6}" text-anchor="middle" ${weak ? 'class="few"' : ""}>${m.up}${slot > 60 ? " of " : "/"}${m.years}</text>`;
+          `<text x="${x}" y="${names}" text-anchor="middle">${short(i).slice(0, slot < 28 ? 1 : 3)}</text><text x="${x}" y="${names + 18}" text-anchor="middle" ${weak ? 'class="few"' : ""}>${m.up}${narrow ? "" : ` of ${m.years}`}</text>` +
+          (narrow ? `<text x="${x}" y="${names + 34}" text-anchor="middle" ${weak ? 'class="few"' : ""}>${m.years}</text>` : "");
       }).join("")}
-      <text x="0" y="${tall - 6}">Up</text></svg>`;
+      <text x="0" y="${names + 18}">Up</text>${narrow ? `<text x="0" y="${names + 34}">Years</text>` : ""}</svg>`;
     const svg = box.firstChild, idle = "Point at a month for its numbers.";
     $("seaRead").textContent = idle;
     svg.onpointermove = svg.onpointerdown = e => {
