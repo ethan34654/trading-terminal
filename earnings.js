@@ -1,4 +1,4 @@
-// Earnings analysis of one company. Uses $, api, money, tone, current and goToTab from index.html, and stock.js's buttons.
+// Earnings analysis of one company. Uses $, api, money, tone, current and goToTab from index.html, stock.js's buttons, and companyResearch.
 (() => {
   const section = document.createElement("section");
   section.innerHTML = `
@@ -33,6 +33,7 @@
     <div id="epsOut" hidden>
       <div id="epsHead"></div>
       <div id="epsNext"></div>
+      <button type="button" id="epsCalls" class="plain" style="margin-top:10px">Read its earnings calls</button>
       <div id="epsPast">
         <div id="epsStats"></div>
         <h3>Profit per share against what analysts expected</h3>
@@ -177,6 +178,7 @@
     drawPlot(shown.reports);
   }).observe($("epsPlot"));
 
+  $("epsCalls").onclick = () => companyResearch.open(shown.symbol, "calls");
   $("eps").onsubmit = e => { e.preventDefault(); run(); };
   addClear($("eps").querySelector("button"), $("epsOut"), $("epsMsg"), clear);
   $("epsSymbol").oninput = clear;

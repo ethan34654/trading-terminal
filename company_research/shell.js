@@ -1,5 +1,5 @@
-// The Company research section: one ticker box and a tab for each part. statements.js, estimates.js, ownership.js, filings.js,
-// peers.js and debt.js add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
+// The Company research section: one ticker box and a tab for each part. statements.js, estimates.js, calls.js, ownership.js,
+// filings.js, peers.js and debt.js add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
 const companyResearch = (() => {
   const section = document.createElement("section");
   section.id = "co";
@@ -28,7 +28,7 @@ const companyResearch = (() => {
       .coFoot{margin-top:16px!important;color:var(--dim);font-size:12px}
     </style>
     <h2>Company research</h2>
-    <p>Financial statements, analyst estimates, owners and SEC filings of one company, how it compares with its industry and competitors, and how well it can carry its debt.</p>
+    <p>Financial statements, analyst estimates, earnings calls, owners and SEC filings of one company, how it compares with its industry and competitors, and how well it can carry its debt.</p>
     <form id="coForm" class="row">
       <label>Company or ticker<input id="coSymbol" data-ticker required></label>
       <button>Show company</button>
