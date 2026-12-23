@@ -202,6 +202,24 @@ def upcoming(holdings, versions, held, watched, today):
             "dividends": dividends}
 
 
+def load_upcoming(connect, portfolio):
+    """upcoming() for the stocks you hold and watch now."""
+    with closing(connect()) as con:
+        traded = [s for (s,) in con.execute("SELECT DISTINCT symbol FROM trades")]
+        watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
+    holdings, versions, held, problem = None, {}, traded, None
+    try:
+        account = portfolio()
+        holdings = account["holdings"]
+        held = [h["symbol"] for h in holdings]
+        for s in account["splits"]:
+            versions[s["symbol"]] = (*versions.get(s["symbol"], ()), s["date"])
+    except HTTPException as e:
+        problem = e.detail    # earnings dates don't need prices, so show those of every stock traded so far
+    today = datetime.now(MARKET_TIME).date()
+    return {**upcoming(holdings, versions, held, watched, today), "watchlist": watched, "problem": problem}
+
+
 def upcoming_router(connect, portfolio):
     router = APIRouter()
 
@@ -211,19 +229,6 @@ def upcoming_router(connect, portfolio):
 
     @router.get("/api/upcoming")
     def listing():
-        with closing(connect()) as con:
-            traded = [s for (s,) in con.execute("SELECT DISTINCT symbol FROM trades")]
-            watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
-        holdings, versions, held, problem = None, {}, traded, None
-        try:
-            account = portfolio()
-            holdings = account["holdings"]
-            held = [h["symbol"] for h in holdings]
-            for s in account["splits"]:
-                versions[s["symbol"]] = (*versions.get(s["symbol"], ()), s["date"])
-        except HTTPException as e:
-            problem = e.detail    # earnings dates don't need prices, so show those of every stock traded so far
-        today = datetime.now(MARKET_TIME).date()
-        return {**upcoming(holdings, versions, held, watched, today), "watchlist": watched, "problem": problem}
+        return load_upcoming(connect, portfolio)
 
     return router
