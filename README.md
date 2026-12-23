@@ -14,7 +14,7 @@ Your account total stays at the top of the page, and everything else is in six t
 
 | Tab | What's in it |
 | --- | --- |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
+| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation, valuation calculators, earnings analysis and strategy backtest |
@@ -27,7 +27,8 @@ Your account total stays at the top of the page, and everything else is in six t
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
-- **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
+- **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
+- **Smart alerts:** a message when a stock reaches a price, RSI level, moving average crossover, drop or valuation you set.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
@@ -39,7 +40,7 @@ Your account total stays at the top of the page, and everything else is in six t
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
-- **Strategy backtest:** a 20-day average rule tested against buying once and holding.
+- **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
@@ -83,7 +84,7 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 - **Companies that report in another currency** have no price ratios, because their figures and their US price don't match.
 - **ETFs** show their fee, yield and size instead.
 
-Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. A limit or stop order asks you to check the ticker first.
+Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
 
 Company figures are kept for an hour.
 
@@ -124,7 +125,7 @@ Amounts are before tax and come from Yahoo, so one can show up late or be correc
 
 ### Trading journal
 
-At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Filled limit and stop orders and older trades can have notes too.
+At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Orders that filled by themselves and older trades can have notes too.
 
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
 - **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
@@ -228,7 +229,11 @@ Yahoo's lists don't include sales growth, profit margin or debt, so you can't fi
 
 *Over these five years of Microsoft prices, the rule did much worse than just holding.*
 
-The rule buys after the price closes above its 20-day average and sells after it closes back below. Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. The backtest never touches your paper trades.
+Pick a rule: the price and its 20-day average, the 20-day and 50-day averages, the 50-day and 200-day averages, or two lengths of your own up to 250 days. It buys after the shorter one crosses above the longer one, and sells after it falls back below. The result shows the return in total and per year, the biggest drop, and the win rate, next to just holding.
+
+Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. The averages use prices from before the period you pick, so they are ready on its first day. The backtest never touches your paper trades.
+
+The 50-day and 200-day rule often makes only a few trades in 10 years. That is too few to tell skill from luck.
 
 ### Watchlist
 
@@ -270,10 +275,15 @@ The dividend forecast assumes each company keeps paying what it pays now. It is 
 
 Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The two sections update every hour, and when you trade or change your watchlist.
 
-### Limit and stop orders
+### Orders
+
+The Buy and Sell buttons are market orders, which fill right away. The others wait for a price:
 
 - **Limit:** buys at your price or lower, or sells at your price or higher.
 - **Stop:** sells once the price falls to yours, or buys once it rises to yours.
+- **Stop-limit:** the same, but never at a worse price than your limit. If the price jumps past both, the order waits for it to come back to your limit, so it may never fill.
+
+**Waiting**, **Filled** and **Cancelled** show your orders in three lists, with market orders among the filled ones.
 
 The app checks Yahoo's one-minute prices every minute, even if the page is closed. Orders wait until they fill or you cancel them.
 
@@ -282,6 +292,21 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 - **Cash and shares** aren't set aside. They are checked again when the price is reached, and the order is cancelled if there isn't enough. A sell order is also cancelled once you hold too few shares for it.
 - **Stock splits** change a waiting order's shares and price to match. If a price is more than 20% away from the previous close, the order waits up to an hour in case Yahoo reports a split late, then fills at the price it had reached.
 
+### Smart alerts
+
+In the Trade tab. Pick a stock and what to wait for:
+
+- **Price:** it rises or falls to your target, falls by a percentage in one day, or falls by a percentage below your average cost.
+- **RSI (14 days):** it rises above 70 or falls below 30, or levels you choose.
+- **Moving averages:** the price crosses its 20-day average, the 20-day crosses the 50-day, or the 50-day crosses the 200-day. This is judged on closing prices, so the alert comes about 30 minutes after the market closes.
+- **Valuation:** P/E, forward P/E, price to sales, price to book or EV/EBITDA falls below your number.
+
+An alert goes off once, shows above the tabs, and can be turned on again. If its condition is already true when you set it, it waits for the next time. You can also get desktop notifications while the page is open in your browser.
+
+- **Checks** run about every 2 minutes while the market is open and once after it closes, while the app is running. A price target that was reached while the app was off still goes off the next time you open it. The other kinds only look at the latest figures.
+- **Up to 20 alerts** can be on at once, to limit requests to Yahoo.
+- **Stock splits** change a price target to match.
+
 ### Automatic refresh
 
 While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF or valuation result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
@@ -289,7 +314,7 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 ## Limits
 
 - Prices come from Yahoo and can be delayed.
-- The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. Limit and stop orders only fill during market hours. Neither has fees.
+- The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. The other orders only fill during market hours. Neither has fees.
 - Dividends arrive on the ex-dividend date, earlier than in real life, and before tax.
 - Holdings adjust for stock splits, using the splits Yahoo reports. If a split leaves part of a share, it is paid out in cash.
 - The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
@@ -311,7 +336,8 @@ This project is for education only and is not investment advice.
 | `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
-| `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
+| `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
+| `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
@@ -323,7 +349,7 @@ This project is for education only and is not investment advice.
 | `dcf.py` | DCF model and sensitivity table |
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
-| `backtest.py` | 20-day average backtest |
+| `backtest.py` | Moving average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

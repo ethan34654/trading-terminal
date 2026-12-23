@@ -22,7 +22,7 @@
     </style>
     <div id="journal">
       <h2>Trading journal</h2>
-      <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. Trades from before the journal, and limit and stop orders that filled, are here too.</p>
+      <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. Trades from before the journal, and orders that filled by themselves, are here too.</p>
       <div id="journalEdit"></div>
       <div id="journalMsg" role="status"></div>
       <div class="row listHead">
