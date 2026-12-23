@@ -108,6 +108,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio">Portfolio</button>
   <button role="tab" id="tab-ideas" aria-controls="panel-ideas">Ideas</button>
   <button role="tab" id="tab-research" aria-controls="panel-research">Research</button>
+  <button role="tab" id="tab-intelligence" aria-controls="panel-intelligence">Scores</button>
   <button role="tab" id="tab-workspace" aria-controls="panel-workspace">Workspace</button>
   <button role="tab" id="tab-forecast" aria-controls="panel-forecast">Forecast</button>
   <button role="tab" id="tab-options" aria-controls="panel-options">Options</button>
@@ -164,6 +165,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 </div>
 <div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
 <div class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research"></div>
+<div class="panel" role="tabpanel" id="panel-intelligence" aria-labelledby="tab-intelligence"></div>
 <div class="panel" role="tabpanel" id="panel-workspace" aria-labelledby="tab-workspace"></div>
 <div class="panel" role="tabpanel" id="panel-forecast" aria-labelledby="tab-forecast"></div>
 <div class="panel" role="tabpanel" id="panel-options" aria-labelledby="tab-options"></div>
@@ -560,6 +562,7 @@ schedule();
 <script src="/company.js"></script>
 <script src="/dashboard_widgets.js"></script>
 <script src="/dashboard.js"></script>
+<script src="/intelligence.js"></script>
 <script>
 // Links to the sections of the two tabs that have many
 for (const name of ["portfolio", "research"]) {
