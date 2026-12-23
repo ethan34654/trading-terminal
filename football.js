@@ -1,7 +1,8 @@
 {
   const box = document.createElement("section");
   box.innerHTML = `<h2>Valuation football field and short interest</h2>
-    <form class="row" style="align-items:flex-end"><label style="display:grid;gap:4px;color:var(--dim)">Ticker<input data-ticker style="color:var(--text)" placeholder="AAPL" required maxlength="12"></label><button>Show</button> <button type="button" class="plain" hidden>Clear</button></form><div></div>`;
+    <p>The value ranges of several methods on one chart next to today's price, and how much of the stock is sold short.</p>
+    <form class="row"><label>Company or ticker<input data-ticker required></label><button>Show</button> <button type="button" class="plain" hidden>Clear</button></form><div style="margin-top:8px"></div>`;
   $("panel-research").append(box);
   const out = box.querySelector("div");
   const clear = box.querySelector(".plain"), ticker = box.querySelector("input");
@@ -15,7 +16,7 @@
   };
   const LABELS = {dcf: "DCF", comparable: "Comparable companies", dividends: "Dividend discount", residual: "Residual income"};
 
-  const stat = (name, value, note) => `<div><small style="color:var(--dim)">${name}</small><div style="font-size:1.5em;font-weight:700">${value}</div><small>${note}</small></div>`;
+  const stat = (name, value, note) => `<div><small style="color:var(--dim)">${name}</small><div style="font-size:20px;font-weight:600">${value}</div><small>${note}</small></div>`;
   const STATS = '<div data-stats style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">';
 
   box.querySelector("form").onsubmit = async e => {
