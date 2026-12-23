@@ -8,7 +8,7 @@ import pandas as pd
 import yfinance as yf
 from fastapi import HTTPException
 
-from suggest import num
+from shared import num
 from upcoming import remember
 
 from . import filings, sec

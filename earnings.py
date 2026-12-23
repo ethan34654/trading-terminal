@@ -8,19 +8,17 @@ import threading
 from bisect import bisect_left, bisect_right
 from contextlib import asynccontextmanager, closing
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from statistics import mean, median
 
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import upcoming
 from performance import MARKET_TIME
+from shared import add_script, clean, num
 from stock import FUNDS, company
-from suggest import num
-from valuation import clean
+from yahoo import sound
 
 REPORTS = 24             # asked from Yahoo, which includes up to 4 that are still to come
 CHECK_SECONDS = 3600     # between rounds of saving estimates. upcoming.py asks Yahoo at most every 12 hours.
@@ -66,7 +64,7 @@ def fetch_statements(symbol):
 def closes(symbol, now):
     """Finished trading days as [(date, close), ...], adjusted for splits and dividends. Empty if Yahoo doesn't answer."""
     try:
-        data = yf.Ticker(symbol).history(period="10y", auto_adjust=True)["Close"].dropna()
+        data = sound(yf.Ticker(symbol).history(period="10y", auto_adjust=True), ["Close"], symbol).Close
     except Exception:
         return []
     today = now.date() if now.hour >= 16 else now.date() - timedelta(days=1)
@@ -183,7 +181,7 @@ class Earnings:
         self.connect_trades = connect
         self.stopping = threading.Event()
         self.router = APIRouter(lifespan=self.lifespan)
-        self.router.add_api_route("/earnings.js", self.script, methods=["GET"])
+        add_script(self.router, "earnings.js")
         self.router.add_api_route("/api/earnings/{symbol}", self.analysis, methods=["GET"])
 
     def connect(self):
@@ -228,9 +226,6 @@ class Earnings:
             except Exception:
                 logging.getLogger("uvicorn.error").exception("Saving the sales estimates failed")
             self.stopping.wait(CHECK_SECONDS)
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "earnings.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def analysis(self, symbol: str):
         """Past reports of one company, its yearly growth and its next report."""

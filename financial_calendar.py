@@ -4,11 +4,10 @@ It downloads nothing of its own. The dates come from upcoming.py and economy.py,
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
+from shared import add_script
 from upcoming import fetch_calendar, load_upcoming, remember
 
 
@@ -49,9 +48,7 @@ def calendar_router(connect, portfolio, announcements):
     """announcements: Economy.calendar"""
     router = APIRouter()
 
-    @router.get("/financial_calendar.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "financial_calendar.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "financial_calendar.js")
 
     @router.get("/api/financial-calendar")
     def listing():

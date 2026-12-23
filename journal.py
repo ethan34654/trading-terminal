@@ -6,13 +6,12 @@ added to a trade that is already saved, so writing one can't hold up a trade.
 import time
 from collections import deque
 from contextlib import closing
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from performance import fetch_from, trading_date
+from shared import add_script
 from splits import in_todays_shares
 
 # A fixed list, so that trades made for the same reason can be compared. The words are saved with each note.
@@ -67,7 +66,7 @@ class Journal:
         self.connect_trades = connect
         self.closes_and_splits = closes_and_splits
         self.router = APIRouter()
-        self.router.add_api_route("/journal.js", self.script, methods=["GET"])
+        add_script(self.router, "journal.js")
         self.router.add_api_route("/api/journal", self.listing, methods=["GET"])
         self.router.add_api_route("/api/journal/results", self.results, methods=["GET"])
         self.router.add_api_route("/api/journal/{trade_id}", self.save, methods=["PUT"])
@@ -76,9 +75,6 @@ class Journal:
         con = self.connect_trades()
         con.execute("CREATE TABLE IF NOT EXISTS journal (trade_id INTEGER PRIMARY KEY, reason TEXT, note TEXT, updated REAL)")
         return con
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "journal.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def listing(self):
         """Every trade with its note, newest first. Needs no prices, so notes work when Yahoo doesn't."""

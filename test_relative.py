@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 
 from forecast_models import momentum, pairs, reversion
-from forecast_models.base import YEAR, Past
+from forecast_models.base import Past
 
 
 def table(logs):

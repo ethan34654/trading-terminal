@@ -6,14 +6,13 @@ past performance from daily prices. A company without a figure can't lead on it,
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from pathlib import Path
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from figures import Figures
-from stock import NO_FIGURE, company, company_groups, fact, incomplete, written
+from shared import add_script, written
+from stock import NO_FIGURE, company, company_groups, fact, incomplete
 
 FEWEST, MOST = 2, 5
 YEARS = 3       # of yearly growth. Yahoo has about 4 fiscal years, which is 3 steps
@@ -116,9 +115,7 @@ def competitors_router(connect, clean, history):
         facts.update((f["name"], f) for f in performance_facts(closes))
         return info, closes, facts
 
-    @router.get("/competitors.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "competitors.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "competitors.js")
 
     @router.get("/api/competitors")
     def competitors(symbols: str):

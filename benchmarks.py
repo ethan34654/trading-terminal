@@ -7,14 +7,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
-from pathlib import Path
 from threading import Lock
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import currencies
@@ -22,8 +20,9 @@ import portfolios
 from dcf import treasury_yield
 from metrics import FUND, YEAR, beta, sharpe, sortino, volatility
 from performance import MARKET_TIME
+from yahoo import OLD_PRICE_DAYS, plain_days, sound
+from shared import add_script
 
-ROOT = Path(__file__).parent
 BARE = "Without dividends, so its real return was higher"
 LIBRARY = {    # group: {name: what it is}
     "United States": {
@@ -49,6 +48,7 @@ YAHOO = {name: f"{name}.TO" for name in ("XIU", "XIC", "VFV", "XEI", "XEQT", "XB
 USUAL = ("SPY", "QQQ", "XIU")
 MOST = 6                 # at once
 KEEP_SECONDS = 150       # less than the page's 3 minutes between updates
+OLDEST_SECONDS = 86400
 MIN_DAYS = 60            # trading days before volatility and the ratios say anything
 LONG_YEARS = 10
 PERIODS = [("month", pd.DateOffset(months=1), 1), ("year", pd.DateOffset(years=1), 1), ("five", pd.DateOffset(years=5), 5), ("ten", pd.DateOffset(years=10), 10)]
@@ -65,15 +65,15 @@ def load(symbol, start, keep=KEEP_SECONDS):
         return hit[1]
     try:
         ticker = yf.Ticker(symbol)
-        closes = ticker.history(start=start, auto_adjust=True)["Close"].dropna()
-        closes.index = closes.index.tz_localize(None).normalize()
-        closes = closes[~closes.index.duplicated(keep="last")]
+        closes = plain_days(sound(ticker.history(start=start, auto_adjust=True), ["Close"], symbol)).Close
         if closes.empty:
             return None
-        closes /= currencies.learn(symbol, ticker.history_metadata["currency"])[1]
+        closes = closes / currencies.learn(symbol, ticker.history_metadata["currency"])[1]
     except Exception:
         return None
     kept[symbol, start] = (time.time(), closes)
+    for old in [key for key, (at, _) in list(kept.items()) if time.time() - at > OLDEST_SECONDS]:    # each day asks for other start dates
+        kept.pop(old, None)
     return closes
 
 
@@ -121,10 +121,10 @@ def against_funds(points, picked):
     if min(growth) <= 0:
         raise HTTPException(400, "Your account reached zero, so its percentage results can't be compared")
     prices = fund_prices(days, [*picked, FUND])
-    risk_free, _ = treasury_yield()
+    risk_free, risk_free_day = treasury_yield()
     market = prices[FUND].pct_change(fill_method=None).to_numpy()[1:] if FUND in prices else None
     lines = {"account": growth, **{name: (prices[name] / prices[name].iloc[0]).tolist() for name in picked if name in prices}}
-    return {"days": len(points) - 1, "min_days": MIN_DAYS, "risk_free": risk_free, "times": [p["time"] for p in points],
+    return {"days": len(points) - 1, "min_days": MIN_DAYS, "risk_free": risk_free, "risk_free_day": risk_free_day, "times": [p["time"] for p in points],
             "lines": lines, "rows": {name: summary(g, market, risk_free) for name, g in lines.items()},
             "missing": [name for name in picked if name not in prices]}
 
@@ -135,7 +135,7 @@ def to_the_same_day(prices):
     One that stopped getting prices is left out, so that it can't hold the others back.
     """
     newest = max(p.index[-1] for p in prices.values())
-    recent = {name: p for name, p in prices.items() if newest - p.index[-1] <= pd.Timedelta(days=7)}
+    recent = {name: p for name, p in prices.items() if newest - p.index[-1] <= pd.Timedelta(days=OLD_PRICE_DAYS)}
     end = min(p.index[-1] for p in recent.values())
     return {name: p[p.index <= end] for name, p in recent.items()}, end
 
@@ -170,9 +170,7 @@ def benchmarks_router(connect, performance):
         text = con.execute("SELECT benchmarks FROM portfolios WHERE id = this_portfolio()").fetchone()
         return text[0].split(",") if text and text[0] else list(USUAL)
 
-    @router.get("/benchmarks.js")
-    def script():
-        return FileResponse(ROOT / "benchmarks.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "benchmarks.js")
 
     @router.get("/api/benchmarks")
     def compare():

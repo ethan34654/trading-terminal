@@ -12,19 +12,18 @@ import logging
 import re
 import threading
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from figures import NEVER, Figures
 from orders import CLOSES, is_open
 from performance import MARKET_TIME
+from shared import add_script, num
+from yahoo import get_json
 
 LIST_URL = "https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved"
 PAGE = 250              # the most Yahoo sends at once
@@ -111,10 +110,6 @@ class Seen(BaseModel):
 
 
 # ------------------------------------------------------------------ data
-def num(x):
-    return float(x) if isinstance(x, (int, float)) and abs(x) < float("inf") else None    # also turns NaN into None
-
-
 def figures(q, now):
     """A stock's value for each filter: a number, NEVER, or None where Yahoo has no usable figure."""
     price, quoted = num(q.get("regularMarketPrice")), num(q.get("regularMarketTime"))
@@ -155,12 +150,11 @@ def figures(q, now):
     }
 
 
-def fetch_page(sector, start):
+def fetch_page(sector, start, fields=FIELDS):
+    """(up to PAGE stocks of a sector, from the one at start, and how many there are in all). market.py uses it too, with other fields."""
     url = (f"{LIST_URL}?scrIds=ms_{sector.lower().replace(' ', '_')}&count={PAGE}&start={start}"
-           f"&fields={','.join(FIELDS)}")
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=20) as reply:
-        result = json.load(reply)["finance"]["result"][0]
+           f"&fields={','.join(fields)}")
+    result = get_json(url)["finance"]["result"][0]
     return result["quotes"], int(result["total"])
 
 
@@ -244,11 +238,12 @@ class Screener:
         self.problem = ""
         self.router = APIRouter(lifespan=self.lifespan)
         for path, method, work in [
-            ("/screener.js", "GET", self.script), ("/api/screener", "GET", self.overview), ("/api/screener/run", "POST", self.run_once),
+            ("/api/screener", "GET", self.overview), ("/api/screener/run", "POST", self.run_once),
             ("/api/screener/seen", "POST", self.seen), ("/api/screener/screens", "POST", self.create),
             ("/api/screener/screens/{screen_id}", "PUT", self.change), ("/api/screener/screens/{screen_id}", "DELETE", self.delete),
         ]:
             self.router.add_api_route(path, work, methods=[method])
+        add_script(self.router, "screener.js")
 
     def connect(self):
         con = self.connect_trades()
@@ -365,9 +360,6 @@ class Screener:
             self.stopping.wait(60)
 
     # Requests from the page
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "screener.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def coverage(self):
         """Which stocks the figures on the page cover, and when they were read."""

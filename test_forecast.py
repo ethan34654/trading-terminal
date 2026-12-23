@@ -118,7 +118,7 @@ class Scores(unittest.TestCase):
         self.assertAlmostEqual(found["actual"][0], np.sqrt((moves ** 2).mean() * 252))
 
     def test_following_trades_at_the_next_open(self):
-        opens, closes, first = self.prices.Open.to_numpy(), self.prices.Close.to_numpy(), self.days[0]
+        opens, first = self.prices.Open.to_numpy(), self.days[0]
         up = [True, True, False, True] + [False] * (len(self.days) - 4)
         daily = forecast.follow(up, self.days, HORIZON, self.prices, self.safe)
         self.assertEqual(len(daily), len(self.days) * HORIZON)

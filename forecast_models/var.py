@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from .base import YEAR, Forecast, Model, Report
+from .base import Forecast, Model, Report
 
 YIELDS = {"^TNX", "^FVX", "^TYX", "^IRX"}    # these change in percentage points, everything else in percent
 GROUPS = {"world": ["SPY", "^TNX", "CAD=X", "CL=F"], "fear": ["SPY", "^TNX", "GC=F", "^VIX"]}

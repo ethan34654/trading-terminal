@@ -6,21 +6,18 @@ suit a company says why instead of giving a number.
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from statistics import median
 from typing import Literal
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
 
 import dcf
 from dcf import EQUITY_PREMIUM, LOWEST_DISCOUNT, clamp, latest_price, rnd, treasury_yield
+from shared import TICKER, add_script, clean, num
 from stock import company, company_groups
-from suggest import num
 from upcoming import fetch_dividends, payments_a_year, remember, split_one_offs
 
-ROOT = Path(__file__).parent
 GROWTH_YEARS = 5         # of the dividend's first growth rate
 TERMINAL = 0.025         # the same start as the DCF
 EDGE_YEARS = 10          # until a company's return on equity has faded to what investors ask for
@@ -42,13 +39,6 @@ peer_cache = {}    # industry -> (time, [(symbol, name), ...])
 
 class NoValue(Exception):
     """The model doesn't suit this company, or a number it needs is missing."""
-
-
-def clean(symbol):
-    symbol = symbol.strip().upper()
-    if not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
-        raise HTTPException(400, f"Invalid ticker: {symbol[:20]}")
-    return symbol
 
 
 def load(symbol):
@@ -233,7 +223,7 @@ def industry_peers(info):
         peer_cache[key] = hit
     seen, found = {info.get("longName"), info.get("shortName")}, []
     for symbol, name in hit[1]:
-        if name not in seen and symbol != info.get("symbol") and re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
+        if name not in seen and symbol != info.get("symbol") and TICKER.fullmatch(symbol):
             seen.add(name)
             found.append(symbol)
     return found[:AUTO_PEERS]
@@ -415,14 +405,8 @@ MARKET = ("fiftyTwoWeekLow", "fiftyTwoWeekHigh", "targetLowPrice", "targetHighPr
           "shortRatio", "sharesShort", "sharesShortPriorMonth")
 
 
-@router.get("/football.js")
-def football():
-    return FileResponse(ROOT / "football.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-
-@router.get("/valuation.js")
-def script():
-    return FileResponse(ROOT / "valuation.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+add_script(router, "football.js")
+add_script(router, "valuation.js")
 
 
 @router.get("/api/valuation/{symbol}")

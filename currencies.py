@@ -60,6 +60,7 @@ def money(amount, currency="USD"):
 # ------------------------------------------------------------------ rates
 def download(currency, start):
     closes = yf.Ticker(f"{currency}=X").history(start=start)["Close"].dropna()
+    closes = closes[(closes > 0) & (closes < float("inf"))]
     if closes.empty:
         raise ValueError("no rates")
     by_day = {d.strftime("%Y-%m-%d"): float(c) for d, c in closes.items()}    # Yahoo can list today twice. The later one is newer

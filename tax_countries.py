@@ -9,7 +9,7 @@ and the United Arab Emirates: PwC's tax summaries and, for US shares held in Ind
 from datetime import date, timedelta
 
 import tax_lots
-from tax_rates import PROVINCES, between, by_bracket, income_tax
+from tax_rates import PROVINCES, by_bracket, income_tax
 
 NOT_ADVICE = "This is a learning tool, not tax advice."
 FIFO = "A sale uses up your oldest shares of that stock first."

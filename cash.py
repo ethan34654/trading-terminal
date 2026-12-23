@@ -4,15 +4,14 @@ Both have their own table in trades.db, and nothing here changes a trade. Amount
 """
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from currencies import money
 from performance import MARKET_TIME, trading_date
 from portfolios import current
+from shared import add_script
 
 SAME_DIVIDEND_DAYS = 3    # if Yahoo moves a dividend's date by this little, it's a correction and not a second payment
 
@@ -89,13 +88,8 @@ def cash_router(connect, load, account):
     """load and account: app.py's, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/cash.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "cash.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-    @router.get("/cashflow.js")
-    def flow_script():
-        return FileResponse(Path(__file__).parent / "cashflow.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "cash.js")
+    add_script(router, "cashflow.js")
 
     @router.post("/api/cash")
     def change(item: Change):

@@ -7,16 +7,15 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from statistics import mean, median_low
 from threading import Lock
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import currencies
 from performance import MARKET_TIME
+from shared import add_script
 
 KEEP_SECONDS = 12 * 3600     # these change rarely, and the page can ask far more often
 RETRY_SECONDS = 15 * 60      # after a failed download, so an outage isn't hammered
@@ -226,9 +225,7 @@ def load_upcoming(connect, portfolio):
 def upcoming_router(connect, portfolio):
     router = APIRouter()
 
-    @router.get("/upcoming.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "upcoming.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "upcoming.js")
 
     @router.get("/api/upcoming")
     def listing():

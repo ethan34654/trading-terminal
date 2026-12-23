@@ -1,10 +1,8 @@
 """The web addresses of the Portfolio analytics section. The calculations are in the files it imports."""
 from contextlib import closing
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import drawdown
 import frontier
@@ -13,9 +11,9 @@ import portfolio_risk
 import stress
 from performance import fetch_from, trading_date
 from portfolios import current
+from shared import add_script
 from tax import exchange_rates, who
 
-ROOT = Path(__file__).parent
 SCRIPTS = ("analytics", "frontier", "portfolio_risk", "stress", "drawdown", "harvest")
 
 
@@ -23,11 +21,8 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
-    def script(name):
-        return lambda: FileResponse(ROOT / f"{name}.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
     for name in SCRIPTS:
-        router.get(f"/{name}.js")(script(name))
+        add_script(router, f"{name}.js")
 
     def owned():
         now = portfolio()

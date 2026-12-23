@@ -11,14 +11,12 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 from threading import Lock
 from typing import Callable
 
 import numpy as np
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import economy
 import figures
@@ -30,9 +28,9 @@ from forecast import finished_day
 from forecast_models.factors import load_factors
 from performance import MARKET_TIME
 from screener import SECTORS, fetch_page
+from shared import add_script
 from stock import NO_FIGURE, details
 
-ROOT = Path(__file__).parent
 MARKET = "SPY"                  # its days are the trading days, and it always has prices
 COMPANY = "AAPL"                # the company that the checks of company data ask about
 ROUND_SECONDS = 30 * 60         # opening the page checks again after this long
@@ -349,12 +347,10 @@ class DataQuality:
         self.pairs = 0, []
         self.stocks = {}      # symbol -> (time, row)
         self.router = APIRouter()
-        for path, work in (("/data_quality.js", self.script), ("/api/quality/sources", self.sources),
+        for path, work in (("/api/quality/sources", self.sources),
                            ("/api/quality/pairs", self.agreement), ("/api/quality/stocks", self.my_stocks)):
             self.router.add_api_route(path, work, methods=["GET"])
-
-    def script(self):
-        return FileResponse(ROOT / "data_quality.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+        add_script(self.router, "data_quality.js")
 
     def connect(self):
         con = self.connect_trades()

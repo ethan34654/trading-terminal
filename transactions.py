@@ -5,15 +5,14 @@ The last balance is checked against the cash the rest of the app shows.
 """
 from contextlib import closing
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import portfolios
 from currencies import money
 from holding_changes import saved_changes
 from orders import opening
+from shared import add_script
 
 KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off"}
 
@@ -121,9 +120,7 @@ def load_log(connect, load, account):
 def transactions_router(connect, load, account):
     router = APIRouter()
 
-    @router.get("/transactions.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "transactions.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "transactions.js")
 
     @router.get("/api/transactions")
     def listing():

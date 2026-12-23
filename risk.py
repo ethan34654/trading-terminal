@@ -5,9 +5,9 @@ The account's value and its daily history come from app.py, so these numbers mat
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-import yfinance as yf
-
-from suggest import RETRY_SECONDS, facts_cache
+from stock import FUNDS as FUND_KINDS, company, incomplete
+from suggest import facts_cache
+from yahoo import RETRY_SECONDS
 
 FUNDS = "Funds"
 UNKNOWN = "Unknown sector"    # the same words as in suggest.py
@@ -25,13 +25,11 @@ def sector_of(symbol):
         return facts["sector"]
     if time.time() - failed.get(symbol, 0) < RETRY_SECONDS:
         return None
-    try:
-        info = yf.Ticker(symbol).info or {}
-        kind = info["quoteType"]    # missing when Yahoo doesn't really answer
-    except Exception:
+    info = company(symbol)
+    if info is None or incomplete(info):    # an incomplete answer has no sector even for a company that has one
         failed[symbol] = time.time()
         return None
-    sectors[symbol] = info.get("sector") or (FUNDS if kind in ("ETF", "MUTUALFUND") else UNKNOWN)
+    sectors[symbol] = info.get("sector") or (FUNDS if info["quoteType"] in FUND_KINDS else UNKNOWN)
     return sectors[symbol]
 
 

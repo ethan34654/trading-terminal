@@ -2,20 +2,15 @@
 
 A stock that wasn't trading in a crash gets the market's fall times its beta, which is marked as an estimate.
 """
-import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
-from threading import Lock
 
-import numpy as np
 import pandas as pd
-import yfinance as yf
 from fastapi import HTTPException
 
 from metrics import YEAR, beta
-from performance import MARKET_TIME, SP500
+from performance import SP500
 from risk import UNKNOWN, sector_of
-from suggest import RETRY_SECONDS
+from yahoo import finished_closes
 
 # From the S&P 500's high to its low, by closing prices
 CRASHES = [
@@ -31,29 +26,10 @@ BETA_DAYS = 2 * YEAR
 FEWEST_DAYS = 60            # of prices, for a beta. With fewer, a stock counts as moving like the market
 START = "1999-12-01"
 
-kept = {}                   # symbol -> (New York date, closes)
-failed = {}                 # symbol -> time
-loading = Lock()
-
 
 def load(symbol):
     """Closes since before the first crash, with dividends counted, or None if Yahoo doesn't answer."""
-    today = datetime.now(MARKET_TIME).date()
-    if symbol in kept and kept[symbol][0] == today:
-        return kept[symbol][1]
-    if time.time() - failed.get(symbol, 0) < RETRY_SECONDS:
-        return None
-    try:
-        closes = yf.Ticker(symbol).history(start=START, auto_adjust=True)["Close"].dropna()
-        closes.index = closes.index.tz_localize(None).normalize()
-        closes = closes[closes.index < pd.Timestamp(today)]
-        if closes.empty:
-            raise ValueError("no prices")
-    except Exception:
-        failed[symbol] = time.time()
-        return None
-    kept[symbol] = (today, closes)
-    return closes
+    return finished_closes(symbol, START)
 
 
 def change(closes, start, end):
@@ -103,7 +79,7 @@ def replay(holdings, total, prices, market, betas):
 
 def stress(holdings, total):
     symbols = [h["symbol"] for h in holdings]
-    with loading, ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(4) as pool:
         prices = dict(zip([SP500, *symbols], pool.map(load, [SP500, *symbols])))
     market = prices.pop(SP500)
     if market is None:

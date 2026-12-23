@@ -7,15 +7,14 @@ import logging
 import threading
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import currencies
 import portfolios
 from performance import trading_date
+from shared import add_script
 
 CHECK_SECONDS = 15 * 60
 NOTE = "Bought automatically with reinvested dividends."
@@ -44,7 +43,7 @@ class Reinvest:
         self.stopping = False
         self.problems = {}    # {portfolio id: why its last check failed}
         self.router = APIRouter(lifespan=self.lifespan)
-        self.router.add_api_route("/reinvest.js", self.script, methods=["GET"])
+        add_script(self.router, "reinvest.js")
         self.router.add_api_route("/api/reinvest", self.status, methods=["GET"])
         self.router.add_api_route("/api/reinvest", self.switch, methods=["PUT"])
 
@@ -72,9 +71,6 @@ class Reinvest:
         return {s: round(amount, 2) for s, amount in found.items() if amount >= 0.005}
 
     # Requests from the page
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "reinvest.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def status(self):
         with closing(self.connect()) as con:

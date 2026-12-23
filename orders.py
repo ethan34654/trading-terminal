@@ -15,11 +15,9 @@ from contextlib import asynccontextmanager, closing
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from math import log
-from pathlib import Path
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import currencies
@@ -27,6 +25,7 @@ import portfolios
 from currencies import money
 from performance import MARKET_TIME, fetch_from
 from reinvest import purchases
+from shared import add_script
 
 CHECK_SECONDS = 60
 ASLEEP_SECONDS = 5 * 60         # a longer gap between checks means the computer was asleep
@@ -132,7 +131,7 @@ class OrderBook:
         self.symbol_notes = {}    # {symbol: why its orders can't be judged right now}
         self.settled = {}         # {portfolio id: (when it was last settled, its newest trade then)}
         self.router = APIRouter(lifespan=self.lifespan)
-        self.router.add_api_route("/orders.js", self.script, methods=["GET"])
+        add_script(self.router, "orders.js")
         self.router.add_api_route("/api/orders", self.listing, methods=["GET"])
         self.router.add_api_route("/api/orders", self.place, methods=["POST"])
         self.router.add_api_route("/api/orders/{order_id}", self.cancel, methods=["DELETE"])
@@ -152,9 +151,6 @@ class OrderBook:
         return [dict(zip(COLUMNS, row)) for row in found]
 
     # Requests from the page
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "orders.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def listing(self):
         with closing(self.connect()) as con:

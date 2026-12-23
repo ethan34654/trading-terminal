@@ -9,18 +9,16 @@ Yahoo has no past implied volatility, so "historical" is always how much the sto
 import math
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from pathlib import Path
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from forecast import load
 from forecast_models.base import YEAR
 from forecast_models.options import greeks, implied_volatility
 from options import MARKET_TIME, YEAR_DAYS, get_chain, get_expiries, seconds_left
+from shared import add_script
 
-ROOT = Path(__file__).parent
 WANTED_DAYS = (7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365, 545, 730)    # the closest date to each is used
 LEAST_DAYS = 5           # with less time left, a few cents change the volatility too much
 LEAST_POINTS = 5         # strikes a date needs
@@ -174,9 +172,7 @@ def volatility_surface_router(clean):
     """clean: app.py's ticker check."""
     router = APIRouter()
 
-    @router.get("/volatility_surface.js")
-    def script():
-        return FileResponse(ROOT / "volatility_surface.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "volatility_surface.js")
 
     @router.get("/api/options/surface/{symbol}")
     def surface(symbol: str):

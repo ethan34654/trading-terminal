@@ -8,22 +8,19 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from fractions import Fraction
-from pathlib import Path
 from threading import Lock
 
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from events import web_link
 from holding_changes import looks_odd
 from performance import MARKET_TIME
+from shared import add_script, num, written
 from stock import FUNDS, company
-from suggest import num
 from upcoming import remember, split_one_offs
 
-ROOT = Path(__file__).parent
 PAST_YEARS = 5
 MAX_STOCKS = 30          # in one list, to limit requests
 SAME_DEAL_DAYS = 120     # merger papers this close together are shown as one line
@@ -85,10 +82,6 @@ def fetch_filings(symbol):
 
 
 # ------------------------------------------------------------------ actions
-def written(day):
-    return f"{day:%b} {day.day}, {day.year}"
-
-
 def big(x):
     for size, word in ((1e12, "trillion"), (1e9, "billion"), (1e6, "million")):
         if abs(x) >= size:
@@ -212,9 +205,7 @@ def corporate_actions_router(connect, clean, load_traded, account):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/corporate_actions.js")
-    def script():
-        return FileResponse(ROOT / "corporate_actions.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "corporate_actions.js")
 
     @router.get("/api/corporate-actions")
     def listing(stocks: str = "held", symbol: str = ""):

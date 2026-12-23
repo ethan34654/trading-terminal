@@ -6,27 +6,20 @@ swing, how they move together and how bad their worst days are all come from wha
 What nobody knows is the average return to come. So every run is done twice on the same random months: once with the past
 average, and once with an ordinary one, which is a safe rate plus a premium for the risk (the DCF's assumptions).
 """
-import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
-from pathlib import Path
-from threading import Lock
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import currencies
 import portfolios
 from dcf import EQUITY_PREMIUM, treasury_yield
-from metrics import FUND, MOST_LEFT_OUT, YEAR, beta, volatility
-from performance import MARKET_TIME
-from suggest import RETRY_SECONDS
+from metrics import FUND, MOST_LEFT_OUT, YEAR, beta, today, volatility, why_left_out
+from shared import add_script
+from yahoo import finished_closes
 
-ROOT = Path(__file__).parent
 RUNS = 10_000
 MONTH = 21            # trading days
 PAST_YEARS = 10
@@ -34,39 +27,17 @@ BANDS = (5, 25, 50, 75, 95)
 BARS = 24             # in the chart of end values, about
 SEED = 7              # the same inputs give the same answer
 
-kept = {}             # symbol -> (New York date, closes). Finished days don't change until the next one is finished
-failed = {}           # symbol -> time
-loading = Lock()
-
 
 # ------------------------------------------------------------------ past prices
 def load(symbol):
     """Ten years of closes up to the last finished trading day, or None if Yahoo doesn't answer."""
-    today = datetime.now(MARKET_TIME).date()
-    if symbol in kept and kept[symbol][0] == today:
-        return kept[symbol][1]
-    if time.time() - failed.get(symbol, 0) < RETRY_SECONDS:
-        return None
-    try:
-        start = pd.Timestamp(today) - pd.DateOffset(years=PAST_YEARS)
-        ticker = yf.Ticker(symbol)
-        closes = ticker.history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)["Close"].dropna()
-        closes.index = closes.index.tz_localize(None).normalize()
-        closes = closes[closes.index < pd.Timestamp(today)]
-        if closes.empty:
-            raise ValueError("no prices")
-        closes /= currencies.learn(symbol, ticker.history_metadata["currency"])[1]
-    except Exception:
-        failed[symbol] = time.time()
-        return None
-    kept[symbol] = (today, closes)
-    return closes
+    return finished_closes(symbol, today() - pd.DateOffset(years=PAST_YEARS))
 
 
 def past_returns(symbols):
     """Daily returns in the portfolio's currency for the days all stocks have, why others are missing, and the stock that starts latest."""
     names = list(dict.fromkeys([FUND, *symbols]))
-    with loading, ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(4) as pool:
         loaded = dict(zip(names, pool.map(load, names)))
     market = loaded[FUND]
     if market is None or len(market) <= YEAR:
@@ -74,12 +45,8 @@ def past_returns(symbols):
     days, columns, left_out = market.index, {FUND: market}, {}
     for symbol in symbols:
         closes = loaded[symbol]
-        if closes is None:
-            left_out[symbol] = "Yahoo had no past prices for it"
-        elif closes.index[0] > days[-YEAR - 1]:
-            left_out[symbol] = "it has less than a year of prices"
-        elif days[-1] - closes.index[-1] > pd.Timedelta(days=7):
-            left_out[symbol] = "it has no recent prices"
+        if why := why_left_out(closes, days):
+            left_out[symbol] = why
         else:
             columns[symbol] = closes
     newest = max(columns, key=lambda s: columns[s].index[0])
@@ -153,7 +120,7 @@ def forecast(holdings, total, target, years, monthly):
     in_stocks = min(invested / total, 1)
     stocks = (returns[weights.index] @ weights).to_numpy()
     account = stocks * in_stocks    # cash earns nothing in this app
-    risk_free, _ = treasury_yield()
+    risk_free, risk_free_day = treasury_yield()
     stock_beta = beta(stocks, returns[FUND].to_numpy())
     averages = {"past": float(account.mean() * YEAR), "ordinary": float((risk_free + stock_beta * EQUITY_PREMIUM) * in_stocks)}
     months = years * 12
@@ -161,7 +128,7 @@ def forecast(holdings, total, target, years, monthly):
     result = {
         "from": returns.index[0].strftime("%Y-%m-%d"), "to": returns.index[-1].strftime("%Y-%m-%d"), "limited_by": limited_by,
         "left_out": left_out, "runs": RUNS, "years": years, "monthly": monthly, "start": total, "put_in": put_in, "target": target,
-        "in_stocks": in_stocks, "volatility": volatility(account), "beta": stock_beta, "risk_free": risk_free, "premium": EQUITY_PREMIUM,
+        "in_stocks": in_stocks, "volatility": volatility(account), "beta": stock_beta, "risk_free": risk_free, "risk_free_day": risk_free_day, "premium": EQUITY_PREMIUM,
         "cases": {},
     }
     for name, average in averages.items():
@@ -181,9 +148,7 @@ def montecarlo_router(portfolio):
     """portfolio: app.py's, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/montecarlo.js")
-    def script():
-        return FileResponse(ROOT / "montecarlo.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "montecarlo.js")
 
     @router.post("/api/montecarlo")
     def montecarlo(plan: Plan):

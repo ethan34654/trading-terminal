@@ -4,27 +4,25 @@ Two sources, both from Yahoo and only read while the Market tab is open:
 - its lists of US-listed stocks (about 18 requests), for everything that counts or ranks stocks
 - daily prices of 11 sector funds and a few indexes, for sectors and volatility
 """
-import json
 import logging
 import re
 import time
-import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from math import log, sqrt
-from pathlib import Path
 from statistics import stdev
 from threading import Lock
 from urllib.parse import quote
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from orders import is_open
 from performance import MARKET_TIME
-from screener import LIST_URL, MAX_PAGES, PAGE, last_session_end
+from screener import MAX_PAGES, PAGE, fetch_page, last_session_end
+from shared import add_script
+from yahoo import get_json, sound
 
 KEEP_SECONDS = 10 * 60      # while the market is open, and before trying again after a failure
 SECTOR_FUNDS = {
@@ -47,19 +45,11 @@ YEAR_DAYS = 252             # trading days
 
 
 # ------------------------------------------------------------------ data
-def fetch_page(sector, start):
-    url = f"{LIST_URL}?scrIds=ms_{sector.lower().replace(' ', '_')}&count={PAGE}&start={start}&fields={','.join(FIELDS)}"
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=20) as reply:
-        result = json.load(reply)["finance"]["result"][0]
-    return result["quotes"], int(result["total"])
-
-
 def fetch_sector(sector):
     """One sector's stocks from Yahoo's list, by symbol."""
     quotes = {}
     for page in range(MAX_PAGES):
-        rows, total = fetch_page(sector, page * PAGE)
+        rows, total = fetch_page(sector, page * PAGE, FIELDS)
         quotes.update((q["symbol"], q) for q in rows if q.get("symbol"))
         if not rows or (page + 1) * PAGE >= total:
             break
@@ -94,7 +84,8 @@ def read_stock(q, sector):
 
 def fetch_prices(symbol):
     """Two years of daily closes as {date: close}, and the same with dividends added back."""
-    data = yf.Ticker(symbol).history(period="2y", auto_adjust=False).dropna(subset=["Close"])
+    data = yf.Ticker(symbol).history(period="2y", auto_adjust=False)
+    data = data if data.empty else sound(data, ["Close"], symbol)
     if data.empty:
         raise ValueError(f"No prices for {symbol}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
@@ -104,9 +95,7 @@ def fetch_prices(symbol):
 def fetch_closes(symbols, span="2y"):
     """Daily closes for up to SPARK_STOCKS stocks, as {symbol: {date: close}}."""
     url = f"{SPARK_URL}?symbols={quote(','.join(symbols))}&range={span}&interval=1d"
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=20) as reply:
-        found = json.load(reply)
+    found = get_json(url)
     day = lambda t: datetime.fromtimestamp(t, MARKET_TIME).date().isoformat()
     closes = {s: {day(t): c for t, c in zip(f.get("timestamp") or [], f.get("close") or []) if c} for s, f in found.items() if f}
     return {s: c for s, c in closes.items() if c}
@@ -219,7 +208,7 @@ class Market:
         self.tried = 0
         self.companies = {}    # sector -> its heatmap, until the stock lists are read again
         self.router = APIRouter()
-        self.router.add_api_route("/market.js", self.script, methods=["GET"])
+        add_script(self.router, "market.js")
         self.router.add_api_route("/api/market", self.overview, methods=["GET"])
         self.router.add_api_route("/api/market/companies", self.sector_companies, methods=["GET"])
 
@@ -249,9 +238,6 @@ class Market:
                 self.found[what].pop(name, None)    # old prices next to new ones would look like today's
         self.tried = time.time()
         self.companies = {}
-
-    def script(self):
-        return FileResponse(Path(__file__).parent / "market.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     def overview(self, size: int = 2):
         if size not in SIZES:

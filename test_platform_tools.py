@@ -2,7 +2,6 @@
 Run with: python -m unittest test_platform_tools"""
 import csv
 import io
-import json
 import tempfile
 import time
 import unittest

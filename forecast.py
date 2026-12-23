@@ -14,7 +14,6 @@ import logging
 import re
 import time
 from datetime import datetime
-from pathlib import Path
 from threading import Lock, Thread
 from uuid import uuid4
 
@@ -22,7 +21,6 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from dcf import treasury_yield
@@ -31,9 +29,9 @@ from forecast_models import discover
 from forecast_models.base import RANGE, YEAR, Past
 from forecast_portfolio import as_one_stock, describe, pick
 from performance import MARKET_TIME
-from suggest import RETRY_SECONDS
+from shared import add_script
+from yahoo import PRICES, RETRY_SECONDS, plain_days, sound
 
-ROOT = Path(__file__).parent
 HORIZONS = (5, 30, 90)
 TEST_YEARS = (2, 5, 10)
 MOST_MODELS = 5          # as many as the chart has colors for
@@ -81,9 +79,8 @@ def load_with_currency(symbol):
             data = ticker.history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)
             if data.empty:
                 raise Problem(f"No prices found for {symbol}.")
-            data = data[["Open", "High", "Low", "Close", "Volume"]].dropna()
-            data.index = data.index.tz_localize(None).normalize()
-            data = data[(data.index <= last) & (data[["Open", "High", "Low", "Close"]] > 0).all(axis=1)]
+            data = plain_days(sound(data, symbol=symbol))[[*PRICES, "Volume"]].dropna()
+            data = data[data.index <= last]
             currency = ticker.history_metadata["currency"]
         except Problem:
             raise
@@ -118,8 +115,7 @@ def load_portfolio(account, progress):
             frame, unit = load_with_currency(symbol)
             source = currencies.learn(symbol, unit)[0]
             if source != account["currency"] and not frame.empty:
-                columns = ["Open", "High", "Low", "Close"]
-                frame = frame.assign(**frame[columns].mul(currencies.daily_rates(frame.index, source, account["currency"]), axis=0))
+                frame = frame.assign(**frame[PRICES].mul(currencies.daily_rates(frame.index, source, account["currency"]), axis=0))
             frames[symbol] = frame.copy()
         except (Problem, HTTPException):
             pass    # it is listed as left out
@@ -408,9 +404,7 @@ def forecast_router(clean, portfolio):
     """clean and portfolio: app.py's ticker check and account, passed in because app.py imports this file."""
     router = APIRouter()
 
-    @router.get("/forecast.js")
-    def script():
-        return FileResponse(ROOT / "forecast.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "forecast.js")
 
     @router.get("/api/forecast/models")
     def models():

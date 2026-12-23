@@ -17,19 +17,17 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date, datetime, time as dtime, timedelta, timezone
-from pathlib import Path
 from threading import Lock
 
 import requests
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 import economy_countries as others
 from market import changes
 from performance import MARKET_TIME
+from shared import add_script
 
-ROOT = Path(__file__).parent
 YEARS = 11                   # one more than the page can show, because yearly changes need a year before the first
 KEEP_SECONDS = 6 * 3600
 PRICE_SECONDS = 10 * 60
@@ -344,12 +342,10 @@ class Economy:
         self.loading = {"figures": Lock(), "countries": Lock(), "prices": Lock(), "calendar": Lock()}    # two open tabs share one round of downloads
         self.tried = {}
         self.router = APIRouter()
-        for path, work in (("/economy.js", self.script), ("/api/economy", self.overview), ("/api/economy/countries", self.countries),
+        for path, work in (("/api/economy", self.overview), ("/api/economy/countries", self.countries),
                            ("/api/economy/prices", self.prices), ("/api/economy/calendar", self.calendar)):
             self.router.add_api_route(path, work, methods=["GET"])
-
-    def script(self):
-        return FileResponse(ROOT / "economy.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+        add_script(self.router, "economy.js")
 
     # ---- downloads, kept in trades.db
     def saved(self):

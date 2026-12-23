@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import yfinance as yf
 
 from currencies import SMALL_UNITS
-from suggest import num
+from shared import num, written
 
 COMPANY_SECONDS = 3600    # company figures change once a quarter. Ratios still use the latest price.
 FUNDS = ("ETF", "MUTUALFUND")
@@ -35,10 +35,6 @@ def company(symbol):
     if not incomplete(info):
         cache[symbol] = (time.time(), info)
     return info
-
-
-def written(day):
-    return f"{day:%b} {day.day}, {day.year}"    # %-d doesn't work on Windows
 
 
 def fact(name, value, kind, period, missing=NO_FIGURE):

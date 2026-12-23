@@ -29,10 +29,11 @@ from threading import Lock
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 import currencies
+from shared import add_script
 
 VERSION = 1                # of the tables below, kept in the file as its user_version
 MOST = 10                  # portfolios. Each one is checked by itself in the background
@@ -305,9 +306,7 @@ def portfolios_router(connect, path, whole):
     """connect and whole: app.py's connect and portfolio. path: a function that gives where trades.db is."""
     router = APIRouter()
 
-    @router.get("/portfolios.js")
-    def script():
-        return FileResponse(Path(__file__).parent / "portfolios.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "portfolios.js")
 
     @router.get("/api/portfolios")
     def listing():

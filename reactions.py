@@ -4,21 +4,20 @@ earnings.py has the results of each report. This adds what they did to the price
 """
 from bisect import bisect_left, bisect_right
 from datetime import datetime, timedelta
-from pathlib import Path
 from statistics import mean, median, stdev
 
 import numpy as np
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
 
 from earnings import MARKET, fetch_reports, surprise, timing
 from performance import MARKET_TIME
+from shared import add_script
 from stock import FUNDS, company
 from upcoming import remember
 from valuation import clean
+from yahoo import sound
 
-ROOT = Path(__file__).parent
 HORIZONS = (1, 5, 20, 60)    # trading days after the last close before the news
 BEFORE, AFTER = 10, 20       # trading days on the chart
 VOLATILITY_DAYS = 20
@@ -28,7 +27,8 @@ MIN_LINK = 8                 # reports needed to compare surprises with moves
 
 def fetch_prices(symbol):
     """Every trading day of 10 years as (date, open, close), adjusted for splits and dividends."""
-    data = yf.Ticker(symbol).history(period="10y", auto_adjust=True).dropna(subset=["Open", "Close"])
+    data = yf.Ticker(symbol).history(period="10y", auto_adjust=True)
+    data = data if data.empty else sound(data, ["Open", "Close"], symbol)
     if data.empty:
         raise ValueError("no prices")
     return [(d.date(), float(o), float(c)) for d, o, c in zip(data.index, data.Open, data.Close)]
@@ -133,9 +133,7 @@ def link(rows):
 def reactions_router():
     router = APIRouter()
 
-    @router.get("/reactions.js")
-    def script():
-        return FileResponse(ROOT / "reactions.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+    add_script(router, "reactions.js")
 
     @router.get("/api/reactions/{symbol}")
     def reactions(symbol: str):
