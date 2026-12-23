@@ -2,7 +2,7 @@
 // trendlines. Uses $, api, inCurrency, currentCurrency, chart, candles, current and shown from index.html.
 (() => {
   const money = n => inCurrency(n, currentCurrency);
-  const TOOLS = {bands: "Bollinger Bands", rsi: "RSI", macd: "MACD", fib: "Fibonacci", levels: "Support and resistance"};
+  const TOOLS = {sma: "SMA 20", bands: "Bollinger Bands", rsi: "RSI", macd: "MACD", fib: "Fibonacci", levels: "Support and resistance"};
   const FROM_APP = ["bands", "rsi", "macd", "levels"];    // technical.py works these out. The rest needs only the candles
   const RATIOS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
   const [UP, DOWN, BLUE, AMBER, VIOLET, PALE, WHITE] = ["#4cc9a0", "#f0776c", "#5a9fe0", "#c98f1e", "#a585e8", "#a9bac8", "#ffffff"];
@@ -57,7 +57,7 @@
       $("taHint").textContent = "This browser won't save your lines and tools, so they last until you close the page.";
     }
   };
-  const on = tool => saved.on.includes(tool);
+  const on = tool => saved.on.includes(tool) !== (tool === "sma");
   const lines = () => saved.lines[current] || [];
 
   let key = "";            // stock and range on the chart
@@ -301,6 +301,7 @@
       $(name === "rsi" ? "taRsi" : "taMacd").hidden = !on(name);
       if (on(name) && !panes[name]) panes[name] = BUILD[name]();
     }
+    sma.applyOptions({visible: on("sma")});
     const bands = on("bands") && data;
     upper.setData(bands ? column("upper") : []);
     lower.setData(bands ? column("lower") : []);
@@ -459,7 +460,7 @@
   tools.addEventListener("click", e => {
     const tool = e.target.dataset.tool;
     if (!tool) return;
-    saved.on = on(tool) ? saved.on.filter(t => t !== tool) : [...saved.on, tool];
+    saved.on = saved.on.includes(tool) ? saved.on.filter(t => t !== tool) : [...saved.on, tool];
     if (picking && picking.kind === "fib" && !on("fib")) picking = pointer = null;
     save();
     draw();

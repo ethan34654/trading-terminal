@@ -185,12 +185,20 @@
     box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Yield curves of the US and Canada">${grid}
       ${maturities.map(m => `<text x="${x(m)}" y="${height - 6}" text-anchor="middle">${m < 1 ? `${m * 12}m` : `${m}y`}</text>`).join("")}
       ${curves.map(c => path(c.year_ago.points, c.color, true) + path(c.now.points, c.color) + c.now.points.map(([m, v]) => `<circle cx="${x(m)}" cy="${y(v)}" r="4" fill="${c.color}" stroke="#162433" stroke-width="2"/>`).join("")).join("")}
-      <line id="curveCross" y1="10" y2="${height - 30}" stroke="#8ea3b5" visibility="hidden"/></svg>`;
+      <line id="curveCross" y1="10" y2="${height - 30}" stroke="#8ea3b5" visibility="hidden"/><g id="curveHover" pointer-events="none"></g></svg>`;
     const at = (rows, m) => { const p = rows.find(p => p[0] === m); return p ? pct(p[1], 2) : "n/a"; };
-    const idle = () => { $("curveDay").textContent = curves.map(c => `${c.name} on ${day(c.now.day)}`).join(", ") + ". Yields in percent a year."; $("curveCross").setAttribute("visibility", "hidden"); };
+    const idle = () => { $("curveDay").textContent = curves.map(c => `${c.name} on ${day(c.now.day)}`).join(", ") + ". Yields in percent a year."; $("curveCross").setAttribute("visibility", "hidden"); $("curveHover").innerHTML = ""; };
     box.onpointermove = e => {
       const at_x = e.clientX - box.getBoundingClientRect().left, m = maturities.reduce((a, b) => Math.abs(x(b) - at_x) < Math.abs(x(a) - at_x) ? b : a);
       $("curveCross").setAttribute("x1", x(m)); $("curveCross").setAttribute("x2", x(m)); $("curveCross").setAttribute("visibility", "visible");
+      const at_y = e.clientY - box.getBoundingClientRect().top;
+      const values = curves.flatMap(c => [...c.now.points, ...c.year_ago.points]).filter(p => p[0] === m).map(p => p[1]);
+      const v = values.reduce((a, b) => Math.abs(y(b) - at_y) < Math.abs(y(a) - at_y) ? b : a);
+      const tag = (left, top, wide, words) => `<rect x="${left}" y="${top}" width="${wide}" height="20" rx="3" fill="#131a23"/><text x="${left + wide / 2}" y="${top + 14}" text-anchor="middle" style="fill:#fff;font-weight:700">${words}</text>`;
+      const dots = curves.flatMap(c => c.now.points.filter(p => p[0] === m).map(p => `<circle cx="${x(m)}" cy="${y(p[1])}" r="7" fill="${c.color}"/>`)).join("");
+      $("curveCross").setAttribute("stroke-dasharray", "6 6");
+      $("curveHover").innerHTML = `<line x1="40" x2="${width - 24}" y1="${y(v)}" y2="${y(v)}" stroke="#8ea3b5" stroke-dasharray="6 6"/>${dots}` +
+        tag(0, y(v) - 10, 40, v.toFixed(2)) + tag(Math.min(x(m) - 24, width - 48), height - 20, 48, m < 1 ? `${m * 12}m` : `${m}y`);
       $("curveDay").textContent = `${MATURITY(m)}: ` + curves.map(c => `${c.name} ${at(c.now.points, m)}, a year earlier ${at(c.year_ago.points, m)}`).join(". ");
     };
     box.onpointerleave = idle;
