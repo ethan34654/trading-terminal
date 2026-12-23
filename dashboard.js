@@ -1,4 +1,4 @@
-// The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, clock, current, goToTab and REFRESH_MS from
+// The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, retry, clock, current, goToTab and REFRESH_MS from
 // index.html and the helpers of elements.js. The widgets of the existing sections are in dashboard_widgets.js.
 //
 // Any script can offer a widget, before or after this one has loaded:
@@ -151,15 +151,21 @@
 
   // ---------------------------------------------------------------- saving
   let saving = false, again = false;
+  let unsaved = null;    // after a problem: what to save once more, {standard}
+  const saveAgain = retry(() => { if (unsaved) save(unsaved.standard); });
   const written = () => items.map(({id, type, stock, wide, narrow}) => ({id, type, stock, wide, narrow}));
   async function save(standard = false) {
     if (saving) return again = true;
     saving = true;
     try {
-      await api("/api/dashboard", {widgets: standard === true ? null : written()}, "PUT");
+      await api("/api/dashboard", {widgets: standard ? null : written()}, "PUT");
       says.textContent = "";
+      unsaved = null;
+      saveAgain.worked();
     } catch (e) {
-      says.textContent = `The layout isn't saved: ${e.message}`;
+      says.textContent = `The layout isn't saved yet: ${e.message}`;
+      unsaved = {standard};
+      saveAgain.failed();
     }
     saving = false;
     if (again) {
@@ -194,10 +200,12 @@
       const then = new Date(at), today = then.toDateString() === new Date().toDateString();
       text = `${source ? `${source}. ` : ""}Updated ${today ? `at ${then.toLocaleTimeString()}` : then.toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}`;
       item.drawn = Date.now();
+      item.retry.worked();
     } catch (e) {
       text = `Couldn't update this at ${clock()}: ${e.message}`;
       bad = true;
-      item.drawn = 0;    // the next refresh tries again
+      item.drawn = 0;
+      item.retry.failed();
     }
     item.busy = false;
     if (body === item.body) {    // another stock may have been picked meanwhile
@@ -233,6 +241,7 @@
   // ---------------------------------------------------------------- one widget
   function build(item) {
     const def = find(item.type);
+    item.retry = retry(() => { if (items.includes(item) && !item.drawn) fill(item); });
     const move = el("button", {type: "button", className: "dashMove", textContent: "⠿", title: "Drag, or use the arrow keys"});
     const remove = el("button", {type: "button", className: "dashRemove", textContent: "×", title: "Remove", onclick: () => drop(item)});
     const size = el("button", {type: "button", className: "dashSize", title: "Drag, or use the arrow keys"});
@@ -446,6 +455,7 @@
     await save(true);
   }
 
+  const startAgain = retry(() => { if (!loaded) start(); });
   async function start() {
     const early = earlyLayout;
     earlyLayout = null;    // after a problem, the next try asks again
@@ -454,8 +464,10 @@
       loaded = true;
       says.textContent = "";
       show(widgets);
+      startAgain.worked();
     } catch (e) {
       says.textContent = `Couldn't load the dashboard at ${clock()}: ${e.message}`;
+      startAgain.failed();
     }
     drawBar();
   }
@@ -471,7 +483,11 @@
     drawBar();
   }).observe(grid);
 
-  document.addEventListener("autorefresh", () => loaded ? fillDue() : start());
+  document.addEventListener("autorefresh", () => {
+    if (!loaded) return start();
+    fillDue();
+    if (unsaved) save(unsaved.standard);
+  });
   document.addEventListener("visibilitychange", fillDue);
   new MutationObserver(fillDue).observe(panel, {attributes: true, attributeFilter: ["class"]});    // when the tab opens
   drawBar();

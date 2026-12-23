@@ -106,6 +106,7 @@ def download(symbol, period=None, adjust=True, start=None):
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
         dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
         data = data.dropna(subset=["Open", "High", "Low", "Close"])
+        data = data[~data.index.strftime("%Y-%m-%d").duplicated(keep="last")]    # Yahoo can list today twice, which breaks charts
         unit = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
@@ -280,6 +281,12 @@ def quote(symbol: str, period: str = "1y"):
         for d, r in data.iterrows()
     ]
     return {"symbol": symbol, "price": candles[-1]["close"], "currency": currencies.currency_of(symbol), "candles": candles}
+
+
+@app.get("/lightweight-charts.js")
+def charts_script():
+    # Version 4.2.3 of TradingView's library. Kept here, because the page can't start without it
+    return FileResponse(ROOT / "lightweight-charts.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/elements.js")

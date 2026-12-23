@@ -1,4 +1,4 @@
-// Account value compared with the S&P 500. Uses $, api, accountMoney, tone and clock from index.html.
+// Account value compared with the S&P 500. Uses $, api, retry, accountMoney, tone and clock from index.html.
 const performanceNow = (() => {
   const money = accountMoney;    // every amount here is in the portfolio's currency
   const ACCOUNT = "#c98500", SP500 = "#3987e5";
@@ -93,6 +93,7 @@ const performanceNow = (() => {
     $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${shownPortfolio.currency === "USD" ? "" : ` The S&P 500 is counted in ${shownPortfolio.currency} too, at each day's exchange rate.`}${changes}${missing}`;
   }
 
+  const again = retry(() => update());
   async function update() {
     const id = ++latest;
     try {
@@ -100,6 +101,7 @@ const performanceNow = (() => {
       if (id !== latest) return;
       last = {...r, at: Date.now()};
       problem = "";
+      again.worked();
       draw(r);
       $("perfMsg").textContent = "";
       document.dispatchEvent(new Event("performance"));    // the dashboard listens for this
@@ -108,6 +110,7 @@ const performanceNow = (() => {
       if ($("perfNote").textContent === "Loading…") $("perfNote").textContent = "";
       $("perfMsg").textContent = `Couldn't update the comparison at ${clock()}: ${e.message}`;
       problem = e.message;
+      again.failed();
       document.dispatchEvent(new Event("performance"));
     }
   }
