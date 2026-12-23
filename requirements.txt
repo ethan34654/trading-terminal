@@ -6,3 +6,4 @@ scipy
 arch
 scikit-learn
 xgboost
+xlsxwriter

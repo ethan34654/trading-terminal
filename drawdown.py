@@ -3,9 +3,9 @@ import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 
+from benchmarks import fund_prices
 from metrics import FUND, YEAR
 from portfolio_risk import todays_mix
-from results import fund_prices
 
 PERIODS = [("30", "30 days", 21), ("90", "90 days", 63), ("365", "1 year", YEAR)]    # calendar days, and about as many trading days
 MOST_SHOWN = 5
@@ -87,5 +87,5 @@ def of_account(points):
     growth = pd.Series([p["growth"] for p in points], index=pd.DatetimeIndex([p["time"] for p in points]), dtype=float)
     if growth.min() <= 0:
         raise HTTPException(400, "Your account reached zero, so its percentage results can't be measured")
-    market = fund_prices(growth.index).get(FUND)
+    market = fund_prices(growth.index, [FUND]).get(FUND)
     return {**analyze(growth, None if market is None else market / market.iloc[0]), "left_out": {}, "limited_by": None}

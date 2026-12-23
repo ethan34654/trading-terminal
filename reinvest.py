@@ -13,6 +13,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+import currencies
+import portfolios
 from performance import trading_date
 
 CHECK_SECONDS = 15 * 60
@@ -27,40 +29,28 @@ def utc_now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def create_table(con):
-    # What left each stock's waiting dividends: a purchase, or money kept as cash because the stock was sold (no trade)
-    con.execute("CREATE TABLE IF NOT EXISTS reinvested (id INTEGER PRIMARY KEY, symbol TEXT, amount REAL, trade_id INTEGER)")
-
-
 def purchases(con):
     """The ids of the trades that reinvested dividends."""
-    create_table(con)
     return {trade_id for (trade_id,) in con.execute("SELECT trade_id FROM reinvested WHERE trade_id IS NOT NULL")}
 
 
 class Reinvest:
     def __init__(self, connect, load, account):
         """connect: the journal's, so that purchases can have a note. load and account: app.py's."""
-        self.connect_journal = connect
+        self.connect = connect
         self.load = load
         self.account = account
         self.wake = threading.Event()
         self.stopping = False
-        self.problem = ""    # why the last check failed, if it did
+        self.problems = {}    # {portfolio id: why its last check failed}
         self.router = APIRouter(lifespan=self.lifespan)
         self.router.add_api_route("/reinvest.js", self.script, methods=["GET"])
         self.router.add_api_route("/api/reinvest", self.status, methods=["GET"])
         self.router.add_api_route("/api/reinvest", self.switch, methods=["PUT"])
 
-    def connect(self):
-        con = self.connect_journal()
-        # When it was on, as New York dates. The last day counts too, and an empty one means it is on now.
-        con.execute("CREATE TABLE IF NOT EXISTS reinvest_periods (id INTEGER PRIMARY KEY, first TEXT, last TEXT)")
-        create_table(con)
-        return con
-
     @staticmethod
     def is_on(con):
+        # reinvest_periods has when it was on, as New York dates. The last day counts too, and an empty one means it is on now.
         return con.execute("SELECT 1 FROM reinvest_periods WHERE last IS NULL").fetchone() is not None
 
     @staticmethod
@@ -90,7 +80,7 @@ class Reinvest:
         with closing(self.connect()) as con:
             bought = con.execute("SELECT ts, trades.symbol, qty, price FROM reinvested JOIN trades ON trades.id = trade_id "
                                  "ORDER BY trades.id DESC").fetchall()
-            return {"on": self.is_on(con), "waiting": self.waiting(con), "problem": self.problem,
+            return {"on": self.is_on(con), "waiting": self.waiting(con), "problem": self.problems.get(portfolios.current().id, ""),
                     "bought": [{"date": trading_date(ts), "symbol": s, "qty": qty, "price": price} for ts, s, qty, price in bought]}
 
     def switch(self, item: Switch):
@@ -98,11 +88,11 @@ class Reinvest:
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")
             if item.on and not self.is_on(con):
-                con.execute("INSERT INTO reinvest_periods (first) VALUES (?)", (today,))
+                con.execute("INSERT INTO main.reinvest_periods (portfolio, first) VALUES (this_portfolio(), ?)", (today,))
             elif not item.on:
-                con.execute("UPDATE reinvest_periods SET last = ? WHERE last IS NULL", (today,))
+                con.execute("UPDATE main.reinvest_periods SET last = ? WHERE portfolio = this_portfolio() AND last IS NULL", (today,))
             con.execute("COMMIT")
-        self.problem = ""
+        self.problems.pop(portfolios.current().id, None)
         self.wake.set()
         return self.status()
 
@@ -120,14 +110,23 @@ class Reinvest:
         while not self.stopping:
             self.wake.clear()
             try:
-                self.check()
-                self.problem = ""
-            except HTTPException as e:
-                self.problem = e.detail
+                self.check_all()
             except Exception:
                 logging.getLogger("uvicorn.error").exception("Reinvesting dividends failed")
-                self.problem = "Something went wrong. The terminal window has the details."
             self.wake.wait(CHECK_SECONDS)
+
+    def check_all(self):
+        """Every portfolio in turn. Trouble with one of them doesn't hold up the others."""
+        for portfolio in portfolios.every(self.connect):
+            with portfolios.use(portfolio):
+                try:
+                    self.check()
+                    self.problems.pop(portfolio.id, None)
+                except HTTPException as e:
+                    self.problems[portfolio.id] = e.detail
+                except Exception:
+                    logging.getLogger("uvicorn.error").exception("Reinvesting dividends failed")
+                    self.problems[portfolio.id] = "Something went wrong. The terminal window has the details."
 
     def check(self):
         with closing(self.connect()) as con:
@@ -147,16 +146,19 @@ class Reinvest:
             for symbol, amount in sorted(self.waiting(con, latest).items()):
                 if symbol not in now["positions"]:
                     # Sold since. Without this, buying the stock again later would spend this money by surprise.
-                    con.execute("INSERT INTO reinvested (symbol, amount) VALUES (?, ?)", (symbol, amount))
+                    con.execute("INSERT INTO main.reinvested (portfolio, symbol, amount) VALUES (this_portfolio(), ?, ?)", (symbol, amount))
                     continue
-                price = closes[symbol][-1][1]
+                day, price = closes[symbol][-1]
                 qty = int(min(amount, cash) / price)
                 if qty < 1:
                     continue
+                currency = currencies.currency_of(symbol)
+                rate = currencies.rate(currency, portfolios.current().currency, day)
                 last = con.execute("SELECT MAX(ts) FROM trades").fetchone()[0]    # trades are kept in order
-                trade_id = con.execute("INSERT INTO trades (ts, symbol, side, qty, price) VALUES (?, ?, 'buy', ?, ?)",
-                                       (max(utc_now(), last), symbol, qty, price)).lastrowid
-                con.execute("INSERT INTO reinvested (symbol, amount, trade_id) VALUES (?, ?, ?)", (symbol, qty * price, trade_id))
+                trade_id = con.execute("INSERT INTO main.trades (portfolio, ts, symbol, side, qty, price, currency, local_price) "
+                                       "VALUES (this_portfolio(), ?, ?, 'buy', ?, ?, ?, ?)",
+                                       (max(utc_now(), last), symbol, qty, price, currency, price / rate)).lastrowid
+                con.execute("INSERT INTO main.reinvested (portfolio, symbol, amount, trade_id) VALUES (this_portfolio(), ?, ?, ?)", (symbol, qty * price, trade_id))
                 con.execute("INSERT INTO journal (trade_id, reason, note, updated) VALUES (?, '', ?, strftime('%s', 'now'))", (trade_id, NOTE))
                 cash -= qty * price
             con.execute("COMMIT")

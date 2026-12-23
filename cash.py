@@ -1,6 +1,6 @@
 """What changes the cash besides trades: dividends, and money you add or remove.
 
-Both have their own table in trades.db, and nothing here changes a trade.
+Both have their own table in trades.db, and nothing here changes a trade. Amounts are in the portfolio's currency.
 """
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
@@ -10,7 +10,9 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from currencies import money
 from performance import MARKET_TIME, trading_date
+from portfolios import current
 
 SAME_DIVIDEND_DAYS = 3    # if Yahoo moves a dividend's date by this little, it's a correction and not a second payment
 
@@ -18,13 +20,6 @@ SAME_DIVIDEND_DAYS = 3    # if Yahoo moves a dividend's date by this little, it'
 class Change(BaseModel):
     kind: str = Field(pattern="^(add|remove)$")
     amount: float = Field(ge=0.01, le=1000000000)
-
-
-def create_tables(con):
-    con.execute("CREATE TABLE IF NOT EXISTS cash_changes (id INTEGER PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP, amount REAL)")
-    # shares and per_share are in the shares of the ex-dividend date
-    con.execute("CREATE TABLE IF NOT EXISTS dividends (symbol TEXT, date TEXT, shares REAL, per_share REAL, amount REAL,"
-                "PRIMARY KEY (symbol, date))")
 
 
 # ------------------------------------------------------------------ dividends
@@ -58,7 +53,7 @@ def pay_dividends(con, trades, splits, paid):
     """Every dividend so far, oldest first, after saving the new ones.
 
     They are worked out from the trades each time, so one can't be missed while the app is off or be paid twice.
-    The saved copy keeps a payment if Yahoo later stops listing it, for example because the stock was delisted.
+    Shares and per share are in the shares of the ex-dividend date. The saved copy keeps a payment if Yahoo later stops listing it, for example because the stock was delisted.
     """
     saved = {(s, day): tuple(rest) for s, day, *rest in con.execute("SELECT symbol, date, shares, per_share, amount FROM dividends")}
     now = earned(trades, splits, paid)
@@ -69,10 +64,10 @@ def pay_dividends(con, trades, splits, paid):
 
     result = {**{key: row for key, row in saved.items() if not replaced(*key)}, **now}
     for key in saved.keys() - result.keys():
-        con.execute("DELETE FROM dividends WHERE symbol = ? AND date = ?", key)
+        con.execute("DELETE FROM main.dividends WHERE portfolio = this_portfolio() AND symbol = ? AND date = ?", key)
     for key, row in result.items():
         if saved.get(key) != row:
-            con.execute("INSERT OR REPLACE INTO dividends VALUES (?, ?, ?, ?, ?)", (*key, *row))
+            con.execute("INSERT OR REPLACE INTO main.dividends VALUES (this_portfolio(), ?, ?, ?, ?, ?)", (*key, *row))
     return [{"symbol": s, "date": day, "shares": shares, "per_share": per_share, "amount": amount}
             for (s, day), (shares, per_share, amount) in sorted(result.items(), key=lambda r: (r[0][1], r[0][0]))]
 
@@ -111,9 +106,9 @@ def cash_router(connect, load, account):
             if item.kind == "remove":
                 cash = account(con, *data)["cash"]
                 if amount > round(cash, 2):
-                    raise HTTPException(400, f"You have ${max(cash, 0):,.2f} in cash, so you can't remove more than that. Sell some shares first to free up more.")
+                    raise HTTPException(400, f"You have {money(max(cash, 0), current().currency)} in cash, so you can't remove more than that. Sell some shares first to free up more.")
                 amount = -min(amount, cash)    # the page shows whole cents, so removing all of it may round up
-            con.execute("INSERT INTO cash_changes (amount) VALUES (?)", (amount,))
+            con.execute("INSERT INTO main.cash_changes (portfolio, amount) VALUES (this_portfolio(), ?)", (amount,))
             con.execute("COMMIT")
         return {"amount": amount}
 

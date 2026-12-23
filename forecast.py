@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from dcf import treasury_yield
+import currencies
 from forecast_models import discover
 from forecast_models.base import RANGE, YEAR, Past
 from forecast_portfolio import as_one_stock, describe, pick
@@ -114,8 +115,13 @@ def load_portfolio(account, progress):
     for symbol in values:
         progress(0, 1, "")    # so a run that was stopped doesn't download the rest
         try:
-            frames[symbol] = load(symbol)
-        except Problem:
+            frame, unit = load_with_currency(symbol)
+            source = currencies.learn(symbol, unit)[0]
+            if source != account["currency"] and not frame.empty:
+                columns = ["Open", "High", "Low", "Close"]
+                frame = frame.assign(**frame[columns].mul(currencies.daily_rates(frame.index, source, account["currency"]), axis=0))
+            frames[symbol] = frame.copy()
+        except (Problem, HTTPException):
             pass    # it is listed as left out
     frames, left_out = pick(frames, values, days[-1])
     prices = as_one_stock(frames, values, days) if frames else None

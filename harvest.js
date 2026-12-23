@@ -49,7 +49,7 @@
         denied.length && `Part of the loss on ${denied.map(s => s.symbol).join(", ")} doesn't count yet, because you bought shares in the past 30 days.`,
         until && `${r.watch.replace("{symbol}", "the same stock").replace("{date}", day(until))}. People often hold a different company or fund in the meantime, so they stay invested.`,
         "This mostly delays tax. New shares bought later at a lower price will have a bigger gain when you sell them.",
-        `It uses the rules for ${r.country} and your answers from the Tax estimate, and assumes a regular, taxable account.${r.currency === "USD" ? "" : ` Amounts are in ${r.currency}, with each trade at that day's exchange rate, so they differ from the profit in US dollars.`}`,
+        `It uses the rules for ${r.country} and your answers from the Tax estimate, and assumes a regular, taxable account.${r.currency === r.own ? "" : ` Amounts are in ${r.currency}, with each trade at that day's exchange rate, so they differ from the profit in ${r.own}.`}`,
         "Prices: Yahoo Finance, the latest it has. This is a learning tool, not tax advice."]);
     }
   });

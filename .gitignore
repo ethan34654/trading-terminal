@@ -1,2 +1,3 @@
 trades.db
+trades-backup-*
 __pycache__/

@@ -15,6 +15,8 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+import currencies
+import portfolios
 from dcf import treasury_yield
 from performance import MARKET_TIME
 from suggest import RETRY_SECONDS
@@ -30,7 +32,7 @@ loading = Lock()     # two requests share one round of downloads
 
 
 def load(symbol):
-    """Two years of closes up to the last finished trading day, or None if Yahoo doesn't answer."""
+    """Two years of closes in the stock's own currency, up to the last finished trading day, or None if Yahoo doesn't answer."""
     today = datetime.now(MARKET_TIME).date()
     if symbol in kept and kept[symbol][0] == today:
         return kept[symbol][1]
@@ -38,11 +40,13 @@ def load(symbol):
         return None
     try:
         start = pd.Timestamp(today) - pd.DateOffset(years=2, days=20)
-        closes = yf.Ticker(symbol).history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)["Close"].dropna()
+        ticker = yf.Ticker(symbol)
+        closes = ticker.history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)["Close"].dropna()
         closes.index = closes.index.tz_localize(None).normalize()
         closes = closes[closes.index < pd.Timestamp(today)]
         if closes.empty:
             raise ValueError("no prices")
+        closes /= currencies.learn(symbol, ticker.history_metadata["currency"])[1]
     except Exception:
         failed[symbol] = time.time()
         return None
@@ -51,7 +55,7 @@ def load(symbol):
 
 
 def daily_returns(symbols):
-    """Daily returns on the S&P 500's trading days, one column per stock and FUND, and why other stocks are missing.
+    """Daily returns in the portfolio's currency on the S&P 500's trading days, one column per stock and FUND, and why other stocks are missing.
 
     Every column covers the past year. The year before that is empty (NaN) for a stock that is too new.
     """
@@ -72,8 +76,14 @@ def daily_returns(symbols):
             left_out[symbol] = "it has no recent prices"
         else:
             columns[symbol] = closes
-    prices = pd.DataFrame({s: c.reindex(days, method="ffill") for s, c in columns.items()})
+    prices = pd.DataFrame(currencies.convert_closes({s: c.reindex(days, method="ffill") for s, c in columns.items()}, portfolios.current().currency))
     return prices.pct_change(fill_method=None).iloc[1:], left_out
+
+
+def latest_price(symbol):
+    """The last close that load found, in the portfolio's currency."""
+    closes = kept[symbol][1]
+    return float(closes.iloc[-1]) * currencies.rate(currencies.currency_of(symbol), portfolios.current().currency, closes.index[-1].strftime("%Y-%m-%d"))
 
 
 def volatility(returns):

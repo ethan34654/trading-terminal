@@ -1,6 +1,7 @@
 // Corporate actions: what happened to your stocks, and the mergers and spin-offs you record so that your holdings follow them.
-// Uses $, api, money, table, refresh, openChart, addClear and latestPortfolio from index.html.
+// Uses $, api, accountMoney, table, refresh, openChart, addClear and latestPortfolio from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const KINDS = {split: "Split", reverse: "Reverse split", "spin-off": "Spin-off", merger: "Merger papers", special: "Special dividend", buyback: "Buyback", "new shares": "New shares"};
   const hint = "Choose which stocks to check, then press Show actions.";
   const section = document.createElement("section");
@@ -33,7 +34,7 @@
         <label>What happened<select id="hcKind"><option value="merger">Bought, merged or renamed</option><option value="spin-off">Spun off a company</option></select></label>
         <label>Your stock<input id="hcSymbol" required maxlength="10" size="8"></label>
         <label>First day after it<input id="hcDate" type="date" required></label>
-        <label id="hcCashBox">Cash per share, $<input id="hcCash" type="number" min="0" step="any" placeholder="0"></label>
+        <label id="hcCashBox">Cash per share, in the stock's currency<input id="hcCash" type="number" min="0" step="any" placeholder="0"></label>
         <label><span id="hcNewName">New ticker</span><input id="hcNew" maxlength="10" size="8"></label>
         <label>New shares<input id="hcShares" type="number" min="0" step="any" placeholder="1"></label>
         <label>for every … old<input id="hcPer" type="number" min="0.000001" step="any" value="1" required></label>

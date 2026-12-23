@@ -3,42 +3,31 @@
 Amounts are converted to that country's money at the exchange rate of their day, so a gain can come from the exchange
 rate alone. The rules are in tax_countries.py, and how each country works out a sale's cost is in tax_lots.py.
 """
-import time
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import Lock
 
-import yfinance as yf
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+import currencies
+import portfolios
 from performance import fetch_from, trading_date
 from tax_countries import COUNTRIES, NOT_ADVICE
 from tax_lots import DAYS, shift
 
-FX_SECONDS = 60 * 60
 
-rates_kept = {}       # (currency, start date) -> (time, [(date, price of a US dollar), ...])
-loading = Lock()
-
-
-def exchange_rates(currency, start):
-    if currency == "USD":
+def exchange_rates(currency, start, own="USD"):
+    """[(date, price of one unit of own), ...] in a currency, since start. own: the portfolio's currency."""
+    if currency == own:
         return [(start, 1.0)]
-    with loading:
-        when, rows = rates_kept.get((currency, start), (0, None))
-        if rows and time.time() - when < FX_SECONDS:
-            return rows
-        try:
-            closes = yf.Ticker(f"{currency}=X").history(start=start)["Close"].dropna()
-            rows = [(d.strftime("%Y-%m-%d"), float(c)) for d, c in closes.items()]
-        except Exception:
-            rows = []
-        if not rows:
-            raise HTTPException(502, "Exchange rates are unavailable right now. Try again shortly.")
-        rates_kept[currency, start] = time.time(), rows
-        return rows
+    days = sorted({day for unit in (own, currency) if unit != "USD" for day in currencies.per_dollar(unit, start)[0]})
+    on = currencies.converter(own, currency, start)
+    return [(day, on(day)) for day in days]
+
+
+ABROAD = ("All dividends are taxed as if a US company paid them. For stocks from other countries, such as Canadian ones, both the tax "
+          "at home and the part kept abroad can differ.")
 
 
 def rate_on(rows, day):
@@ -118,13 +107,14 @@ def tax_router(connect, clean, load, account):
         trades, data = load()
         with closing(connect()) as con:
             now = account(con, *data, trades=trades)
-        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today))
+        own = portfolios.current().currency
+        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today), own)
         this_year = c.trade_year(today)
         sold, years = outcome(c, person, now["trades"], now["dividends"], rates, today)
         result = {"years": years, "sales": sold[::-1], "this_year": this_year, "this_label": c.label(this_year), "rates_label": c.label(c.rates_year),
-                  "currency": c.currency, "terms": c.terms, "watch": c.watch,
+                  "currency": c.currency, "own": own, "terms": c.terms, "watch": c.watch,
                   "other_years": any(y["year"] != c.rates_year for y in years), "rate": rates[-1][1], "rate_date": rates[-1][0],
-                  "notes": [*c.notes, NOT_ADVICE], "sale": None}
+                  "notes": [*c.notes, *([ABROAD] if any(currencies.currency_of(t[1]) != "USD" for t in trades) else []), NOT_ADVICE], "sale": None}
         if symbol:
             symbol = clean(symbol)
             held = now["positions"].get(symbol, (0, 0))[0]

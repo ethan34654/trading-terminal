@@ -1,5 +1,6 @@
-// Portfolio X-ray, concentration warnings and correlation table. Uses $, api, money, table, clock and goToTab from index.html.
+// Portfolio X-ray, concentration warnings and correlation table. Uses $, api, accountMoney, table, clock and goToTab from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const section = document.createElement("section");
   section.id = "xray";
   section.innerHTML = `
@@ -86,7 +87,7 @@
     };
     section.querySelector(`[data-part=${id}]`).innerHTML = `<tr><th>${title}</th><th>Value</th><th>Of account</th></tr>` +
       r[id].map(p => row(p.name, p.value, source(p), GREY.includes(p.name))).join("") +
-      row("Cash", r.cash, id === "currencies" ? "US dollars" : "", true);
+      row("Cash", r.cash, id === "currencies" ? r.currency : "", true);
   }
 
   function warning(w, r) {
@@ -109,7 +110,7 @@
     parts(r, "sectors", "Sector");
     parts(r, "countries", "Country");
     parts(r, "currencies", "Currency");
-    const notes = ["Country is where a company has its head office, and currency is what it reports its results in. Many companies earn money in other places too. Every stock here is priced in US dollars."];
+    const notes = ["Country is where a company has its head office, and currency is what it reports its results in. Many companies earn money in other places too." + (r.traded_in.length > 1 || r.traded_in.some(c => c !== r.currency) ? " What a stock is priced in can be yet another one, and the Holdings table shows that." : "")];
     if (r.funds.length) notes.push("Yahoo lists only a fund's largest holdings, usually ten, so the rest is one row. It doesn't give countries or currencies for funds.");
     if (r.closed_funds.length) notes.push(`Yahoo didn't say what ${list(r.closed_funds)} holds, so it counts as unknown for now.`);
     if (r.unknown.length) notes.push(`Yahoo gave no details for ${list(r.unknown)}. The app asks again after 15 minutes.`);

@@ -1,7 +1,7 @@
 """Works out the cost and gain of each sale. Countries differ in which shares a sale is said to come from.
 
 trades: (date, symbol, side, qty, price), oldest first and in today's shares, from splits.py
-rate: a function that gives the exchange rate from US dollars on a date
+rate: a function that gives the exchange rate from the portfolio's currency on a date
 Each sale found is a dict. "short" and "long" split its gain by how long the shares were held, where that matters.
 """
 from collections import deque

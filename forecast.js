@@ -86,7 +86,8 @@
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(digits)}%`;
   const change = n => (n > 0.00005 ? "+" : "") + pct(Math.abs(n) < 0.00005 ? 0 : n);
-  const FORMATS = {percent: n => pct(n), money, number: n => n.toLocaleString("en-US", {maximumFractionDigits: 2})};
+  const worth = held => held ? accountMoney : n => money(n);    // the portfolio is worth something in its own currency
+  const FORMATS = {percent: n => pct(n), money: n => money(n), number: n => n.toLocaleString("en-US", {maximumFractionDigits: 2})};
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const month = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", year: "numeric"});
   const mark = m => `<i class="line" style="border-color:${m.color};border-top-style:${m.style || "solid"}"></i>`;
@@ -198,8 +199,8 @@
     const out = Object.entries(held.left_out);
     return [
       `<b>Keep in mind:</b> you picked these stocks knowing how they did, so their past can look better than your future will. ${price ? "That flatters the growth and the Sharpe ratios below." : "Volatility suffers less from this than growth does."}`,
-      `This is what today's mix would have been worth in the past: ${parts.map(([name, part]) => `${safe(name)} ${pct(part, 0)}`).join(", ")}. It ends at the ${money(held.value)} you have in stocks now.` +
-        (held.cash > 0 ? ` Your ${money(held.cash)} in cash doesn't move, so it only counts in the last column of the first table.` : ""),
+      `This is what today's mix would have been worth in the past: ${parts.map(([name, part]) => `${safe(name)} ${pct(part, 0)}`).join(", ")}. It ends at the ${accountMoney(held.value)} you have in stocks now.` +
+        (held.cash > 0 ? ` Your ${accountMoney(held.cash)} in cash doesn't move, so it only counts in the last column of the first table.` : ""),
       ...(held.newer.length ? [`Newer stocks: ${held.newer.map(([s, from]) => `${safe(s)} has prices from ${day(from)}`).join(", ")}. Before that, that money counts as if it were spread over the others.`] : []),
       ...(out.length ? [`Left out: ${out.map(([s, why]) => `${safe(s)}, because ${safe(why)}`).join("; ")}. That money counts as if it were spread over the others.`] : [])
     ].map(text => `<p>${text}</p>`).join("");
@@ -233,6 +234,7 @@
     $("fcKey").innerHTML = `<span>${mark({color: ACTUAL})}${held ? "Value of today's mix" : "Actual price"}</span>` + r.ordered.map(m => `<button type="button" data-key="${safe(m.key)}">${mark(m)}${safe(m.name)}</button>`).join("");
 
     const end = m => m.path.center.at(-1), last = r.history.closes.at(-1);
+    const money = worth(held);
     const range = m => `${money(m.path.low.at(-1))} to ${money(m.path.high.at(-1))}`;
     const about = m => `<td>${mark(m)}${safe(m.name)}${m.note ? `<small>${safe(m.note)}</small>` : ""}</td>`;
     const what = held ? "Value" : "Price", withCash = held && held.cash > 0;
@@ -277,7 +279,7 @@
     const when = i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`;
     const at = [[0, day(days[0])], [Math.round(before / 2), day(days[Math.round(before / 2)])], ...(r.horizon / count > 0.2 ? [[before - 1, day(days.at(-1))]] : []), [count - 1, `+${r.horizon} days`]];
     lines($("fcChart"), $("fcChartRead"), {
-      count, when, at, split: before - 1, format: money, axis: v => "$" + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: `Past ${r.portfolio ? "value" : "price"} and the forecasts`,
+      count, when, at, split: before - 1, format: worth(r.portfolio), axis: v => (r.portfolio ? currencySign(shownPortfolio.currency) : "$") + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: `Past ${r.portfolio ? "value" : "price"} and the forecasts`,
       series: [...(price ? r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: future(o.path.center)})) : []), {name: r.portfolio ? "Value of today's mix" : "Actual price", color: ACTUAL, values: [...past, ...gap(r.horizon)]}],
       band: {low: future(m.path.low), high: future(m.path.high), color: m.color, name: m.name},
       ends: r.ordered.map(o => ({color: o.color, low: o.path.low.at(-1), high: o.path.high.at(-1), center: o.path.center.at(-1)})),

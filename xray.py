@@ -170,7 +170,7 @@ def xray_router(portfolio, connect):
         with ThreadPoolExecutor(4) as pool:
             facts = dict(zip(symbols, pool.map(facts_for, symbols)))
         found = exposure(holdings, facts)
-        return {**found, "total": total, "cash": account["cash"], "limits": limits, "warnings": warnings(found, total, limits),
+        return {**found, "currency": account["currency"], "traded_in": sorted({h["currency"] for h in holdings}), "total": total, "cash": account["cash"], "limits": limits, "warnings": warnings(found, total, limits),
                 "funds": [s for s in symbols if facts[s] and facts[s]["fund"]],
                 "closed_funds": [s for s in symbols if facts[s] and not facts[s]["opened"]],
                 "unknown": [s for s in symbols if facts[s] is None]}

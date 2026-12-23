@@ -19,6 +19,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import currencies
+import portfolios
 from dcf import EQUITY_PREMIUM, treasury_yield
 from metrics import FUND, MOST_LEFT_OUT, YEAR, beta, volatility
 from performance import MARKET_TIME
@@ -47,11 +49,13 @@ def load(symbol):
         return None
     try:
         start = pd.Timestamp(today) - pd.DateOffset(years=PAST_YEARS)
-        closes = yf.Ticker(symbol).history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)["Close"].dropna()
+        ticker = yf.Ticker(symbol)
+        closes = ticker.history(start=start.strftime("%Y-%m-%d"), auto_adjust=True)["Close"].dropna()
         closes.index = closes.index.tz_localize(None).normalize()
         closes = closes[closes.index < pd.Timestamp(today)]
         if closes.empty:
             raise ValueError("no prices")
+        closes /= currencies.learn(symbol, ticker.history_metadata["currency"])[1]
     except Exception:
         failed[symbol] = time.time()
         return None
@@ -60,7 +64,7 @@ def load(symbol):
 
 
 def past_returns(symbols):
-    """Daily returns for the days all stocks have, why others are missing, and the stock that starts latest."""
+    """Daily returns in the portfolio's currency for the days all stocks have, why others are missing, and the stock that starts latest."""
     names = list(dict.fromkeys([FUND, *symbols]))
     with loading, ThreadPoolExecutor(4) as pool:
         loaded = dict(zip(names, pool.map(load, names)))
@@ -79,7 +83,7 @@ def past_returns(symbols):
         else:
             columns[symbol] = closes
     newest = max(columns, key=lambda s: columns[s].index[0])
-    prices = pd.DataFrame({s: c.reindex(days, method="ffill") for s, c in columns.items()}).dropna()
+    prices = pd.DataFrame(currencies.convert_closes({s: c.reindex(days, method="ffill") for s, c in columns.items()}, portfolios.current().currency)).dropna()
     limited_by = newest if columns[newest].index[0] > days[0] + pd.Timedelta(days=7) else None
     return prices.pct_change(fill_method=None).iloc[1:], left_out, limited_by
 

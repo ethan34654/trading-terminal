@@ -1,6 +1,5 @@
 import os
 import re
-import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
@@ -10,24 +9,32 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")    # before numpy loads. The 
 
 import yfinance as yf
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
+import currencies
+import portfolios
 from alerts import AlertBook
 from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
-from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
+from benchmarks import benchmarks_router
+from cash import cash_changes, cash_router, counts_from, pay_dividends
 from company_research import company_research_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
+from dashboard import dashboard_router
 from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
+from export import export_router
+from financial_calendar import calendar_router
 from forecast import forecast_router
-from holding_changes import create_table as create_changes, holding_changes_router, received, saved_changes
+from global_search import global_search_router
+from holding_changes import holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
+from intelligence import intelligence_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
@@ -50,6 +57,7 @@ from stock import details
 from suggest import Unavailable, suggest
 from tax import tax_router
 from technical import technical_router
+from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
 from workspace import workspace_router
@@ -57,7 +65,6 @@ from xray import xray_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
-START_CASH = 100000
 WATCHLIST_LIMIT = 50
 
 app = FastAPI()
@@ -67,16 +74,13 @@ app.include_router(idea_test_router)
 
 
 def connect():
-    con = sqlite3.connect(DB, isolation_level=None)
-    con.execute(
-        "CREATE TABLE IF NOT EXISTS trades ("
-        "id INTEGER PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP,"
-        "symbol TEXT, side TEXT, qty INTEGER, price REAL)"
-    )
+    """trades.db as the portfolio on the page sees it. See portfolios.py before you write to it."""
+    con = portfolios.connect(DB)
     con.execute("CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY, symbol TEXT UNIQUE)")
-    create_tables(con)    # dividends, and added or removed cash
-    create_changes(con)   # mergers and spin-offs
     return con
+
+
+app.add_middleware(portfolios.ChoosePortfolio, connect=connect)
 
 
 def clean(symbol):
@@ -87,7 +91,10 @@ def clean(symbol):
 
 
 def download(symbol, period=None, adjust=True, start=None):
-    """Daily prices, the stock splits among those days as (date, new shares per old share), and the dividends as (date, per share)."""
+    """Daily prices, the stock splits among those days as (date, new shares per old share), and the dividends as (date, per share).
+
+    Amounts are in the stock's own currency, which currencies.currency_of gives afterwards.
+    """
     try:
         ticker = yf.Ticker(symbol)
         data = ticker.history(period=period, start=start, auto_adjust=adjust)
@@ -95,13 +102,16 @@ def download(symbol, period=None, adjust=True, start=None):
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
         dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
         data = data.dropna(subset=["Open", "High", "Low", "Close"])
-        currency = None if data.empty else ticker.history_metadata["currency"]
+        unit = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
     if data.empty:
         raise HTTPException(404, f"No data for {symbol}")
-    if currency != "USD":
-        raise HTTPException(400, "Only USD stocks are supported for now")
+    _, units = currencies.learn(symbol, unit)
+    if units != 1:    # London prices come in pence
+        columns = ["Open", "High", "Low", "Close"]
+        data[columns] = data[columns] / units
+        dividends = [(d, x / units) for d, x in dividends]
     return data, splits, dividends
 
 
@@ -109,10 +119,18 @@ def history(symbol, period=None, adjust=True, start=None):
     return download(symbol, period, adjust, start)[0]
 
 
+def dollar_history(symbol, *args, **options):
+    """For the research tools that only write US dollars."""
+    data = history(symbol, *args, **options)
+    if currencies.currency_of(symbol) != "USD":
+        raise HTTPException(400, "Only stocks that trade in US dollars work here for now")
+    return data
+
+
 def market_data(symbols, start):
     """Closes, splits and dividends since start for each stock, from the same download so that they agree.
 
-    Also has the stocks that came from a merger or spin-off, because no trade names them.
+    Closes and dividends are in the portfolio's currency. Also has the stocks that came from a merger or spin-off, because no trade names them.
     """
     with closing(connect()) as con:
         symbols = list(dict.fromkeys([*symbols, *received(con)]))
@@ -128,6 +146,10 @@ def market_data(symbols, start):
 
     with ThreadPoolExecutor(8) as pool:
         loaded = dict(zip(symbols, pool.map(load, symbols)))
+    target = portfolios.current().currency
+    for symbol, (closes, splits, dividends) in loaded.items():
+        closes, dividends = currencies.convert_market_data(symbol, closes, dividends, target, start)
+        loaded[symbol] = closes, splits, dividends
     return tuple({s: found[part] for s, found in loaded.items()} for part in range(3))
 
 
@@ -144,7 +166,7 @@ def watch_row(symbol):
         previous = float(closes.iloc[-2])
         change = price - previous
         percent = change / previous * 100
-    return {"symbol": symbol, "price": price, "change": change, "percent": percent}
+    return {"symbol": symbol, "price": price, "change": change, "percent": percent, "currency": currencies.currency_of(symbol)}
 
 
 def watch_row_or_error(symbol):
@@ -162,10 +184,10 @@ def saved_trades(con):
 
 def replay(trades):
     """Cash from trades alone, realized profit and open positions after trades that are all in today's shares."""
-    cash = START_CASH
+    cash = portfolios.current().start
     realized = 0
     positions = {}
-    for _, symbol, side, qty, price in trades:
+    for _, symbol, side, qty, price, *_ in trades:
         held, avg = positions.get(symbol, (0, 0))
         if side == "buy":
             cash -= qty * price
@@ -177,6 +199,23 @@ def replay(trades):
             held -= qty
         positions[symbol] = (held, avg)
     return cash, realized, {s: (int(held), avg) for s, (held, avg) in positions.items() if held > 0}
+
+
+def local_costs(trades, own):
+    """{symbol: what the shares held now cost in the stock's own currency}, by average cost as in replay.
+
+    trades: in today's shares, where a saved one ends with its exchange rate: what one unit of the stock's currency cost.
+    own: the portfolio's currency
+    """
+    held = {}
+    for day, symbol, side, qty, price, *rate in trades:
+        shares, cost = held.get(symbol, (0, 0))
+        if side == "buy":
+            paid = rate[0] if rate else currencies.rate(currencies.currency_of(symbol), own, day)    # shares from a merger
+            held[symbol] = shares + qty, cost + float(qty * price) / paid
+        else:
+            held[symbol] = shares - qty, cost * float(1 - qty / shares)
+    return {symbol: cost for symbol, (_, cost) in held.items()}
 
 
 def load_traded(*extra):
@@ -222,7 +261,8 @@ app.include_router(holding_changes_router(connect, clean, load_traded, account))
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "index.html")
+    # Never kept by the browser, because it names the portfolio
+    return HTMLResponse(portfolios.page(ROOT / "index.html"), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/quote/{symbol}")
@@ -235,7 +275,7 @@ def quote(symbol: str, period: str = "1y"):
         {"time": d.strftime("%Y-%m-%d"), "open": r.Open, "high": r.High, "low": r.Low, "close": r.Close}
         for d, r in data.iterrows()
     ]
-    return {"symbol": symbol, "price": candles[-1]["close"], "candles": candles}
+    return {"symbol": symbol, "price": candles[-1]["close"], "currency": currencies.currency_of(symbol), "candles": candles}
 
 
 @app.get("/search.js")
@@ -261,7 +301,8 @@ def stock_script():
 def stock(symbol: str):
     """A stock's price over the past year, its financial ratios and what the company does."""
     symbol = clean(symbol)
-    return details(symbol, history(symbol, "1y", adjust=False))
+    found = details(symbol, history(symbol, "1y", adjust=False))
+    return {**found, "currency": currencies.currency_of(symbol)}
 
 
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
@@ -280,7 +321,7 @@ def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20)
     if not 1 <= fast < slow <= MAX_WINDOW:
         raise HTTPException(400, f"Use a short average that is shorter than the long one, and a long one of up to {MAX_WINDOW} days")
     start = test_start(datetime.now(MARKET_TIME).date(), int(period[:-1]))
-    data = history(symbol, start=download_from(start, slow))
+    data = dollar_history(symbol, start=download_from(start, slow))
     if len(data) < min_days(slow):
         raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and this rule needs at least {min_days(slow)}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
@@ -290,7 +331,7 @@ def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20)
 
 
 app.include_router(Screener(connect).router)    # stock screener and its alerts
-app.include_router(competitors_router(connect, clean, history))    # companies side by side
+app.include_router(competitors_router(connect, clean, dollar_history))    # companies side by side
 
 
 @app.get("/suggest.js")
@@ -300,12 +341,13 @@ def suggest_script():
 
 @app.get("/api/suggestions")
 def suggestions():
-    """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash."""
+    """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash. In US dollars, like the stocks."""
     with closing(connect()) as con:
         watched = [s for (s,) in con.execute("SELECT symbol FROM watchlist ORDER BY id")]
     account = portfolio()
     try:
-        return suggest(watched, account["cash"], account["total"], {h["symbol"]: h["value"] for h in account["holdings"]})
+        rate = currencies.rate(account["currency"], "USD")
+        return suggest(watched, account["cash"] * rate, account["total"] * rate, {h["symbol"]: h["value"] * rate for h in account["holdings"]})
     except Unavailable:
         raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
 
@@ -317,7 +359,9 @@ def trade(order: Order):
     closes = data[0]
     if not closes[symbol]:
         raise HTTPException(404, f"No data for {symbol}")
-    price = closes[symbol][-1][1]
+    day, price = closes[symbol][-1]
+    currency = currencies.currency_of(symbol)
+    local = price / currencies.rate(currency, portfolios.current().currency, day)
     with closing(connect()) as con:
         con.execute("BEGIN IMMEDIATE")
         now = account(con, *data)
@@ -326,38 +370,49 @@ def trade(order: Order):
         if order.side == "sell" and order.qty > now["positions"].get(symbol, (0, 0))[0]:
             raise HTTPException(400, "Not enough shares")
         con.execute(
-            "INSERT INTO trades (symbol, side, qty, price) VALUES (?, ?, ?, ?)",
-            (symbol, order.side, order.qty, price),
+            "INSERT INTO main.trades (portfolio, symbol, side, qty, price, currency, local_price) VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?)",
+            (symbol, order.side, order.qty, price, currency, local),
         )
         con.execute("COMMIT")
-    return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price}
+    return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price, "currency": currency, "local_price": local}
 
 
 @app.get("/api/portfolio")
 def portfolio():
+    mine = portfolios.current()
     saved, data = load_traded()
     closes = data[0]
     with closing(connect()) as con:
-        now = account(con, *data, trades=saved)
-        trades = con.execute("SELECT ts, symbol, side, qty, price, id FROM trades ORDER BY id DESC").fetchall()
+        trades = con.execute("SELECT ts, symbol, side, qty, price, id, currency, local_price FROM trades ORDER BY id DESC").fetchall()
+        rates = [price / local for *_, price, _, _, local in reversed(trades)][:len(saved)]    # a trade can arrive in between
+        now = account(con, *data, trades=[(*t, rate) for t, rate in zip(saved, rates)])
     cash, positions = now["cash"], now["positions"]
+    abroad = any(currencies.currency_of(s) != mine.currency for s in positions)
+    local_cost = local_costs(now["trades"], mine.currency) if abroad else {}
     holdings = []
     for symbol, (qty, avg) in positions.items():
         if not closes[symbol]:
             raise HTTPException(404, f"No data for {symbol}")
-        price = closes[symbol][-1][1]
-        holdings.append({"symbol": symbol, "qty": qty, "avg": avg, "price": price,
-                         "value": qty * price, "pnl": qty * (price - avg)})
+        day, price = closes[symbol][-1]
+        currency = currencies.currency_of(symbol)
+        row = {"symbol": symbol, "qty": qty, "avg": avg, "price": price, "value": qty * price, "pnl": qty * (price - avg),
+               "currency": currency, "rate": 1, "local_price": price, "local_avg": avg, "rate_pnl": 0}
+        if currency != mine.currency:
+            rate = currencies.rate(currency, mine.currency, day)
+            cost = local_cost[symbol]
+            # Of the profit, the part that comes from the exchange rate: what you paid, at today's rate instead of back then
+            row.update(rate=rate, local_price=price / rate, local_avg=cost / qty, rate_pnl=cost * rate - qty * avg)
+        holdings.append(row)
     total = cash + sum(h["value"] for h in holdings)
     added = sum(c["amount"] for c in now["changes"])
 
     swapped = sum(s["moved"] for s in now["swaps"])    # cost that went from one stock to another, without any cash
 
     def traded(side):
-        return float(sum(qty * price for _, _, s, qty, price in now["trades"] if s == side)) - swapped
+        return float(sum(qty * price for _, _, s, qty, price, *_ in now["trades"] if s == side)) - swapped
 
-    return {"cash": cash, "total": total, "return": total - START_CASH - added,    # added cash isn't profit
-            "start": START_CASH, "bought": traded("buy"), "sold": traded("sell"),
+    return {"currency": mine.currency, "cash": cash, "total": total, "return": total - mine.start - added,    # added cash isn't profit
+            "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
             "realized": now["realized"], "holdings": holdings, "trades": trades,
             "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
@@ -365,7 +420,7 @@ def portfolio():
 
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
 app.include_router(Earnings(connect).router)    # past earnings against estimates
-app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
+app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
@@ -393,7 +448,7 @@ def performance():
     with closing(connect()) as con:
         now = account(con, *data, trades=trades)
     # Cash added or removed before the first trade is part of the starting money
-    start = START_CASH + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts)
+    start = portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts)
     later = [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts]
     put_in = [start]
     for _, amount in later:
@@ -431,7 +486,9 @@ def risk():
 app.include_router(metrics_router(portfolio))
 app.include_router(optimize_router(portfolio, connect))
 app.include_router(xray_router(portfolio, connect))
-app.include_router(results_router(connect, load_traded, account, performance, START_CASH))
+app.include_router(results_router(connect, load_traded, account))
+app.include_router(benchmarks_router(connect, performance))    # your return next to indices and funds
+app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
 app.include_router(montecarlo_router(portfolio))
 app.include_router(analytics_router(portfolio, performance, connect, clean, load_traded, account))    # portfolio analytics
 
@@ -468,13 +525,20 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
-app.include_router(Economy(connect, clean).router)    # interest rates, inflation, jobs and growth in the US and Canada
+economy = Economy(connect, clean)
+app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
+app.include_router(dashboard_router(connect))    # the widgets on the dashboard
 app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
+app.include_router(intelligence_router(connect, portfolio))    # a company's scores
+app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
+app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
+app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
+app.include_router(global_search_router(connect))
 
 
 @app.get("/news.js")

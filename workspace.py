@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
+import currencies
 import stock
 from events import all_events
 from performance import MARKET_TIME
@@ -220,8 +221,10 @@ def workspace_router(connect_trades, clean, download, today=lambda: datetime.now
         """Your decisions and trades together, newest first, with the reason from the journal."""
         where, values = ("WHERE symbol = ?", [symbol]) if symbol else ("", [])
         decided = rows(con, f"SELECT id, symbol, decision, text, price, created FROM research_decisions {where} ORDER BY created DESC, id DESC LIMIT ?", *values, limit)
-        traded = rows(con, "SELECT id, ts, symbol, side, qty, price, COALESCE(reason, '') AS reason, COALESCE(note, '') AS text "
+        traded = rows(con, "SELECT id, ts, symbol, side, qty, local_price AS price, currency, COALESCE(reason, '') AS reason, COALESCE(note, '') AS text "
                            f"FROM trades LEFT JOIN journal ON trade_id = id {where} ORDER BY id DESC LIMIT ?", *values, limit)
+        for d in decided:
+            d["currency"] = currencies.currency_of(d["symbol"])
         for t in traded:
             t["created"] = datetime.fromisoformat(t.pop("ts")).replace(tzinfo=timezone.utc).timestamp()
         both = sorted([*decided, *traded], key=lambda x: -x["created"])
@@ -260,7 +263,7 @@ def workspace_router(connect_trades, clean, download, today=lambda: datetime.now
         closes = [(d, float(c)) for d, c in zip(days, data.Close)]
         candles = [(d, float(h), float(l), float(c)) for d, h, l, c in zip(days, data.High, data.Low, data.Close)]
         price, previous = closes[-1][1], closes[-2][1] if len(closes) > 1 else None
-        found = {"price": price, "day": days[-1], "percent": price / previous - 1 if previous else None, "targets": {}, "valuations": {}}
+        found = {"price": price, "currency": currencies.currency_of(symbol), "day": days[-1], "percent": price / previous - 1 if previous else None, "targets": {}, "valuations": {}}
         for t in saved["targets"]:
             found["targets"][t["id"]] = judge_target(t, split_factor(symbol, t, closes, splits), candles, today())
         for v in saved["valuations"]:

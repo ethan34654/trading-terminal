@@ -1,4 +1,4 @@
-// The research page of one company, at an address such as #workspace/MSFT. Uses $, api, money, tone, clock, openChart, goToTab,
+// The research page of one company, at an address such as #workspace/MSFT. Uses $, api, money, accountMoney, tone, clock, openChart, goToTab,
 // watched, changeWatchlist and latestPortfolio from index.html, savedItems from bookmarks.js and the helpers of workspace.js.
 //
 // Another script can add a section to the page, whether it loads before or after this file:
@@ -195,7 +195,7 @@
     page.on("saved", drawSaved);
     page.on("prices", ({prices: p}) => {
       price.replaceChildren(...(p.error ? [`No price: ${p.error}`]
-        : [el("span", {className: "price"}, money(p.price)), ...(p.percent == null ? [] : [change(p.percent), " since the previous close. "]), dim(`Price from ${day(p.day)}, read from Yahoo at ${clock()}`)]));
+        : [el("span", {className: "price"}, money(p.price, p.currency)), ...(p.percent == null ? [] : [change(p.percent), " since the previous close. "]), dim(`Price from ${day(p.day)}, read from Yahoo at ${clock()}`)]));
     });
     return el("section", {id: "coHead"}, el("div", {className: "row listHead", style: "margin-top:0"}, name, back()), kind, price,
       el("div", {className: "row"}, button("Open chart and trade", () => openChart(symbol)), watch, el("label", {}, "Category ", category)), folders, says, forget);
@@ -210,12 +210,12 @@
       if (!latestPortfolio) return box.replaceChildren(hint("Your portfolio hasn't loaded yet."));
       const h = latestPortfolio.holdings.find(h => h.symbol === symbol), {total} = latestPortfolio;
       const fact = (name, value, note) => el("div", {}, el("dt", {}, name), el("dd", {}, value, note && el("small", {}, note)));
-      const funds = inside && inside.part > 0 ? hint(`Funds you own hold about ${money(inside.part)} more of it (${inside.names.join(", ")}). Together that is ${pct((inside.part + (h?.value || 0)) / total)} of your account.`) : "";
+      const funds = inside && inside.part > 0 ? hint(`Funds you own hold about ${accountMoney(inside.part)} more of it (${inside.names.join(", ")}). Together that is ${pct((inside.part + (h?.value || 0)) / total)} of your account.`) : "";
       box.replaceChildren(...(h ? [el("dl", {className: "coFacts"},
-        fact("Shares", h.qty.toLocaleString("en-US"), `Average cost ${money(h.avg)}`),
-        fact("Value", money(h.value), `At ${money(h.price)}`),
-        fact("Part of your account", pct(h.value / total), `Of ${money(total)}`),
-        fact("Unrealized profit", el("span", {className: tone(h.pnl)}, money(h.pnl)), `${pct(h.price / h.avg - 1)} against your cost, without dividends`))]
+        fact("Shares", h.qty.toLocaleString("en-US"), `Average cost ${accountMoney(h.avg)}`),
+        fact("Value", accountMoney(h.value), `At ${accountMoney(h.price)}`),
+        fact("Part of your account", pct(h.value / total), `Of ${accountMoney(total)}`),
+        fact("Unrealized profit", el("span", {className: tone(h.pnl)}, accountMoney(h.pnl)), `${pct(h.price / h.avg - 1)} against your cost, without dividends`))]
         : [hint("You don't own any shares of it.")]), ...(funds ? [el("div", {style: "margin-top:12px"}, funds)] : []));
     };
     draw();
@@ -273,8 +273,8 @@
     };
     const draw = () => list.replaceChildren(...(page.saved.targets.length ? [grid(["Target", "Set on", "Price then", "By", "Now", "Note", ""], page.saved.targets.map(t => {
       const p = page.prices?.targets?.[t.id];    // in today's shares, after any split
-      return row(money(p?.target ?? t.target), day(t.created), money(p?.start ?? t.price), t.due ? day(t.due) : "No date", progress(t), el("div", {className: "text"}, t.note),
-        remover("Remove", "Remove it", () => page.save(`targets/${t.id}`, null, "DELETE"), `Remove target ${money(t.target)}`));
+      return row(money(p?.target ?? t.target, page.prices?.currency), day(t.created), money(p?.start ?? t.price, page.prices?.currency), t.due ? day(t.due) : "No date", progress(t), el("div", {className: "text"}, t.note),
+        remover("Remove", "Remove it", () => page.save(`targets/${t.id}`, null, "DELETE"), `Remove target ${money(t.target, page.prices?.currency)}`));
     }), {className: "words"})] : [hint("None yet. A target can be above the price, such as where you would sell, or below it, such as where you would buy.")]));
     const target = el("input", {type: "number", required: true, min: 0.0001, step: "any", placeholder: "Price", style: "width:120px"});
     const due = el("input", {type: "date"});
@@ -295,9 +295,9 @@
     const ticked = new Set();
     const result = v => {
       const p = page.prices?.valuations?.[v.id];
-      return v.value == null ? v.result : money(p?.value ?? v.value);
+      return v.value == null ? v.result : money(p?.value ?? v.value, page.prices?.currency);
     };
-    const priceThen = v => money(page.prices?.valuations?.[v.id]?.price ?? v.price);
+    const priceThen = v => money(page.prices?.valuations?.[v.id]?.price ?? v.price, page.prices?.currency);
     const against = v => {
       const p = page.prices, value = p?.valuations?.[v.id]?.value;
       return value == null || !p.price ? "" : [`${pct(Math.abs(value / p.price - 1))} ${value >= p.price ? "above" : "below"}`];
@@ -366,12 +366,12 @@
   const short = n => n.toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2});
   const WRITE = {
     times: n => `${n.toFixed(n < 10 ? 2 : 1)}×`, percent: n => pct(n), "small percent": n => pct(n, 2), change: n => (n > 0 ? "+" : "") + pct(n),
-    money, "big money": n => `$${short(n)}`, count: short, number: n => n.toFixed(2)
+    money, "big money": (n, currency) => `${currencySign(currency)}${short(n)}`, count: short, number: n => n.toFixed(2)
   };
   add(50, "figures", "Key figures", async (box, symbol, page) => {
     const s = await page.stock.catch(() => page.stock = api(`/api/stock/${place(symbol)}`));    // a second try after a failed first one
     for (const g of s.groups) box.append(el("h3", {}, g.name), el("dl", {className: "coFacts"}, g.facts.map(f => el("div", {}, el("dt", {}, f.name),
-      el("dd", {}, f.value === null ? dim("n/a") : WRITE[f.kind](f.value), el("small", {}, f.value === null ? f.missing : f.period))))));
+      el("dd", {}, f.value === null ? dim("n/a") : WRITE[f.kind](f.value, s.currency), el("small", {}, f.value === null ? f.missing : f.period))))));
     if (s.about) box.append(el("details", {style: "margin-top:14px"}, el("summary", {}, s.fund ? "What the fund does" : "What the company does"), el("p", {}, s.about)));
     box.append(hint(s.company_missing ? "Yahoo's company figures are unavailable right now, so only prices are shown." : `Source: Yahoo Finance, read at ${clock()}. Figures can have gaps or mistakes.`));
   }, "Figures");
@@ -485,7 +485,7 @@
       const template = page.info.templates.find(t => String(t.id) === from.value);
       const stock = await page.stock.catch(() => null), today = new Date().toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
       const price = page.prices?.price ?? stock?.price;
-      const words = {company: stock?.name || page.saved.name || symbol, ticker: symbol, date: today, price: price ? money(price) : "unknown"};
+      const words = {company: stock?.name || page.saved.name || symbol, ticker: symbol, date: today, price: price ? money(price, page.prices?.currency) : "unknown"};
       const before = new Set(page.saved.memos.map(m => m.id));
       await page.save(`company/${place(symbol)}/memos`, {title: `${template?.name || "Memo"}, ${today}`, body: (template?.body || "").replace(/\{(company|ticker|date|price)\}/g, (_, word) => words[word])});
       const added = boxes.get(page.saved.memos.find(m => !before.has(m.id)).id);
