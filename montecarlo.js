@@ -53,6 +53,7 @@
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const NAMES = {past: "If the past average continues", ordinary: "If returns are ordinary"};
   let result = null;
+  let latest = 0;    // so an older, slower reply can't replace a newer one
 
   // Round steps for an axis from 0 to about max
   function ticks(max) {
@@ -170,15 +171,25 @@
 
   $("mcForm").onsubmit = async e => {
     e.preventDefault();
+    const id = ++latest;
     const button = $("mcForm").querySelector("button");
     button.disabled = true;
     $("mcMsg").textContent = "Simulating… The first run of the day downloads up to 10 years of prices.";
     try {
-      draw(await api("/api/montecarlo", {target: Number($("mcTarget").value), years: Number($("mcYears").value), monthly: Number($("mcMonthly").value)}));
+      const r = await api("/api/montecarlo", {target: Number($("mcTarget").value), years: Number($("mcYears").value), monthly: Number($("mcMonthly").value)});
+      if (id !== latest) return;
+      draw(r);
       $("mcMsg").textContent = "";
     } catch (error) {
-      $("mcMsg").textContent = error.message;
+      if (id === latest) $("mcMsg").textContent = error.message;
+    } finally {
+      if (id === latest) button.disabled = false;
     }
-    button.disabled = false;
   };
+  addClear($("mcForm").querySelector("button"), $("mcOut"), $("mcMsg"), () => {
+    latest++;
+    $("mcForm").querySelector("button").disabled = false;
+    $("mcOut").hidden = true;
+    $("mcMsg").textContent = "";
+  });
 })();

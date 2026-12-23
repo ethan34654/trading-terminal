@@ -38,7 +38,7 @@
     <form id="screenForm">
       <div class="row"><h3 id="screenTitle">New screen</h3>
         <select id="screenExample" aria-label="Fill in an example"><option value="">Fill in an example…</option></select>
-        <button type="button" class="plain" id="screenClear">Clear</button></div>
+        <button type="button" class="plain" id="screenClear">Clear filters</button></div>
       <div id="screenHelp">Leave a box empty to skip it. Point at a name to see what it means.</div>
       <div id="screenFilters"></div>
       <details id="screenSectors"><summary></summary><div></div></details>
@@ -81,7 +81,7 @@
   let metrics = null, sectors = [];
   let screens = [], newest = 0;    // the newest alert on the page
   let editing = null;              // the id of the saved screen in the form
-  let latest = 0, run = 0;         // so an older, slower reply can't replace a newer one
+  let latest = 0, job = 0;         // so an older, slower reply can't replace a newer one
 
   const unitOf = key => metrics.find(m => m.key === key).unit;
   const label = key => metrics.find(m => m.key === key).label;
@@ -155,30 +155,44 @@
     $("screenCopy").hidden = !screen;
   }
 
-  // Runs one request from the form at a time
-  async function work(status, job) {
+  // Runs one request from the form at a time. task gets a function that says if it's still wanted
+  async function work(status, task) {
+    const id = ++job, wanted = () => id === job;
     const buttons = section.querySelectorAll("#screenForm button, #screenSaved button");
-    buttons.forEach(b => b.disabled = true);
+    buttons.forEach(b => b.disabled = b !== closeButton || task !== matches);    // a save or a delete can't be stopped halfway
     $("screenMsg").textContent = status;
     // Reading company figures for the first time can take a minute or two, so show how far it is
     const progress = setInterval(async () => {
       const {reading} = await api("/api/screener").catch(() => ({}));
-      if (reading && section.querySelector("#screenForm button").disabled) $("screenMsg").textContent = `Reading company figures: ${reading[0].toLocaleString("en-US")} of ${reading[1].toLocaleString("en-US")}…`;
+      if (reading && wanted()) $("screenMsg").textContent = `Reading company figures: ${reading[0].toLocaleString("en-US")} of ${reading[1].toLocaleString("en-US")}…`;
     }, 2000);
     try {
-      $("screenMsg").textContent = await job() || "";
+      const text = await task(wanted) || "";
+      if (wanted()) $("screenMsg").textContent = text;
     } catch (e) {
-      $("screenMsg").textContent = e.message;
+      if (wanted()) $("screenMsg").textContent = e.message;
     }
     clearInterval(progress);
+    if (wanted()) finish();
+  }
+  function finish() {
+    job++;    // so a late progress reply can't put its message back
     section.querySelectorAll("#screenForm button, #screenSaved button").forEach(b => b.disabled = false);
   }
 
-  async function matches() {
-    const id = ++run;
+  async function matches(wanted) {
     const r = await api("/api/screener/run", readForm());
-    if (id === run) drawResults(r);
+    if (wanted()) drawResults(r);
   }
+
+  // Closes the matches and keeps the filters
+  const closeButton = addClear($("screenForm").querySelector("#screenSave button"), $("screenOut"), $("screenMsg"), () => {
+    finish();
+    $("screenOut").hidden = true;
+    $("screenMsg").textContent = "";
+  });
+  closeButton.textContent = "Clear results";
+  closeButton.setAttribute("aria-label", "Clear results");
 
   const LOADING = "Checking about 3,000 stocks. This can take half a minute…";
   $("screenForm").onsubmit = e => {
@@ -201,7 +215,7 @@
 
   function save(id) {
     if (!metrics) return;
-    work(LOADING, async () => {
+    work(LOADING, async wanted => {
       const name = $("screenName").value.trim();
       if (!name) {
         $("screenName").focus();
@@ -210,7 +224,7 @@
       const saved = await api(`/api/screener/screens${id ? `/${id}` : ""}`, {name, rules: readForm()}, id ? "PUT" : "POST");
       editing = saved.id;
       await update();
-      await matches();
+      await matches(wanted);
       return `Saved ${saved.name}. The stocks that pass now are the starting point, and you'll be told about new ones.`;
     });
   }

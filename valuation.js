@@ -254,6 +254,7 @@
   }
 
   $("val").onsubmit = e => { e.preventDefault(); run(); };
+  addClear($("val").querySelector("button"), $("valOut"), $("valMsg"), clear);
   $("valSymbol").oninput = clear;
   $("valAll").onclick = e => {
     const {model} = e.target.dataset;

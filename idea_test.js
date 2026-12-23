@@ -157,14 +157,16 @@
       $("itOut").hidden = true;
       $("itMsg").textContent = err.message;
     } finally {
-      button.disabled = false;
+      if (id === latest) button.disabled = false;
     }
   };
 
-  // A result for another period than the one in the box would be easy to misread.
-  $("itYears").onchange = () => {
+  function clear() {
     latest++;
+    $("itForm").querySelector("button").disabled = false;
     $("itOut").hidden = true;
     $("itMsg").textContent = "";
-  };
+  }
+  addClear($("itForm").querySelector("button"), $("itOut"), $("itMsg"), clear);
+  $("itYears").onchange = clear;    // a result for another period than the one in the box would be easy to misread
 })();

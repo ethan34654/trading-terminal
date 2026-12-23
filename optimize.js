@@ -111,17 +111,19 @@
       $("optOut").hidden = true;
       $("optMsg").textContent = err.message;
     } finally {
-      button.disabled = false;
+      if (id === latest) button.disabled = false;
     }
   };
 
   // A suggestion for other holdings or another choice of stocks would be easy to misread.
   function clear(text) {
     latest++;
+    $("optForm").querySelector("button").disabled = false;
     const had = !$("optOut").hidden;
     $("optOut").hidden = true;
     $("optMsg").textContent = had ? text : "";
   }
+  addClear($("optForm").querySelector("button"), $("optOut"), $("optMsg"), () => clear(""));
   $("optStocks").onchange = () => clear("");
   document.addEventListener("traded", () => clear("Your holdings changed. Click Suggest a mix for a new suggestion."));
 })();

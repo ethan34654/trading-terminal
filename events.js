@@ -89,8 +89,8 @@
     $("past").replaceChildren(...past.slice(0, all ? past.length : FIRST).map(build));
     $("comingBox").hidden = !coming.length;
     $("pastBox").hidden = !past.length;
-    $("eventsMore").hidden = all || past.length <= FIRST;
-    $("eventsMore").textContent = `Show all ${past.length}`;
+    $("eventsMore").hidden = past.length <= FIRST;
+    $("eventsMore").textContent = all ? "Show fewer" : `Show all ${past.length}`;
     $("eventsMsg").textContent = !found.stocks.length
       ? ($("eventList").value === "held" ? "Buy a stock to follow its events here." : "Your watchlist is empty. Add a stock to it on the Trade tab.")
       : shown.length ? "" : "Nothing matches these choices.";
@@ -141,7 +141,11 @@
     update();
   };
   $("eventStock").onchange = $("eventDays").onchange = $("eventKinds").onchange = () => { all = false; if (found) draw(); };
-  $("eventsMore").onclick = () => { all = true; draw(); };
+  $("eventsMore").onclick = () => {
+    all = !all;
+    draw();
+    if (!all) $("eventsMore").scrollIntoView({block: "nearest"});    // the button moved up with the end of the list
+  };
   section.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
   updateIfOpen();
 })();
