@@ -335,6 +335,19 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 
 The **Market regime** tool there shows whether a stock, or the market through SPY, is bullish, bearish or sideways, with low or high volatility, and how likely that is to change within a week or a month. Pick one of two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell. `python -m unittest test_regimes` checks it.
 
+Its finance models answer other questions than where one price goes:
+
+| Tool | Shows |
+| --- | --- |
+| **Black-Scholes** | What an option should cost, how that changes, and the volatility its real price implies |
+| **Implied volatility** | How much movement real option prices from Yahoo expect, next to the past year's |
+| **CAPM** | The fair return for a stock's market risk, and whether it earned more than that |
+| **Fama-French** | How much of stocks' returns comes from the market, size, value, profitability and investment. The factor data comes from Kenneth French's website |
+| **VAR** | How a stock, the S&P 500, yields, the dollar, oil, gold or the VIX move together, and whether one's past helps predict another |
+| **Kalman trend** | The trend below a price's noise, and how the stock's beta changed |
+| **Bayesian chances** | The chance of each return, from your own belief updated with every past day |
+| **Extreme value theory** | How bad a very rare day could be |
+
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
 
 ### Watchlist
