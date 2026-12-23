@@ -32,8 +32,6 @@
     </div>`;
   $("riskBody").closest("section").after(section);
 
-  const pct = n => `${fixed(n * 100, 1)}%`;
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const SMALL = 0.01;    // a smaller difference in volatility isn't worth trading for
   let latest = 0;        // so an older, slower reply can't replace a newer one
 

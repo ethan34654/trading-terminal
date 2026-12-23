@@ -19,11 +19,7 @@
       #economyAdd{max-width:180px}
       #economyGlance td div{color:var(--dim);font-size:12px}
       .economyHead{justify-content:space-between}.economyHead h2{margin:0}
-      .economyKey{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0 4px}
-      .economyKey i{display:inline-block;width:14px;height:0;border-top:3px solid;margin-right:6px;vertical-align:middle}
-      .economyKey i.then{border-top-style:dashed}
       .economyChart{height:240px}
-      .economyDay{min-height:20px;margin-top:4px}
       .economyPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 32px}
       .economyPair>div{min-width:0}
       #panel-economy details{margin-top:8px}#panel-economy summary{cursor:pointer;color:var(--dim)}
@@ -51,7 +47,6 @@
   const body = $("economyBody");
   body.style.display = "none";    // .panel sets its own display, which beats the hidden attribute
 
-  const day = (iso, options = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso.slice(0, 10) + "T00:00").toLocaleDateString("en-US", options);
   const month = iso => day(iso, {month: "short", year: "numeric"});
   const quarter = iso => `Q${Math.ceil(Number(iso.slice(5, 7)) / 3)} ${iso.slice(0, 4)}`;
   const minus = text => text.replace("-", "−");
@@ -65,20 +60,14 @@
 
   // ---- line charts. Each remembers its data, so that the length of time can change without a new download
   const charts = [];
-  function timeChart(box, colors) {
-    const chart = newChart(box, {
-      autoSize: true, handleScroll: false, handleScale: false,    // so the page scrolls normally over it
-      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-      grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-      timeScale: {borderColor: "#2a3d50"}, rightPriceScale: {borderColor: "#2a3d50"},
-    });
+  function timeChart(box, colors, label) {
+    const chart = newChart(box, {label});
     const lines = colors.map(color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false}));
     const made = {chart, lines, sets: [], hover: () => {}, draw() {
       const from = since();
       this.sets.forEach((rows, i) => lines[i].setData(rows.filter(([d]) => d >= from).map(([time, value]) => ({time, value}))));
       chart.timeScale().fitContent();
     }};
-    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
     chart.subscribeCrosshairMove(e => made.hover(typeof e.time === "string" ? e.time : e.time ? `${e.time.year}-${String(e.time.month).padStart(2, "0")}-${String(e.time.day).padStart(2, "0")}` : null));
     charts.push(made);
     return made;
@@ -145,7 +134,7 @@
       return row ? `${name} ${show(row[1])} (${when(row[0])})` : `${name}: no figure`;
     }).join(", ");
   }
-  const keyOf = list => list.map(({name, color}) => `<span><i style="border-color:${color}"></i>${escaped(name)}</span>`).join("");
+  const keyOf = list => list.map(({name, color}) => `<span><i style="background:${color}"></i>${escaped(name)}</span>`).join("");
 
   // The numbers below a chart, a row per date. Countries can publish one figure more or less often, so then a row is
   // as long as the longest of their periods and has each one's last figure in it
@@ -162,18 +151,18 @@
   function buildSection({id, title, every, show, choices}) {
     const section = document.createElement("section");
     section.innerHTML = `<div class="row economyHead"><h2>${title}</h2><select id="${id}Choice" aria-label="Figure for ${title.toLowerCase()}">${choices.map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></div>
-      <div class="economyKey"></div>
-      <div class="economyChart"></div><div class="economyDay dim"></div><p class="note"></p>
+      <div class="key"></div>
+      <div class="economyChart"></div><div class="read"></div><p class="note"></p>
       <details><summary>Show the numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Numbers for ${title.toLowerCase()}"><table></table></div></details>`;
-    const chart = timeChart(section.querySelector(".economyChart"), COLORS);
+    const chart = timeChart(section.querySelector(".economyChart"), COLORS, "The chosen figure in each country over time");
     const draw = () => {
       const [key, name, about, own] = choices.find(c => c[0] === $(`${id}Choice`).value);
       const form = own || show;
       const list = shown().map(c => ({...c, found: figure(c.code, key)}));
-      section.querySelector(".economyKey").innerHTML = keyOf(list);
+      section.querySelector(".key").innerHTML = keyOf(list);
       chart.sets = COLORS.map((_, place) => list.find(c => c.place === place)?.found?.points || []);
       for (const line of chart.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: form}});
-      const line = section.querySelector(".economyDay");
+      const line = section.querySelector(".read");
       chart.hover = time => line.textContent = (time ? "" : "Latest: ") + list.map(({code, name, found}) => {
         const row = found && (time ? found.points.findLast(([d]) => d <= time) : found.points.at(-1));
         return row ? `${name} ${form(row[1])} (${SPAN[found.every || every](row[0])})` : `${name}: ${found ? "no figure" : absent(code, key)}`;
@@ -196,21 +185,21 @@
   function buildBonds() {
     const section = document.createElement("section");
     section.innerHTML = `<h2>Bond market</h2><p class="dim" id="bondOnly" style="margin-bottom:12px" hidden>Only for the US and Canada, because no free source has all the yields of the other countries.</p><div class="economyPair">
-      <div><h3>Yield curves</h3><div class="economyKey">${COUNTRIES.map(([, name, color]) => `<span><i style="border-color:${color}"></i>${name}</span>`).join("")}<span><i class="then" style="border-color:var(--dim)"></i>A year earlier</span></div>
-        <div id="curveChart"></div><div class="dim" id="curveDay"></div>
+      <div><h3>Yield curves</h3><div class="key">${COUNTRIES.map(([, name, color]) => `<span><i style="background:${color}"></i>${name}</span>`).join("")}<span><i class="dashed" style="border-color:var(--dim)"></i>A year earlier</span></div>
+        <div id="curveChart"></div><div class="read" id="curveDay"></div>
         <details><summary>Show the numbers</summary><table id="curveTable"></table></details></div>
-      <div><h3>10-year minus 2-year yield</h3><div class="economyKey">${COUNTRIES.map(([, name, color]) => `<span><i style="border-color:${color}"></i>${name}</span>`).join("")}</div>
-        <div class="economyChart"></div><div class="economyDay dim"></div></div></div>
+      <div><h3>10-year minus 2-year yield</h3><div class="key">${COUNTRIES.map(([, name, color]) => `<span><i style="background:${color}"></i>${name}</span>`).join("")}</div>
+        <div class="economyChart"></div><div class="read"></div></div></div>
       <table id="spreadTable" style="margin-top:16px"></table>
       <p class="note">A yield curve shows what governments pay to borrow for a short or a long time. It usually slopes up. When 2-year yields are above 10-year ones, so below zero on the right, investors expect rates to fall, and recessions have often followed, though not every time and with long delays.</p>
       <p class="note">Company bonds pay more than government bonds because companies can fail. That extra widens when investors get worried.</p><p id="bondSource"></p>`;
-    const slope = timeChart(section.querySelector(".economyChart"), [US, CA]);
+    const slope = timeChart(section.querySelector(".economyChart"), [US, CA], "10-year minus 2-year yield over time");
     for (const line of slope.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: v => minus(v.toFixed(2))}});
     slope.lines[0].createPriceLine({price: 0, color: ink("#8ea3b5"), lineWidth: 1, lineStyle: 0, axisLabelVisible: false});
     const draw = () => {
       $("bondOnly").hidden = !places.some(code => others.names[code]);
       slope.sets = COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.points || []);
-      slope.hover = time => section.querySelector(".economyDay").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
+      slope.hover = time => section.querySelector(".read").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
       slope.hover(null);
       slope.draw();
       drawCurve();
@@ -279,7 +268,7 @@
     const home = list.some(c => !others.names[c.code]), away = list.some(c => others.names[c.code]);
     const guess = list.some(c => c.code === "us") && figure("us", "gdp_now")?.points.at(-1);
     $("economyGlance").classList.toggle("many", list.length > 2);
-    $("economyGlance").innerHTML = `<tr><th></th>${list.map(({code, name}) => `<th>${escaped(name)}${list.length > 1 ? `<button type="button" class="plain" data-remove="${code}" title="Remove ${escaped(name)}" aria-label="Remove ${escaped(name)}">×</button>` : ""}</th>`).join("")}</tr>` +
+    $("economyGlance").innerHTML = `<tr><th><span class="unseen">Name</span></th>${list.map(({code, name}) => `<th>${escaped(name)}${list.length > 1 ? `<button type="button" class="plain" data-remove="${code}" title="Remove ${escaped(name)}" aria-label="Remove ${escaped(name)}">×</button>` : ""}</th>`).join("")}</tr>` +
       row("Central bank rate", "policy", exact, "day", true) +
       row("Inflation, past year", "cpi", v => pct(v), "month") +
       row("Unemployment rate", "unemployment", v => pct(v), "month") +
@@ -295,7 +284,7 @@
   function draw(r) {
     latest = r;
     const failed = [...new Set([...r.failed, ...others.failed])];
-    $("economyMsg").textContent = `Downloaded ${new Date(r.at * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}. Statistics come out weeks after the month or quarter they describe, so each shows its own date.` +
+    $("economyMsg").textContent = `Downloaded ${when(r.at)}. Statistics come out weeks after the month or quarter they describe, so each shows its own date.` +
       (failed.length ? ` No answer from ${failed.join(" and ")}, so some figures are missing or older.` : "");
     drawGlance();
     body.hidden = false;
@@ -315,8 +304,8 @@
   const price = v => v.toLocaleString("en-US", v < 10 ? {minimumFractionDigits: 4, maximumFractionDigits: 4} : {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const move = v => v === null ? "<td>n/a</td>" : `<td class="${tone(v)}">${v > 0 ? "+" : ""}${pct(v * 100, 2)}</td>`;
   const priceCharts = [...panel.querySelectorAll(".economyMoney")].map(box => {
-    box.innerHTML = `<div class="dim" role="status">Loading…</div><div style="overflow-x:auto"><table class="priceTable"></table></div><div class="economyKey" hidden><span></span></div><div class="economyChart"></div><div class="economyDay dim"></div><p class="note"></p>`;
-    const chart = timeChart(box.querySelector(".economyChart"), [US]);
+    box.innerHTML = `<div class="dim" role="status">Loading…</div><div style="overflow-x:auto"><table class="priceTable"></table></div><div class="key" hidden><span></span></div><div class="economyChart"></div><div class="read"></div><p class="note"></p>`;
+    const chart = timeChart(box.querySelector(".economyChart"), [US], "Price over time");
     chart.lines[0].applyOptions({priceFormat: {type: "custom", minMove: 0.0001, formatter: price}});
     const made = {rows: [], shown: null, status: box.firstElementChild, draw() {
       const row = this.rows.find(r => r.symbol === this.shown) || this.rows[0];
@@ -324,7 +313,7 @@
       this.shown = row.symbol;
       table(box.querySelector("table"), ["", "Price", ...PERIODS.map(p => p[1])], this.rows.map(r => `<tr class="${r === row ? "shown" : ""}"><td><button class="link" data-price="${r.symbol}" aria-pressed="${r === row}" title="Show its chart">${escaped(r.name)}</button><div>${escaped(r.about)}</div></td><td>${price(r.price)}</td>${PERIODS.map(([key]) => move(r[key])).join("")}</tr>`));
       chart.sets = [row.points];
-      const line = box.querySelector(".economyDay");
+      const line = box.querySelector(".read");
       chart.hover = time => { const p = time && row.points.findLast(([d]) => d <= time); line.textContent = p ? `${row.name}, ${day(p[0])}: ${price(p[1])}` : `${row.name}, weekly. Point at the chart to see a value. Click another name to show it here.`; };
       chart.hover(null);
       chart.draw();

@@ -51,8 +51,6 @@
     </div>`;
   $("panel-research").append(section);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(digits)}%`;
   const times = n => n == null ? "n/a" : `${n.toFixed(n < 10 ? 2 : 1)}×`;
   const against = n => n == null ? "" : `<span class="${tone(n)}">${pct(Math.abs(n))} ${n >= 0 ? "above" : "below"}</span>`;
   const number = (key, label, min, max) => ({key, label, min, max});
@@ -205,7 +203,7 @@
       $("valModelMsg").textContent = "";
       drawModel(r);
     } catch (e) {
-      if (id === latestModel) $("valModelMsg").textContent = `${e.message}. The numbers below are from before this change.`;
+      if (id === latestModel) $("valModelMsg").textContent = `${sentence(e.message)} The numbers below are from before this change.`;
     }
   }
 

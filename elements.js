@@ -10,7 +10,6 @@ const elements = (() => {
     return made;
   }
   const button = (text, onclick, props = {}) => el("button", {type: "button", className: "plain", textContent: text, onclick, ...props});
-  const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${(Math.abs(n) * 100).toFixed(digits)}%`;
   const change = n => el("span", {className: tone(n)}, (n > 0 ? "+" : "") + pct(n));
   const day = when => new Date(typeof when === "number" ? when * 1000 : when + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const grid = (head, rows, props = {}) => el("table", props, el("tr", {}, head.map(h => el("th", {scope: "col"}, h))), rows);

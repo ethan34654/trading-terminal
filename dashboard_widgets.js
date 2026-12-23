@@ -2,6 +2,7 @@
 // Uses the helpers of elements.js, and from index.html latestPortfolio, recentTrades, watched, openChart and goToTab.
 (() => {
   const {el, change, grid, row} = elements;
+  const brief = iso => day(iso, {month: "short", day: "numeric"});    // the widgets are small
   const add = def => (window.dashboardWidgets ??= []).push(def);
   const style = document.createElement("style");
   style.textContent = `
@@ -14,9 +15,13 @@
     .dashStats b .up{color:var(--up)}.dashStats b .down{color:var(--down)}
     .dashStats small{display:block;color:var(--dim);font-size:12px}
     .dashBody .words :is(th,td){text-align:left}
-    .dashBars{display:grid;gap:10px}
-    .dashBars span+span{float:right}
-    .dashBars i{display:block;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,var(--fill) var(--part),var(--line) var(--part))}
+    .dashPie{container-type:size}
+    .dashPie .pie{margin:0;gap:12px 24px;justify-content:center}
+    .dashPie .pie svg{width:clamp(120px,min(100cqw,60cqh),240px)}
+    .dashPie .pie ul{flex:1 1 200px;grid-template-columns:auto 1fr auto auto;gap:0 16px}
+    .dashPie .pie li{padding:5px 2px}
+    .dashPie .pie li i{margin-right:-4px}
+    @container (min-width:430px){.dashPie .pie svg{width:clamp(120px,min(45cqw,92cqh),260px)}}
     .dashNews{list-style:none;margin:0;padding:0}
     .dashNews li{padding:8px 0;border-bottom:1px solid var(--line)}
     .dashNews li:last-child{border:0}
@@ -40,8 +45,6 @@
   const month = symbol => el("span", {className: "monthLine", data: {line: symbol}});
   const colored = (n, text) => el("span", {className: tone(n)}, text);
   const stat = (name, value, detail) => el("div", {}, el("span", {}, name), el("b", {}, value), el("small", {}, detail));
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
-  const share = part => `${(part * 100).toFixed(1)}%`;
   const list = (box, head, rows, empty, props) => box.replaceChildren(rows.length ? grid(head, rows, props) : el("p", {className: "dim"}, empty));
 
   // The account is loaded by the page itself, which sends "portfolio" when it has it
@@ -71,15 +74,9 @@
         box.classList.add("dashChart");
         const text = el("p"), place = el("div");
         box.replaceChildren(text, place);
-        const chart = newChart(place, {
-          autoSize: true, handleScroll: false, handleScale: false,
-          layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-          grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-          localization: {priceFormatter: n => accountMoney(n, 0)}
-        });
+        const chart = newChart(place, {label: "Your account and the S&P 500", axis: n => accountMoney(n, 0)});
         const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});
         const lines = {sp500: line("#3987e5"), account: line("#c98500")};
-        chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
         box.dashLines = {chart, text, ...lines};
       }
       const {chart, text, account, sp500} = box.dashLines;
@@ -106,12 +103,13 @@
     id: "mix", name: "Where your money is", group: "Portfolio", size: [4, 8], on: ["portfolio"], open: openAt("portfolio", "holdings"),
     async draw(box) {
       const p = await nextAccount();
-      const parts = [...p.holdings.map(h => [stock(h.symbol), h.value]), ["Cash", p.cash]].sort((a, b) => b[1] - a[1]);
-      box.replaceChildren(el("div", {className: "dashBars"}, parts.map(([name, value]) => {
-        const part = p.total > 0 ? value / p.total : 0, bar = el("i", {aria: {hidden: "true"}});
-        bar.style.setProperty("--part", `${Math.max(0, Math.min(1, part)) * 100}%`);
-        return el("div", {}, el("span", {}, name), el("span", {}, share(part)), bar);
-      })));
+      let place = box.querySelector(".pie");
+      if (!place) {
+        place = el("div", {className: "pie"});
+        box.classList.add("dashPie");
+        box.replaceChildren(place);
+      }
+      pie(place, [...p.holdings, {name: "Cash", value: p.cash, color: "#8ea3b5"}], "Your money by stock", accountMoney);
       return accountInfo();
     }
   });
@@ -163,15 +161,11 @@
         box.classList.add("dashChart");
         const text = el("p"), place = el("div");
         box.replaceChildren(text, place);
-        const chart = newChart(place, {
-          autoSize: true, handleScroll: false, handleScale: false,
-          layout: {background: {color: "#162433"}, textColor: "#8ea3b5"}, grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}}
-        });
-        chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
+        const chart = newChart(place, {label: "Price of the stock"});
         box.dashCandles = {chart, text, series: chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"})};
       }
       const {chart, text, series} = box.dashCandles, first = q.candles[0];
-      text.replaceChildren(el("strong", {}, money(q.price, q.currency)), " ", change(q.price / first.close - 1), ` since ${new Date(first.time + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}, including dividends`);
+      text.replaceChildren(el("strong", {}, money(q.price, q.currency)), " ", change(q.price / first.close - 1), ` since ${day(first.time)}, including dividends`);
       series.setData(q.candles);
       chart.timeScale().fitContent();
       return PRICES;
@@ -183,19 +177,19 @@
     async draw(box, {get}) {
       const r = await get("/api/alerts");
       list(box, ["Stock", "What happened", "When"], r.done.slice(0, 20).map(a =>
-        row(a.symbol ? stock(a.symbol) : "Your account", a.message, new Date(a.fired * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))),
+        row(a.symbol ? stock(a.symbol) : "Your account", a.message, when(a.fired))),
         r.on.length ? "None yet." : "No alerts are on. You can set them on the Trade tab.", {className: "words"});
       return `${r.on.length} ${r.on.length === 1 ? "alert is" : "alerts are"} on`;
     }
   });
 
-  const percent = n => n === null ? "n/a" : colored(n, `${n > 0 ? "+" : ""}${fixed(n * 100, 2)}%`);
+  const percent = n => n === null ? "n/a" : colored(n, signedPct(n, 2));
   add({
     id: "market", name: "Market today", group: "Markets and news", size: [4, 6], open: openAt("market"),
     async draw(box, {get}) {
       const r = await get("/api/market?size=2"), index = r.sectors.find(s => !s.fund), {stocks, volatility} = r;
       box.replaceChildren(el("div", {className: "dashStats"},
-        index && stat("S&P 500", percent(index.day), ["On ", day(index.date)]),
+        index && stat("S&P 500", percent(index.day), ["On ", brief(index.date)]),
         stocks && stat("Stocks rising", stocks.count ? `${Math.round(stocks.rising / stocks.count * 100)}%` : "n/a", `Of ${stocks.count.toLocaleString("en-US")}`),
         volatility && stat("VIX", volatility.vix.toFixed(1), "Expected swings")));
       return {source: "Source: Yahoo", at: r.at * 1000};
@@ -241,7 +235,7 @@
     async draw(box, {get}) {
       const {reports} = (await get("/api/upcoming")).earnings;
       list(box, ["Stock", "Report date", "Date is"], reports.map(e =>
-        row(stock(e.symbol), e.from === e.to ? day(e.from) : `${day(e.from)} to ${day(e.to)}`, e.confirmed ? "Confirmed" : "Estimate")),
+        row(stock(e.symbol), e.from === e.to ? brief(e.from) : `${brief(e.from)} to ${brief(e.to)}`, e.confirmed ? "Confirmed" : "Estimate")),
         "No upcoming dates for the stocks you own or watch.");
       return "Source: Yahoo";
     }

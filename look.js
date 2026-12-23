@@ -120,7 +120,13 @@
   const MESSAGES = "[role=status],.note,.loadable";
   const BUSY = /^(Loading|Working|Calculating|Running|Simulating|Trying|Downloading|Getting|Asking|Checking about)\b[^]*…$/;
   const drawn = place => [...place.querySelectorAll("tr:nth-child(2),svg,canvas,article")].some(e => e.getClientRects().length);
-  function markLoading(message) {
+  const DONE = /^(Added|Saved|Withdrew|Removed|Bought|Sold|Placed|Order placed|Started over)\b/;
+  function mark(message) {
+    const text = message.textContent.trim(), failed = /^(Couldn't|Can't)\b/.test(text) || [...failures].some(f => text.includes(f));
+    if (message.matches("[role=status]")) {
+      message.classList.toggle("failed", failed);
+      message.classList.toggle("done", !failed && DONE.test(text));
+    }
     const busy = !message.childElementCount && BUSY.test(message.textContent.trim());
     const place = message.closest("section");
     message.classList.toggle("loading", busy && !(place && drawn(place)));    // old numbers stay on screen while new ones load
@@ -140,13 +146,13 @@
       if (target.closest(".about,.info")) continue;
       if (target.nodeName === "H2") dress(target);
       const message = target.closest(MESSAGES);
-      if (message) markLoading(message);
+      if (message) mark(message);
       for (const node of addedNodes) {
         if (node.nodeType !== 1 || node.nodeName === "TBODY" || node.nodeName === "TR") continue;
         if (node.nodeName === "H2") dress(node);
         node.querySelectorAll("h2").forEach(dress);
-        if (node.matches(MESSAGES)) markLoading(node);
-        node.querySelectorAll(MESSAGES).forEach(markLoading);
+        if (node.matches(MESSAGES)) mark(node);
+        node.querySelectorAll(MESSAGES).forEach(mark);
       }
       const section = target.closest("section");
       if (section) touched.add(section);
@@ -154,6 +160,38 @@
     waiting ||= setTimeout(look, 60);
   }).observe($("panels"), {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
   $("panels").querySelectorAll("h2").forEach(dress);
+
+  // ---------------------------------------------------------------- the numbers of a chart next to the mouse
+  // A chart writes what you point at in the line right after it, with the class "read". A mouse gets that in a bubble,
+  // and the line itself is for a finger and the keyboard
+  let line = null, idle = "";
+  const readLine = e => {
+    for (let at = e.target; at && at !== document; at = at.parentNode) if (at.nextElementSibling?.classList.contains("read")) return at.nextElementSibling;
+    return null;
+  };
+  const leaveChart = () => {
+    if (!line) return;
+    line.style.visibility = "";
+    line = null;
+    hideBubble();
+  };
+  document.addEventListener("pointermove", e => {    // on its way down, so before the chart writes
+    const found = e.pointerType === "mouse" ? readLine(e) : null;
+    if (found !== line) {
+      leaveChart();
+      line = found;
+      idle = found?.innerHTML;
+    }
+    if (found) requestAnimationFrame(() => {
+      if (line !== found) return;
+      const says = found.innerHTML, [, title, rest] = says.match(/^([^:<]{1,80}): ([^]+)$/) || [, "", says];
+      found.style.visibility = says === idle ? "" : "hidden";
+      if (says === idle) hideBubble();
+      else showBubble(`${title ? `<b>${title}</b>` : ""}<span>${rest}</span>`, e.clientX, e.clientY);
+    });
+  }, true);
+  document.documentElement.addEventListener("pointerleave", leaveChart);
+  document.addEventListener("scroll", () => { leaveChart(); hideBubble(); }, true);
 
   // ---------------------------------------------------------------- logos and price lines of stocks
   // Neither event bubbles, so they are caught on their way down. Without a logo the letters below it stay

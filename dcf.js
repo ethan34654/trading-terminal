@@ -44,8 +44,6 @@
   $("panel-research").append(section);
 
   const fields = {growth: $("dcfGrowth"), discount: $("dcfDiscount"), terminal: $("dcfTerminal")};
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const pct = (n, digits = 1) => n == null ? "n/a" : fixed(n * 100, digits) + "%";
   const cash = n => n == null ? "n/a" : money(n);
   const upside = n => n == null ? "n/a" : `${pct(Math.abs(n))} ${n >= 0 ? "above" : "below"} market`;
   let filled = {};   // numbers the model put in the boxes, so only the user's own are sent back
@@ -87,8 +85,7 @@
 
   function drawGrid({price, sensitivity: {discounts, terminals, cells}}) {
     const cell = (c, isBase) => {
-      const change = c.upside == null ? "" : `<span class="${tone(c.upside)}">${c.upside >= 0 ? "+" : "−"}${pct(Math.abs(c.upside))}</span>`;
-      return `<td${isBase ? ' class="base"' : ""}>${cash(c.value)}${change}</td>`;
+      return `<td${isBase ? ' class="base"' : ""}>${cash(c.value)}${c.upside == null ? "" : change(c.upside)}</td>`;
     };
     $("dcfGrid").innerHTML = `<tr><th>Discount rate</th>${terminals.map(t => `<th scope="col">${pct(t, 2)} growth</th>`).join("")}</tr>` +
       cells.map((row, i) => `<tr><th scope="row">${pct(discounts[i], 2)}</th>${row.map((c, j) => cell(c, i === 2 && j === 2)).join("")}</tr>`).join("");

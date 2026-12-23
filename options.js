@@ -22,9 +22,6 @@
     .opt svg .grid{stroke:var(--grid)}
     .opt svg .now{stroke:var(--dim);stroke-dasharray:5 4}
     .opt svg text.strong{fill:var(--text)}
-    .opt .read{min-height:40px;color:var(--dim);margin-top:4px}
-    .opt .key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:6px}
-    .opt .key i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}
     .opt summary{cursor:pointer;margin-top:10px}
     .opt ul{color:var(--act);margin:8px 0;padding-left:18px}
     #ocTable{min-width:860px}
@@ -74,7 +71,7 @@
     </div>`);
   const builder = add(`
     <h2>Strategy builder</h2>
-    <p id="osHint" class="dim">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
+    <p id="osHint" class="dim" role="status">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
     <div id="osBody" hidden>
       <div class="row">
         <label>Strategy<select id="osPick"></select></label>
@@ -121,9 +118,7 @@
       <p class="note dim">Prices and Greeks are per share, so multiply by 100 for a contract. They come from the Black-Scholes model, which assumes that volatility stays the same, prices never jump and the option is only used on its last day. Real prices differ.</p>
     </div>`);
 
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(n * 100, digits)}%`;
   const count = n => n == null ? "–" : n.toLocaleString("en-US");
   const price = n => n == null ? "–" : n.toFixed(2);
   const signed = (n, digits) => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(digits)}`;
@@ -328,7 +323,7 @@
     });
     const sample = r.curve.filter((_, i) => i % 8 === 0 || i === r.curve.length - 1);
     $("osTable").innerHTML = `<tr><th>${r.symbol} at</th><th>Change</th><th>${when}, estimated</th><th>At expiration</th></tr>` +
-      sample.map(([s, end, before]) => `<tr><td>${money(s)}</td><td>${change(s)}</td><td>${signedMoney(before)}</td><td class="${tone(end)}">${signedMoney(end)}</td></tr>`).join("");
+      sample.map(([s, end, before]) => `<tr><td>${money(s)}</td><td>${change(s)}</td><td class="${tone(before)}">${signedMoney(before)}</td><td class="${tone(end)}">${signedMoney(end)}</td></tr>`).join("");
   }
 
   function drawStrategy(r) {
@@ -407,7 +402,7 @@
     plans = found;
     $("osPick").innerHTML = found.map(p => `<option value="${p.key}">${p.name}</option>`).join("");
     buildStrategy();
-  }).catch(e => $("osHint").textContent = `Couldn't load the strategies: ${e.message}. Reload the page to try again.`);
+  }).catch(e => $("osHint").textContent = `Couldn't load the strategies: ${sentence(e.message)} Reload the page to try again.`);
 
   // ---------------------------------------------------------------- Greeks calculator
   const MEASURES = {price: ["Option price", 2, "$"], delta: ["Delta", 3, ""], gamma: ["Gamma", 4, ""], theta: ["Theta", 4, "$"], vega: ["Vega", 4, "$"], rho: ["Rho", 4, "$"]};

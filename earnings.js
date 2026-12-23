@@ -17,9 +17,6 @@
       #epsPlot .hit{fill:transparent}
       #epsPlot g:focus{outline:none}
       #epsPlot g:hover .hit,#epsPlot g:focus-visible .hit{fill:var(--line);opacity:.5}
-      #epsTip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--line);padding:6px 10px;white-space:nowrap}
-      #epsKey{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--dim)}
-      #epsKey svg{width:12px;height:12px;margin-right:6px;vertical-align:-1px}
       #epsReports{min-width:940px}#epsYears{min-width:560px}
       #epsReports td{vertical-align:top;white-space:nowrap}
       #epsReports small,#epsYears small{display:block;font-size:12px}
@@ -39,7 +36,7 @@
       <div id="epsPast">
         <div id="epsStats"></div>
         <h3>Profit per share against what analysts expected</h3>
-        <div id="epsKey"></div>
+        <div id="epsKey" class="key"></div>
         <div id="epsPlot"></div>
         <h3 id="epsReportsTitle">Every report</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="epsReportsTitle"><table id="epsReports"></table></div>
@@ -52,10 +49,6 @@
     </div>`;
   $("panel-research").append(section);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const day = (iso, part = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso + "T00:00").toLocaleDateString("en-US", part);
-  const pct = n => `${(Math.abs(n) * 100).toFixed(1)}%`;
-  const change = n => n == null ? "n/a" : Math.abs(n) < 0.0005 ? "0.0%" : `<span class="${tone(n)}">${n < 0 ? "−" : "+"}${pct(n)}</span>`;
   const small = text => `<small class="dim">${text}</small>`;
   const TIMING = {before: "Before the market opened", after: "After the market closed", during: "During the trading day", unknown: "Time not known"};
   let latest = 0;    // so an older, slower reply can't replace a newer one
@@ -90,20 +83,19 @@
         const label = (list.length - 1 - i) % every ? "" : `<text x="${Math.min(x, width - 22)}" y="${height - 6}" text-anchor="middle">${day(r.date, {month: "short", year: "2-digit"}).replace(" ", " ’")}</text>`;
         return `<g data-at="${i}" tabindex="0" aria-label="${day(r.date)}: actual ${r.actual}, expected ${r.expected ?? "not known"}"><rect class="hit" x="${left + slot * i}" y="0" width="${slot}" height="${height - bottom}"/>` +
           (r.expected == null ? "" : expectedMark(x, y(r.expected))) + mark(x, y(r.actual), r) + label + "</g>";
-      }).join("") + '</svg><div id="epsTip" hidden></div>';
+      }).join("") + '</svg>';
     const show = e => {
       const g = e.target.closest("[data-at]");
-      $("epsTip").hidden = !g;
-      if (!g) return;
-      const r = list[g.dataset.at], x = left + slot * (Number(g.dataset.at) + 0.5);
-      $("epsTip").innerHTML = `<b>${day(r.date)}</b><br>Actual ${r.actual.toFixed(2)}<br>Expected ${r.expected == null ? "n/a" : r.expected.toFixed(2)}<br>Surprise ${change(r.surprise)}`;
-      $("epsTip").style.left = `${x < width / 2 ? x + slot / 2 : Math.max(0, x - slot / 2 - $("epsTip").offsetWidth)}px`;
+      if (!g) return hideBubble();
+      const r = list[g.dataset.at];
+      const at = g.querySelector(".hit").getBoundingClientRect(), top = y(Math.max(r.actual, r.expected ?? r.actual)) - 8;
+      showBubble(`<b>${day(r.date)}</b>Actual ${r.actual.toFixed(2)}<br>Expected ${r.expected == null ? "n/a" : r.expected.toFixed(2)}<br>Surprise ${change(r.surprise)}`, at.left + at.width / 2, at.top + top * at.height / (height - bottom));
     };
     const svg = $("epsPlot").firstChild;
     svg.onmousemove = show;
     svg.addEventListener("focusin", show);
-    svg.onmouseleave = () => $("epsTip").hidden = true;
-    svg.addEventListener("focusout", () => $("epsTip").hidden = true);
+    svg.onmouseleave = hideBubble;
+    svg.addEventListener("focusout", hideBubble);
   }
 
   function drawNext(r) {

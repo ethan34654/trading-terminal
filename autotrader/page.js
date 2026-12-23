@@ -17,9 +17,6 @@
       .atMsg{min-height:20px;margin:8px 0;color:var(--act)}
       .atStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:640px){.atStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
       .atChart{height:260px;margin:12px 0 6px}
-      .atKey{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;color:var(--dim)}
-      .atKey i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
-      .atRead{min-height:20px;color:var(--dim)}
       .atFeed{list-style:none;margin:0;padding:0}
       .atFeed li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 12px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
       .atFeed li:last-child{border:0}
@@ -68,8 +65,8 @@
         <p class="dim" style="margin-top:0">What it has gained or lost in dollars. Cash you add or withdraw doesn't count.</p>
         <div id="atSpans" class="picks" role="group" aria-label="Which days to show"><button type="button" data-span="today">Latest day</button><button type="button" data-span="all">Since the start</button></div>
         <div id="atCurve" hidden>
-          <div class="atKey"><span><i style="background:${ACCOUNT}"></i>AutoTrader</span><span><i style="background:${SP500}"></i>Same money in the S&amp;P 500</span></div>
-          <div class="atChart"></div><div class="atRead"></div>
+          <div class="key"><span><i style="background:${ACCOUNT}"></i>AutoTrader</span><span><i style="background:${SP500}"></i>Same money in the S&amp;P 500</span></div>
+          <div class="atChart"></div><div class="read atRead"></div>
         </div>
         <p id="atCurveNote" role="status">Loading…</p>
         <div class="atWide"><table id="atBench"></table></div>
@@ -204,7 +201,7 @@
 
     table($("atHeld"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized", "Stop-loss / take-profit", "Strategy", ""], a.positions.map(p => `<tr>${stockCell(p.symbol)}
       <td>${monthLine(p.symbol)}</td><td>${p.qty}</td><td>${money(p.avg)}</td><td>${money(p.price)}</td><td>${money(p.value)}<small>${pct(p.weight)} of the account</small></td>
-      <td>${gain(p.pnl)}<small>${pct(p.price / p.avg - 1)}</small></td><td>${p.stop ? money(p.stop) : "off"} / ${p.profit ? money(p.profit) : "off"}${p.paused ? "<small>Not guarded while its strategy is paused</small>" : ""}</td>
+      <td>${gain(p.pnl)}<small>${change(p.price / p.avg - 1, 1)}</small></td><td>${p.stop ? money(p.stop) : "off"} / ${p.profit ? money(p.profit) : "off"}${p.paused ? "<small>Not guarded while its strategy is paused</small>" : ""}</td>
       <td title="${prose(p.reason && `Bought because ${p.reason}`)}">${safe(p.strategy)}${p.since ? `<small>since ${when(p.since)}</small>` : ""}</td>
       <td>${now.waiting.some(o => o.symbol === p.symbol) ? '<span class="dim">Order waiting</span>' : `<button type="button" class="plain" data-sell="${p.symbol}" aria-label="Sell all ${p.symbol}">Sell</button>`}</td></tr>`), "The AutoTrader owns no stocks right now.");
     pie($("atPie"), [...a.positions, {name: "Cash", value: a.cash, color: "#8ea3b5"}], "The AutoTrader's money by stock", money);
@@ -418,7 +415,7 @@
         It had ${pct(r.facts.walk.invested, 0)} of its money in stocks on average${r.facts.walk.invested < 0.8 ? ", so it could neither win nor lose as much" : ""}.</p>
       ${r.current ? "" : '<p class="warn">You changed this strategy after the test. Run it again to test the new settings.</p>'}
       ${f ? `<p>Its forecasts were off by ${pct(f.error, 2)} on average, and guessing “the price stays the same” by ${pct(f.same, 2)}. ${VERDICT[f.verdict]}, over ${f.tests} tests.</p>` : ""}
-      <div class="atKey">${Object.values(NAMES).map(([name, color]) => `<span><i style="background:${color}"></i>${safe(name)}</span>`).join("")}</div><div class="atChart"></div><div class="atRead"></div>
+      <div class="key">${Object.values(NAMES).map(([name, color]) => `<span><i style="background:${color}"></i>${safe(name)}</span>`).join("")}</div><div class="atChart"></div><div class="read atRead"></div>
       <div class="atWide"><table class="sum"></table></div>
       <p class="dim"><b>Walk-forward is the fairer line.</b> Each year used the settings, out of ${r.grid} tried, that did best in the two years before it. “With your settings” flatters a strategy if you try settings until one looks good.
         The stocks were picked today, knowing how they did, which flatters every line except the S&amp;P 500.</p>

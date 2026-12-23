@@ -69,7 +69,6 @@
   let selected = null;     // a line of lines()
   let hovered = null;      // position under the crosshair
 
-  const date = day => new Date(day + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
 
   // ---------------------------------------------------------------- shapes drawn over a series
   // A shape goes from position i1 and price p1 to i2 and p2. onward: it continues to the right edge.
@@ -148,14 +147,12 @@
   }
   watchPointer($("chart"), chart);
   const panes = {};    // made on first use, because a chart can't measure itself while it is hidden
-  function makePane(box, build) {
+  function makePane(box, label, build) {
     const pane = newChart(box.querySelector(".taPane"), {
-      autoSize: true,
-      handleScroll: false, handleScale: false,    // they follow the price chart
+      label, fit: false,    // they follow the price chart
       timeScale: {visible: false},
       rightPriceScale: {scaleMargins: {top: 0.08, bottom: 0.08}},
-      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-      grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}}
+      grid: {vertLines: {color: "#223446"}}
     });
     const made = {box, chart: pane, ...build(pane)};
     pane.timeScale().subscribeSizeChange(() => { align(); follow(); });
@@ -165,12 +162,12 @@
   }
   const line = (pane, color, more) => pane.addLineSeries({color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, ...more});
   const BUILD = {
-    rsi: () => makePane($("taRsi"), pane => {
+    rsi: () => makePane($("taRsi"), "RSI, 14 days", pane => {
       const main = line(pane, VIOLET, {autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
       for (const price of [70, 30]) main.createPriceLine({price, color: ink(PALE), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ""});
       return {main, marks: layer(pane, main)};
     }),
-    macd: () => makePane($("taMacd"), pane => {
+    macd: () => makePane($("taMacd"), "MACD, 12, 26 and 9 days", pane => {
       const bars = pane.addHistogramSeries({priceLineVisible: false, lastValueVisible: false});
       const signal = line(pane, AMBER), main = line(pane, BLUE);
       return {bars, signal, main, marks: layer(pane, main)};
@@ -217,19 +214,19 @@
   function drawHeads() {
     const bar = bars[hovered ?? bars.length - 1], d = bar && days.get(bar.time);
     const missing = problem || (data ? "not enough prices yet" : "loading…");
-    const when = hovered === null ? "" : ` on ${date(bar.time)}`;
+    const when = hovered === null ? "" : ` on ${day(bar.time)}`;
     if (on("rsi")) {
       const last = data && data.divergences.filter(x => at.has(x.from)).at(-1);
       const zone = d && (d.rsi >= 70 ? ", overbought (70 or more)" : d.rsi <= 30 ? ", oversold (30 or less)" : ", between oversold (30) and overbought (70)");
       $("taRsi").querySelector(".taHead").innerHTML = `RSI, 14 days: ${d && d.rsi !== null ? `<b>${d.rsi.toFixed(1)}</b>${zone}${when}` : missing}.` +
-        (!data ? "" : last ? ` Latest divergence: <b>${last.kind}</b>, ${date(last.from)} to ${date(last.to)}. The price made a ${last.kind === "bullish" ? "lower low while the RSI made a higher one" : "higher high while the RSI made a lower one"}.`
+        (!data ? "" : last ? ` Latest divergence: <b>${last.kind}</b>, ${day(last.from)} to ${day(last.to)}. The price made a ${last.kind === "bullish" ? "lower low while the RSI made a higher one" : "higher high while the RSI made a lower one"}.`
           : " No divergences in this range.");
     }
     if (on("macd")) {
       const last = data && data.crossovers.filter(x => at.has(x.time)).at(-1);
       const value = (color, name, n) => `<i style="background:${ink(color)}"></i>${name} <b>${fixed(n, digits())}</b>`;
       $("taMacd").querySelector(".taHead").innerHTML = `MACD, 12, 26 and 9 days:${d && d.signal !== null ? `${value(BLUE, "MACD", d.macd)}${value(AMBER, "signal", d.signal)}${when}` : ` ${missing}`}.` +
-        (!data ? "" : last ? ` Latest crossover: <b>${last.way}</b> on ${date(last.time)}.` : " No crossovers in this range.");
+        (!data ? "" : last ? ` Latest crossover: <b>${last.way}</b> on ${day(last.time)}.` : " No crossovers in this range.");
     }
   }
 
@@ -276,10 +273,10 @@
     if (!$("taFib").hidden) {
       const older = saved.fib[current] && !(fib && fib.own) ? " Your own points are from before this range, so these are the automatic ones." : "";
       const side = up => up ? "high" : "low";
-      const start = fib && (bars[fib.i1] ? ` on ${date(bars[fib.i1].time)}` : "");
+      const start = fib && (bars[fib.i1] ? ` on ${day(bars[fib.i1].time)}` : "");
       $("taFib").firstElementChild.innerHTML = !fib ? "<b>Fibonacci:</b> not enough prices."
-        : fib.own ? `<b>Fibonacci</b> between your points, ${money(fib.p1)}${start} and ${money(fib.p2)} on ${date(bars[fib.i2].time)}.`
-        : `<b>Fibonacci</b> from the range's ${side(fib.p1 > fib.p2)} of ${money(fib.p1)}${start} to its ${side(fib.p2 > fib.p1)} of ${money(fib.p2)} on ${date(bars[fib.i2].time)}.${older}`;
+        : fib.own ? `<b>Fibonacci</b> between your points, ${money(fib.p1)}${start} and ${money(fib.p2)} on ${day(bars[fib.i2].time)}.`
+        : `<b>Fibonacci</b> from the range's ${side(fib.p1 > fib.p2)} of ${money(fib.p1)}${start} to its ${side(fib.p2 > fib.p1)} of ${money(fib.p2)} on ${day(bars[fib.i2].time)}.${older}`;
       $("taFibAuto").hidden = !saved.fib[current];
     }
     const mine = lines(), older = mine.filter(l => !resolve(l)).length;
@@ -334,7 +331,7 @@
       : `${money(today.lower)} to ${money(today.upper)}, two standard deviations around the 20-day average. The latest price is ${bars.at(-1).close > today.upper ? "above" : bars.at(-1).close < today.lower ? "below" : "inside"} them.`);
     $("taLevels").hidden = !on("levels");
     const list = kind => levels.filter(l => l.kind === kind).sort((a, b) => b.price - a.price)
-      .map(l => `${money(l.price)} (turned ${l.turns} times, last on ${date(l.last)})`).join(", ") || "none found";
+      .map(l => `${money(l.price)} (turned ${l.turns} times, last on ${day(l.last)})`).join(", ") || "none found";
     $("taLevels").innerHTML = data ? `<b>Resistance</b> (R) above the price: ${list("resistance")}. <b>Support</b> (S) below it: ${list("support")}.` : `<b>Support and resistance:</b> ${waiting}`;
     drawHeads();
     drawShapes();

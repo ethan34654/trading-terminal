@@ -25,7 +25,6 @@
       #rivalTable small{display:block;font-size:12px;line-height:1.35;font-weight:400}
       #rivals h3{font-size:14px;margin:22px 0 6px}
       #rivalChart{height:280px;margin:8px 0}
-      #rivalKey{display:flex;flex-wrap:wrap;gap:4px 20px;min-height:20px}
     </style>
     <h2>Compare companies</h2>
     <p class="dim">Put 2 to 5 companies side by side. The leader of each row and category is highlighted. Companies in the same business compare best.</p>
@@ -40,19 +39,18 @@
       <div id="rivalLeaders"></div>
       <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Companies side by side"><table id="rivalTable"></table></div>
       <h3 id="rivalChartTitle"></h3>
-      <div id="rivalKey"></div>
+      <div id="rivalKey" class="key"></div>
       <div id="rivalChart"></div>
+      <div id="rivalDay" class="read"></div>
       <p class="note dim" id="rivalNote"></p>
     </div>`;
   $("panel-research").append(section);
 
   // Names come from Yahoo, so they can't be trusted as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = n => `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(1)}%`;
   const WRITE = {
     times: n => `${n.toFixed(n < 10 ? 2 : 1)}×`,
     percent: pct,
-    change: n => (n > 0 ? "+" : "") + pct(n)
+    change
   };
   const ABOUT = {"Sales growth": "Latest quarter. ", "Profit growth": "Latest quarter. ", "Sales growth a year": "3-year average. ", "Profit growth a year": "3-year average. "};
   const big = n => n === null ? "" : `$${n.toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2})}`;
@@ -107,10 +105,10 @@
       const f = row.facts[s];
       if (f.value === null) return `<td><span class="dim">Not available</span><small>${safe(f.missing)}</small></td>`;
       const best = row.leaders.includes(s);
-      return `<td${best ? ' class="best"' : ""} title="${safe(f.period)}">${best ? '<span aria-label="Leads">★</span> ' : ""}${WRITE[f.kind](f.value)}</td>`;
+      return `<td${best ? ' class="best"' : ""} title="${safe(f.period)}">${best ? '<span aria-label="Leads">★</span> ' : ""}${row.name === "Biggest drop" ? pct(f.value) : WRITE[f.kind](f.value)}</td>`;
     };
     $("rivalTable").style.minWidth = `${190 + companies.length * 120}px`;
-    $("rivalTable").innerHTML = `<tr><th></th>${companies.map(c => `<th scope="col"><button class="link" data-open="${c.symbol}" title="Show chart">${c.symbol}</button><small>${safe(c.name)}</small></th>`).join("")}</tr>
+    $("rivalTable").innerHTML = `<tr><th><span class="unseen">Name</span></th>${companies.map(c => `<th scope="col"><button class="link" data-open="${c.symbol}" title="Show chart">${c.symbol}</button><small>${safe(c.name)}</small></th>`).join("")}</tr>
       <tr><td>Price</td>${companies.map(c => `<td>${money(c.price)}</td>`).join("")}</tr>
       <tr><td>Market value</td>${companies.map(c => `<td>${big(c.value) || '<span class="dim">Not available</span>'}</td>`).join("")}</tr>
       <tr><td>Industry</td>${companies.map(c => `<td><small>${safe(c.industry)}</small></td>`).join("")}</tr>` +
@@ -129,23 +127,16 @@
 
   function drawChart() {
     const lines = Object.entries(result.lines);
-    $("rivalChart").hidden = $("rivalKey").hidden = !lines.length;
+    $("rivalChart").hidden = $("rivalKey").hidden = $("rivalDay").hidden = !lines.length;
     if (!lines.length) {
       $("rivalChartTitle").textContent = "There are no days with prices for all of these companies, so there is no chart.";
       return;
     }
-    const since = new Date(lines[0][1][0].time + "T00:00").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"});
+    const since = day(lines[0][1][0].time, {month: "long", day: "numeric", year: "numeric"});
     $("rivalChartTitle").textContent = `What $100 in each became since ${since}, with dividends`;
     if (!chart) {
-      chart = newChart($("rivalChart"), {
-        autoSize: true,
-        handleScroll: false,    // always shows the whole period, so the page scrolls normally over it
-        handleScale: false,
-        layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-        grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}}
-      });
-      chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
-      chart.subscribeCrosshairMove(e => drawKey(e.time));
+      chart = newChart($("rivalChart"), {label: "What $100 in each company became", axis: n => money(n)});
+      chart.subscribeCrosshairMove(e => showDay(e.time));
     }
     series.forEach(s => chart.removeSeries(s));
     series = lines.map(([symbol, points]) => {
@@ -154,16 +145,14 @@
       return line;
     });
     chart.timeScale().fitContent();
-    drawKey();
+    $("rivalKey").innerHTML = lines.map(([s]) => `<span><i style="background:${colors[s]}"></i>${s}</span>`).join("");
+    showDay();
   }
 
-  // Each company's value on the day under the pointer, or the latest one
-  function drawKey(time) {
-    const lines = Object.entries(result.lines);
-    const at = time ? lines[0][1].findIndex(p => p.time === time) : -1;
-    const day = lines[0][1].at(at).time;
-    $("rivalKey").innerHTML = lines.map(([s, points]) => `<span><i style="background:${colors[s]}"></i>${s} ${money(points.at(at).value)}</span>`).join("") +
-      `<span class="dim">on ${new Date(day + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}</span>`;
+  // Each company's value on the day under the pointer
+  function showDay(time) {
+    const lines = Object.entries(result.lines), at = time ? lines[0][1].findIndex(p => p.time === time) : -1;
+    $("rivalDay").textContent = at < 0 ? "Point at the chart to see a day." : `${day(time)}: ${lines.map(([s, points]) => `${s} ${money(points[at].value)}`).join(", ")}`;
   }
 
   $("rivalForm").onsubmit = e => {

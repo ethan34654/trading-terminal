@@ -59,7 +59,6 @@ function showPortfolio(id, tab) {
   $("account").prepend(box);
   $("top").append(panel);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   let all = [], values = {}, renaming = null;
   let latest = 0;    // so an older, slower reply can't replace a newer one
 

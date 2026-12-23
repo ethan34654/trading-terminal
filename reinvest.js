@@ -23,7 +23,6 @@
   box.id = "drip";
   $("cashBody").before(box);
 
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   let request = 0;    // so an older, slower reply can't replace a newer one
 
   function draw(r) {

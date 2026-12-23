@@ -28,16 +28,12 @@
       #companyMap button{border-radius:0;position:absolute;padding:0;overflow:hidden;border:1px solid var(--panel);color:var(--text);line-height:1.15;font-weight:600}
       #companyMap button span{display:block;font-weight:400;font-size:.8em}
       #companyMap button:is(:hover,:focus-visible){outline:2px solid var(--act);outline-offset:-2px;z-index:1}
-      #mapDay{min-height:40px;margin-top:8px}
       #mapList{margin-top:8px}
       #mapList summary{cursor:pointer}
       #mapTable{min-width:760px}
       #breadthBar{display:flex;gap:2px;height:14px;margin:12px 0 6px}
       #breadthBar i{min-width:2px}
-      #breadthKey{display:flex;flex-wrap:wrap;gap:4px 20px;margin-bottom:16px}
-      #breadthKey i{display:inline-block;width:10px;height:10px;margin-right:6px}
       #vixChart{height:200px;margin:14px 0 4px}
-      #vixDay{min-height:20px}
     </style>
     <section>
       <div id="marketHead" class="row"><h2 id="marketTitle">Market today</h2>
@@ -54,13 +50,13 @@
         <div id="mapHead" class="row"><h2>Companies in a sector</h2>
           <div class="row"><select id="mapSector" aria-label="Sector"></select><select id="mapPeriod" aria-label="Length of time"></select></div></div>
         <div id="companyMap" role="group" aria-label="Heatmap of the sector's companies"></div>
-        <div id="mapDay" class="dim">Loading…</div>
+        <div id="mapDay" class="read">Loading…</div>
         <details id="mapList"><summary>Show as a list</summary><div class="scroll" style="margin-top:8px" tabindex="0" role="region" aria-label="Companies in the sector"><table id="mapTable"></table></div></details>
         <p id="mapNote" class="note"></p>
       </section>
       <section id="stocksBox">
         <h2>Rising and falling stocks</h2>
-        <div id="breadthBar" aria-hidden="true"></div><div id="breadthKey"></div>
+        <div id="breadthBar" aria-hidden="true"></div><div id="breadthKey" class="key"></div>
         <div id="breadthStats" class="marketStats"></div>
         <div class="marketPair"><div><h3>Biggest gainers</h3><table id="gainers"></table></div><div><h3>Biggest losers</h3><table id="losers"></table></div></div>
         <div class="marketPair">
@@ -70,13 +66,12 @@
         <p id="stocksNote" class="note"></p>
       </section>
       <section id="vixBox"><h2>Volatility</h2><div id="vixStats" class="marketStats"></div>
-        <div id="vixChart"></div><div id="vixDay" class="dim"></div><p id="vixNote" class="note"></p></section>
+        <div id="vixChart"></div><div id="vixDay" class="read"></div><p id="vixNote" class="note"></p></section>
     </div>`;
   $("marketBody").style.display = "none";    // .panel sets its own display, which beats the hidden attribute
 
-  const percent = (part, digits = 2) => part === null ? "n/a" : `${part > 0 ? "+" : ""}${fixed(part * 100, digits)}%`;
+  const percent = n => signedPct(n, 2);
   const share = part => part === null ? "n/a" : `${Math.round(part * 100)}%`;
-  const day = (iso, options = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso + "T00:00").toLocaleDateString("en-US", options);
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
   const escaped = text => { const el = document.createElement("i"); el.textContent = text; return el.innerHTML.replaceAll('"', "&quot;"); };
   const worth = billions => billions >= 1000 ? `$${(billions / 1000).toFixed(2)}T` : billions >= 1 ? `$${billions.toFixed(1)}B` : `$${Math.round(billions * 1000)}M`;
@@ -152,7 +147,7 @@
       b.dataset.show = c.symbol;
       b.company = c;
       b.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${color(c[period], full)};font-size:${Math.max(10, Math.min(26, t.w / 5, t.h / 3))}px`;
-      b.setAttribute("aria-label", `${c.name}, ${percent(c[period])}`);
+      b.setAttribute("aria-label", `${c.symbol}, ${percent(c[period])}, ${c.name}`);
       if (t.w >= c.symbol.length * 7 + 4 && t.h >= 15) {
         b.textContent = c.symbol;
         if (t.w >= 46 && t.h >= 30) b.append(Object.assign(document.createElement("span"), {textContent: percent(c[period])}));
@@ -185,7 +180,7 @@
       if (id === mapRequest) $("mapDay").textContent = `Couldn't update the companies at ${clock()}: ${e.message}`;
     }
   }
-  const describe = c => `${c.name} (${c.symbol}), worth ${worth(c.cap)}, price ${money(c.price)}. ` + Object.entries(PERIODS).map(([key, [name]]) => `${name}: ${percent(c[key])}`).join(", ");
+  const describe = c => `${c.name} (${c.symbol}): worth ${worth(c.cap)}, price ${money(c.price)}. ` + Object.entries(PERIODS).map(([key, [name]]) => `${name} ${percent(c[key])}`).join(", ");
   for (const type of ["pointerover", "focusin"]) $("companyMap").addEventListener(type, e => {
     const tile = e.target.closest("button");
     if (tile) $("mapDay").textContent = describe(tile.company);
@@ -209,7 +204,7 @@
     if (!s) return;
     const parts = [["rising", "Rising", "var(--up)"], ["flat", "Unchanged", "var(--dim)"], ["falling", "Falling", "var(--down)"]];
     $("breadthBar").innerHTML = parts.map(([key, , color]) => s[key] ? `<i style="flex:${s[key]};background:${color}"></i>` : "").join("");
-    $("breadthKey").innerHTML = parts.map(([key, name, color]) => `<span><i style="background:${color}"></i>${name} ${s[key].toLocaleString()} (${share(s.count ? s[key] / s.count : null)})</span>`).join("");
+    $("breadthKey").innerHTML = parts.map(([key, name, color]) => `<span><i class="block" style="background:${color}"></i>${name} ${s[key].toLocaleString()} (${share(s.count ? s[key] / s.count : null)})</span>`).join("");
     $("breadthStats").innerHTML =
       stat("Above their 50-day average", share(s.over_50), "The trend of the past 2 to 3 months") +
       stat("Above their 200-day average", share(s.over_200), "The trend of most of a year") +
@@ -239,13 +234,8 @@
       (v.nasdaq === null ? "" : stat("VXN, the same for the Nasdaq 100", v.nasdaq.toFixed(1), "Expected over the next month"));
     vix = v.history;
     if (!chart) {
-      chart = newChart($("vixChart"), {
-        autoSize: true, handleScroll: false, handleScale: false,    // so the page scrolls normally over it
-        layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-        grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}}
-      });
+      chart = newChart($("vixChart"), {label: "The VIX over the past year"});
       line = chart.addLineSeries({color: VIX_LINE, lineWidth: 2, priceLineVisible: false});
-      chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
       chart.subscribeCrosshairMove(e => showDay(vix.find(p => p.time === e.time)));
     }
     line.setData(vix);
@@ -261,7 +251,7 @@
     $("marketTitle").textContent = `Market on ${day(date, {weekday: "long", month: "long", day: "numeric"})}`;
     $("marketMsg").textContent = `Updated at ${new Date(r.at * 1000).toLocaleTimeString()}. ` + (r.open ? "Updates every 10 minutes or so while this tab is open." : "The market is closed, so these are the latest prices.");
     $("marketStats").innerHTML =
-      (index ? stat("S&P 500", `<span class="${tone(index.day)}">${percent(index.day)}</span>`, `${percent(index.ytd)} this year`) : "") +
+      (index ? stat("S&P 500", change(index.day, 2), `${change(index.ytd, 2)} this year`) : "") +
       (s ? stat("Stocks rising", share(s.count ? s.rising / s.count : null), `${s.rising.toLocaleString()} of ${s.count.toLocaleString()}`) : "") +
       (v ? stat("VIX", v.vix.toFixed(1), `About ${v.daily.toFixed(1)}% a day expected`) : "");
     $("marketBody").hidden = false;

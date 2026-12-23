@@ -135,8 +135,6 @@
     return `${fast === "1" ? "Price" : `${fast}-day average`} crosses ${way} the ${slow}-day average`;
   };
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const when = s => new Date(s * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
   const stock = a => !a.symbol ? "Your account" : `<button class="link" data-open="${safe(a.symbol)}" title="Open this stock">${safe(a.symbol)}</button>`;
   let latest = 0;          // so an older, slower reply can't replace a newer one
   let known = null;        // the alerts that went off before the last reply, to notice new ones

@@ -19,10 +19,7 @@ const analytics = (() => {
       .anStats span,.anDim{color:var(--dim)}
       .anStats b{display:block;font-size:20px;font-weight:600}
       .anNote{color:var(--dim);padding-left:18px;max-width:90ch;margin:16px 0 0}
-      .anKey{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--dim);margin:8px 0}
-      .anKey i{display:inline-block;width:14px;height:8px;margin-right:6px}
       .anChart{height:240px;margin:8px 0}
-      .anRead{min-height:20px;color:var(--dim)}
       .anBar{height:8px;border-radius:0 4px 4px 0;min-width:1px}
     </style>
     <h2>Portfolio analytics</h2>
@@ -35,10 +32,7 @@ const analytics = (() => {
   const views = {};
   let open = null;
 
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const flat = (n, digits) => Math.abs(n) < 0.5 / 10 ** digits ? 0 : n;    // no "-0.0"
-  const pct = (n, digits = 1) => `${fixed(flat(n * 100, digits), digits)}%`;
-  const signed = (n, digits = 1) => `${flat(n * 100, digits) > 0 ? "+" : ""}${pct(n, digits)}`;
+  const signed = signedPct;
   const notes = lines => `<ul class="anNote">${lines.filter(Boolean).map(l => `<li>${l}</li>`).join("")}</ul>`;
   const leftOut = r => {
     const names = Object.keys(r.left_out);
@@ -105,18 +99,10 @@ const analytics = (() => {
   };
 
   // A chart of one or two lines over time. set(times, [{values, color}]) draws them, and read(i) gets the day pointed at, or -1.
-  function lineChart(box, read) {
+  function lineChart(box, label, read) {
     let chart, series = [], days = [];
     function make() {
-      chart = newChart(box, {
-        autoSize: true,
-        handleScroll: false,    // always shows everything, so the page scrolls normally over it
-        handleScale: false,
-        layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-        grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-        localization: {priceFormatter: n => `${fixed(n, 0)}%`}
-      });
-      chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
+      chart = newChart(box, {label, axis: n => `${fixed(n, 0)}%`});
       chart.subscribeCrosshairMove(e => read(days.indexOf(e.time)));
     }
     return (times, lines) => {

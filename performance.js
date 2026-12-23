@@ -10,8 +10,7 @@ const performanceNow = (() => {
       #perfStats i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
       #perfStats b{display:block;font-size:20px;font-weight:600}
       #perfChart{height:260px;margin:12px 0 8px}
-      #perfDay{min-height:20px}
-      #perfDay,#perfNote{color:var(--dim)}
+      #perfNote{color:var(--dim)}
       #perfEarly:empty{display:none}
       #perfMsg{color:var(--act)}
     </style>
@@ -19,7 +18,7 @@ const performanceNow = (() => {
     <div id="perfBody" hidden>
       <div id="perfStats"></div>
       <div id="perfChart"></div>
-      <div id="perfDay"></div>
+      <div id="perfDay" class="read"></div>
       <p id="perfEarly"></p>
     </div>
     <div id="perfNote" class="note">Loading…</div>
@@ -29,8 +28,7 @@ const performanceNow = (() => {
   const dollars = n => accountMoney(n, 0);
   const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",
     {month: "short", day: "numeric", ...(year && {year: "numeric"})});
-  const signed = n => (n > 0 ? "+" : "") + money(n);
-  const percent = part => { const p = part * 100; return `${p > 0 ? "+" : ""}${fixed(p, 2)}%`; };
+  const percent = n => signedPct(n, 2);
 
   let chart, account, sp500;
   let points = [];
@@ -39,18 +37,10 @@ const performanceNow = (() => {
 
   // Made on first use, because the chart needs a visible box to fit its lines to.
   function makeChart() {
-    chart = newChart($("perfChart"), {
-      autoSize: true,
-      handleScroll: false,    // always shows the whole history, so the page scrolls normally over it
-      handleScale: false,
-      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-      grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-      localization: {priceFormatter: dollars}
-    });
+    chart = newChart($("perfChart"), {label: "Your account and the same money in the S&P 500", axis: dollars});
     const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});
     sp500 = line(SP500);
     account = line(ACCOUNT);
-    chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
     chart.subscribeCrosshairMove(e => showDay(points.find(p => p.time === e.time)));
   }
 

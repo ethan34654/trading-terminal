@@ -13,7 +13,6 @@
       #flowPlot i{display:block;width:24px;max-width:70%;background:var(--up);border-radius:4px 4px 0 0}
       #flowPlot b{font-weight:600;font-size:12px;margin-bottom:2px;white-space:nowrap}
       #flowAxis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center;color:var(--dim);font-size:12px;margin:4px 0 0}
-      #flowTip{min-height:20px;color:var(--dim)}
       #flowTable{margin-top:8px}#flowTable td{white-space:nowrap}
     </style>
     <div id="flowHead" class="row">
@@ -21,15 +20,13 @@
       <select id="flowBy" aria-label="Group cash flow by"><option value="7">By month</option><option value="4">By year</option></select>
     </div>
     <div id="flowChart">
-      <div id="flowTip"></div>
-      <div id="flowPlot"></div>
-      <div id="flowAxis" aria-hidden="true"></div>
+      <div><div id="flowPlot"></div><div id="flowAxis" aria-hidden="true"></div></div>
+      <div id="flowTip" class="read"></div>
     </div>
     <div class="scroll" tabindex="0" role="region" aria-label="Cash flow table"><table id="flowTable"></table></div>`;
   box.id = "flow";
   $("cashListTitle").before(box);
 
-  const signed = n => (n > 0 ? "+" : "") + money(n);
   const today = () => new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"});    // as 2026-12-22, like the other dates
   const name = (key, short) => key.length === 4 ? key
     : new Date(key + "-01T00:00").toLocaleDateString("en-US", {month: short ? "short" : "long", ...(!short && {year: "numeric"})});

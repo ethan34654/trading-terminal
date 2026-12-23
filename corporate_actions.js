@@ -62,8 +62,6 @@
     </div>`;
   $("tradesTitle").closest("section").before(section);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const count = (n, word = "share") => `${n.toLocaleString("en-US", {maximumFractionDigits: 4})} ${word}${n === 1 ? "" : "s"}`;
   const link = symbol => `<button class="link" data-show="${safe(symbol)}" title="Show chart">${safe(symbol)}</button>`;
 
