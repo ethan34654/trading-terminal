@@ -64,7 +64,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Industry and competitors:** click any ratio of a stock to see it next to its industry's median and its competitors.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
-- **Chart company numbers:** any figure of up to 5 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
+- **Chart company numbers:** any figure of up to 6 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
 - **Debt health:** whether a company can pay its interest, what it owes, and a bankruptcy risk score with what it is made of.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
@@ -344,7 +344,7 @@ Splits and special dividends change your holdings and cash by themselves. Free d
 
 ### Chart company numbers
 
-Add up to 5 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
+Add up to 6 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
 
 - **Fiscal years** can end in different months. Each dot stands at the end of the company's own year, and the page says when they don't line up. The table puts a year next to the calendar year that most of it was in.
 - **How far back:** Yahoo has about 4 years and 5 quarters. Older numbers come from the company's reports to the SEC, only where the two agree on the periods they share. Otherwise the history is shorter.

@@ -21,8 +21,8 @@ from benchmarks import benchmarks_router
 from candles import RANGES, SIZES, candles_of
 from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
 from company_research import company_research_router
-from compare_chart import router as compare_chart_router
 from company_numbers import router as company_numbers_router
+from compare_chart import router as compare_chart_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
 from dashboard import dashboard_router

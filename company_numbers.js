@@ -1,9 +1,11 @@
 // Any figure of up to five companies over time, on one chart. Also draws the history in Debt health (company_research/debt.js).
-// Uses $, api, safe, day, pct, addClear, bringUp and goToTab from index.html, and the helpers of company_research/shell.js.
+// Uses $, api, safe, day, pct, LINE_LOOKS, addClear, bringUp and goToTab from index.html, and the helpers of company_research/shell.js.
 
 // Lines on a real time axis, so that fiscal years which end in different months stand where they belong. Lightweight Charts
-// puts its dates at equal distances instead. series: [{name, color, points: [{end, value or null, group}, ...]}, ...], oldest
+// puts its dates at equal distances instead. series: [{name, look: one of LINE_LOOKS, points: [{end, value or null, group}, ...]}, ...], oldest
 // first. Points of the same group are read out together. guides: [[value, name], ...] for lines across the chart.
+const lineColor = ({color, css = color}) => css;
+const lineKey = look => `<i ${look.dashed ? `class="dashed" style="border-color:${lineColor(look)}"` : `style="background:${lineColor(look)}"`}></i>`;
 function linesOverTime(box, read, series, {write, label, step, guides = [], clip = false, idle = "Point at the chart to see a period."}) {
   box.classList.add("lineChart");
   const DAY = 86400000, at = end => Date.parse(end) / DAY;
@@ -50,8 +52,8 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
         path += `${before !== null && at(p.end) - before < step * 1.7 ? "L" : "M"}${x(at(p.end)).toFixed(1)} ${y(p.value).toFixed(1)}`;
         before = at(p.end);
       }
-      return `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
-        (dots ? s.points.filter(p => p.value != null).map(p => `<circle cx="${x(at(p.end)).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--panel)" stroke-width="2"/>`).join("") : "");
+      return `<path d="${path}" fill="none" stroke="${lineColor(s.look)}"${s.look.dashed ? ' stroke-dasharray="7 5"' : ""} stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+        (dots ? s.points.filter(p => p.value != null).map(p => `<circle cx="${x(at(p.end)).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="4" fill="${lineColor(s.look)}" stroke="var(--panel)" stroke-width="2"/>`).join("") : "");
     };
     // Names at the ends of the lines, where they don't run into each other. The legend has them all
     const ends = right < 50 || series.length < 2 ? [] : series.map(s => ({s, p: s.points.findLast(p => p.value != null)})).filter(e => e.p).map(e => ({...e, y: y(e.p.value)}));
@@ -81,8 +83,8 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     cross.setAttribute("x1", place(near)[0]);
     cross.setAttribute("x2", place(near)[0]);
     cross.setAttribute("visibility", "visible");
-    box.querySelector("[data-rings]").innerHTML = shown.map(p => `<circle cx="${place(p)[0]}" cy="${place(p)[1]}" r="6" fill="${p.series.color}" stroke="var(--text)" stroke-width="2"/>`).join("");
-    read.innerHTML = shown.map(p => `${series.length > 1 ? `<i style="background:${p.series.color}"></i>` : ""}<b>${series.length > 1 ? `${safe(p.series.name)} ` : ""}${write(p.value)}</b> ${step < 30 ? "on" : "to"} ${day(p.end)}`).join("<span> · </span>");
+    box.querySelector("[data-rings]").innerHTML = shown.map(p => `<circle cx="${place(p)[0]}" cy="${place(p)[1]}" r="6" fill="${lineColor(p.series.look)}" stroke="var(--text)" stroke-width="2"/>`).join("");
+    read.innerHTML = shown.map(p => `${series.length > 1 ? lineKey(p.series.look) : ""}<b>${series.length > 1 ? `${safe(p.series.name)} ` : ""}${write(p.value)}</b> ${step < 30 ? "on" : "to"} ${day(p.end)}`).join("<span> · </span>");
   }
   box.onpointermove = box.onpointerdown = show;
   box.onpointerleave = () => {
@@ -103,8 +105,7 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
 
 (() => {
   const {compact, pick} = companyResearch;
-  const MOST = 5, KEY = "companyNumbers";
-  const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"];    // the ones of Compare companies, checked for color blindness in this order
+  const MOST = LINE_LOOKS.length, KEY = "companyNumbers";
   const section = document.createElement("section");
   section.id = "cn";
   section.innerHTML = `
@@ -113,6 +114,7 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
       .lineChart text{fill:var(--dim);font-size:12px}
       .lineChart .onLine{fill:var(--text);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
       .lineChart+.read i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+      :is(#cnPicked,.lineChart+.read) i.dashed{height:0!important;background:none;border-top:3px dashed}
       #cn [hidden]{display:none}
       #cn .dim,#cn small{color:var(--dim)}
       #cnPicked{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
@@ -150,7 +152,7 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     </div>`;
   $("rivals").after(section);    // Compare companies
 
-  let picked = [], colors = {}, state = {measure: "sales", span: "years", view: "values", years: 10};
+  let picked = [], looks = {}, state = {measure: "sales", span: "years", view: "values", years: 10};
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     if (Array.isArray(saved.picked)) picked = saved.picked.filter(s => /^[A-Z0-9.-]{1,10}$/.test(s)).slice(0, MOST);
@@ -198,7 +200,7 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
       }
       points = points.filter(p => p.end >= since).map(p => ({...p, group: groupOf(p.end, span)}));
       if (!points.some(p => p.value != null)) missing.push([symbol, r.missing[m.key] || (weekly ? "there is no such multiple, for example because it made losses or owes more than it owns" : view === "growth" ? "there is no change to show, for example because the earlier number is missing or negative" : "Yahoo and the SEC have no such number for it")]);
-      else series.push({symbol, name: symbol, color: colors[symbol], points});
+      else series.push({symbol, name: symbol, look: looks[symbol], points});
     }
     let base = null;
     if (view === "index" && series.length) {
@@ -232,7 +234,7 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
       view === "index" && c.base && `100 is each company's number in ${c.base}, so the lines show who grew faster and not who is larger.`].filter(Boolean).join(" ");
     const {series} = c;
     $("cnChart").hidden = $("cnRead").hidden = $("cnKey").hidden = $("cnMore").hidden = !series.length;
-    $("cnKey").innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${s.symbol} <small>${safe(loaded.get(s.symbol).name)}</small></span>`).join("");
+    $("cnKey").innerHTML = series.map(s => `<span>${lineKey(s.look)}${s.symbol} <small>${safe(loaded.get(s.symbol).name)}</small></span>`).join("");
 
     // Whose fiscal years don't line up. Weekly multiples have no such trouble
     const lastEnd = s => loaded.get(s.symbol).spans.years.ends.at(-1), ends = c.weekly ? [] : series.filter(lastEnd).map(s => [s.symbol, day(lastEnd(s), {month: "long"})]);
@@ -266,9 +268,9 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
 
   // ---------------------------------------------------------------- companies
   function drawPicked() {
-    for (const s of Object.keys(colors)) if (!picked.includes(s)) delete colors[s];
-    for (const s of picked) colors[s] ??= COLORS.find(c => !Object.values(colors).includes(c));
-    $("cnPicked").innerHTML = picked.map(s => `<span><i style="background:${colors[s]}"></i>${s}<button type="button" data-remove="${s}" aria-label="Remove ${s}">✕</button></span>`).join("");
+    for (const s of Object.keys(looks)) if (!picked.includes(s)) delete looks[s];
+    for (const s of picked) looks[s] ??= LINE_LOOKS.find(look => !Object.values(looks).includes(look));    // which it keeps when another one goes
+    $("cnPicked").innerHTML = picked.map(s => `<span>${lineKey(looks[s])}${s}<button type="button" data-remove="${s}" aria-label="Remove ${s}">✕</button></span>`).join("");
   }
 
   const soon = retry(update);    // Yahoo often answers a moment later
