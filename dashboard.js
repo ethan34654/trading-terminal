@@ -189,6 +189,13 @@
     const def = find(item.type);
     if (!def) return;
     if (!isOpen()) return item.stale = true;
+    if (def.stock && !item.stock) {
+      delete item.body.dataset.waiting;
+      item.body.replaceChildren(el("p", {className: "dim"}, "No stock picked yet. Click Customize, then type a company or ticker in this widget."));
+      item.stale = false;
+      item.drawn = Date.now();
+      return;
+    }
     if (item.busy) return item.again = true;
     item.busy = true;
     item.stale = false;
@@ -249,7 +256,7 @@
     item.foot = el("footer");
     item.node = el("article", {className: "dashItem"}, head, item.foot, size);
     if (def?.stock) {
-      const input = el("input", {value: item.stock, required: true, placeholder: "Company or ticker", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
+      const input = el("input", {value: item.stock || "", required: true, placeholder: exampleTicker(), autocomplete: "off", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
       const pick = el("form", {onsubmit: e => {
         e.preventDefault();
         item.stock = input.value = input.value.trim().toUpperCase();
@@ -262,7 +269,7 @@
     }
     function entitle() {
       const name = nameOf(item);
-      title.replaceChildren(def?.open && !editing ? el("button", {type: "button", textContent: name, title: "Open the full section", onclick: () => def.open(item.stock)}) : name);
+      title.replaceChildren(def?.open && !editing && (item.stock || !def.stock) ? el("button", {type: "button", textContent: name, title: "Open the full section", onclick: () => def.open(item.stock)}) : name);
       item.node.setAttribute("aria-label", name);
       move.setAttribute("aria-label", `Move ${name}`);
       size.setAttribute("aria-label", `Resize ${name}`);
@@ -376,14 +383,14 @@
     // The highest free place that is wide enough
     const boxes = items.map(i => i.wide);
     const spots = Array.from({length: COLUMNS - w + 1}, (_, x) => ({x, y: Math.max(0, ...boxes.filter(b => besides(b, {x, w})).map(b => b.y + b.h)), w, h}));
-    const item = {id: newId(), type, stock: def.stock ? current || "MSFT" : null, wide: spots.sort(inOrder)[0], narrow: null};
+    const item = {id: newId(), type, stock: null, wide: spots.sort(inOrder)[0], narrow: null};
     items.push(item);
     build(item);
     keep(boxesNow());
     fill(item);
     drawBar();
     item.node.scrollIntoView({behavior: "smooth", block: "nearest"});
-    item.node.querySelector(".dashMove").focus({preventScroll: true});
+    item.node.querySelector(def.stock ? "form input" : ".dashMove").focus({preventScroll: true});
     spoken.textContent = `Added ${def.name}`;
   }
 

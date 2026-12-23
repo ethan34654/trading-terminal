@@ -84,6 +84,7 @@ form.row label:has(>:is(input:not([type=checkbox],[type=radio]),select)){display
 form.row label[hidden]{display:none}
 form.row label>:is(input,select){color:var(--text)}
 td .plain{padding:4px 8px}
+@media (max-width:640px){th,td{padding:6px 4px}}
 :where(table tr:has(>td)):hover{background:#ffffff08}    /* easier to follow a row of a wide table */
 /* Key figures look the same in every section: a box with a name, a large number and a line of explanation */
 main :is(#dcfCases,.fcFacts,.dqTiles,#rivalLeaders,.facts,.anStats,.dcStats,#epsStats,#reStats,.marketStats,#metricStats,#riskStats,#taxStats,#divStats,.coStats,[data-stats]){gap:12px!important;margin:12px 0}

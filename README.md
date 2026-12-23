@@ -30,7 +30,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
-- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
+- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.

@@ -78,13 +78,13 @@
     $("btRuleText").textContent = `Buy when ${fast && slow ? crossing(fast, slow) : "the short average crosses above the long one"}, and sell when it falls back below. How would that have done against just holding the stock?`;
   }
 
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const written = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const pct = n => fixed(n * 100, 1) + "%";
   let chart, strategy, hold, last;
   let latest = 0;
 
   function legend(date, a, b) {
-    $("btDay").textContent = date ? day(date) : "";
+    $("btDay").textContent = date ? written(date) : "";
     $("btStrategy").textContent = money(a);
     $("btHold").textContent = money(b);
   }
@@ -114,7 +114,7 @@
     const s = r.strategy, h = r.hold;
     const gap = s.final - h.final;
     last = r.curve[r.curve.length - 1];
-    $("btHead").textContent = `${r.symbol}, ${day(r.curve[0].time)} to ${day(last.time)}: ` +
+    $("btHead").textContent = `${r.symbol}, ${written(r.curve[0].time)} to ${written(last.time)}: ` +
       (Math.abs(gap) < 0.005 ? "the rule and just holding ended level."
         : `the rule ended ${money(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} just holding.`);
     $("btOut").hidden = false;

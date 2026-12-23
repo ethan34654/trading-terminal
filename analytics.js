@@ -86,7 +86,7 @@ const analytics = (() => {
     box.id = `an-${view.key}`;
     box.setAttribute("role", "tabpanel");
     box.setAttribute("aria-labelledby", `anTab-${view.key}`);
-    box.innerHTML = `<p>${view.about}</p>${view.controls || ""}<div class="anMsg" role="status"></div><div class="anBody" hidden>${view.html}</div>`;
+    box.innerHTML = `<p class="anDim">${view.about}</p>${view.controls || ""}<div class="anMsg" role="status"></div><div class="anBody" hidden>${view.html}</div>`;
     const tab = Object.assign(document.createElement("button"), {type: "button", id: `anTab-${view.key}`, role: "tab", textContent: view.name});
     tab.setAttribute("aria-controls", box.id);
     tab.onclick = () => show(view.key);
