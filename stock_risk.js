@@ -196,10 +196,12 @@
     $("srBody").hidden = false;
   }
 
-  let shownSymbol = null, again = false, latest = 0;    // latest: so an older, slower reply can't replace a newer one
+  let shownSymbol = null, missing = false, latest = 0;    // latest: so an older, slower reply can't replace a newer one
+  const soon = retry(() => load(current));    // Yahoo often answers a moment later
   async function load(symbol) {
     const id = ++latest;
     if (symbol !== shownSymbol) {
+      soon.worked();    // drops a retry for the stock before
       shownSymbol = null;
       $("srBody").hidden = true;
       $("srMsg").classList.remove("hint");
@@ -209,7 +211,8 @@
       const r = await api(`/api/stock-risk/${encodeURIComponent(symbol)}`);
       if (id !== latest) return;
       shownSymbol = symbol;
-      again = r.capital.again || !!r.prices.problem;
+      missing = r.capital.again || !!r.prices.problem;
+      if (missing) soon.failed(); else soon.worked();
       $("srMsg").textContent = "";
       $("srBody").hidden = false;    // first, because the charts need their width
       draw(r);
@@ -219,6 +222,6 @@
   }
 
   // The chart writes its price here whenever it loads or refreshes. Betas hardly move in a day, so once is enough for each stock, unless Yahoo left something out
-  new MutationObserver(() => { if (current && (again || current !== shownSymbol)) load(current); }).observe($("quote"), {childList: true});
+  new MutationObserver(() => { if (current && (missing || current !== shownSymbol)) load(current); }).observe($("quote"), {childList: true});
   if (current) load(current);
 })();

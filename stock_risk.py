@@ -133,7 +133,7 @@ def without_debt(symbol, info, equity_beta):
     """The company's debt, tax and asset beta. missing says why there is no asset beta, and again whether asking later could help."""
     result = {"missing": None, "asset": None, "debt_beta": {"value": None, "missing": "It needs the same figures as asset beta"}, "again": False}
     if info is None:
-        return {**result, "missing": "Yahoo's company figures are unavailable right now. This tries again every 3 minutes", "again": True}
+        return {**result, "missing": "Yahoo's company figures are unavailable right now. This tries again by itself", "again": True}
     if info["quoteType"] in FUNDS:
         return {**result, "missing": "A fund has no company debt to take out", "debt_beta": {"value": None, "missing": "A fund has no company debt"}}
     if info["quoteType"] != "EQUITY":
