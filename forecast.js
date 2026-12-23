@@ -17,6 +17,8 @@
       #fcForm .pick{display:flex;gap:6px;align-items:center;cursor:pointer}
       #fcForm .group{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
       #fcForm .group b{font-weight:400;color:var(--dim)}
+      #fcForm label[hidden]{display:none}
+      #fcHeld{border:1px solid var(--line);border-left:3px solid var(--act);padding:2px 14px;margin:12px 0;max-width:100ch}
       #fcMsg,.fcMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #fcBar{height:4px;background:var(--line);margin:0 0 12px}
       #fcBar i{display:block;height:100%;background:var(--act);width:0}
@@ -45,9 +47,10 @@
       .fcFacts b{display:block;font-size:18px;font-weight:600}
     </style>
     <h2>Market Forecasting Lab</h2>
-    <p class="dim">Run several forecasting models on one stock, compare them on one chart, and see how right each one would have been on past prices.</p>
+    <p class="dim">Run several forecasting models on one stock or on your whole portfolio, compare them on one chart, and see how right each one would have been on past prices.</p>
     <form id="fcForm" class="row">
-      <label>Stock<input id="fcSymbol" required placeholder="Company or ticker"></label>
+      <label>What to forecast<select id="fcWhat"><option value="stock">One stock</option><option value="portfolio">My portfolio</option></select></label>
+      <label id="fcStock">Stock<input id="fcSymbol" required placeholder="Company or ticker"></label>
       <label>Forecast<select id="fcKind"><option value="price">Price</option><option value="volatility">Volatility</option></select></label>
       <label>How far ahead<select id="fcHorizon"><option value="5">5 trading days</option><option value="30" selected>30 trading days</option><option value="90">90 trading days</option></select></label>
       <label>Test on the past<select id="fcYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
@@ -59,6 +62,7 @@
     <div id="fcOut" hidden>
       <div class="fcHead" id="fcHead"></div>
       <p id="fcWhy"></p>
+      <div id="fcHeld" hidden></div>
       <h3 id="fcChartTitle"></h3>
       <div class="fcKey" id="fcKey" role="group" aria-label="Model whose range and past forecasts are shown"></div>
       <div id="fcChart"></div><div class="fcRead" id="fcChartRead"></div>
@@ -165,6 +169,7 @@
   let offered = null, result = null, picked = null;
   let latest = 0, running = null;    // so an older, slower run can't replace a newer one
 
+  const whole = () => $("fcWhat").value === "portfolio";
   const boxes = () => [...$("fcModels").querySelectorAll("input")];
   function limit() {
     const on = boxes().filter(b => b.checked).length;
@@ -182,6 +187,20 @@
   const VERDICTS = {better: "Clearly better", worse: "Clearly worse", close: "Too close to call", few: "Too few tests"};
   const listed = names => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
 
+  // What the portfolio is made of, and why its past looks better than its future may be
+  function portfolioNotes(held, price) {
+    const SHOWN = 6, top = held.mix.slice(0, SHOWN), rest = held.mix.slice(SHOWN);
+    const parts = [...top, ...(rest.length ? [[`${rest.length} more`, rest.reduce((sum, [, part]) => sum + part, 0)]] : [])];
+    const out = Object.entries(held.left_out);
+    return [
+      `<b>Keep in mind:</b> you picked these stocks knowing how they did, so their past can look better than your future will. ${price ? "That flatters the growth and the Sharpe ratios below." : "Volatility suffers less from this than growth does."}`,
+      `This is what today's mix would have been worth in the past: ${parts.map(([name, part]) => `${safe(name)} ${pct(part, 0)}`).join(", ")}. It ends at the ${money(held.value)} you have in stocks now.` +
+        (held.cash > 0 ? ` Your ${money(held.cash)} in cash doesn't move, so it only counts in the last column of the first table.` : ""),
+      ...(held.newer.length ? [`Newer stocks: ${held.newer.map(([s, from]) => `${safe(s)} has prices from ${day(from)}`).join(", ")}. Before that, that money counts as if it were spread over the others.`] : []),
+      ...(out.length ? [`Left out: ${out.map(([s, why]) => `${safe(s)}, because ${safe(why)}`).join("; ")}. That money counts as if it were spread over the others.`] : [])
+    ].map(text => `<p>${text}</p>`).join("");
+  }
+
   function draw(r) {
     result = r;
     // A color belongs to a model for the whole result, whatever its place on the leaderboard
@@ -191,6 +210,7 @@
     plain.forEach((m, i) => Object.assign(m, {color: PLAIN, style: i ? "dotted" : "dashed"}));
     r.ordered = [...real, ...plain];
     const best = r.models.find(m => !m.baseline), base = r.models.find(m => m.name === r.against), {tests} = r;
+    const held = r.portfolio, it = held ? "portfolio" : "stock";
     picked = best || base;
 
     const better = r.models.filter(m => !m.baseline && m.against === "better").map(m => m.name);
@@ -201,18 +221,23 @@
     $("fcWhy").textContent = !best ? "" : `${best.name} came closest of the models, off by ${off(best)} on average over ${tests.count} tests. ${versus} was off by ${off(base)}. ` +
       (better.length ? "With several models tried at once, one can look good by luck, and past accuracy can fade." : price ? "That is the usual result: price moves are very hard to predict. Treat the forecasts below as possibilities." : "Treat the forecasts below as rough estimates.");
 
-    $("fcChartTitle").textContent = price ? "Forecasts next to each other" : "How far the price could move";
+    $("fcHeld").hidden = !held;
+    $("fcHeld").innerHTML = held ? portfolioNotes(held, price) : "";
+
+    $("fcChartTitle").textContent = price ? "Forecasts next to each other" : held ? "How far the value could move" : "How far the price could move";
     $("fcVolBox").hidden = price;
-    $("fcKey").innerHTML = `<span>${mark({color: ACTUAL})}Actual price</span>` + r.ordered.map(m => `<button type="button" data-key="${safe(m.key)}">${mark(m)}${safe(m.name)}</button>`).join("");
+    $("fcKey").innerHTML = `<span>${mark({color: ACTUAL})}${held ? "Value of today's mix" : "Actual price"}</span>` + r.ordered.map(m => `<button type="button" data-key="${safe(m.key)}">${mark(m)}${safe(m.name)}</button>`).join("");
 
     const end = m => m.path.center.at(-1), last = r.history.closes.at(-1);
     const range = m => `${money(m.path.low.at(-1))} to ${money(m.path.high.at(-1))}`;
     const about = m => `<td>${mark(m)}${safe(m.name)}${m.note ? `<small>${safe(m.note)}</small>` : ""}</td>`;
-    table($("fcNow"), price ? ["Model", `Price in ${r.horizon} days`, "Change", "Likely range"] : ["Model", "Expected volatility per year", "Likely price range"],
-      r.ordered.map(m => `<tr>${about(m)}${price ? `<td>${money(end(m))}</td><td>${change(end(m) / last - 1)}</td>` : `<td>${pct(m.expected_volatility)}</td>`}<td>${range(m)}</td></tr>`));
+    const what = held ? "Value" : "Price", withCash = held && held.cash > 0;
+    const account = m => withCash ? `<td>${money(m.path.low.at(-1) + held.cash)} to ${money(m.path.high.at(-1) + held.cash)}</td>` : "";
+    table($("fcNow"), [...(price ? ["Model", `${what} in ${r.horizon} days`, "Change", "Likely range"] : ["Model", "Expected volatility per year", `Likely ${what.toLowerCase()} range`]), ...(withCash ? ["Likely range with your cash"] : [])],
+      r.ordered.map(m => `<tr>${about(m)}${price ? `<td>${money(end(m))}</td><td>${change(end(m) / last - 1)}</td>` : `<td>${pct(m.expected_volatility)}</td>`}<td>${range(m)}</td>${account(m)}</tr>`));
 
     $("fcTested").textContent = `${tests.count} forecasts of ${r.horizon} trading days each, one after another, from ${day(tests.from)} to ${day(tests.to)}. ` +
-      (price ? `The stock rose in ${pct(tests.rose, 0)} of them, so always guessing “up” would be right that often. ` + (tests.holding_sharpe === null ? "" : `Just holding it had a Sharpe ratio of ${tests.holding_sharpe.toFixed(2)}.`)
+      (price ? `The ${it} rose in ${pct(tests.rose, 0)} of them, so always guessing “up” would be right that often. ` + (tests.holding_sharpe === null ? "" : `Just holding it had a Sharpe ratio of ${tests.holding_sharpe.toFixed(2)}.`)
         : "Errors are in percentage points of yearly volatility.");
     const none = why => `<td title="${why}">n/a</td>`;
     const direction = m => m.test.direction === null ? none("It expects no change, so it has no direction") : `<td>${pct(m.test.direction, 0)}</td>`;
@@ -225,12 +250,13 @@
     $("fcNote").innerHTML = [
       "Each test only uses prices from before its first day. The models train on up to four years before it, or eight for machine learning, then the test moves forward.",
       "A slow model isn't retrained for every test. It keeps its settings for up to about six months, and still sees every new price.",
-      ...(r.late ? ["The stock is too new for the whole period, so the tests start once there are enough prices to train on."] : []),
+      ...(r.late ? [`${held ? "Some of your stocks are" : "The stock is"} too new for the whole period, so the tests start once there are enough prices to train on.`] : []),
       `“Clearly” means the difference would rarely come from luck alone (about 1 time in 20). It takes at least ${r.min_tests} tests.`,
-      `The likely range should hold the real price in ${pct(r.range, 0)} of cases. Far below that, a model is too sure of itself.`,
-      ...(price ? ["Following a model means owning the stock only while it expects a rise, bought and sold at the next day's opening price. Cash earns the 10-year US Treasury yield of that time. Trading costs and taxes are left out."]
+      `The likely range should hold the real ${held ? "value" : "price"} in ${pct(r.range, 0)} of cases. Far below that, a model is too sure of itself.`,
+      ...(price ? [`Following a model means owning the ${it} only while it expects a rise, bought and sold at the next day's opening price. Cash earns the 10-year US Treasury yield of that time. Trading costs and taxes are left out.`]
         : ["The direction is whether volatility went up or down from its recent level. The volatility that really happened is measured from daily closing prices."]),
       "Prices are adjusted for splits and dividends, up to the last finished trading day.",
+      ...(held ? ["Your portfolio is treated like one stock. Every past day has today's percentages in each stock, as if you had traded back to them each day.", "Where a model below says “the stock”, read “your portfolio”."] : []),
       ...facts.map(([m, o]) => `<b>${safe(m.name)}:</b> ${safe(o.about)} It assumes: ${safe(o.assumes)}`)
     ].map(text => `<li>${text}</li>`).join("");
     $("fcOut").hidden = false;
@@ -247,11 +273,11 @@
     const when = i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`;
     const at = [[0, day(days[0])], [Math.round(before / 2), day(days[Math.round(before / 2)])], ...(r.horizon / count > 0.2 ? [[before - 1, day(days.at(-1))]] : []), [count - 1, `+${r.horizon} days`]];
     lines($("fcChart"), $("fcChartRead"), {
-      count, when, at, split: before - 1, format: money, axis: v => "$" + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: "Past price and the forecasts",
-      series: [...(price ? r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: future(o.path.center)})) : []), {name: "Actual price", color: ACTUAL, values: [...past, ...gap(r.horizon)]}],
+      count, when, at, split: before - 1, format: money, axis: v => "$" + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: `Past ${r.portfolio ? "value" : "price"} and the forecasts`,
+      series: [...(price ? r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: future(o.path.center)})) : []), {name: r.portfolio ? "Value of today's mix" : "Actual price", color: ACTUAL, values: [...past, ...gap(r.horizon)]}],
       band: {low: future(m.path.low), high: future(m.path.high), color: m.color, name: m.name},
       ends: r.ordered.map(o => ({color: o.color, low: o.path.low.at(-1), high: o.path.high.at(-1), center: o.path.center.at(-1)})),
-      idle: `The shaded area is the likely range of ${m.name}: the price should land in it 8 times out of 10. The bars on the right compare every model's range on the last day. Pick another model above.`
+      idle: `The shaded area is the likely range of ${m.name}: the ${r.portfolio ? "value" : "price"} should land in it 8 times out of 10. The bars on the right compare every model's range on the last day. Pick another model above.`
     });
     if (!price) lines($("fcVol"), $("fcVolRead"), {
       count, when, at, split: before - 1, format: n => pct(n), axis: v => pct(v, 0), label: "Past volatility and the forecasts",
@@ -297,7 +323,7 @@
     }
     $("fcMsg").textContent = "Getting past prices…";
     try {
-      const run = await api("/api/forecast/runs", {symbol: $("fcSymbol").value, kind: $("fcKind").value, horizon: Number($("fcHorizon").value), years: Number($("fcYears").value), models});
+      const run = await api("/api/forecast/runs", {symbol: whole() ? "" : $("fcSymbol").value, portfolio: whole(), kind: $("fcKind").value, horizon: Number($("fcHorizon").value), years: Number($("fcYears").value), models});
       if (id !== latest) {
         api(`/api/forecast/runs/${run.id}`, null, "DELETE").catch(() => {});
         return;
@@ -333,6 +359,12 @@
   $("fcKind").onchange = () => { clear(); if (offered) showModels(); };
   $("fcModels").onchange = () => { clear(); limit(); };
   $("fcSymbol").value = $("symbol").value;
+  const showWhat = () => {
+    $("fcStock").hidden = $("fcSymbol").disabled = whole();
+    $("fcKind").options[0].textContent = whole() ? "Value" : "Price";
+  };
+  $("fcWhat").onchange = () => { clear(); showWhat(); };
+  showWhat();    // some browsers keep the choice when the page reloads
 
   // ---------------------------------------------------------------- the tools that aren't a forecast of one price
   function addTools(reports) {

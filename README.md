@@ -51,7 +51,7 @@ Your account total stays at the top of the page, and everything else is in seven
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
-- **Market Forecasting Lab:** ARIMA, exponential smoothing, linear regression, random forest, XGBoost, an LSTM neural network, GARCH and more, up to five side by side on one chart, with a leaderboard of how right each would have been.
+- **Market Forecasting Lab:** ARIMA, exponential smoothing, linear regression, random forest, XGBoost, an LSTM neural network, GARCH and more, up to five side by side on one chart, with a leaderboard of how right each would have been. For one stock or your whole portfolio.
 - **Forecast tools:** the market regime, mean reversion, a momentum ranking, pairs trading, option prices, CAPM, Fama-French factors and the risk of a rare crash.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
@@ -315,12 +315,18 @@ The 50-day and 200-day rule often makes only a few trades in 10 years. That is t
 
 ### Market Forecasting Lab
 
-In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days ahead, and up to five models. They run in the background, which takes from a few seconds to a few minutes.
+In the Forecast tab. Pick a stock or **My portfolio**, price or volatility, 5, 30 or 90 trading days ahead, and up to five models. They run in the background, which takes from a few seconds to a few minutes.
 
 - **The chart** shows every model's forecast after the past prices. The bars on the right compare the ranges in which the price should land 8 times out of 10.
 - **The test is walk-forward.** It goes back 2, 5 or 10 years, gives each model only the prices known on that day, compares its forecast with what happened, and moves on. The tests don't overlap.
 - **The leaderboard** shows the average error (MAE), the error with large misses counting more (RMSE), how often the direction was right, how often the price landed in the range, and the Sharpe ratio of owning the stock only while the model expects a rise.
 - **Baselines** take no skill, such as "the price stays the same". A model only counts as better if the difference would rarely come from luck, in at least 20 tests. Most price models don't get there, because price moves are very hard to predict. Volatility is easier.
+
+**My portfolio** treats what you own today like one stock: what that mix would have been worth on each past day, with today's percentages throughout. All the models and tests work on it.
+
+- **It flatters the past.** You picked your stocks knowing how they did. Expect less growth than the past shows. Volatility suffers less from this.
+- **Cash** isn't in the forecast, because it doesn't move. One column adds it back to show the range of your whole account.
+- **A new stock** counts as if its money were spread over your others until it has prices. The same goes for a stock without past prices. If that is more than a quarter of your money, the test starts later, or can't run.
 
 | Model | Forecasts |
 | --- | --- |
@@ -492,8 +498,10 @@ This project is for education only and is not investment advice.
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
 | `backtest.py` | Moving average backtest |
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
+| `forecast_portfolio.py` | Turns today's holdings into one price table for the lab |
 | `forecast_models/` | The forecasting models and tools, one file each |
 | `test_forecast.py`, `test_learning.py` | Checks of the forecasting lab and its machine learning models, including that no model sees the future |
+| `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |

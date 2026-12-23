@@ -270,7 +270,6 @@ def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20)
     return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist(), fast, slow, start)}
 
 
-app.include_router(forecast_router(clean))    # forecasting lab
 app.include_router(Screener(connect).router)    # stock screener and its alerts
 app.include_router(competitors_router(connect, clean, history))    # companies side by side
 
@@ -345,6 +344,7 @@ def portfolio():
 
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
+app.include_router(forecast_router(clean, portfolio))    # forecasting lab
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 

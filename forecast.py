@@ -1,4 +1,5 @@
-"""Market Forecasting Lab: runs several forecasting models on one stock and tests how right each one would have been.
+"""Market Forecasting Lab: runs several forecasting models on one stock, or on the whole portfolio as if it were one
+stock, and tests how right each one would have been.
 
 The test is walk-forward. It stands on a past day, gives each model only what was known then, asks for the next days,
 compares that with what happened, and moves on. The tests don't overlap, so each one is new evidence. All models are
@@ -27,6 +28,7 @@ from pydantic import BaseModel
 from dcf import treasury_yield
 from forecast_models import discover
 from forecast_models.base import RANGE, YEAR, Past
+from forecast_portfolio import as_one_stock, describe, pick
 from performance import MARKET_TIME
 from suggest import RETRY_SECONDS
 
@@ -37,6 +39,8 @@ MOST_MODELS = 5          # as many as the chart has colors for
 MIN_TESTS = 20           # with fewer, a difference between two models says more about luck
 CLEAR_T = 2.0            # t statistic from which a difference counts as clear, about 95% certain
 RATE = "^TNX"            # 10-year US Treasury yield, the app's safe rate
+MARKET = "SPY"           # its days are the trading days of a portfolio
+PORTFOLIO = "Your portfolio"
 KEEP_RUNS = 10
 ABANDONED_SECONDS = 180  # a page asks for progress all the time. One in the background may do so once a minute
 MODELS, REPORTS = discover()
@@ -101,6 +105,24 @@ def load_stock(symbol):
     if data.empty or finished_day() - data.index[-1] > pd.Timedelta(days=10):
         raise Problem(f"{symbol} has no recent prices.")
     return data.copy()
+
+
+def load_portfolio(account, progress):
+    """Today's holdings as the prices of one stock, and what the page says about them. account: app.py's portfolio."""
+    values = {h["symbol"]: float(h["value"]) for h in account["holdings"]}
+    days, frames = load(MARKET).index, {}
+    for symbol in values:
+        progress(0, 1, "")    # so a run that was stopped doesn't download the rest
+        try:
+            frames[symbol] = load(symbol)
+        except Problem:
+            pass    # it is listed as left out
+    frames, left_out = pick(frames, values, days[-1])
+    prices = as_one_stock(frames, values, days) if frames else None
+    if prices is None:
+        why = "; ".join(f"{s}, because {reason}" for s, reason in left_out.items())
+        raise Problem("Too much of your money is in stocks without enough past prices" + (f": {why}." if why else "."))
+    return prices, describe(frames, left_out, values, float(account["cash"]), prices)
 
 
 # ------------------------------------------------------------------ walk-forward test
@@ -289,7 +311,8 @@ runs = {}
 working = Lock()
 
 
-def work(run, ask):
+def work(run, ask, account=None):
+    """account: app.py's portfolio, to forecast that instead of a stock."""
     def progress(done, total, name):
         if run["cancelled"] or time.time() - run["asked"] > ABANDONED_SECONDS:
             raise Cancelled
@@ -298,7 +321,12 @@ def work(run, ask):
     with working:
         try:
             progress(0, 1, "")
-            prices = load_stock(ask.symbol)
+            name, held = ask.symbol, None
+            if account:
+                name = PORTFOLIO
+                prices, held = load_portfolio(account, progress)
+            else:
+                prices = load_stock(ask.symbol)
             wanted = {s for key in ask.models for s in MODELS[key].extra}
             extra = {}
             for symbol in wanted:
@@ -306,14 +334,15 @@ def work(run, ask):
                     extra[symbol] = load(symbol)
                 except Problem:
                     pass    # only the models that need it fail
-            run["result"] = clean_numbers(compare(ask.symbol, ask.kind, ask.horizon, ask.years, set(ask.models), prices,
-                                                  on_same_days(extra, prices.index), safe_rates(prices.index), progress))
+            found = compare(name, ask.kind, ask.horizon, ask.years, set(ask.models), prices,
+                            on_same_days(extra, prices.index), safe_rates(prices.index), progress)
+            run["result"] = clean_numbers({**found, "portfolio": held})
         except Cancelled:
             run["error"] = "Stopped."
         except Problem as e:
             run["error"] = str(e)
         except Exception:
-            log.exception("The forecast run for %s failed", ask.symbol)
+            log.exception("The forecast run for %s failed", PORTFOLIO if account else ask.symbol)
             run["error"] = "Something went wrong while running the models. The terminal window shows the details."
 
 
@@ -330,7 +359,8 @@ def clean_numbers(value):
 
 # ------------------------------------------------------------------ web
 class Ask(BaseModel):
-    symbol: str
+    symbol: str = ""
+    portfolio: bool = False    # today's holdings together, instead of symbol
     kind: str
     horizon: int
     years: int
@@ -363,8 +393,8 @@ def report_values(report, sent, clean):
     return values
 
 
-def forecast_router(clean):
-    """clean: app.py's ticker check, passed in because app.py imports this file."""
+def forecast_router(clean, portfolio):
+    """clean and portfolio: app.py's ticker check and account, passed in because app.py imports this file."""
     router = APIRouter()
 
     @router.get("/forecast.js")
@@ -380,7 +410,8 @@ def forecast_router(clean):
 
     @router.post("/api/forecast/runs")
     def start(ask: Ask):
-        ask.symbol = clean(ask.symbol)
+        if not ask.portfolio:
+            ask.symbol = clean(ask.symbol)
         if ask.kind not in ("price", "volatility") or ask.horizon not in HORIZONS or ask.years not in TEST_YEARS:
             raise HTTPException(400, "Invalid choice")
         ask.models = list(dict.fromkeys(ask.models))
@@ -388,11 +419,14 @@ def forecast_router(clean):
             raise HTTPException(400, "Unknown model")
         if not 1 <= len(ask.models) <= MOST_MODELS:
             raise HTTPException(400, f"Pick 1 to {MOST_MODELS} models")
+        account = portfolio() if ask.portfolio else None
+        if account and not account["holdings"]:
+            raise HTTPException(400, "You don't own any stocks, so there is nothing to forecast yet. Buy one first.")
         key = uuid4().hex
         while len(runs) >= KEEP_RUNS:
             runs.pop(next(iter(runs)))["cancelled"] = True
         runs[key] = {"progress": {"part": 0, "name": ""}, "result": None, "error": None, "cancelled": False, "asked": time.time()}
-        Thread(target=work, args=(runs[key], ask), daemon=True).start()    # daemon, so Ctrl+C doesn't wait for it
+        Thread(target=work, args=(runs[key], ask, account), daemon=True).start()    # daemon, so Ctrl+C doesn't wait for it
         return {"id": key}
 
     @router.get("/api/forecast/runs/{key}")

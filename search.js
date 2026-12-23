@@ -134,7 +134,7 @@
   // Turns a name into its ticker first, then sends the form again, so the sections only ever see tickers
   document.addEventListener("submit", async e => {
     const input = e.target.querySelector(BOXES);
-    if (!input) return;
+    if (!input || input.disabled) return;
     close();
     const text = input.value.trim();
     if (!text || text.toUpperCase() === current || known.has(text.toUpperCase())) return;
