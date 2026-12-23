@@ -82,6 +82,7 @@
       `Based on the fiscal year ended ${r.fiscal_year_end}. ${investments} ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;
+    document.dispatchEvent(new CustomEvent("valued", {detail: {model: "dcf", symbol: r.symbol, price: r.price, reply: r}}));   // workspace.js can save it
   }
 
   function drawGrid({price, sensitivity: {discounts, terminals, cells}}) {

@@ -131,6 +131,7 @@
   function drawModel(r) {
     drawAll();
     fillInputs(r);
+    document.dispatchEvent(new CustomEvent("valued", {detail: {model: open, symbol: shown.symbol, price: shown.price, reply: r}}));   // workspace.js can save it
     $("valModel").hidden = !!r.missing;
     if (r.missing) {
       $("valModelMsg").textContent = r.missing;
