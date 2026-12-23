@@ -16,6 +16,7 @@ from math import log, sqrt
 from pathlib import Path
 from statistics import mean, stdev
 from threading import Lock
+from urllib.parse import quote
 
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
@@ -38,6 +39,9 @@ FIELDS = ["symbol", "longName", "shortName", "currency", "marketCap", "regularMa
           "regularMarketDayHigh", "regularMarketDayLow", "fiftyTwoWeekHigh", "fiftyTwoWeekLow", "fiftyDayAverageChangePercent",
           "twoHundredDayAverageChangePercent", "firstTradeDateMilliseconds"]
 SIZES = (0, 2, 10, 200)     # smallest market value, in billions of dollars
+SPARK_URL = "https://query1.finance.yahoo.com/v8/finance/spark"
+SPARK_STOCKS = 20           # the most Yahoo sends at once
+COMPANIES = 60              # in a sector's heatmap. Smaller ones would be too small to see
 MOVERS = 10
 EXTREMES = 50               # new highs or lows listed. The counts cover all of them
 YEAR_DAYS = 252             # trading days
@@ -99,6 +103,17 @@ def fetch_prices(symbol):
     return {"close": dict(zip(days, data["Close"].tolist())), "total": dict(zip(days, data["Adj Close"].tolist()))}
 
 
+def fetch_closes(symbols):
+    """Two years of daily closes for up to SPARK_STOCKS stocks, as {symbol: {date: close}}."""
+    url = f"{SPARK_URL}?symbols={quote(','.join(symbols))}&range=2y&interval=1d"
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=20) as reply:
+        found = json.load(reply)
+    day = lambda t: datetime.fromtimestamp(t, MARKET_TIME).date().isoformat()
+    closes = {s: {day(t): c for t, c in zip(f.get("timestamp") or [], f.get("close") or []) if c} for s, f in found.items() if f}
+    return {s: c for s, c in closes.items() if c}
+
+
 # ------------------------------------------------------------------ stocks
 def latest_session(stocks):
     """The newest day that at least a quarter of the stocks have traded on. Just after the open, most still show the day before."""
@@ -132,6 +147,14 @@ def stock_summary(stocks, size):
         "highs": brief(highs[:EXTREMES]), "highs_count": len(highs), "lows": brief(lows[:EXTREMES]), "lows_count": len(lows),
         "sectors": {sector: count_moves([s for s in traded if s["sector"] == sector]) for sector in SECTOR_FUNDS},
     }
+
+
+def largest_companies(stocks):
+    """The largest companies, once each. Every share class of a company comes with the value of the whole company."""
+    kept = {}
+    for s in sorted(stocks, key=lambda s: (-s["cap"], s["symbol"])):
+        kept.setdefault(s["name"], s)
+    return list(kept.values())[:COMPANIES]
 
 
 # ------------------------------------------------------------------ prices
@@ -240,9 +263,11 @@ class Market:
         self.found = {"stocks": {}, "prices": {}}      # what -> {sector or symbol: its last successful download}
         self.failed = {"stocks": [], "prices": []}
         self.tried = 0
+        self.companies = {}    # sector -> its heatmap, until the stock lists are read again
         self.router = APIRouter()
         self.router.add_api_route("/market.js", self.script, methods=["GET"])
         self.router.add_api_route("/api/market", self.overview, methods=["GET"])
+        self.router.add_api_route("/api/market/companies", self.sector_companies, methods=["GET"])
 
     def due(self, now):
         if now - self.tried < KEEP_SECONDS:
@@ -269,6 +294,7 @@ class Market:
                 self.failed[what].append(name)
                 self.found[what].pop(name, None)    # old prices next to new ones would look like today's
         self.tried = time.time()
+        self.companies = {}
 
     def script(self):
         return FileResponse(Path(__file__).parent / "market.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
@@ -287,3 +313,37 @@ class Market:
         return {"at": at, "open": is_open(time.time()), "size": size, "stocks": stock_summary(stocks, size) if stocks else None,
                 "sectors": sector_rows(prices), "volatility": volatility(prices), "mood": mood(prices),
                 "failed": {"stocks": failed["stocks"], "prices": failed["prices"]}}
+
+    def sector_companies(self, sector: str):
+        """The largest companies of one sector, with their price change over each period."""
+        if sector not in SECTOR_FUNDS:
+            raise HTTPException(400, "Unknown sector")
+        with self.loading:
+            if self.due(time.time()):
+                self.load()
+            if sector in self.companies:
+                return self.companies[sector]
+            if sector not in self.found["stocks"]:
+                raise HTTPException(502, f"Yahoo's list of {sector} stocks is unavailable, try again in 10 minutes")
+            stocks = list(self.found["stocks"][sector].values())
+            session = latest_session([s for found in self.found["stocks"].values() for s in found.values()])
+            companies = largest_companies(stocks)
+            symbols = [s["symbol"] for s in companies]
+            closes, failed = {}, False
+            for start in range(0, len(symbols), SPARK_STOCKS):
+                try:
+                    closes.update(fetch_closes(symbols[start:start + SPARK_STOCKS]))
+                except Exception as e:
+                    logging.getLogger("uvicorn.error").warning("Market: couldn't read past prices of %s stocks: %s", sector, e)
+                    failed = True
+            rows = []
+            for s in companies:
+                past = changes(closes[s["symbol"]]) if s["symbol"] in closes else {}
+                rows.append({**{k: s[k] for k in ("symbol", "name", "cap", "price")},
+                             **{k: past.get(k) for k in ("week", "month", "quarter", "ytd", "year")},
+                             # From the same list as the biggest moves, so that both show the same number
+                             "day": s["change"] / 100 if s["date"] == session else None})
+            result = {"sector": sector, "fund": SECTOR_FUNDS[sector], "companies": rows, "count": len(stocks), "failed": failed}
+            if not failed:
+                self.companies[sector] = result
+            return result
