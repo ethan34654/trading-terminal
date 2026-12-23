@@ -60,6 +60,7 @@ from technical import technical_router
 from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
+from volatility_surface import volatility_surface_router
 from workspace import workspace_router
 from xray import xray_router
 
@@ -423,6 +424,7 @@ app.include_router(Earnings(connect).router)    # past earnings against estimate
 app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
+app.include_router(volatility_surface_router(clean))    # implied volatility by strike and date
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
