@@ -29,7 +29,7 @@
   $("riskBody").closest("section").append(box);
 
   const pct = n => `${fixed(n * 100, 1)}%`;
-  const two = n => n === null ? "n/a" : (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+  const two = n => n === null ? "n/a" : (Math.abs(n) < 0.005 ? 0 : n).toFixed(2).replace("-", "−");
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
   let latest = 0;    // so an older, slower reply can't replace a newer one

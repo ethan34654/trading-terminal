@@ -32,8 +32,8 @@
         </select>
       </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Trades and their notes"><table id="journalList"></table></div>
-      <h3>Which reasons worked</h3>
       <p id="journalReasonsNote" class="note"></p>
+      <h3 id="journalReasonsHead" hidden>Which reasons worked</h3>
       <table id="journalReasons"></table>
     </div>`;
   $("panel-portfolio").append(section);
@@ -138,7 +138,7 @@
     $("journalReasonsNote").textContent = !buys.length ? "Your buys are compared here by reason."
       : `A few trades can go well or badly by luck, so a reason gets a result only after ${ENOUGH_BUYS} buys in at least ${ENOUGH_STOCKS} different stocks, each made ${ENOUGH_DAYS} or more days ago. Even then, a rising market can make every reason look good.` +
         (without ? ` ${without} ${without === 1 ? "buy has" : "buys have"} no reason yet.` : "");
-    $("journalReasons").hidden = !used.length;
+    $("journalReasonsHead").hidden = $("journalReasons").hidden = !used.length;
     table($("journalReasons"), ["Reason", "Buys", `${ENOUGH_DAYS}+ days old`, "Result"], used.map(reason => {
       const all = buys.filter(t => t.reason === reason);
       const old = all.filter(t => Date.now() - time(t) >= ENOUGH_DAYS * 24 * 3600 * 1000);

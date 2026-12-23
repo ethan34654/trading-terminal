@@ -4,6 +4,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, closing
+from datetime import datetime, timezone
+from itertools import accumulate
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -14,7 +16,7 @@ import forecast
 import portfolios
 from benchmarks import against_funds
 from dcf import treasury_yield
-from performance import trading_date
+from performance import IndexFund, trading_date
 
 from . import history, risk, store
 from .engine import Engine, ny_day
@@ -36,6 +38,11 @@ LIMIT_NAMES = {"position": "most in one stock", "invested": "most in stocks", "s
 class Begin(BaseModel):
     start: float = Field(START, ge=100, le=1_000_000_000, allow_inf_nan=False)
     starters: bool = True
+
+
+class Cash(BaseModel):
+    kind: str = Field("add", pattern="^(add|remove)$")
+    amount: float = Field(ge=0.01, le=1_000_000_000, allow_inf_nan=False)
 
 
 class Restart(BaseModel):
@@ -72,10 +79,11 @@ def model_choices():
     return [[m.key, m.name] for m in forecast.MODELS.values() if m.kind == "price" and not m.baseline]
 
 
-def day_line(times, bars, shares, cash, filled):
-    """What the account was worth at each of the times, from what it is now and the trades since then, undone one by one.
+def day_line(times, bars, shares, cash, filled, added=()):
+    """What the account was worth at each of the times, from what it is now and the trades and cash changes since then, undone one by one.
 
     bars: {stock: its (start of the minute, open, ...)}. shares, cash: now. filled: the day's orders, oldest first.
+    added: [(when, amount), ...], the cash you added. Withdrawn cash is negative.
     """
     shares, left, places, worth = dict(shares), list(filled), {s: len(rows) - 1 for s, rows in bars.items()}, []
     for t in reversed(times):
@@ -84,7 +92,7 @@ def day_line(times, bars, shares, cash, filled):
             sign = 1 if o["side"] == "buy" else -1
             cash += sign * o["qty"] * o["fill"]
             shares[o["symbol"]] = shares.get(o["symbol"], 0) - sign * o["qty"]
-        value = cash
+        value = cash - sum(amount for when, amount in added if when > t)
         for symbol, qty in shares.items():
             rows = bars[symbol]
             while places[symbol] and rows[places[symbol]][0] > t:    # the newest price at that time, or the day's first one
@@ -92,6 +100,16 @@ def day_line(times, bars, shares, cash, filled):
             value += qty * rows[places[symbol]][1]
         worth.append(value)
     return worth[::-1]
+
+
+def market_line(times, prices, start, added):
+    """The same money in the market: what it was worth at each of the times. Added cash goes in, and withdrawn cash comes out, at the next price or at the last one."""
+    fund, left, worth = IndexFund(start, prices[0]), sorted(a for a in added if a[0] > times[0]), []
+    for t, price in zip(times, prices):
+        while left and (left[0][0] <= t or t == times[-1]):
+            fund.move(left.pop(0)[1], price)
+        worth.append(fund.value(price))
+    return worth
 
 
 def autotrader_router(connect, clean, market_data, saved_trades, whole_account, portfolio, performance, path):
@@ -197,6 +215,18 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
                 store.log(con, "state", f"You stopped it. {count or 'No'} waiting order{'' if count == 1 else 's'} cancelled. Positions stay as they are.")
         change(work)
         return {"state": new.state}
+
+    @router.post("/api/autotrader/cash")
+    def change_cash(new: Cash):
+        amount = round(new.amount, 2)
+        if new.kind == "remove":
+            return {"amount": -engine.withdraw(amount)}
+
+        def work(con):
+            store.change_cash(con, store.account(con).portfolio.id, amount, time.time())
+            store.log(con, "settings", f"You added ${amount:,.2f} in cash.")
+        change(work)
+        return {"amount": amount}
 
     @router.post("/api/autotrader/start-over")
     def start_over(new: Restart):
@@ -360,16 +390,30 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
         for p in positions:
             sectors[p["sector"] or "Unknown sector"] = sectors.get(p["sector"] or "Unknown sector", 0) + p["weight"]
         today = now["today"] if now["today"] and now["today"]["date"] == trading_date(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())) else None
-        start = auto.portfolio.start
+        start, changes = auto.portfolio.start, [c["amount"] for c in now["cash_changes"]]
+        put_in = list(accumulate([start, *changes]))
         for row in rows.values():
             row["profit"] = row["realized"] + row["open"] + row["dividends"]
-            row["return"] = row["profit"] / start
+            row["return"] = row["profit"] / max(put_in)
         top = max(sectors.items(), key=lambda s: s[1], default=None)
-        return {"total": now["total"], "cash": now["cash"], "start": start, "return": now["return"] / start, "profit": now["return"], "today": now["today"], "trades": len(filled),
+        return {"total": now["total"], "cash": now["cash"], "start": start, "added": sum(c for c in changes if c > 0), "withdrawn": -sum(c for c in changes if c < 0), "return": total_return(auto, now, put_in[-1]), "profit": now["return"], "today": now["today"], "trades": len(filled),
                 "costs": sum(o["costs"] or 0 for o in filled), "positions": positions, "strategies": [r for r in rows.values() if not r["deleted"] or r["closed"] or r["positions"]],
                 "use": {"position": max((p["weight"] for p in positions), default=0), "invested": 1 - now["cash"] / now["total"] if now["total"] else 0, "sector": top[1] if top else 0, "sector_name": top[0] if top else "",
                         "positions": len(positions), "trades": sum(trading_ts(o) == trading_date(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())) for o in filled),
                         "daily_loss": max(0, -(today["percent"] or 0) / 100) if today else 0}}
+
+    def total_return(auto, now, put_in):
+        """Without the effect of added and withdrawn cash: a gain from before it isn't spread over the new money too. None if the history can't be loaded."""
+        first = min((t[0] for t in now["trades"]), default=None)
+        if not first or all(c["ts"] <= first for c in now["cash_changes"]):
+            return now["return"] / put_in if put_in > 0.005 else 0
+        try:
+            with portfolios.use(auto.portfolio):
+                points = performance()["points"]
+        except HTTPException:
+            return None
+        last = points[-1]
+        return last["growth"] * (now["total"] / last["account"] if last["account"] > 0.005 else 1) - 1    # prices can move between the two downloads
 
     def trading_ts(order):
         return trading_date(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(order["closed"])))
@@ -384,7 +428,7 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
             if len(points) < 2:
                 return {"first_trade": found["first_trade"], "points": points, "rows": {}, "missing": []}
             compared = against_funds(points, list(FUNDS))
-        result = {"first_trade": found["first_trade"], "points": [{k: p[k] for k in ("time", "account", "sp500")} for p in points],
+        result = {"first_trade": found["first_trade"], "points": [{**{k: p[k] for k in ("time", "account", "sp500")}, "put_in": put_in} for p, put_in in zip(points, accumulate([points[0]["account"], *(p["changed"] for p in points[1:])]))],
                   "rows": compared["rows"], "missing": compared["missing"], "min_days": compared["min_days"], "days": compared["days"], "own": None}
         try:
             mine = [p for p in performance()["points"] if p["time"] >= points[0]["time"]]
@@ -413,11 +457,13 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
         times = [t for t, *_ in market if t + 60 > auto.created]    # from the minute it was made in
         if not times or missing:
             return {"day": ny_day(market[0][0]), "points": [], "missing": missing}
-        account_at = day_line(times, bars, shares, now["cash"], filled)
+        added = [(datetime.fromisoformat(c["ts"]).replace(tzinfo=timezone.utc).timestamp(), c["amount"]) for c in now["cash_changes"]]
+        account_at = day_line(times, bars, shares, now["cash"], filled, added)
         account_at[-1] = now["total"]    # the newest price can be a little newer than the last minute's
         worth = {t: price for t, price, *_ in market}
-        return {"day": ny_day(times[0]), "missing": [],
-                "points": [{"time": int(t), "account": a, "sp500": account_at[0] * worth[t] / worth[times[0]]} for t, a in zip(times, account_at)]}
+        market_at = market_line(times, [worth[t] for t in times], account_at[0], added)
+        put_in = market_line(times, [1] * len(times), auto.portfolio.start + sum(amount for when, amount in added if when <= times[0]), added)
+        return {"day": ny_day(times[0]), "missing": [], "points": [{"time": int(t), "account": a, "sp500": m, "put_in": p} for t, a, m, p in zip(times, account_at, market_at, put_in)]}
 
     @router.get("/api/autotrader/trades")
     def trades(shown: int = PAGE):

@@ -32,7 +32,7 @@
     const w = r.drop.worst;
     if (!w) return stat("Biggest drop so far", "None yet", "No day has ended below an earlier high");
     return stat("Biggest drop so far", `${pct(w.part, 2)}${w.amount === null ? "" : ` (${money(w.amount)})`}`,
-      (w.amount === null ? `From ${day(w.from.time)} to ${day(w.to.time)}, leaving out cash you added or removed. `
+      (w.amount === null ? `From ${day(w.from.time)} to ${day(w.to.time)}, leaving out cash you added or withdrew. `
         : `From ${money(w.from.value)} on ${day(w.from.time)} to ${money(w.to.value)} on ${day(w.to.time)}. `) +
       (r.drop.below_high >= 0.00005 ? `Now ${pct(r.drop.below_high, 2)} below its high.` : "Now back at its high."));
   }
@@ -58,7 +58,7 @@
     $("riskEarly").hidden = !early(r);
     const funds = r.sectors.some(s => s.name === "Funds") ? " Funds don't count towards the largest sector here, because one fund can hold many. The X-ray below looks inside them." : "";
     const unknown = r.no_sector.length ? ` Yahoo didn't give a sector for ${r.no_sector.join(", ")}. The app asks again after 15 minutes.` : "";
-    $("riskNote").textContent = `Percentages are of your whole account, ${money(r.total)}. The biggest drop is the largest fall from a high to a later low, using the value at the end of each day and the latest prices. Cash you add or remove doesn't count as a rise or a drop.${funds}${unknown}`;
+    $("riskNote").textContent = `Percentages are of your whole account, ${money(r.total)}. The biggest drop is the largest fall from a high to a later low, using the value at the end of each day and the latest prices. Cash you add or withdraw doesn't count as a rise or a drop.${funds}${unknown}`;
     $("riskBody").hidden = false;
   }
 

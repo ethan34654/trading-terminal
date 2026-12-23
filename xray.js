@@ -18,7 +18,7 @@
       #xrayParts td:first-child{width:100%}
       #xrayParts td:not(:first-child),#xrayParts th{white-space:nowrap}
       #xrayParts .bar{height:8px;margin-top:5px;background:var(--line)}
-      #xrayParts .bar i{display:block;height:100%;background:#c98500;border-radius:0 4px 4px 0}
+      #xrayParts .bar i{display:block;height:100%;background:var(--fill);border-radius:0 4px 4px 0}
       #xrayParts .grey i{background:var(--dim)}
       #corr{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
       #corrHead{font-size:18px}

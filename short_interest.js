@@ -46,13 +46,13 @@ const shortInterest = (() => {
       box.textContent = `Couldn't load the past reports: ${e.message}`;
       return;
     }
-    const {latest} = r, none = "not available";
+    const {latest} = r, none = "Not available";
     const change = latest.change == null ? "" : `${moved(latest.change)} since the ${r.full ? "report before" : "month before"}`;
-    stats.innerHTML = stat("Share of float sold short", latest.percent == null ? none : pct(latest.percent, 2), "of the shares that trade") +
-      stat("Days to cover", latest.days == null ? none : latest.days.toFixed(1), "at the usual daily volume") +
+    stats.innerHTML = stat("Share of float sold short", latest.percent == null ? none : pct(latest.percent, 2), "Of the shares that trade") +
+      stat("Days to cover", latest.days == null ? none : latest.days.toFixed(1), "At the usual daily volume") +
       stat("Shares short", latest.short.toLocaleString("en-US", {maximumFractionDigits: 0}), change) +
-      stat("Worth", `${currencySign(r.currency)}${compact(latest.short * r.price)}`, "all shorted shares at the latest price") +
-      `<div data-fee>${stat("Borrow fee", "…", "checking a broker's public list")}</div>`;
+      stat("Worth", `${currencySign(r.currency)}${compact(latest.short * r.price)}`, "All shorted shares at the latest price") +
+      stat("Borrow fee", "…", "Checking a broker's public list");
 
     const recent = r.rows.slice(-24);
     box.innerHTML = `<p>${r.old ? "This report is old, so the stock may have stopped trading or changed its ticker. " : ""}From the report for ${day(latest.date)}.${r.rank == null ? "" :
@@ -88,10 +88,10 @@ const shortInterest = (() => {
     drawSigns();
 
     const fee = await api(`${url}/fee`).catch(e => ({fee: null, missing: e.message}));
-    const place = stats.querySelector("[data-fee]");
-    if (fee.fee == null) place.innerHTML = stat("Borrow fee", none, safe(fee.missing));
+    const place = stats.lastElementChild;
+    if (fee.fee == null) place.outerHTML = stat("Borrow fee", none, safe(fee.missing));
     else {
-      place.innerHTML = stat("Borrow fee", `${pct(fee.fee, 2)} a year`, `at Interactive Brokers${fee.available == null ? "" : `, with ${fee.more ? "over " : ""}${compact(fee.available)} shares to lend`}. Other brokers can differ`);
+      place.outerHTML = stat("Borrow fee", `${pct(fee.fee, 2)} a year`, `At Interactive Brokers${fee.available == null ? "" : `, with ${fee.more ? "over " : ""}${compact(fee.available)} shares to lend`}. Other brokers can differ`);
       Object.assign(signs.find(s => s.key === "fee"), {value: fee.fee, met: fee.met});
       drawSigns();
     }

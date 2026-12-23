@@ -10,12 +10,6 @@ const companyResearch = (() => {
       :is(#co,.coPart) small{display:block;font-size:12px;font-weight:400}
       #coMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #coName{font-size:18px;margin:4px 0 10px}
-      .coPick{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:4px;overflow:hidden}
-      .coPick button{border-radius:0;background:none;color:var(--dim);padding:7px 14px;border-left:1px solid var(--line)}
-      .coPick button:first-child{border-left:0}
-      .coPick button:hover{color:var(--text)}
-      .coPick button:is([aria-selected=true],[aria-pressed=true]){background:var(--line);color:var(--text)}
-      .coPick button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
       .coPart{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
       .coPart h3{font-size:14px;margin:26px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
       .coPart>h3:first-child,.coPart .first{margin-top:0;padding-top:0;border-top:0}
@@ -42,7 +36,7 @@ const companyResearch = (() => {
     <div id="coMsg" role="status"></div>
     <div id="coOut" hidden>
       <div id="coName"></div>
-      <div class="coPick" id="coTabs" role="tablist" aria-label="Parts of company research"></div>
+      <div class="picks" id="coTabs" role="tablist" aria-label="Parts of company research"></div>
     </div>`;
   $("panel-research").prepend(section);
 
@@ -67,7 +61,7 @@ const companyResearch = (() => {
 
   // Buttons of which one is chosen. options: [[key, name], ...]
   function pick(box, label, options, chosen, onpick) {
-    box.className = "coPick";
+    box.className = "picks";
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", label);
     box.replaceChildren(...options.map(([key, name]) => {

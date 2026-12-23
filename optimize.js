@@ -28,7 +28,6 @@
       <div class="scroll" tabindex="0" role="region" aria-label="Suggested mix"><table id="optTable"></table></div>
       <h3>How each mix would have moved over the past year</h3>
       <table id="optMixes"></table>
-      <h3>What it assumes</h3>
       <ul id="optNote" class="note"></ul>
     </div>`;
   $("riskBody").closest("section").after(section);

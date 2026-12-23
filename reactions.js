@@ -109,7 +109,7 @@
   }
 
   function draw(r) {
-    $("reHead").textContent = `${r.name} (${r.symbol})`;
+    $("reHead").textContent = r.name === r.symbol ? r.symbol : `${r.name} (${r.symbol})`;
     $("reOut").hidden = false;    // before the chart, which needs its width
     const v = r.volatility, all = r.groups.all;
     $("reBody").hidden = !v;

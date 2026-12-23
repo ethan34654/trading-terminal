@@ -61,7 +61,7 @@
   const long = day => at(day).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"});
   const brief = day => at(day).toLocaleDateString("en-US", {month: "short", day: "numeric"});
   const time = e => new Date(e.time).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
-  const value = (v, unit) => unit === "K" ? Math.round(v * 1000).toLocaleString("en-US") : `${v}${unit}`;
+  const value = (v, unit) => unit === "K" ? Math.round(v * 1000).toLocaleString("en-US").replace("-", "−") : `${v}${unit}`.replace("-", "−");
 
   // One event as {day, title, detail}, ready to show
   function read(e) {

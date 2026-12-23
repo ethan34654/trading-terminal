@@ -46,7 +46,6 @@
       </div>
       <div id="btChart"></div>
       <table id="btStats"></table>
-      <h3>What this test assumes and leaves out</h3>
       <ul id="btNote" class="note">
         <li>A signal uses the day's closing price, so the trade happens at the next day's opening price.</li>
         <li>Trading costs and taxes are left out. The rule trades more often than holding, so they would hurt it more.</li>
@@ -95,7 +94,6 @@
       autoSize: true,
       handleScroll: false,
       handleScale: false,
-      timeScale: {minBarSpacing: 0.01},   // the default can't fit 10 years on screen
       layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
       grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}},
       localization: {priceFormatter: n => "$" + Math.round(n).toLocaleString("en-US")}
@@ -128,8 +126,9 @@
       `Holding buys on the first day. The rule stays in cash until ${crossing(r.fast, r.slow)} for the first time.`;
     const closed = r.trades.filter(t => t.sell_date);
     const wins = closed.filter(t => t.return > 0).length;
-    const perYear = x => x.yearly === null ? "<td>Under a year</td>" : `<td class="${tone(x.yearly)}">${pct(x.yearly)}</td>`;
-    const result = x => `<td class="${tone(x.return)}">${pct(x.return)}</td>`;
+    const signed = n => `<td class="${tone(n)}">${n > 0 ? "+" : ""}${pct(n)}</td>`, date = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+    const perYear = x => x.yearly === null ? "<td>Under a year</td>" : signed(x.yearly);
+    const result = x => signed(x.return);
     table($("btStats"), [`Starting with ${money(r.start)}`, "The rule", "Just holding"], [
       `<tr><td>Ended with</td><td>${money(s.final)}</td><td>${money(h.final)}</td></tr>`,
       `<tr><td>Total return</td>${result(s)}${result(h)}</tr>`,
@@ -140,7 +139,7 @@
       `<tr><td>Win rate (finished trades that made money)</td><td>${closed.length ? `${pct(wins / closed.length)} (${wins} of ${closed.length})` : "None finished"}</td><td>n/a</td></tr>`
     ]);
     table($("btTrades"), ["Bought", "Price", "Sold", "Price", "Result"], r.trades.slice().reverse().map(t =>
-      `<tr><td>${t.buy_date}</td><td>${money(t.buy_price)}</td><td>${t.sell_date || "Still holding"}</td>` +
+      `<tr><td>${date(t.buy_date)}</td><td>${money(t.buy_price)}</td><td>${t.sell_date ? date(t.sell_date) : "Still holding"}</td>` +
       `<td>${money(t.sell_date ? t.sell_price : r.last_price)}</td>${result(t)}</tr>`),
       `The rule buys when ${crossing(r.fast, r.slow)}. That never happened in this period, so it never bought.`);
   }

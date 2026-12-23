@@ -74,7 +74,7 @@
     $("flowPlot").onpointerleave = $("flowPlot").onfocusout = () => $("flowTip").textContent = rest;
     const cells = r => [r.added, r.removed, r.dividends, r.added + r.removed + r.dividends].map(n => `<td>${n ? signed(n) : "–"}</td>`).join("");
     const all = rows.reduce((t, r) => ({added: t.added + r.added, removed: t.removed + r.removed, dividends: t.dividends + r.dividends}), {added: 0, removed: 0, dividends: 0});
-    table($("flowTable"), [size === 4 ? "Year" : "Month", "Added", "Removed", "Dividends", "Net"], [
+    table($("flowTable"), [size === 4 ? "Year" : "Month", "Added", "Withdrawn", "Dividends", "Net"], [
       `<tr><td><b>Total</b></td>${cells(all)}</tr>`,
       ...rows.slice().reverse().map(r => `<tr><td>${name(r.key)}</td>${cells(r)}</tr>`)]);
   }

@@ -106,7 +106,7 @@ def cash_router(connect, load, account):
             if item.kind == "remove":
                 cash = account(con, *data)["cash"]
                 if amount > round(cash, 2):
-                    raise HTTPException(400, f"You have {money(max(cash, 0), current().currency)} in cash, so you can't remove more than that. Sell some shares first to free up more.")
+                    raise HTTPException(400, f"You can withdraw up to {money(max(cash, 0), current().currency)}. The rest is invested. Sell something first to take out more.")
                 amount = -min(amount, cash)    # the page shows whole cents, so removing all of it may round up
             con.execute("INSERT INTO main.cash_changes (portfolio, amount) VALUES (this_portfolio(), ?)", (amount,))
             con.execute("COMMIT")

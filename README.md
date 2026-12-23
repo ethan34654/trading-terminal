@@ -35,9 +35,9 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
-- **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
+- **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
-- **Cash flow:** cash added, cash removed and dividends by month or year.
+- **Cash flow:** cash added, cash withdrawn and dividends by month or year.
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
@@ -175,11 +175,11 @@ A turning point needs five later days to confirm it, so a divergence or a new le
 Both lines start with the same money, at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices.
 
 - **Dividends** count on both sides. Yours go to your cash. The S&P 500 side is the index with dividends reinvested (^SP500TR on Yahoo).
-- **Cash you add or remove** goes in or out of both sides on the same day, so it is never a profit or a loss. Percentages compare the profit with the most money you have put in at one time.
+- **Cash you add or withdraw** goes in or out of both sides on the same day, so it is never a profit or a loss. Percentages compare the profit with the most money you have put in at one time.
 
 ### Cash and dividends
 
-In the Portfolio tab, type an amount and click **Add cash** or **Remove cash**. You can't remove more than you have. Below that, a short sum and a list explain your balance.
+In the Portfolio tab, type an amount under the account's numbers and click **Add cash** or **Withdraw cash**. You can't withdraw more than you have in cash. Under **Cash and dividends**, a short sum and a list explain your balance.
 
 - **Who gets a dividend:** you need to own the shares before the ex-dividend date. If you sell them on that day or later, you still get it.
 - **When it is paid:** on the ex-dividend date. Real companies pay days or weeks later, but free data often leaves out that date. The share price usually falls by about the dividend on that day, so paying it then also keeps your account's value fair.
@@ -190,7 +190,7 @@ Amounts are before tax and come from Yahoo, so one can show up late or be correc
 
 **Reinvest my dividends** saves up each stock's new dividends until they cover a whole share, then buys it at the latest price. It checks every 15 minutes while the app is running, even if the page is closed. Until then the money stays in your cash. If you sell all of a stock, what it had saved up stays in cash.
 
-**Cash flow** adds up the cash you added, the cash you removed and your dividends by month or year.
+**Cash flow** adds up the cash you added, the cash you withdrew and your dividends by month or year.
 
 ### Tax estimate
 
@@ -232,7 +232,7 @@ Notes are saved in `trades.db` on your computer, next to your trades.
 
 ### Returns against benchmarks
 
-Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or remove doesn't count as a return.
+Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
@@ -257,7 +257,7 @@ Your mix stays as it is today, and cash earns nothing. Taxes, costs and inflatio
 
 Every percentage is a part of the whole account, cash included. Sectors come from Yahoo.
 
-The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or remove doesn't count as a rise or a drop.
+The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or withdraw doesn't count as a rise or a drop.
 
 **Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
 
@@ -575,7 +575,7 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 
 ### AutoTrader
 
-Strategies that trade by themselves with paper money. The AutoTrader has its own account, apart from your portfolios: its own cash, stocks, orders, history and results. It never touches your portfolios, isn't in the switcher and never places a real trade.
+Strategies that trade by themselves with paper money. The AutoTrader has its own account, apart from your portfolios: its own cash, stocks, orders, history and results, and its tab stands apart from the others. It never touches your portfolios, isn't in the switcher and never places a real trade.
 
 Choose the starting cash, check the strategies and the limits, then press **Start**. From then on it doesn't ask about single trades.
 
@@ -603,7 +603,9 @@ In the tests of the forecasting lab no price model clearly beat "the price stays
 
 **When it holds still:** if prices are missing or more than 20 minutes old, it doesn't trade until they are back. If a price is more than 20% away from the last close, it waits for the first hour of the day in case the stock split.
 
-**Charts.** The progress line shows the latest trading day minute by minute, or every day since the first trade, next to the same money in the S&P 500. The day's line is worked out from the trades and Yahoo's prices, so closing the app leaves no gap in it. A pie chart shows how the money is spread over stocks and cash.
+**Adding and withdrawing cash.** You can add cash at any time, and withdraw what isn't invested or set aside for a waiting order. Neither is counted as a gain or a loss, so the returns and the daily loss leave it out, and the S&P 500 line changes by the same amount at the same time.
+
+**Charts.** The progress line shows the gain or loss in dollars, minute by minute on the latest trading day or day by day since the first trade, next to the same money in the S&P 500. The day's line is worked out from the trades and Yahoo's prices, so closing the app leaves no gap in it. A pie chart shows how the money is spread over stocks and cash.
 
 **Test on past prices** runs a strategy over 2, 5 or 10 years with the same signals, limits and costs, next to the S&P 500 and to just holding its stocks. The walk-forward line uses, for each year, the settings that did best in the two years before it. These results are kept apart from what the AutoTrader really earned.
 
@@ -667,7 +669,7 @@ This project is for education only and is not investment advice.
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
-| `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
+| `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |

@@ -48,6 +48,7 @@
         <div id="dcPayoutBox"><h3>What part of its earnings goes to dividends</h3><div class="scroll" tabindex="0" role="region" aria-label="Payout ratios"><table id="dcPayouts"></table></div></div>
         <div id="dcPlanBox">
           <h3>What reinvesting could do</h3>
+          <p class="note dim">This only works out your own assumptions. It isn't a forecast. It counts parts of shares and leaves out tax and fees.</p>
           <form id="dcPlan" class="row">
             <label>Shares<input id="dcShares" type="number" min="0.01" max="1000000000" step="any" required></label>
             <label>Years<input id="dcYears" type="number" min="1" max="40" step="1" value="10" required></label>
@@ -58,7 +59,6 @@
           <div id="dcPlanMsg" role="status"></div>
           <div id="dcPlanOut" hidden><div id="dcPlanStats" class="dcStats"></div>
             <div class="scroll" tabindex="0" role="region" aria-label="Projection by year"><table id="dcPlanRows"></table></div></div>
-          <p class="note dim">This only works out your own assumptions. It isn't a forecast. It counts parts of shares and leaves out tax and fees.</p>
         </div>
         <h3 id="dcListTitle">Every dividend</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="dcListTitle"><table id="dcList"></table></div>
@@ -134,7 +134,7 @@
       stat("Raised", `${count(r.record.raises, "year")} in a row`, r.record.last_cut ? `Last cut in ${r.record.last_cut}` : `No cut since ${r.record.since}, the first year Yahoo has`);
 
   function draw(r) {
-    $("dcHead").textContent = `${r.name} (${r.symbol})`;
+    $("dcHead").textContent = r.name === r.symbol ? r.symbol : `${r.name} (${r.symbol})`;
     $("dcOut").hidden = false;    // before the chart, which needs its width
     $("dcBody").hidden = !r.pays;
     const source = `Source: Yahoo Finance, downloaded ${new Date(r.checked_at * 1000).toLocaleString()}. Price from ${day(r.price_date)}.`;

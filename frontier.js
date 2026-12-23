@@ -64,7 +64,7 @@
   const mine = () => [...new Set([...(latestPortfolio?.holdings || []).toSorted((a, b) => b.value - a.value).map(h => h.symbol), ...watched.map(w => w.symbol)])].slice(0, MOST);
   function drawStocks() {
     $("efStocks").replaceChildren(...(stocks || []).map(s => {
-      const chip = Object.assign(document.createElement("button"), {type: "button", textContent: `${s} ×`});
+      const chip = Object.assign(document.createElement("button"), {type: "button", textContent: `${s} ✕`});
       chip.setAttribute("aria-label", `Remove ${s}`);
       chip.onclick = () => { stocks = stocks.filter(x => x !== s); drawStocks(); };
       return chip;

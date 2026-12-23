@@ -83,6 +83,7 @@
   let editing = null;              // the id of the saved screen in the form
   let latest = 0, job = 0;         // so an older, slower reply can't replace a newer one
 
+  const CHANGES = ["year", "growth"];
   const unitOf = key => metrics.find(m => m.key === key).unit;
   const label = key => metrics.find(m => m.key === key).label;
   const amount = (n, unit) => unit.startsWith("$") ? `$${n.toLocaleString("en-US", {maximumFractionDigits: 2})}${unit.slice(1)}` : `${n.toLocaleString("en-US", {maximumFractionDigits: 2})}${unit}`;
@@ -93,7 +94,8 @@
     if (key === "price") return money(value);
     if (key === "cap") return `$${value.toLocaleString("en-US", {maximumFractionDigits: value < 10 ? 1 : 0})}B`;
     if (key === "volume") return `$${value.toLocaleString("en-US", {maximumFractionDigits: value < 10 ? 1 : 0})}M`;
-    return value.toFixed(key === "debt_equity" ? 2 : 1) + (unitOf(key).startsWith("%") ? "%" : "");
+    const written = value.toFixed(key === "debt_equity" ? 2 : 1).replace("-", "−") + (unitOf(key).startsWith("%") ? "%" : "");
+    return CHANGES.includes(key) ? `<span class="${tone(value)}">${value > 0 ? "+" : ""}${written}</span>` : written;
   }
 
   function describe(rules) {

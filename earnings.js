@@ -117,7 +117,7 @@
   function draw(r) {
     const rows = r.reports, s = r.summary;
     const big = inCurrency(r.currency, {notation: "compact", maximumFractionDigits: 2});
-    $("epsHead").textContent = `${r.name} (${r.symbol})`;
+    $("epsHead").textContent = r.name === r.symbol ? r.symbol : `${r.name} (${r.symbol})`;
     drawNext(r);
     $("epsPast").hidden = !rows.length;
     $("epsGrowth").hidden = !r.years.length;

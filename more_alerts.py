@@ -93,14 +93,14 @@ def judge_account(alert, account):
             raise Unclear("There is no previous close to compare your account with yet")
         if points[-1]["time"] != account.days[-1]:
             return False, "No prices from today yet", ""    # otherwise the last trading day's drop would count again
-        change = (points[-1]["growth"] / points[-2]["growth"] - 1) * 100    # growth leaves out cash you add or remove
+        change = (points[-1]["growth"] / points[-2]["growth"] - 1) * 100    # growth leaves out cash you add or withdraw
         return change <= -target, f"{change:+.1f}% on the day", f"Your account is down {-change:.1f}% since the previous close, at {dollars(total)}."
     found = account.once("risk")
     if kind == "account_drawdown":
         if not found["drop"]:
             raise Unclear("There is no daily history of your account yet" if "drop_error" not in found else f"Not checked: {found['drop_error']}")
         below = found["drop"]["below_high"] * 100
-        return below >= target, f"{below:.1f}% below its high", f"Your account is {below:.1f}% below its highest value so far, at {dollars(total)}. Cash you added or removed isn't counted."
+        return below >= target, f"{below:.1f}% below its high", f"Your account is {below:.1f}% below its highest value so far, at {dollars(total)}. Cash you added or withdrew isn't counted."
     if kind == "stock_weight":
         parts, what = found["stocks"], "one stock"
     else:
