@@ -22,6 +22,7 @@ import portfolios
 from autotrader import engine as engines
 from autotrader import history, risk, store
 from autotrader.strategies import KINDS, checked, rsi_table
+from autotrader.web import day_line
 from backtest import average
 from performance import MARKET_TIME
 from test_portfolios import old_file
@@ -428,6 +429,36 @@ class Page(Live):
     def test_performance(self):
         self.begin()
         self.assertEqual(self.send("GET", "autotrader/performance")["points"], [])
+
+    def test_the_latest_day_minute_by_minute(self):
+        self.now = at("08:00")
+        self.begin()
+        self.send("GET", "autotrader/today", status=502)    # no prices at all yet
+        self.now = at("09:59")
+        self.check(4)
+        self.assertEqual([o["status"] for o in self.orders()], ["filled"])
+        found, worth = self.send("GET", "autotrader/today"), self.send("GET", "autotrader/account")
+        self.assertEqual(found["day"], "2026-03-11")
+        self.assertEqual(found["points"][0]["time"], at("09:30"))
+        self.assertAlmostEqual(found["points"][0]["account"], 25000)
+        self.assertAlmostEqual(found["points"][-1]["account"], worth["total"])
+        self.assertAlmostEqual(found["points"][-1]["account"], 25000 - worth["costs"])    # the prices didn't move
+        self.assertAlmostEqual(found["points"][-1]["sp500"], 25000)
+        del self.prices["AAA"]
+        found = self.send("GET", "autotrader/today")
+        self.assertEqual((found["points"], found["missing"]), ([], ["AAA"]))    # no made-up line
+
+    def test_no_line_from_before_the_account(self):
+        self.now = at("17:00")
+        self.begin()
+        self.assertEqual(self.send("GET", "autotrader/today"), {"day": "2026-03-11", "points": [], "missing": []})
+
+    def test_the_line_undoes_each_trade(self):
+        order = lambda t, side, qty, fill: {"closed": t, "side": side, "symbol": "AAA", "qty": qty, "fill": fill}
+        bars = {"AAA": [(t, price) for t, price in ((60, 10), (120, 11), (180, 12), (300, 14))]}    # one minute without a trade
+        filled = [order(120, "buy", 5, 11), order(240, "sell", 5, 12)]
+        self.assertEqual(day_line([60, 120, 180, 240, 300], bars, {}, 105, filled), [100, 100, 105, 105, 105])
+        self.assertEqual(day_line([0, 60, 300], bars, {"AAA": 2}, 1, []), [21, 21, 29])
 
     def test_an_older_file_keeps_everything(self):
         old_file(self.path)
