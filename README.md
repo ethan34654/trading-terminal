@@ -28,7 +28,7 @@ Your account total stays at the top of the page, and everything else is in six t
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash removed and dividends by month or year.
-- **Tax estimate:** what your gains and dividends would cost in Canadian tax, and what selling a stock now would add.
+- **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock reaches a price, RSI level, moving average crossover, drop or valuation you set.
@@ -138,14 +138,26 @@ Amounts are before tax and come from Yahoo, so one can show up late or be correc
 
 ### Tax estimate
 
-For someone living in Canada, holding these stocks in a regular taxable account. Pick your province or territory and type your other yearly income. That choice is kept in your browser. Nothing is taken out of your cash.
+Choose the country you live in and answer its questions, such as your province or your other income. The estimate is for a regular taxable account, in that country's money. Your answers are kept in your browser, and nothing is taken out of your cash.
 
-- **Capital gains:** half of a gain is taxed. The cost is the average cost of your shares, and each trade is converted to Canadian dollars at that day's exchange rate. Losses lower gains in the same year and carry forward to later ones.
-- **Selling at a loss:** if you also buy the stock from 30 days before to 30 days after, and still own some at the end, some or all of the loss doesn't count yet. The app adds it to the cost of the shares you keep, following the Canada Revenue Agency's formula.
-- **Dividends** are treated as foreign, with 15% kept by the US and counted towards your Canadian tax. Dividends from Canadian companies are usually taxed less than this shows.
-- **The year** of a sale is the one it settles in, one business day later, so a sale on the last trading day of December counts in the next year.
+| Country | Gains | Dividends |
+| --- | --- | --- |
+| **Australia** | Half of a gain is taxed after 12 months | Added to your income |
+| **Canada** | Half of a gain is taxed, by province | Added to your income |
+| **Germany** | Flat 26.375% above the tax-free amount | The same |
+| **India** | 12.5% after 24 months, otherwise added to your income | Added to your income |
+| **United Kingdom** | 18% or 24% above £3,000 | Dividend rates above £500 |
+| **United States** | Lower rates after a year, plus your state's rate if you type it | Long-term rates |
+| **Hong Kong, Singapore, United Arab Emirates** | No tax | Only what the US keeps |
+| **Another country** | A flat rate you type | A flat rate you type |
 
-The rates are for 2026 and are used for every year until `tax_rates.py` is updated. Only the basic personal credit is included. This is not tax advice.
+- **The cost of a sale** follows each country's rule: average cost in Canada, matching with recent purchases first in the UK, and oldest shares first elsewhere.
+- **Losses** lower gains and carry forward. The rules in Canada, the US and the UK for buying a stock back within 30 days are included.
+- **Dividends** are treated as coming from US companies. The US keeps part of them, and that counts towards the tax at home.
+- **Exchange rates** of each day are used, so a gain can come from the rate alone.
+- **Tax years** follow the country, for example April 6 to April 5 in the UK.
+
+The rates are for 2026, or the tax year that starts in 2026, and are used for every year until `tax_countries.py` and `tax_rates.py` are updated. Australia's rules change on July 1, 2027, and the new ones aren't included. The section lists what else is left out. This is not tax advice.
 
 ### Rebalancing
 
@@ -404,7 +416,9 @@ This project is for education only and is not investment advice.
 | `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
-| `tax.py`, `tax.js` | Tax estimate: gains, losses and dividends in Canadian dollars, and its section of the page |
+| `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
+| `tax_countries.py` | Each country's tax rules and rates |
+| `tax_lots.py` | The cost and gain of each sale, by each country's rule |
 | `tax_rates.py` | Canadian federal and provincial tax rates |
 | `rebalance.py`, `rebalance.js` | Target percentages, the trades that reach them and their section of the page |
 | `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
