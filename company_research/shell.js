@@ -1,5 +1,5 @@
-// The Company research section: one ticker box and a tab for each part. statements.js, estimates.js, ownership.js and filings.js
-// add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
+// The Company research section: one ticker box and a tab for each part. statements.js, estimates.js, ownership.js, filings.js
+// and peers.js add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
 const companyResearch = (() => {
   const section = document.createElement("section");
   section.id = "co";
@@ -28,7 +28,7 @@ const companyResearch = (() => {
       .coFoot{margin-top:16px!important;color:var(--dim);font-size:12px}
     </style>
     <h2>Company research</h2>
-    <p>Financial statements, analyst estimates, owners and SEC filings of one company.</p>
+    <p>Financial statements, analyst estimates, owners and SEC filings of one company, and how it compares with its industry and competitors.</p>
     <form id="coForm" class="row">
       <label>Company or ticker<input id="coSymbol" data-ticker required></label>
       <button>Show company</button>
@@ -40,7 +40,7 @@ const companyResearch = (() => {
     </div>`;
   $("panel-research").prepend(section);
 
-  const parts = new Map();    // key -> {tab, box, draw, reply}
+  const parts = new Map();    // key -> {tab, box, draw, address, symbol}
   let symbol = null, open = null;
   let round = 0;              // so a reply for an earlier company is dropped
 
@@ -121,7 +121,7 @@ const companyResearch = (() => {
     part.symbol = wanted;
     part.box.innerHTML = '<p class="dim" role="status">Loading…</p>';
     try {
-      const r = await api(`/api/company/${encodeURIComponent(wanted)}/${key}`);
+      const r = await api(part.address(wanted));
       if (id !== round) return;
       $("coName").innerHTML = `<b>${safe(r.name)}</b>${r.name === r.symbol ? "" : ` <span class="dim">${r.symbol}</span>`}`;
       part.box.replaceChildren();
@@ -133,7 +133,8 @@ const companyResearch = (() => {
     }
   }
 
-  function add(key, name, draw) {
+  // address: where the part's data is, if that isn't just its key
+  function add(key, name, draw, address = wanted => `/api/company/${encodeURIComponent(wanted)}/${key}`) {
     const tab = Object.assign(document.createElement("button"), {type: "button", id: `coTab-${key}`, textContent: name, role: "tab"});
     const box = Object.assign(document.createElement("div"), {id: `coPart-${key}`, className: "coPart", hidden: true, role: "tabpanel"});
     tab.setAttribute("aria-controls", box.id);
@@ -141,7 +142,7 @@ const companyResearch = (() => {
     tab.onclick = () => show(key);
     $("coTabs").append(tab);
     $("coOut").append(box);
-    parts.set(key, {tab, box, draw, symbol: null});
+    parts.set(key, {tab, box, draw, address, symbol: null});
     open ??= key;
   }
 
