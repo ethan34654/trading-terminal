@@ -114,7 +114,7 @@
     if (funds.includes(picked)) $("benchFund").value = picked;
     drawChart();
     $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
-      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%, and under a few years chance can move them a lot. Beta is against SPY. `
+      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%${r.risk_free_day ? "" : ", a stand-in because today's Treasury yield wasn't available"}, and under a few years chance can move them a lot. Beta is against SPY. `
         : `Volatility, Sharpe, Sortino and beta of your own results appear after ${r.min_days} trading days, because fewer say almost nothing. Until then, Portfolio risk shows them for the stocks you hold today. `) +
       "Dividends count on every side, unless a line says otherwise. Cash you add or withdraw doesn't count as a return, so this can differ a little from the percentage above, which is your profit as part of the money you put in." +
       (shownPortfolio.currency === "USD" ? "" : ` Everything is counted in ${shownPortfolio.currency}, at each day's exchange rate.`) +
@@ -139,23 +139,30 @@
     box.disabled = box.checked ? picked.length === 1 : picked.length >= most;
   }
 
-  async function pick(names) {
+  // One change after the other, each made to the list that the one before it left behind. change: a function from the old list to the new one
+  let saving = Promise.resolve();
+  function pick(change) {
+    const mine = saving.then(() => save(change));
+    saving = mine;
+    return mine;
+  }
+  async function save(change) {
     $("benchMsg").textContent = "Loading…";
     try {
-      await api("/api/benchmarks", {names}, "PUT");
-      await updateFunds();
+      ({names: picked} = await api("/api/benchmarks", {names: change(picked)}, "PUT"));
+      updateFunds();
       return true;
     } catch (e) {
       $("benchMsg").textContent = e.message;
       $("libraryTable").querySelectorAll("input").forEach(markPicked);
     }
   }
-  $("benchPicked").onclick = e => { if (e.target.dataset.drop) pick(picked.filter(n => n !== e.target.dataset.drop)); };
-  $("benchAdd").onchange = () => { if ($("benchAdd").value) pick([...picked, $("benchAdd").value]); };
+  $("benchPicked").onclick = e => { if (e.target.dataset.drop) { const gone = e.target.dataset.drop; pick(old => old.filter(n => n !== gone)); } };
+  $("benchAdd").onchange = () => { const name = $("benchAdd").value; if (name) pick(old => [...old, name]); };
   $("benchOther").onsubmit = async e => {
     e.preventDefault();
     const box = $("benchOther").querySelector("input");
-    if (await pick([...picked, box.value])) box.value = "";
+    const name = box.value; if (await pick(old => [...old, name]) && box.value === name) box.value = "";
   };
 
   // ---------------------------------------------------------------- the whole library
@@ -178,7 +185,7 @@
       $("libraryNote").textContent = `Couldn't load the library: ${e.message}. Close this and open it again to retry.`;
     }
   };
-  $("libraryTable").onchange = e => pick(e.target.checked ? [...picked, e.target.value] : picked.filter(n => n !== e.target.value));
+  $("libraryTable").onchange = e => { const {value, checked} = e.target; pick(old => checked ? [...old, value] : old.filter(n => n !== value)); };
 
   async function updateFunds() {
     const id = ++latest;

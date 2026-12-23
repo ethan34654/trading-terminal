@@ -26,6 +26,7 @@ from currencies import money
 from performance import MARKET_TIME, fetch_from
 from reinvest import purchases
 from shared import add_script
+from yahoo import without_spikes
 
 CHECK_SECONDS = 60
 ASLEEP_SECONDS = 5 * 60         # a longer gap between checks means the computer was asleep
@@ -67,12 +68,13 @@ def opening(day):
 
 
 def minute_prices(symbol):
-    """The latest trading day as (start of the minute, open, high, low), regular market hours only."""
+    """The latest trading day as (start of the minute, open, high, low), regular market hours only and without impossible prices."""
     data = yf.Ticker(symbol).history(period="1d", interval="1m", auto_adjust=False)
     if data.empty:
         raise ValueError(f"No minute prices for {symbol}")
     data = data.dropna(subset=["Open", "High", "Low"])
-    return [(t.timestamp(), float(r.Open), float(r.High), float(r.Low)) for t, r in data.iterrows() if is_open(t.timestamp())]
+    data = data[(data[["Open", "High", "Low"]] > 0).all(axis=1)]
+    return without_spikes([(t.timestamp(), float(r.Open), float(r.High), float(r.Low)) for t, r in data.iterrows() if is_open(t.timestamp())])
 
 
 def reached(bars, since, want, falling):

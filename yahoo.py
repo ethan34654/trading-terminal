@@ -9,6 +9,7 @@ import time
 import urllib.request
 from concurrent.futures import Future
 from datetime import datetime
+from math import log
 from threading import Lock
 
 import numpy as np
@@ -19,11 +20,12 @@ import currencies
 from performance import MARKET_TIME
 
 RETRY_SECONDS = 15 * 60      # after a failed download, so an outage isn't hammered every 3 minutes
+SPIKE = log(1.1)
 OLD_PRICE_DAYS = 7           # without a new price for longer than this, a stock has probably stopped trading
 PRICES = ["Open", "High", "Low", "Close"]
 BROWSER = {"User-Agent": "Mozilla/5.0"}    # Yahoo refuses programs that don't say they are a browser
 
-log = logging.getLogger("uvicorn.error")
+journal = logging.getLogger("uvicorn.error")
 kept = {}                    # symbol -> (New York date, first day asked for, closes)
 failed = {}                  # symbol -> time
 locks = {}                   # symbol -> Lock, so that two requests share one download
@@ -39,10 +41,34 @@ def sound(data, columns=PRICES, symbol=""):
     empty = numbers.isna().any(axis=1)
     wrong = ~empty & ~((numbers > 0) & np.isfinite(numbers)).all(axis=1)
     if wrong.any():
-        log.warning("Left out %d impossible price(s) that Yahoo sent for %s, the last on %s", wrong.sum(), symbol or "a stock", f"{data.index[wrong][-1]:%Y-%m-%d}")
+        journal.warning("Left out %d impossible price(s) that Yahoo sent for %s, the last on %s", wrong.sum(), symbol or "a stock", f"{data.index[wrong][-1]:%Y-%m-%d}")
     data = data[~empty & ~wrong]
     data = data[~data.index.strftime("%Y-%m-%d").duplicated(keep="last")]    # Yahoo can list today twice. The later one is newer
     return data if data.index.is_monotonic_increasing else data.sort_index()
+
+
+def without_spikes(bars):
+    """One-minute prices without the ones that no other minute agrees with. bars: (start, open, ...), oldest first.
+
+    One wrong price could otherwise set off a stop-loss. After a jump of more than SPIKE from one minute to the next, the new
+    price counts once the minute after it is near it too, or if it carries on a fall or a rise that began the minute before.
+    So a real crash counts about a minute later, with the prices of the minutes in which it happened.
+    """
+    moves = [log(b[1] / a[1]) for a, b in zip(bars, bars[1:])]
+    far = [abs(m) > SPIKE for m in moves]
+    if len(bars) == 2 and far[0]:
+        return []    # nothing tells which of the two is right
+    left = []
+    for i, bar in enumerate(bars):
+        if i == 0:
+            wrong = len(bars) > 2 and far[0] and not far[1]
+        elif i == len(bars) - 1:
+            wrong = far[-1] and not (far[-2] and moves[-1] * moves[-2] > 0) and not (far[-2] and abs(moves[-1] + moves[-2]) <= SPIKE)
+        else:
+            wrong = far[i - 1] and far[i] and abs(moves[i - 1] + moves[i]) <= SPIKE    # there and back again
+        if not wrong:
+            left.append(bar)
+    return left
 
 
 def plain_days(data):
@@ -81,7 +107,7 @@ def finished_closes(symbol, start):
                     raise ValueError("no prices")
                 closes = closes / currencies.learn(symbol, ticker.history_metadata["currency"])[1]
             except Exception as e:
-                log.warning("Yahoo didn't send past prices for %s: %s", symbol, e)
+                journal.warning("Yahoo didn't send past prices for %s: %s", symbol, e)
                 failed[symbol] = time.time()
                 return None
             kept[symbol] = today, first, closes

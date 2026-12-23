@@ -83,7 +83,7 @@ class Live(unittest.TestCase):
             data = pd.concat([data[data.index < today], frame([self.prices.get(symbol, data.Close.iloc[-1])], pd.DatetimeIndex([today]))])
             return data, [], []
 
-        fixes = [patch.object(app, "DB", self.path), patch.object(app, "download", download), patch.object(forecast, "load", load), patch.object(forecast, "load_stock", load),
+        fixes = [patch.object(app, "DB", self.path), patch.object(app, "download", download), patch.object(app, "is_old", lambda day: False), patch.object(forecast, "load", load), patch.object(forecast, "load_stock", load),
                  patch.object(forecast, "finished_day", lambda: LAST), patch.object(engines, "minute_prices", minutes), patch.object(engines, "sector_of", lambda s: self.sectors.get(s)),
                  patch.object(store.time, "time", lambda: self.now), patch.object(engines.time, "time", lambda: self.now)]
         for fix in fixes:

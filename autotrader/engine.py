@@ -35,7 +35,7 @@ from cash import counts_from
 from idea_test import SECTOR
 from look import day_change
 from orders import ASLEEP_SECONDS, CLOSES, LATE_MINUTES, OPENS, SETTLE_SECONDS, SPLIT_JUMP, SPLIT_WAIT_SECONDS, is_open, minute_prices, opening
-from performance import MARKET_TIME, fetch_from, trading_date
+from performance import MARKET_TIME, fetch_from
 from risk import sector_of
 
 from . import risk, store

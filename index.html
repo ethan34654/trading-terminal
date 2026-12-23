@@ -750,7 +750,8 @@ async function refresh() {
         <td class="${tone(h.pnl)}">${signed(h.pnl)}${h.currency === p.currency ? "" : `<small class="local">${accountMoney(h.rate_pnl)} from the exchange rate</small>`}</td></tr>`));
     drawCurrencies(p);
     drawPie(p);
-    $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
+    const oldPrice = h => `The newest price of ${h.symbol} is from ${new Date(h.price_date + "T00:00").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"})}, so its value may be wrong. It may have stopped trading, for example after a merger, which you can record under Corporate actions.`;
+    $("splits").innerHTML = [...p.holdings.filter(h => h.old_price).map(oldPrice), ...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
     recentTrades = p.trades;
     drawTrades();

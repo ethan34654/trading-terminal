@@ -13,7 +13,7 @@ import pandas as pd
 
 from backtest import yearly
 from benchmarks import summary
-from forecast import MARKET, MIN_TESTS, MODELS, against, load, on_same_days, past_until
+from forecast import MIN_TESTS, MODELS, against, load, on_same_days, past_until
 
 from . import risk
 from .strategies import KINDS, as_days, told_by, together
