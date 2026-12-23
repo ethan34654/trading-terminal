@@ -103,9 +103,9 @@ def fetch_prices(symbol):
     return {"close": dict(zip(days, data["Close"].tolist())), "total": dict(zip(days, data["Adj Close"].tolist()))}
 
 
-def fetch_closes(symbols):
-    """Two years of daily closes for up to SPARK_STOCKS stocks, as {symbol: {date: close}}."""
-    url = f"{SPARK_URL}?symbols={quote(','.join(symbols))}&range=2y&interval=1d"
+def fetch_closes(symbols, span="2y"):
+    """Daily closes for up to SPARK_STOCKS stocks, as {symbol: {date: close}}."""
+    url = f"{SPARK_URL}?symbols={quote(','.join(symbols))}&range={span}&interval=1d"
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(request, timeout=20) as reply:
         found = json.load(reply)

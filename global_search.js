@@ -38,7 +38,7 @@
     "Company research": "income statement balance sheet cash flow financial statements analyst estimates price targets owners institutional insider sec filings 10-K 10-Q 8-K sedar", "DCF valuation": "discounted cash flow intrinsic value wacc",
     "Valuation calculators": "dividend discount residual income comparable reverse dcf", "Greeks calculator": "delta gamma theta vega rho black-scholes", "Strategy builder": "options covered call put spread iron condor payoff",
     "Option chain": "calls puts strike implied volatility open interest", "Technical analysis": "", "Orders": "limit stop stop-limit", "Smart alerts": "notification price alert portfolio alert", "Trading journal": "notes reasons trades",
-    "Transaction log": "audit history every transaction", "Export": "download excel csv spreadsheet backup", "Financial calendar": "earnings dates dividends economic events", "Volatility": "vix", "Market mood": "fear greed sentiment",
+    "Transaction log": "audit history every transaction", "Export": "download excel csv spreadsheet backup", "Financial calendar": "earnings dates dividends economic events", "Volatility": "vix", "Market mood": "fear greed sentiment", "Market correlation network": "graph clusters bonds commodities stress",
     "Market Forecasting Lab": "arima garch lstm xgboost random forest prediction model", "Strategy backtest": "moving average crossover", "Research workspace": "memo thesis folder notes price target", "Recent trades": "history",
     "Bond market": "yield curve treasury spread", "Currencies": "usd cad fx exchange rate", "Commodities": "oil gold silver natural gas copper",
   };
