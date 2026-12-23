@@ -133,7 +133,7 @@ class PairReport(Report):
             ],
             "notes": [
                 (f"Above zero, {a} is expensive next to {b}. Below zero, it is cheap. " if hedge > 0 else "") + "A pairs trade buys the cheap one and shorts the expensive one, so it earns from the gap closing, not from the market rising.",
-                "Shorting means selling borrowed shares, and its losses have no limit. This app can't short, so this tool is for learning only.",
+                "Shorting means selling borrowed shares, and its losses have no limit. You can try it with paper money: short one stock on the Trade tab and buy the other.",
                 "Relations break. A takeover, a scandal or a new product can widen a gap for good.",
                 "The gap and the hedge ratio are measured over the whole period, so the gap looks tidier than it did at the time. The past test doesn't: it measures over one year and trades the next half year.",
                 f"The test opens a trade when the gap passes {FAR:.0f} SD and closes it when the gap is gone or the half year ends, each at the next day's close. Its return is on the money in both sides, added up without reinvesting. Trading costs, borrowing fees and taxes are left out.",

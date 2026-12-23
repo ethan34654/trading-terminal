@@ -1,7 +1,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")    # before numpy loads. The forecast models' matrices are so small that sharing them out costs more than it saves
@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 import currencies
 import portfolios
+import positions
 from alerts import AlertBook
 from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
@@ -44,6 +45,7 @@ from options import options_router
 from orders import OrderBook
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
+from practice import Practice, why_not
 from metrics import metrics_router
 from model_record import ModelRecord
 from montecarlo import montecarlo_router
@@ -143,10 +145,13 @@ def dollar_history(symbol, *args, **options):
 def market_data(symbols, start):
     """Closes, splits and dividends since start for each stock, from the same download so that they agree.
 
-    Closes and dividends are in the portfolio's currency. Also has the stocks that came from a merger or spin-off, because no trade names them.
+    Closes and dividends are in the portfolio's currency. Also has the stocks that came from a merger or spin-off, because no trade names them,
+    and the ones of your short positions and options.
     """
     with closing(connect()) as con:
-        symbols = list(dict.fromkeys([*symbols, *received(con)]))
+        more, since = positions.needed(con)
+        symbols = list(dict.fromkeys([*symbols, *received(con), *sorted(more)]))
+    start = min(start, fetch_from(since)) if since else start
 
     def load(symbol):
         try:
@@ -163,7 +168,12 @@ def market_data(symbols, start):
     for symbol, (closes, splits, dividends) in loaded.items():
         closes, dividends = currencies.convert_market_data(symbol, closes, dividends, target, start)
         loaded[symbol] = closes, splits, dividends
-    return tuple({s: found[part] for s, found in loaded.items()} for part in range(3))
+    data = tuple({s: found[part] for s, found in loaded.items()} for part in range(3))
+    if more:
+        with closing(connect()) as con:
+            book = positions.Book(con, *data)
+        practice.refresh(book)    # the latest prices of your options
+    return data
 
 
 def closes_and_splits(symbols, start):
@@ -233,22 +243,34 @@ def local_costs(trades, own):
 
 def load_traded(*extra):
     """The saved trades, and market_data for every stock in them and the extra ones."""
+    practice.settle_expired()    # may add a trade
+    return load_saved(*extra)
+
+
+def load_saved(*extra):
     with closing(connect()) as con:
         trades = saved_trades(con)
-    today = trading_date(datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
+    today = trading_date(positions.utc(positions.clock()))
     return trades, market_data(sorted({*extra, *(t[1] for t in trades)}), fetch_from(trades[0][0] if trades else today))
 
 
 def account(con, closes, splits, paid, trades=None):
-    """The whole account after every trade, split, dividend and cash change. trades: the saved ones, if already loaded."""
-    if any(s not in closes for s in received(con)):
+    """The whole account after every trade, split, dividend and cash change. trades: the saved ones, if already loaded.
+
+    trades, positions, splits and dividends in the answer are about the shares you own. Short positions and options are in book, and
+    already counted in cash and realized. free is the cash that doesn't have to back them, so what you can spend.
+    """
+    if any(s not in closes for s in {*received(con), *positions.needed(con)[0]}):
         raise HTTPException(503, "Your holdings changed while prices were loading. Try again.")    # a merger or spin-off was just recorded
     restated, applied, swaps = restate(saved_trades(con) if trades is None else trades, splits, closes, saved_changes(con))
     dividends = pay_dividends(con, restated, splits, paid)
     changes = cash_changes(con)
-    cash, realized, positions = replay(restated)
+    cash, realized, held = replay(restated)
     cash += sum(d["amount"] for d in dividends) + sum(c["amount"] for c in changes)
-    return {"cash": cash if abs(cash) >= 0.005 else 0, "realized": realized, "positions": positions, "trades": restated,
+    book = positions.Book(con, closes, splits, paid)
+    cash += book.cash
+    cash = cash if abs(cash) >= 0.005 else 0
+    return {"cash": cash, "free": cash - book.tied({s: qty for s, (qty, _) in held.items()}), "book": book, "realized": realized + book.realized, "positions": held, "trades": restated,
             "splits": applied, "dividends": dividends, "changes": changes, "swaps": swaps}
 
 
@@ -262,9 +284,11 @@ class Watch(BaseModel):
     symbol: str
 
 
+practice = Practice(connect, clean, load_saved, account)
+app.include_router(practice.router)    # short selling and options with paper money
 journal = Journal(connect, closes_and_splits)
 app.include_router(journal.router)
-app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # orders that wait for a price
+app.include_router(OrderBook(connect, clean, market_data, saved_trades, account, why_not).router)    # orders that wait for a price
 app.include_router(cash_router(connect, load_traded, account))    # adding and removing cash
 app.include_router(Reinvest(journal.connect, load_traded, account).router)    # buys shares with dividends
 app.include_router(rebalance_router(connect, clean, load_traded, account))
@@ -364,7 +388,7 @@ def suggestions():
     account = portfolio()
     try:
         rate = currencies.rate(account["currency"], "USD")
-        return suggest(watched, account["cash"] * rate, account["total"] * rate, {h["symbol"]: h["value"] * rate for h in account["holdings"]})
+        return suggest(watched, account["free"] * rate, account["total"] * rate, {h["symbol"]: h["value"] * rate for h in account["holdings"]})
     except Unavailable:
         raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
 
@@ -384,16 +408,25 @@ def trade(order: Order):
     with closing(connect()) as con:
         con.execute("BEGIN IMMEDIATE")
         now = account(con, *data)
-        if order.side == "buy" and order.qty * price > now["cash"]:
-            raise HTTPException(400, "Not enough cash")
-        if order.side == "sell" and order.qty > now["positions"].get(symbol, (0, 0))[0]:
-            raise HTTPException(400, "Not enough shares")
+        if problem := why_not(now, symbol, order.side, order.qty, price):
+            raise HTTPException(400, problem)
         con.execute(
             "INSERT INTO main.trades (portfolio, symbol, side, qty, price, currency, local_price) VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?)",
             (symbol, order.side, order.qty, price, currency, local),
         )
         con.execute("COMMIT")
     return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price, "currency": currency, "local_price": local}
+
+
+def together(now):
+    """The trades of shares, short sales and options in one list, oldest first. now: account's answer."""
+    return sorted([*now["trades"], *now["book"].trades], key=lambda t: t[0]) if now["book"].trades else now["trades"]
+
+
+def shares_only():
+    """portfolio() for what only knows shares and cash. Short positions and options count as cash, as if they were closed now."""
+    now = portfolio()
+    return {**now, "cash": now["cash"] + now["others"]}
 
 
 @app.get("/api/portfolio")
@@ -405,11 +438,11 @@ def portfolio():
         trades = con.execute("SELECT ts, symbol, side, qty, price, id, currency, local_price FROM trades ORDER BY id DESC").fetchall()
         rates = [price / local for *_, price, _, _, local in reversed(trades)][:len(saved)]    # a trade can arrive in between
         now = account(con, *data, trades=[(*t, rate) for t, rate in zip(saved, rates)])
-    cash, positions = now["cash"], now["positions"]
-    abroad = any(currencies.currency_of(s) != mine.currency for s in positions)
+    cash, held, book = now["cash"], now["positions"], now["book"]
+    abroad = any(currencies.currency_of(s) != mine.currency for s in held)
     local_cost = local_costs(now["trades"], mine.currency) if abroad else {}
     holdings = []
-    for symbol, (qty, avg) in positions.items():
+    for symbol, (qty, avg) in held.items():
         if not closes[symbol]:
             raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
         day, price = closes[symbol][-1]
@@ -423,7 +456,7 @@ def portfolio():
             # Of the profit, the part that comes from the exchange rate: what you paid, at today's rate instead of back then
             row.update(rate=rate, local_price=price / rate, local_avg=cost / qty, rate_pnl=cost * rate - qty * avg)
         holdings.append(row)
-    total = cash + sum(h["value"] for h in holdings)
+    total = cash + sum(h["value"] for h in holdings) + book.value()
     added = sum(c["amount"] for c in now["changes"])
 
     swapped = sum(s["moved"] for s in now["swaps"])    # cost that went from one stock to another, without any cash
@@ -431,13 +464,17 @@ def portfolio():
     def traded(side):
         return float(sum(qty * price for _, _, s, qty, price, *_ in now["trades"] if s == side)) - swapped
 
-    return {"currency": mine.currency, "cash": cash, "total": total, "return": total - mine.start - added,    # added cash isn't profit
-            "today": day_change(now["trades"], closes, now["dividends"], total, [(counts_from(c["ts"]), c["amount"]) for c in now["changes"]]),
+    moved = [*now["dividends"], *({**d, "symbol": f"short:{d['symbol']}"} for d in book.dividends)]
+    today = day_change(together(now), book.all_closes(), moved, total, [(counts_from(c["ts"]), c["amount"]) for c in now["changes"]])
+    if today and not book.empty:
+        today["stocks"] = book.moves(today["stocks"])
+    return {"currency": mine.currency, "cash": cash, "free": now["free"], "total": total, "return": total - mine.start - added,    # added cash isn't profit
+            "today": today, **practice.shown(now),
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
-            "cash_days": cash_days(mine.start, now["trades"], now["dividends"], now["changes"]),
+            "cash_days": cash_days(mine.start, together(now), moved, now["changes"]),
             "realized": now["realized"], "holdings": holdings, "trades": trades,
-            "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
+            "splits": [s for s in now["splits"] if s["symbol"] in held or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
@@ -445,7 +482,7 @@ app.include_router(short_interest_router(clean, download))    # shares sold shor
 app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
-app.include_router(forecast_router(clean, portfolio))    # forecasting lab
+app.include_router(forecast_router(clean, shares_only))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(volatility_surface_router(clean))    # implied volatility by strike and date
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
@@ -457,13 +494,14 @@ add_script(app, "performance.js")
 @app.get("/api/performance")
 def performance():
     """Daily account value and S&P 500 comparison since the first trade."""
+    practice.settle_expired()
     with closing(connect()) as con:
         trades = saved_trades(con)
-        first_ts = con.execute("SELECT MIN(ts) FROM trades").fetchone()[0]
-    if not trades:
+        first_ts = positions.first_moment(con)
+    if not first_ts:
         return {"first_trade": None, "points": [], "missing": []}
     symbols = sorted({t[1] for t in trades})
-    data = market_data([SP500, *symbols], fetch_from(trades[0][0]))
+    data = market_data([SP500, *symbols], fetch_from(trading_date(first_ts)))
     closes = data[0]
     sp500 = closes.pop(SP500)
     if not sp500:
@@ -476,8 +514,9 @@ def performance():
     put_in = [start]
     for _, amount in later:
         put_in.append(put_in[-1] + amount)
-    points = compare(now["trades"], closes, sp500, start, [(d["date"], d["amount"]) for d in now["dividends"]], later)
-    return {"first_trade": trades[0][0], "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(later),
+    book = now["book"]
+    points = compare(together(now), book.all_closes(), sp500, start, [(d["date"], d["amount"]) for d in [*now["dividends"], *book.dividends]], later)
+    return {"first_trade": trading_date(first_ts), "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(later),
             "missing": [s for s in symbols if not closes[s]]}
 
 
@@ -487,7 +526,7 @@ add_script(app, "risk.js")
 @app.get("/api/risk")
 def risk():
     """Each stock's, sector's and cash's part of the account, and its biggest drop since the first trade."""
-    now = portfolio()
+    now = shares_only()
     result = {**spread(now["holdings"], now["cash"], now["total"]), "first_trade": None, "drop": None}
     try:
         history = performance()
@@ -504,14 +543,14 @@ def risk():
     return result
 
 
-app.include_router(metrics_router(portfolio))
-app.include_router(optimize_router(portfolio, connect))
-app.include_router(xray_router(portfolio, connect))
+app.include_router(metrics_router(shares_only))
+app.include_router(optimize_router(shares_only, connect))
+app.include_router(xray_router(shares_only, connect))
 app.include_router(results_router(connect, load_traded, account))
 app.include_router(benchmarks_router(connect, performance))    # your return next to indices and funds
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
-app.include_router(montecarlo_router(portfolio))
-app.include_router(analytics_router(portfolio, performance, connect, clean, load_traded, account))    # portfolio analytics
+app.include_router(montecarlo_router(shares_only))
+app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account))    # portfolio analytics
 
 
 @app.get("/api/watchlist")

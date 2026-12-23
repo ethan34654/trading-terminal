@@ -115,7 +115,7 @@ class OptionPrice(Report):
                                   *(f"${option_price(kind, stock * (1 + m), strike, years, rate, volatility * s, dividend):,.2f}" for s in swings)] for m in moves]}],
             "notes": [f"It uses the closing price of {closes.index[-1]:%b %d, %Y}" + (", the past year's volatility" if measured else "") + f" and a safe rate of {np.expm1(rate):.1%} from US Treasury yields.",
                       "Black-Scholes assumes that volatility never changes, prices never jump and the option can only be used on its last day. Most options on US stocks can be used earlier, which can make them worth a little more, puts above all.",
-                      "This tool only calculates. The app can't trade options."],
+                      "This tool only calculates. To trade options with paper money, use the Options tab."],
         }
 
 

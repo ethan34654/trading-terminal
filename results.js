@@ -48,9 +48,9 @@
     const bar = n => `<div class="bar"><i class="${tone(n)}" style="left:${n < 0 ? (n - low) / span * 100 : zero}%;width:${Math.abs(n) / span * 100}%"></i><b style="left:${zero}%"></b></div>`;
     const part = n => r.most_put_in > 0 ? percent(n / r.most_put_in) : "–", colored = n => r.most_put_in > 0 ? change(n / r.most_put_in, 2) : "–";
     table($("gainTable"), ["Stock", "Profit", "From price", "From dividends", "Added to your return", "On what you paid"], rows.map(s =>
-      `<tr><td>${s.symbol.includes(" ") ? s.symbol : `<button type="button" class="link" data-show="${s.symbol}" title="Open this stock">${s.symbol}</button>`}${s.held ? "" : ` <span class="dim">sold</span>`}${bar(s.profit)}</td><td class="${tone(s.profit)}">${signed(s.profit)}</td>` +
-      (s.bought ? `<td class="${tone(s.profit - s.dividends)}">${signed(s.profit - s.dividends)}</td><td>${money(s.dividends)}</td>` : "<td></td><td></td>") +
-      `<td>${colored(s.profit)}</td><td>${s.bought ? change(s.profit / s.bought, 2) : ""}</td></tr>`));
+      `<tr><td>${s.symbol.includes(" ") ? s.symbol : `<button type="button" class="link" data-show="${s.symbol}" title="Open this stock">${s.symbol}</button>`}${s.held ? "" : ` <span class="dim">${s.stock ? "closed" : "sold"}</span>`}${bar(s.profit)}</td><td class="${tone(s.profit)}">${signed(s.profit)}</td>` +
+      (s.bought || s.stock ? `<td class="${tone(s.profit - s.dividends)}">${signed(s.profit - s.dividends)}</td><td>${money(s.dividends)}</td>` : "<td></td><td></td>") +
+      `<td>${colored(s.profit)}</td><td>${s.bought && !s.stock ? change(s.profit / s.bought, 2) : ""}</td></tr>`));
     $("gainNote").textContent = `Counts everything since your first trade, including stocks you have sold. "Added to your return" is each profit as part of ${money(r.most_put_in)}, the most you have put in at one time, so the column adds up to your total return of ${part(r.total)}.`;
   }
 

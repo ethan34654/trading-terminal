@@ -85,8 +85,9 @@ def judge_account(alert, account):
         above = kind == "total_above"
         return (total >= target if above else total <= target), dollars(total), f"Your account {'rose' if above else 'fell'} to {dollars(total)}. You asked to be told at {dollars(target)}."
     if kind == "cash_below":
-        cash = account.now["cash"]
-        return cash < target, dollars(cash), f"Your cash fell below {dollars(target)}. It is {dollars(cash)}."
+        cash = account.now["free"]    # without what backs short positions and sold options
+        what = "cash" if cash == account.now["cash"] else "free cash"
+        return cash < target, dollars(cash), f"Your {what} fell below {dollars(target)}. It is {dollars(cash)}."
     if kind == "account_day_drop":
         points = account.once("performance")["points"]
         if len(points) < 2:
