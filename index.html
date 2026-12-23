@@ -249,9 +249,6 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
     <button role="tab" id="tab-trade" aria-controls="panel-trade">Trade</button>
     <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio">Portfolio</button>
   </div>
-  <div role="presentation" data-name="Trades by itself">
-    <button role="tab" id="tab-autotrader" aria-controls="panel-autotrader">AutoTrader</button>
-  </div>
   <div role="presentation" data-name="Stocks">
     <button role="tab" id="tab-ideas" aria-controls="panel-ideas">Ideas</button>
     <button role="tab" id="tab-research" aria-controls="panel-research">Research</button>
@@ -327,7 +324,6 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"><tr><td class="loading">Loading…</td></tr></table></div>
 </section>
 </div>
-<div class="panel" role="tabpanel" id="panel-autotrader" aria-labelledby="tab-autotrader"></div>
 <div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
 <div class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research"></div>
 <div class="panel" role="tabpanel" id="panel-forecast" aria-labelledby="tab-forecast"></div>
@@ -921,7 +917,6 @@ schedule();
 <script src="/harvest.js"></script>
 <script src="/transactions.js"></script>
 <script src="/export.js"></script>
-<script src="/autotrader.js"></script>
 <script src="/dcf.js"></script>
 <script src="/valuation.js"></script>
 <script src="/football.js"></script>

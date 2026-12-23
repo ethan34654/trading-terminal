@@ -106,8 +106,25 @@ class File(unittest.TestCase):
             self.assertEqual(con.execute("SELECT COUNT(*) FROM trades").fetchone()[0], 3)
 
     def test_a_new_file_needs_no_copy(self):
-        portfolios.connect(self.path).close()
+        with closing(portfolios.connect(self.path)) as con:
+            self.assertFalse([t for t in portfolios.table_names(con) if "auto" in t])    # nothing of the former AutoTrader
         self.assertEqual(self.copies(), [])
+
+    def test_the_former_autotraders_account_stays_in_the_file_unused(self):
+        old_file(self.path)
+        with closing(portfolios.connect(self.path)) as con:
+            con.executescript("""
+                INSERT INTO main.portfolios (id, name, currency, start) VALUES (2, 'AutoTrader account', 'USD', 25000), (3, 'Mine', 'CAD', 500);
+                INSERT INTO main.trades (portfolio, symbol, side, qty, price) VALUES (2, 'EEE', 'buy', 7, 10);
+                CREATE TABLE main.automatic_accounts (portfolio INTEGER PRIMARY KEY);
+                INSERT INTO main.automatic_accounts VALUES (2);
+                CREATE TABLE main.autotrader (id INTEGER PRIMARY KEY, portfolio INTEGER, state TEXT);
+                INSERT INTO main.autotrader VALUES (1, 2, 'running')""")
+            before = list(con.iterdump())
+        with closing(portfolios.connect(self.path)) as con:
+            self.assertEqual([p.id for p in portfolios.saved(con)], [1, 3])
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM trades").fetchone()[0], 3)
+            self.assertEqual(list(con.iterdump()), before)
 
     def test_writing_without_naming_a_portfolio_is_an_error(self):
         with closing(portfolios.connect(self.path)) as con:

@@ -24,7 +24,7 @@
       <p>Cash you add or withdraw doesn't count as a profit or a loss.</p>
     </div>`;
   $("holdings").closest("section").after(section);
-  // Next to the account's numbers, because this section starts folded. The AutoTrader has the same form
+  // Next to the account's numbers, because this section starts folded.
   $("accountStats").insertAdjacentHTML("afterend", `
     <form id="cashForm" class="row" style="margin-top:12px">
       <label>Amount in ${shownPortfolio.currency}<input id="cashAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label>

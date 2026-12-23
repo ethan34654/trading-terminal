@@ -16,7 +16,6 @@ import portfolios
 from alerts import AlertBook
 from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
-from autotrader import autotrader_router
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
 from cash import cash_changes, cash_router, counts_from, pay_dividends
@@ -549,8 +548,6 @@ app.include_router(export_router(connect, load_traded, account, portfolio))    #
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
-autotrader = autotrader_router(connect, clean, market_data, saved_trades, account, portfolio, lambda: performance(), lambda: DB)
-app.include_router(autotrader)    # strategies that trade by themselves, in their own account
 
 
 add_script(app, "news.js")
