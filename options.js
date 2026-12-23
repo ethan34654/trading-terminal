@@ -198,7 +198,7 @@
     const first = shown.findIndex(r => r.strike >= stock);
     const body = shown.map((r, i) => (i === first ? today : "") + `<tr>${cells(r, "call")}<td class="strike">${price(r.strike)}</td>${cells(r, "put")}</tr>`).join("") + (first < 0 ? today : "");
     const names = head.map(h => `<th scope="col">${h}</th>`).join("");
-    $("ocTable").innerHTML = `<thead><tr><th class="group" colspan="6">Calls</th><th class="strike"></th><th class="group" colspan="6">Puts</th></tr><tr>${names}<th class="strike" scope="col">Strike</th>${names}</tr></thead><tbody>${body}</tbody>`;
+    $("ocTable").innerHTML = `<thead><tr><th class="group" colspan="6">Calls</th><th class="strike"><span class="unseen">Strike</span></th><th class="group" colspan="6">Puts</th></tr><tr>${names}<th class="strike" scope="col">Strike</th>${names}</tr></thead><tbody>${body}</tbody>`;
     const line = $("ocTable").querySelector(".today");
     $("ocBox").scrollTop = line.offsetTop - $("ocBox").clientHeight / 2;
   }

@@ -191,7 +191,7 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 /* Messages: amber asks for something, red says what went wrong, green what was done. An empty table says so in gray */
 .failed{color:var(--down)!important}.failed::before{content:"✕ "}
 .done{color:var(--up)!important}.done::before{content:"✓ "}
-.empty{padding:12px 6px;color:var(--dim)}
+.empty{padding:12px 6px;color:var(--dim)}.quiet{color:var(--dim)!important}
 /* Gray bars where something is still loading */
 .loading{display:block;color:var(--dim)!important}
 .loading::after{content:"";display:block;height:104px;margin:12px 0 4px;opacity:.8;background:
@@ -245,7 +245,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   .bubble { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; max-width: min(340px, calc(100vw - 16px)); text-align: center; text-wrap: balance; background: #000; color: #fff; border: 2px solid #fff; padding: 8px 14px; border-radius: 12px; font-size: 14px; box-shadow: 0 6px 18px #0008; --up: #4cc9a0; --down: #f0776c; }
   .bubble[hidden] { display: none; }
   .bubble.big { padding: 12px 18px; border-radius: 16px; font-size: 18px; }
-  .bubble>:is(b, span) { display: block; }
+  .bubble>:is(b, span:not([class])) { display: block; }    /* a colored number stays in its line */
   .bubble::before, .bubble::after { content: ""; position: absolute; top: 100%; left: calc(50% + var(--shift, 0px)); margin-left: -10px; border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
   .bubble::after { margin-left: -7px; border-width: 7px; border-top-color: #000; border-bottom: 0; }    /* the inside of the tip, over its white edge */
   .bubble.under::before, .bubble.under::after { top: auto; bottom: 100%; border-top: 0; border-bottom: 10px solid #fff; }

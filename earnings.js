@@ -122,7 +122,7 @@
         stat("Typical surprise", s.surprise == null ? "n/a" : change(s.surprise), "the middle one of all reports") +
         stat("Typical price move", s.typical_move == null ? "n/a" : pct(s.typical_move), "up or down, first day after a report") +
         `<div><span>First day after</span><div>${after("beats", s.after_beat)}</div><div>${after("misses", s.after_miss)}</div></div>`;
-      const icon = shape => `<svg viewBox="-7 -7 14 14">${shape}</svg>`;
+      const icon = shape => `<svg width="12" height="12" viewBox="-7 -7 14 14">${shape}</svg>`;
       $("epsKey").innerHTML = `<span>${icon(expectedMark(0, 0))}Expected</span><span>${icon(mark(0, 0, {surprise: 1, actual: 1, expected: 0}))}Actual, above expected</span>
         <span>${icon(mark(0, 0, {surprise: -1, actual: 0, expected: 1}))}Actual, below expected</span><span>${icon(mark(0, 0, {surprise: null}))}Actual, the same or nothing to compare</span>`;
       drawPlot(rows);

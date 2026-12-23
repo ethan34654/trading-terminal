@@ -121,10 +121,12 @@
   const BUSY = /^(Loading|Working|Calculating|Running|Simulating|Trying|Downloading|Getting|Asking|Checking about)\b[^]*…$/;
   const drawn = place => [...place.querySelectorAll("tr:nth-child(2),svg,canvas,article")].some(e => e.getClientRects().length);
   const DONE = /^(Added|Saved|Withdrew|Removed|Bought|Sold|Placed|Order placed|Started over)\b/;
+  const EMPTY = /^(You don't (own|have)|Nothing|No\b|None\b|This needs at least)/;
   function mark(message) {
     const text = message.textContent.trim(), failed = /^(Couldn't|Can't)\b/.test(text) || [...failures].some(f => text.includes(f));
     if (message.matches("[role=status]")) {
       message.classList.toggle("failed", failed);
+      message.classList.toggle("quiet", !failed && EMPTY.test(text));
       message.classList.toggle("done", !failed && DONE.test(text));
     }
     const busy = !message.childElementCount && BUSY.test(message.textContent.trim());

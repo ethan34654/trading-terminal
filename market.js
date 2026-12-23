@@ -11,7 +11,7 @@
       #marketHead h2{margin:0}
       #marketMsg{min-height:20px;margin:8px 0;color:var(--dim)}
       .marketStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 32px}
-      .marketStats div>span{color:var(--dim)}
+      .marketStats div>span:first-child{color:var(--dim)}
       .marketStats b{display:block;font-size:20px;font-weight:600}
       .marketPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:20px 32px;margin-top:20px}
       .marketPair>div{min-width:0}

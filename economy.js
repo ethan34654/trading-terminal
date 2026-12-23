@@ -199,7 +199,7 @@
     const draw = () => {
       $("bondOnly").hidden = !places.some(code => others.names[code]);
       slope.sets = COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.points || []);
-      slope.hover = time => section.querySelector(".read").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
+      slope.hover = time => section.querySelector(".economyChart+.read").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
       slope.hover(null);
       slope.draw();
       drawCurve();
