@@ -447,8 +447,10 @@
   }
 
   async function start() {
+    const early = earlyLayout;
+    earlyLayout = null;    // after a problem, the next try asks again
     try {
-      const {widgets} = await api("/api/dashboard");
+      const {widgets} = await (early || api("/api/dashboard"));
       loaded = true;
       says.textContent = "";
       show(widgets);
