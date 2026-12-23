@@ -32,10 +32,10 @@ main{max-width:1100px;margin:auto;padding:0 16px 16px}
 #theme svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 :root[data-theme=light] #theme .sun,:root:not([data-theme=light]) #theme .moon{display:none}
 @media (max-width:1000px){#summary{display:none}}
-@media (max-width:640px){
+@media (max-width:760px){
   /* Two rows. The first one, with the portfolios and the search box, scrolls away */
   #account{flex-wrap:wrap;gap:8px}
-  #worth{order:2;flex:1;display:flex;align-items:baseline;flex-wrap:wrap}
+  #worth{order:2;flex:1 1 60%;display:flex;align-items:baseline;flex-wrap:wrap}
   #totalName{display:none}
   #top{top:-46px}
   #theme{margin:0}
@@ -48,12 +48,12 @@ main{max-width:1100px;margin:auto;padding:0 16px 16px}
 #tabs{display:flex}
 #tabs div{display:flex}
 #tabs div+div::before{content:"";width:1px;height:20px;margin:auto 7px;background:var(--edge)}
-#tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 836px)/24,12px);border-bottom:3px solid transparent}
+#tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 736px)/24,12px);border-bottom:3px solid transparent}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
 /* Where the tabs don't fit next to each other, a button with the name of the open tab shows them as a menu */
-@media (max-width:939px){
+@media (max-width:839px){
   #navOpen{display:flex;align-items:center;gap:10px;width:100%;height:var(--tabs);padding:0 4px;background:none;color:var(--text);font-size:16px;text-align:left}
   #navOpen::before{content:"";width:18px;height:12px;border:solid var(--act);border-width:2px 0;background:linear-gradient(var(--act),var(--act)) center/100% 2px no-repeat}
   #navOpen::after{content:"";width:7px;height:7px;margin:-4px 4px 0 auto;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg}
@@ -150,8 +150,6 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 .key svg{margin-right:6px;vertical-align:-1px}
 .read{min-height:20px;margin-top:4px;color:var(--dim)}
 .read b{color:var(--text);font-weight:400}
-/* Something to take note of */
-.warn{border-left:3px solid var(--act);padding:2px 0 2px 10px;margin:12px 0;max-width:90ch}
 .hint{color:var(--dim)!important}    /* addClear sets this while a message line only says what the section does */
 .jump>div{display:flex;flex-wrap:wrap;gap:6px 18px;padding:7px 0}
 .jump>div+div{border-top:1px solid var(--line)}

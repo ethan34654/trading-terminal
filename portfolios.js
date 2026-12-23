@@ -19,7 +19,9 @@ function showPortfolio(id, tab) {
   box.innerHTML = `
     <style>
       #pfBar{flex-wrap:nowrap;flex:none}
-      #pfPick{width:150px;min-width:0;height:36px;overflow:hidden;white-space:nowrap}
+      #pfPick{position:relative;width:150px;min-width:0;height:36px;overflow:hidden;white-space:nowrap}
+      #pfPick::picker-icon{position:absolute;right:10px;top:13px;margin:0;background:var(--bg);outline:9px solid var(--bg)}    /* over the end of a long name */
+      @media (min-width:1001px){#pfPick{width:180px}}
       @media (max-width:640px){#pfPick{width:104px}}
       #pfPanel{position:absolute;z-index:7;left:0;right:0;top:calc(100% + 1px);max-height:calc(100dvh - var(--top) - 24px);overflow:auto;padding:14px;background:var(--panel);border:1px solid var(--dim);border-radius:0 0 6px 6px;box-shadow:0 8px 24px #0008}
       #pfPanel h3{font-size:14px;margin:18px 0 8px}
