@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 import currencies
 import portfolios
-from performance import MARKET_TIME
+from performance import MARKET_TIME, trading_date
 
 COLUMNS = ("id", "kind", "symbol", "date", "new_symbol", "new_shares", "per_shares", "cash", "price", "part")
 MATCH_DAYS = 3      # between the day you typed and the day Yahoo lists the spin-off as a split
@@ -44,6 +44,11 @@ def saved_changes(con):
 def received(con):
     """The stocks that holders got from them."""
     return [s for (s,) in con.execute("SELECT DISTINCT new_symbol FROM holding_changes WHERE new_symbol != ''")]
+
+
+def shorted(con):
+    """[(date, symbol), ...] of every short sale."""
+    return [(trading_date(ts), s) for ts, s in con.execute("SELECT ts, symbol FROM short_trades WHERE side = 'short'")]
 
 
 # ------------------------------------------------------------------ working out a swap. splits.py calls these
@@ -190,10 +195,10 @@ def holding_changes_router(connect, clean, load, account):
         with closing(connect()) as con:
             changes = saved_changes(con)
             now = account(con, *data, trades=trades)
-        did = {s["id"]: s for s in now["swaps"]}
+        did = {s["id"]: s for s in [*now["book"].swaps, *now["swaps"]]}
         newest = max((rows[-1][0] for rows in closes.values() if rows), default=None)
         hints = []
-        for symbol in now["positions"]:
+        for symbol in [*now["positions"], *now["book"].shorts]:
             rows = closes[symbol]
             if not rows or days_apart(rows[-1][0], newest) > PRICE_DAYS:
                 hints.append({"kind": "merger", "symbol": symbol, "date": rows[-1][0] if rows else None})
@@ -203,7 +208,7 @@ def holding_changes_router(connect, clean, load, account):
                     symbol == s["symbol"] and days_apart(day, s["date"]) <= MATCH_DAYS for symbol, day in used):
                 hints.append({"kind": "spin-off", "symbol": s["symbol"], "date": s["date"], "new": s["new"], "old": s["old"]})
         return {"changes": [{**c, "did": did.get(c["id"])} for c in reversed(changes)], "hints": hints,
-                "held": sorted(now["positions"])}
+                "held": sorted({*now["positions"], *now["book"].shorts})}
 
     @router.post("/api/holding-changes")
     def record(item: Change):
@@ -223,7 +228,9 @@ def holding_changes_router(connect, clean, load, account):
             raise HTTPException(400, "That day hasn't come yet. Record it once it has happened.")
         trades, data = load(*filter(None, [new]))
         closes, splits, _ = data
-        if not any(t[1] == symbol and t[0] < day for t in trades):
+        with closing(connect()) as con:
+            short = shorted(con)
+        if not any(s == symbol and d < day for d, s in [*((t[0], t[1]) for t in trades), *short]):
             raise HTTPException(400, f"You didn't own {symbol} before that day, so nothing would change")
         if item.kind == "spin-off" and (near := [d for d, r in splits[symbol] if looks_odd(r) and r > 1 and days_apart(d, day) <= MATCH_DAYS]):
             change["date"] = day = min(near, key=lambda d: days_apart(d, day))    # the prices changed on Yahoo's day
@@ -239,7 +246,7 @@ def holding_changes_router(connect, clean, load, account):
             made = con.execute(f"INSERT INTO main.holding_changes (portfolio, {', '.join(names)}) VALUES (this_portfolio(), {', '.join('?' * len(names))})",
                                [change[n] for n in names]).lastrowid
             now = account(con, *data)
-            did = next((s for s in now["swaps"] if s["id"] == made), None)
+            did = next((s for s in [*now["swaps"], *now["book"].swaps] if s["id"] == made), None)
             if not did:
                 raise HTTPException(400, f"You didn't own {symbol} at the start of that day, so nothing would change")
             check(con, now, had_cash)
@@ -259,7 +266,8 @@ def holding_changes_router(connect, clean, load, account):
             con.execute("DELETE FROM main.holding_changes WHERE portfolio = this_portfolio() AND id = ?", (change_id,))
             if data[0].get(change["new_symbol"]):
                 # cash.py keeps a paid dividend even if it can't work it out anymore, so drop them first. The ones that still count come back.
-                con.execute("DELETE FROM main.dividends WHERE portfolio = this_portfolio() AND symbol = ? AND date >= ?", (change["new_symbol"], change["date"]))
+                for table in ("dividends", "short_dividends"):
+                    con.execute(f"DELETE FROM main.{table} WHERE portfolio = this_portfolio() AND symbol = ? AND date >= ?", (change["new_symbol"], change["date"]))
             check(con, account(con, *data), had_cash)
             con.execute("COMMIT")
         return {"id": change_id}
@@ -269,7 +277,7 @@ def holding_changes_router(connect, clean, load, account):
         short = ever_short(now["trades"])
         if short:
             raise HTTPException(400, f"You later sold more shares of {short} than you would have had, so this doesn't fit your trades")
-        if len(now["swaps"]) < len(saved_changes(con)):
+        if len({s["id"] for s in [*now["swaps"], *now["book"].swaps]}) < len(saved_changes(con)):
             raise HTTPException(400, "Another change you recorded depends on this one. Remove the later one first.")
         if now["cash"] < -0.005 and now["cash"] < had_cash:
             raise HTTPException(400, "You have already spent cash that this would take away, so your cash would go below zero")

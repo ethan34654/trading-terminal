@@ -26,6 +26,34 @@ LONG = {
     "Cash from operations": ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"),
     "Total assets": ("Assets",),
 }
+# More of them, under the keys of statements.py, for charts over many years and past bankruptcy scores
+FLOWS = {
+    "sales": ("RevenuesNetOfInterestExpense", "Revenues", *(n for n in LONG["Revenue"] if n not in ("RevenuesNetOfInterestExpense", "Revenues"))), "profit": LONG["Net income"], "operating_cash": LONG["Cash from operations"],
+    "cost": ("CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"),
+    "gross": ("GrossProfit",),
+    "research": ("ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"),
+    "selling": ("SellingGeneralAndAdministrativeExpense",),
+    "operating": ("OperatingIncomeLoss",),
+    "interest": ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense"),
+    "pretax": ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+               "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"),
+    "tax": ("IncomeTaxExpenseBenefit",),
+    "depreciation": ("DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet"),
+    "stock_pay": ("ShareBasedCompensation",),
+    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"),
+    "buybacks": ("PaymentsForRepurchaseOfCommonStock",),
+    "dividends": ("PaymentsOfDividends", "PaymentsOfDividendsCommonStock"),
+    "investing": ("NetCashProvidedByUsedInInvestingActivities",),
+    "financing": ("NetCashProvidedByUsedInFinancingActivities",),
+}
+LEVELS = {    # on one day, and not over a period
+    "assets": LONG["Total assets"], "current_assets": ("AssetsCurrent",), "current_liabilities": ("LiabilitiesCurrent",), "liabilities": ("Liabilities",),
+    "retained": ("RetainedEarningsAccumulatedDeficit",), "equity": ("StockholdersEquity",),
+    "all_equity": ("StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "StockholdersEquity"),    # with what others own of its subsidiaries
+    "inventory": ("InventoryNet",),
+    "receivables": ("AccountsReceivableNetCurrent",), "payable": ("AccountsPayableCurrent",),
+}
+PAID = ("capex", "buybacks", "dividends")    # the SEC writes these as positive amounts, and Yahoo as negative ones
 
 turn = Lock()
 last = 0.0
@@ -77,6 +105,11 @@ def quarters(rows):
     return {end: value for end, value in found.items() if value is not None}
 
 
+def days(rows):
+    """{day: value} of a figure on a balance sheet, from annual and quarterly reports."""
+    return {end: value for (start, end), value in reported(rows, ("10-Q", "10-K")).items() if start is None}
+
+
 def points(facts, names, read):
     """[(end of the period, value), ...], oldest first."""
     found = {}
@@ -90,8 +123,24 @@ def with_growth(found):
     return [(end, value, next((growth(value, old) for before, old in found if 350 <= length(before, end) <= 380), None)) for end, value in found]
 
 
-def long_history(symbol, cik):
-    """Main figures by year and quarter as far back as the SEC has them, about 2009. None if it has none or doesn't answer."""
+def all_lines(facts):
+    """{"years" or "quarters": {end of the period: {key: value}}} of everything in FLOWS and LEVELS."""
+    result = {}
+    for span, flow, level in (("years", years, years), ("quarters", quarters, days)):
+        found = {}
+        for key, names in FLOWS.items():
+            for end, value in points(facts, names, flow):
+                found.setdefault(end, {})[key] = -value if key in PAID else value
+        for key, names in LEVELS.items():
+            for end, value in points(facts, names, level):
+                if end in found:    # reports also show balance sheets of other days
+                    found[end][key] = value
+        result[span] = found
+    return result
+
+
+def download(symbol, cik):
+    """Everything the app uses of a company's reports, or None. One file of some megabytes, so it is only read once."""
     if not cik:
         return None
 
@@ -102,13 +151,25 @@ def long_history(symbol, cik):
         # Balance sheets in the reports also give dates that aren't the end of a fiscal year
         ends = {end for name in flows for end, _ in by_year[name]}
         return {"years": {name: [p for p in found if p[0] in ends] for name, found in by_year.items()},
-                "quarters": {name: points(facts, names, quarters) for name, names in flows.items()}}
+                "quarters": {name: points(facts, names, quarters) for name, names in flows.items()}, "lines": all_lines(facts)}
 
-    found, _ = remember(("SEC history", symbol), fetch)
+    return remember(("SEC history", symbol), fetch)[0]
+
+
+def long_lines(symbol, cik):
+    """all_lines of the company, or None if the SEC has none or doesn't answer."""
+    found = download(symbol, cik)
+    return found and found["lines"]
+
+
+def long_history(symbol, cik):
+    """Main figures by year and quarter as far back as the SEC has them, about 2009. None if it has none or doesn't answer."""
+    found = download(symbol, cik)
     if not found or max(len(p) for p in found["years"].values()) < 4:
         return None
     result = {}
-    for span, figures in found.items():
+    for span in ("years", "quarters"):
+        figures = found[span]
         last = max((p[-1][0] for p in figures.values() if p), default=None)
         # A figure that stopped years ago went on under a name that isn't in LONG
         result[span] = [{"name": name, "points": with_growth(p)[-QUARTERS if span == "quarters" else 0:]} for name, p in figures.items()

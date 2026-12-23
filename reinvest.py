@@ -138,7 +138,7 @@ class Reinvest:
             if not self.is_on(con):
                 return
             now = self.account(con, *data)    # also saves any new dividends
-            cash = now["cash"]
+            cash = max(now["free"], 0)    # not what backs short positions and sold options
             for symbol, amount in sorted(self.waiting(con, latest).items()):
                 if symbol not in now["positions"]:
                     # Sold since. Without this, buying the stock again later would spend this money by surprise.

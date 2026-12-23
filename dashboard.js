@@ -1,4 +1,4 @@
-// The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, retry, clock, current, goToTab and REFRESH_MS from
+// The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, retry, clock, lastChart, goToTab and REFRESH_MS from
 // index.html and the helpers of elements.js. The widgets of the existing sections are in dashboard_widgets.js.
 //
 // Any script can offer a widget, before or after this one has loaded:
@@ -10,6 +10,9 @@
 //     size: [6, 7],                      // columns out of 12, and rows of 44 pixels
 //     open: stock => goToTab("market"),  // optional: what a click on the title does
 //     stock: true,                       // optional: every copy of the widget shows a stock that the person picks
+//     follows: true,                     // optional, with stock: shows the stock last opened in Trade until the person fixes it to one.
+//                                        // draw then also gets follow: {symbol, period, interval}, or null for a fixed one
+//     clear(box) {},                     // optional: runs before box is thrown away, for example to drop a chart
 //     on: ["portfolio"],                 // optional: events on the document after which it is drawn again
 //     every: 60,                         // optional: minutes between updates, if 3 is too often
 //     async draw(box, {stock, get}) {    // fills box, which stays the same element for every update
@@ -63,6 +66,7 @@
     #dash.on .dashSize:focus-visible{outline-offset:-4px}
     #dash.on .dashItem form{display:flex;gap:8px;padding:6px 36px 8px 14px}
     #dash.on .dashItem form input{width:110px;flex:0 1 auto;min-width:0}
+    .dashItem form [hidden]{display:none}
     #dash.on .dashItem form+footer{display:none}
     #dash.on .dashItem.held{z-index:3;border-color:var(--act);box-shadow:0 8px 24px #0008}
     #dash.on .dashItem.held header{cursor:grabbing}
@@ -80,10 +84,13 @@
 
   const offered = () => window.dashboardWidgets || [];
   const find = type => offered().find(d => d.id === type);
-  const nameOf = item => `${find(item.type)?.name || "Missing widget"}${item.stock ? `: ${item.stock}` : ""}`;
+  // A widget that follows the Trade tab shows the stock last opened there, or before there is one the stock it had
+  const follows = item => Boolean(find(item.type)?.follows && !item.pinned);
+  const stockOf = item => follows(item) && lastChart?.symbol || item.stock;
+  const nameOf = item => `${find(item.type)?.name || "Missing widget"}${stockOf(item) ? `: ${stockOf(item)}` : ""}`;
   const isOpen = () => panel.classList.contains("open") && !document.hidden;
 
-  let items = [];          // [{id, type, stock, wide, narrow, node, ...}]
+  let items = [];          // [{id, type, stock, pinned, wide, narrow, node, ...}]
   let editing = false, loaded = false;
   let phone = false;       // whether the widgets stand below each other now
   let undoDrag = null;     // set while a widget is being dragged or resized
@@ -153,7 +160,7 @@
   let saving = false, again = false;
   let unsaved = null;    // after a problem: what to save once more, {standard}
   const saveAgain = retry(() => { if (unsaved) save(unsaved.standard); });
-  const written = () => items.map(({id, type, stock, wide, narrow}) => ({id, type, stock, wide, narrow}));
+  const written = () => items.map(({id, type, stock, pinned, wide, narrow}) => ({id, type, stock, pinned, wide, narrow}));
   async function save(standard = false) {
     if (saving) return again = true;
     saving = true;
@@ -189,9 +196,9 @@
     const def = find(item.type);
     if (!def) return;
     if (!isOpen()) return item.stale = true;
-    if (def.stock && !item.stock) {
+    if (def.stock && !stockOf(item)) {
       delete item.body.dataset.waiting;
-      item.body.replaceChildren(el("p", {className: "dim"}, "No stock picked yet. Click Customize, then type a company or ticker in this widget."));
+      item.body.replaceChildren(el("p", {className: "dim"}, follows(item) ? "This shows the stock you last opened in the Trade tab. Open one there first." : "No stock picked yet. Click Customize, then type a company or ticker in this widget."));
       item.stale = false;
       item.drawn = Date.now();
       return;
@@ -199,10 +206,10 @@
     if (item.busy) return item.again = true;
     item.busy = true;
     item.stale = false;
-    const {body, foot, stock} = item;
+    const {body, foot} = item, stock = stockOf(item);
     let text, bad = false;
     try {
-      const found = await def.draw(body, {stock, get}) || "";
+      const found = await def.draw(body, {stock, get, follow: follows(item) ? lastChart : null}) || "";
       const {source, at = Date.now()} = typeof found === "string" ? {source: found} : found;
       const then = new Date(at), today = then.toDateString() === new Date().toDateString();
       text = `${source ? `${source}. ` : ""}Updated ${today ? `at ${then.toLocaleTimeString()}` : then.toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}`;
@@ -256,7 +263,22 @@
     item.foot = el("footer");
     item.node = el("article", {className: "dashItem"}, head, item.foot, size);
     if (def?.stock) {
-      const input = el("input", {value: item.stock || "", required: true, placeholder: exampleTicker(), autocomplete: "off", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
+      const only = def.follows && el("select", {aria: {label: "Stock of this widget"}, onchange: () => {
+        const from = stockOf(item);
+        item.pinned = only.value === "one";
+        input.hidden = show.hidden = !item.pinned;
+        if (item.pinned) {
+          item.stock = input.value = from || "";    // starts with the one on screen
+          input.focus();
+        }
+        item.stock ||= null;
+        entitle();
+        renew();
+        save();
+        fill(item);
+      }}, new Option("Follow Trade", "trade", !item.pinned, !item.pinned), new Option("One stock", "one", Boolean(item.pinned), Boolean(item.pinned)));
+      const show = el("button", {className: "plain", textContent: "Show", hidden: follows(item)});
+      const input = el("input", {value: item.stock || "", hidden: follows(item), required: true, placeholder: exampleTicker(), autocomplete: "off", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
       const pick = el("form", {onsubmit: e => {
         e.preventDefault();
         item.stock = input.value = input.value.trim().toUpperCase();
@@ -264,12 +286,12 @@
         renew();
         save();
         fill(item);
-      }}, input, el("button", {className: "plain", textContent: "Show"}));
+      }}, only || "", input, show);
       item.foot.before(pick);
     }
     function entitle() {
       const name = nameOf(item);
-      title.replaceChildren(def?.open && !editing && (item.stock || !def.stock) ? el("button", {type: "button", textContent: name, title: "Open the full section", onclick: () => def.open(item.stock)}) : name);
+      title.replaceChildren(def?.open && !editing && (stockOf(item) || !def.stock) ? el("button", {type: "button", textContent: name, title: "Open the full section", onclick: () => def.open(stockOf(item))}) : name);
       item.node.setAttribute("aria-label", name);
       move.setAttribute("aria-label", `Move ${name}`);
       size.setAttribute("aria-label", `Resize ${name}`);
@@ -278,13 +300,17 @@
     function renew() {    // a new box, so that nothing of another stock stays in it
       const body = el("div", {className: "dashBody loadable", inert: editing}, def ? "Loading…" : "This version of the app doesn't have this widget.");
       if (def) body.dataset.waiting = "yes";
-      if (item.body) item.body.replaceWith(body);
+      if (item.body) {
+        def?.clear?.(item.body);
+        item.body.replaceWith(body);
+      }
       else head.after(body);
       item.body = body;
       item.foot.textContent = "";
       item.drawn = 0;
     }
     item.entitle = entitle;
+    item.renew = renew;
     entitle();
     renew();
     head.onpointerdown = e => { if (!e.target.closest(".dashRemove")) hold(e, item, head, "move"); };
@@ -383,14 +409,14 @@
     // The highest free place that is wide enough
     const boxes = items.map(i => i.wide);
     const spots = Array.from({length: COLUMNS - w + 1}, (_, x) => ({x, y: Math.max(0, ...boxes.filter(b => besides(b, {x, w})).map(b => b.y + b.h)), w, h}));
-    const item = {id: newId(), type, stock: null, wide: spots.sort(inOrder)[0], narrow: null};
+    const item = {id: newId(), type, stock: null, pinned: false, wide: spots.sort(inOrder)[0], narrow: null};
     items.push(item);
     build(item);
     keep(boxesNow());
     fill(item);
     drawBar();
     item.node.scrollIntoView({behavior: "smooth", block: "nearest"});
-    item.node.querySelector(def.stock ? "form input" : ".dashMove").focus({preventScroll: true});
+    item.node.querySelector(def.follows ? "form select" : def.stock ? "form input" : ".dashMove").focus({preventScroll: true});
     spoken.textContent = `Added ${def.name}`;
   }
 
@@ -448,6 +474,14 @@
   }
 
   function show(widgets) {
+    // A layout from before widgets could follow the Trade tab doesn't say which ones do. One price chart follows then. Several
+    // were there to see different stocks, so only the first does
+    const met = new Set();
+    for (const w of (widgets || []).toSorted((a, b) => inOrder(a.wide, b.wide))) {
+      w.pinned ??= met.has(w.type);
+      met.add(w.type);
+    }
+    items.forEach(i => find(i.type)?.clear?.(i.body));
     items = widgets || STANDARD.filter(([type]) => find(type)).map(([type, x, y, w, h], i) => ({id: `w${i + 1}`, type, stock: null, wide: {x, y, w, h}, narrow: null}));
     grid.replaceChildren();
     items.forEach(build);
@@ -490,6 +524,13 @@
     drawBar();
   }).observe(grid);
 
+  document.addEventListener("chartchosen", () => {    // another stock, range or candle size in Trade
+    for (const item of items.filter(follows)) {
+      item.entitle();
+      item.renew();
+      fill(item);
+    }
+  });
   document.addEventListener("autorefresh", () => {
     if (!loaded) return start();
     fillDue();

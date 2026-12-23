@@ -1,6 +1,6 @@
 """Several separate paper accounts, called portfolios, in one trades.db.
 
-Trades, cash, dividends, orders, alerts, reinvesting, targets and recorded mergers belong to one portfolio. The
+Trades, short sales, options, cash, dividends, orders, alerts, reinvesting, targets and recorded mergers belong to one portfolio. The
 watchlist, saved articles and screens are shared by all of them.
 
 connect() opens trades.db for one portfolio. Reading from trades, orders and so on then gives only what belongs to it,
@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field, field_validator
 import currencies
 from shared import add_script
 
-VERSION = 1                # of the tables below, kept in the file as its user_version
+VERSION = 2                # of the tables below, kept in the file as its user_version
 MOST = 10                  # portfolios. Each one is checked by itself in the background
 NAME_LENGTH = 40
 CHOICE = "trading_portfolio"    # the cookie with the portfolio that the page shows
@@ -53,6 +53,10 @@ PERSONAL = {
     "reinvest_periods": "id, first, last",
     "targets": "symbol, percent, rowid AS place",
     "holding_changes": "id, kind, symbol, date, new_symbol, new_shares, per_shares, cash, price, part",
+    # price and stock are per share. An option's qty is in contracts of 100 shares, and local_price, strike and stock are in US dollars
+    "short_trades": "id, ts, symbol, side, qty, price, currency, local_price, note",
+    "short_dividends": "symbol, date, shares, per_share, amount",
+    "option_trades": "id, ts, symbol, kind, strike, expiry, side, qty, price, local_price, stock, note, trade_id",
 }
 # As the app made them before it had portfolios. A file from then may lack some of them.
 FIRST_TABLES = """
@@ -77,6 +81,17 @@ REMADE = {
     "targets": "(portfolio INTEGER NOT NULL, symbol TEXT, percent REAL, PRIMARY KEY (portfolio, symbol))",
 }
 NEW_COLUMNS = {"trades": ("currency TEXT", "local_price REAL"), "orders": ("currency TEXT DEFAULT 'USD'",), "smart_alerts": ("currency TEXT DEFAULT 'USD'",)}
+
+# Version 2 added short selling and options. positions.py says how they work. Nothing in the older tables changed.
+SECOND_TABLES = """
+CREATE TABLE main.short_trades (id INTEGER PRIMARY KEY, portfolio INTEGER NOT NULL, ts TEXT NOT NULL, symbol TEXT, side TEXT, qty INTEGER, price REAL,
+    currency TEXT, local_price REAL, note TEXT DEFAULT '');
+CREATE TABLE main.short_dividends (portfolio INTEGER NOT NULL, symbol TEXT, date TEXT, shares REAL, per_share REAL, amount REAL, PRIMARY KEY (portfolio, symbol, date));
+CREATE TABLE main.option_trades (id INTEGER PRIMARY KEY, portfolio INTEGER NOT NULL, ts TEXT NOT NULL, symbol TEXT, kind TEXT, strike REAL, expiry TEXT, side TEXT,
+    qty REAL, price REAL, local_price REAL, stock REAL, note TEXT DEFAULT '', trade_id INTEGER);
+CREATE UNIQUE INDEX main.expired_once ON option_trades (portfolio, symbol, kind, strike, expiry) WHERE note = 'expired';
+CREATE TABLE main.option_prices (symbol TEXT, kind TEXT, strike REAL, expiry TEXT, day TEXT, price REAL, stock REAL, at REAL, PRIMARY KEY (symbol, kind, strike, expiry, day))
+"""
 
 log = logging.getLogger("uvicorn.error")
 upgrading = Lock()
@@ -176,50 +191,57 @@ def complete_orders(con):
 
 
 def upgrade(con, path):
-    """Makes the tables, and turns the account of an older file into the first portfolio.
+    """Makes the tables, or brings an older file up to date.
 
-    An older file is copied first. Then either all of the change is saved or none of it, and it is only saved if every
-    row can be read back the same through the new tables.
+    An older file is copied first. Then either all of the change is saved or none of it.
     """
     con.execute("BEGIN IMMEDIATE")    # nobody else can write until this is done
     try:
-        if con.execute("PRAGMA user_version").fetchone()[0] >= VERSION:    # another request was first
+        version = con.execute("PRAGMA user_version").fetchone()[0]
+        if version >= VERSION:    # another request was first
             con.execute("ROLLBACK")
             return
         if table_names(con):
             log.info("Saved a copy of your trades as %s before changing the file", back_up(path, con).name)
-        for table in FIRST_TABLES.split(";"):
+        if version < 1:
+            add_portfolios(con)
+        for table in SECOND_TABLES.split(";"):
             con.execute(table)
-        complete_orders(con)
-
-        def everything(where=""):
-            found = {}
-            for table in PERSONAL:
-                columns = OLD_COLUMNS[table]
-                found[table] = con.execute(f"SELECT {columns} FROM main.{table} {where} ORDER BY rowid").fetchall()
-            return found
-
-        before = everything()
-        for table in PERSONAL:
-            if table in REMADE:
-                con.execute(f"ALTER TABLE main.{table} RENAME TO old_{table}")
-                con.execute(f"CREATE TABLE main.{table} {REMADE[table]}")
-                con.execute(f"INSERT INTO main.{table} (portfolio, {OLD_COLUMNS[table]}) SELECT 1, {OLD_COLUMNS[table]} FROM main.old_{table} ORDER BY rowid")
-                con.execute(f"DROP TABLE main.old_{table}")
-                continue
-            for column in ("portfolio INTEGER NOT NULL DEFAULT 1", *NEW_COLUMNS.get(table, ())):
-                con.execute(f"ALTER TABLE main.{table} ADD COLUMN {column}")
-        con.execute("CREATE TABLE main.portfolios (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE COLLATE NOCASE, currency TEXT, start REAL,"
-                    "benchmarks TEXT, created REAL)")    # AUTOINCREMENT, so that a page that still shows a removed one can't reach another
-        con.execute("INSERT INTO main.portfolios (id, name, currency, start, created) VALUES (?, ?, ?, ?, ?)", (*asdict(FIRST).values(), time.time()))
-        if everything("WHERE portfolio = 1") != before:
-            raise HTTPException(500, "Your trades didn't read back the same after the change, so it was undone. Nothing was lost.")
         con.execute(f"PRAGMA user_version = {VERSION}")
         con.execute("COMMIT")
     except BaseException:
         if con.in_transaction:
             con.execute("ROLLBACK")
         raise
+
+
+def add_portfolios(con):
+    """Turns the account of a file from before version 1 into the first portfolio, and checks that every row reads back the same."""
+    for table in FIRST_TABLES.split(";"):
+        con.execute(table)
+    complete_orders(con)
+
+    def everything(where=""):
+        found = {}
+        for table, columns in OLD_COLUMNS.items():
+            found[table] = con.execute(f"SELECT {columns} FROM main.{table} {where} ORDER BY rowid").fetchall()
+        return found
+
+    before = everything()
+    for table in OLD_COLUMNS:
+        if table in REMADE:
+            con.execute(f"ALTER TABLE main.{table} RENAME TO old_{table}")
+            con.execute(f"CREATE TABLE main.{table} {REMADE[table]}")
+            con.execute(f"INSERT INTO main.{table} (portfolio, {OLD_COLUMNS[table]}) SELECT 1, {OLD_COLUMNS[table]} FROM main.old_{table} ORDER BY rowid")
+            con.execute(f"DROP TABLE main.old_{table}")
+            continue
+        for column in ("portfolio INTEGER NOT NULL DEFAULT 1", *NEW_COLUMNS.get(table, ())):
+            con.execute(f"ALTER TABLE main.{table} ADD COLUMN {column}")
+    con.execute("CREATE TABLE main.portfolios (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE COLLATE NOCASE, currency TEXT, start REAL,"
+                "benchmarks TEXT, created REAL)")    # AUTOINCREMENT, so that a page that still shows a removed one can't reach another
+    con.execute("INSERT INTO main.portfolios (id, name, currency, start, created) VALUES (?, ?, ?, ?, ?)", (*asdict(FIRST).values(), time.time()))
+    if everything("WHERE portfolio = 1") != before:
+        raise HTTPException(500, "Your trades didn't read back the same after the change, so it was undone. Nothing was lost.")
 
 
 OLD_COLUMNS = {

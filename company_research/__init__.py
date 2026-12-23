@@ -1,4 +1,4 @@
-"""Company research: financial statements, analyst estimates, owners, SEC filings and peers of one company, in one section of the Research tab.
+"""Company research: financial statements, analyst estimates, earnings calls, owners, SEC filings, peers and debt health of one company, in one section of the Research tab.
 
 Each part has its own .py file for the data and .js file for the page. shell.js holds the ticker box and the tabs they share.
 """
@@ -8,14 +8,15 @@ from fastapi import APIRouter
 
 from shared import add_script
 
-from . import estimates, filings, peers, statements
+from . import debt, estimates, filings, peers, statements
+from .calls import Calls
 from .ownership import Ownership
 
-SCRIPTS = ("shell", "statements", "estimates", "ownership", "filings", "peers")
+SCRIPTS = ("shell", "statements", "estimates", "calls", "ownership", "filings", "peers", "debt")
 
 
 def company_research_router(connect):
-    """connect: opens trades.db, which keeps past ownership figures."""
+    """connect: opens trades.db, which keeps past ownership figures and call transcripts."""
     ownership = Ownership(connect)
     router = APIRouter()
 
@@ -26,5 +27,7 @@ def company_research_router(connect):
     router.add_api_route("/api/company/{symbol}/estimates", estimates.report, methods=["GET"])
     router.add_api_route("/api/company/{symbol}/filings", filings.report, methods=["GET"])
     router.add_api_route("/api/company/{symbol}/peers", peers.report, methods=["GET"])
+    router.add_api_route("/api/company/{symbol}/debt", debt.report, methods=["GET"])
     router.include_router(ownership.router)
+    router.include_router(Calls(connect).router)
     return router

@@ -68,11 +68,13 @@
     const added = p.cash_changes.filter(c => c.amount > 0), removed = p.cash_changes.filter(c => c.amount < 0);
     const rows = [["Starting cash", money(p.start)], ["Added", signed(total(added))], ["Withdrawn", signed(total(removed))],
       ["Dividends", signed(total(p.dividends))], ["Spent on shares", signed(-p.bought || 0)], ["From selling shares", signed(p.sold)],
+      ...(p.other_trades.length ? [["Short sales, minus buying back", signed(p.other_cash.shorts)], ["Options sold, minus bought", signed(p.other_cash.options)], ["Dividends owed on short positions", signed(p.other_cash.owed)]].filter((_, i) => Object.values(p.other_cash)[i]) : []),
       ["Cash now", money(p.cash)]];
     $("cashSum").innerHTML = rows.map(([name, value]) => `<tr><td>${name}</td><td>${value}</td></tr>`).join("");
     const list = [
       ...p.dividends.map(d => ({...d, what: `Dividend from ${d.symbol} <span class="dim">${d.shares.toLocaleString("en-US")} ${d.shares === 1 ? "share" : "shares"} at ${perShare(d.per_share)}</span>`})),
       ...p.cash_changes.map(c => ({...c, what: c.amount > 0 ? "You added cash" : "You withdrew cash"})),
+      ...p.owed.map(d => ({...d, what: `Dividend you owed on ${d.symbol} <span class="dim">short ${d.shares.toLocaleString("en-US")} ${d.shares === 1 ? "share" : "shares"} at ${perShare(d.per_share)}</span>`})),
     ].reverse().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
     table($("cashList"), ["Date", "What", "Amount"],
       list.map(x => `<tr><td>${day(x.date)}</td><td>${x.what}</td><td>${signed(x.amount)}</td></tr>`),

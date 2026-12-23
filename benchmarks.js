@@ -1,9 +1,7 @@
 // The account next to indices and funds from the benchmark library. Uses $, api, table, tone and clock from index.html.
 (() => {
   const ACCOUNT = "#c98500";
-  // One look for each benchmark at once. Seven colors that everyone can tell apart don't exist, so the last three are dashed too.
-  // Each group is checked for color blindness together with your account's color or by itself
-  const LOOKS = [{color: "#338ced"}, {color: "#d31763"}, {color: "#3bb0b0"}, {color: "#9887ef", dashed: true}, {color: "#e76624", dashed: true}, {color: "#8ea3b5", css: "var(--dim)", dashed: true}];
+  const LOOKS = LINE_LOOKS;    // one for each benchmark at once
   const benchmarks = document.createElement("section");
   benchmarks.innerHTML = `
     <style>

@@ -109,6 +109,16 @@ def asset_beta(equity_beta, debt, equity, tax, debt_beta=0.0):
     return (equity_beta * equity + debt_beta * owed) / (equity + owed)
 
 
+def usual_rating(times):
+    """(rating, extra interest) that usually goes with an interest coverage, or None below the table."""
+    return next(((rating, extra) for least, rating, extra in RATINGS if times > least), None)
+
+
+def kind_of(data):
+    """What makes the company's debt unlike an ordinary company's: a key of NO_ASSET_BETA, "property", or None. data: dcf.reported's, with years."""
+    return "broker" if "capital markets" in (data["industry"] or "").lower() else dcf.special(data)
+
+
 def debt_beta(last, equity):
     """A rough estimate: the extra interest of companies that pay their interest as easily, over the extra return of stocks."""
     def none(why):
@@ -122,9 +132,9 @@ def debt_beta(last, equity):
     if equity < LARGE:
         return none("The figures it is estimated from only fit companies worth $5 billion or more")
     times = profit / interest
-    for least, rating, extra in RATINGS:
-        if times > least:
-            return {"value": extra / dcf.EQUITY_PREMIUM, "missing": None, "times": times, "rating": rating, "extra": extra}
+    if found := usual_rating(times):
+        rating, extra = found
+        return {"value": extra / dcf.EQUITY_PREMIUM, "missing": None, "times": times, "rating": rating, "extra": extra}
     return none("It has no operating profit to pay its interest from, so its debt is too risky to estimate" if times <= 0 else
                 f"Its operating profit is only {times:.1f} times its interest, so its debt is too risky to estimate")
 
@@ -145,7 +155,7 @@ def without_debt(symbol, info, equity_beta):
         return {**result, "missing": e.detail, "again": e.status_code == 502}
     if not data["years"] or not data["shares"]:
         return {**result, "missing": "Yahoo has no yearly figures or share count for it"}
-    kind = "broker" if "capital markets" in (data["industry"] or "").lower() else dcf.special(data)
+    kind = kind_of(data)
     if kind in NO_ASSET_BETA:
         return {**result, "missing": NO_ASSET_BETA[kind], "debt_beta": {"value": None, "missing": "Left out, because its debt is part of the business"}}
     last = data["years"][-1]

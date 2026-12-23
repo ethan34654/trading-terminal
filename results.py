@@ -4,12 +4,16 @@ from contextlib import closing
 from fastapi import APIRouter, HTTPException
 
 from portfolios import current
+from positions import first_moment
 from shared import add_script
 
 
 # ------------------------------------------------------------------ attribution
 def attribution(now, closes, start_cash):
-    """Each stock's profit so far: what it was sold for, is worth now and paid in dividends, minus what it cost."""
+    """Each stock's profit so far: what it was sold for, is worth now and paid in dividends, minus what it cost.
+
+    A stock's short sales are a row of their own, and so are all its options together.
+    """
     rows = {}
     for _, symbol, side, qty, price, *_ in now["trades"]:
         row = rows.setdefault(symbol, {"symbol": symbol, "bought": 0, "sold": 0, "value": 0, "dividends": 0})
@@ -20,9 +24,26 @@ def attribution(now, closes, start_cash):
         if not closes[symbol]:
             raise HTTPException(404, f"No data for {symbol}")
         rows[symbol]["value"] = qty * closes[symbol][-1][1]
+    book = now["book"]
+
+    def other(symbol, what):
+        return rows.setdefault((symbol, what), {"symbol": f"{symbol} {what}", "stock": symbol, "bought": 0, "sold": 0, "value": 0, "dividends": 0})
+
+    for _, key, side, qty, price in book.trades:
+        row = other(key.removeprefix("short:"), "short sales") if isinstance(key, str) else other(key.symbol, "options")
+        row["bought" if side == "buy" else "sold"] += float(qty * price)
+    for d in book.dividends:
+        other(d["symbol"], "short sales")["dividends"] += d["amount"]
+    if not book.empty:
+        for row in book.short_list():
+            other(row["symbol"], "short sales").update(value=row["value"], held=True)
+        for row in book.option_list():
+            found = other(row["symbol"], "options")
+            found["value"] += row["value"]
+            found["held"] = True
     for row in rows.values():
         row["profit"] = row["sold"] + row["value"] + row["dividends"] - row["bought"]
-        row["held"] = row["symbol"] in now["positions"]
+        row["held"] = row.get("held", False) if "stock" in row else row["symbol"] in now["positions"]
     total = now["cash"] + sum(r["value"] for r in rows.values()) - start_cash - sum(c["amount"] for c in now["changes"])
     other = total - sum(r["profit"] for r in rows.values())    # anything else that ever changes the cash
     return {"stocks": sorted(rows.values(), key=lambda r: -r["profit"]), "total": total, "other": other if abs(other) >= 0.01 else 0}
@@ -48,11 +69,12 @@ def results_router(connect, load_traded, account):
     @router.get("/api/attribution")
     def profit_by_stock():
         trades, data = load_traded()
-        if not trades:
+        with closing(connect()) as con:
+            first_ts = first_moment(con)
+        if not first_ts:
             return {"stocks": [], "total": 0, "other": 0}
         with closing(connect()) as con:
             now = account(con, *data, trades=trades)
-            first_ts = con.execute("SELECT MIN(ts) FROM trades").fetchone()[0]
         start_cash = current().start
         return {**attribution(now, data[0], start_cash), "most_put_in": most_put_in(now["changes"], first_ts, start_cash)}
 

@@ -284,7 +284,7 @@ class Accounts(unittest.TestCase):
         self.send("POST", "orders", {"symbol": "USA", "side": "buy", "kind": "stop", "qty": 5, "price": 9}, second, status=400)    # below 10 dollars, not below 15
         self.send("POST", "orders", {"symbol": "USA", "side": "buy", "kind": "limit", "qty": 1000, "price": 9}, second, status=400)    # 13,500
         self.send("POST", "orders", {"symbol": "USA", "side": "buy", "kind": "limit", "qty": 5, "price": 9}, second)
-        book = orders.OrderBook(app.connect, app.clean, app.market_data, app.saved_trades, app.account)
+        book = orders.OrderBook(app.connect, app.clean, app.market_data, app.saved_trades, app.account, app.why_not)
         now = time.time() + 60
         with patch.object(orders, "is_open", lambda *a, **k: True), patch.object(orders, "minute_prices", lambda s: [(now, 9.5, 9.6, 8.9)]):
             book.check_all(now + 60)

@@ -83,6 +83,9 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 #chartEmpty b{font-size:16px}#chartEmpty p{margin:0;color:var(--dim)}
 #chartEmpty .row{justify-content:center;max-width:640px;margin-top:4px}
 #qty{width:110px}
+#sizes{display:grid;gap:4px;color:var(--dim)}
+#chartNote{margin:0 0 12px;color:var(--dim)}
+#chartNote:empty{display:none}
 #quote,#updated{line-height:36px}
 button[data-side=buy]{background:var(--up);color:var(--bg)}button[data-side=sell]{background:var(--down);color:var(--bg)}
 table{width:100%;border-collapse:collapse;text-align:right}
@@ -238,6 +241,8 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   #moves:empty { display: none; }
   #moves h3 { margin: 0 0 6px; }
   #moves .move { display: grid; grid-template-columns: 56px minmax(40px, 1fr) minmax(84px, auto) 64px; gap: 0 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; }
+  #moves.wide .move { grid-template-columns: 104px minmax(40px, 1fr) minmax(84px, auto) 64px; }
+  #moves.wide .link { text-align: left; }
   #moves .move:last-child { border: 0; }
   #moves .link { justify-self: start; }
   #moves .bar { position: relative; height: 10px; }
@@ -309,16 +314,17 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <section>
   <form id="search" class="row">
     <label>Company or ticker<input id="symbol" required autocomplete="off"></label>
-    <label>Range<select id="period">
-      <option value="1mo">1 month</option><option value="6mo">6 months</option>
-      <option value="1y" selected>1 year</option><option value="5y">5 years</option>
-    </select></label>
+    <div id="sizes"><span id="sizesName">One candle is</span><div class="picks" role="group" aria-labelledby="sizesName">
+      <button type="button" data-size="1d">1 day</button><button type="button" data-size="1h">1 hour</button><button type="button" data-size="1m">1 minute</button>
+    </div></div>
+    <label>Range<select id="period"></select></label>
     <button>Show chart</button>
     <button type="button" id="chartRefresh" class="plain">Refresh chart</button>
     <strong id="quote"></strong>
     <span id="updated" role="status"></span>
   </form>
   <div id="chart"><div id="chartEmpty"></div></div>
+  <p id="chartNote"></p>
   <div class="row">
     <label for="qty">Shares</label>
     <input id="qty" type="number" min="1" step="1" value="1">
@@ -391,6 +397,8 @@ const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(flat(n, digits), dig
 const signedPct = (n, digits = 1) => (flat(n, digits) > 0 ? "+" : "") + pct(n, digits);
 const change = (n, digits = 1) => n == null ? "n/a" : `<span class="${tone(flat(n, digits))}">${signedPct(n, digits)}</span>`;    // how much something rose or fell over time
 const day = (iso, part = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso.slice(0, 10) + "T00:00").toLocaleDateString("en-US", part);
+// The time of a candle: a day, or for shorter ones the clock where the stock trades, sent as if that were UTC
+const candleTime = t => typeof t === "string" ? day(t) : new Date(t * 1000).toLocaleString("en-US", {timeZone: "UTC", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 const when = seconds => new Date(seconds * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
 const safe = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);    // text from elsewhere, so that it can't add HTML
 
@@ -469,6 +477,9 @@ const hideBubble = () => bubble.hidden = true;
 
 const LIGHT_CHART = {"#162433": "#ffffff", "#8ea3b5": "#55677a", "#223446": "#e4eaf0", "#2a3d50": "#c6d1db", "#4cc9a0": "#0f8f66", "#f0776c": "#d0453a",
   "#e8b84a": "#a86f00", "#e3ecf3": "#17242f", "#ffffff": "#17242f", "#a9bac8": "#55677a", "#162433cc": "#ffffffcc", "#c98f1e": "#a86f00", "#a585e8": "#7a55c7"};
+// Lines that are compared with each other. Seven colors that everyone can tell apart don't exist, so the last three are dashed
+// too. Each group is checked for color blindness, together with the amber of your account or by itself
+const LINE_LOOKS = [{color: "#338ced"}, {color: "#d31763"}, {color: "#3bb0b0"}, {color: "#9887ef", dashed: true}, {color: "#e76624", dashed: true}, {color: "#8ea3b5", css: "var(--dim)", dashed: true}];
 const isLight = () => document.documentElement.dataset.theme === "light";
 const ink = color => isLight() && LIGHT_CHART[color] || color;
 const inkAll = x => typeof x === "string" ? ink(x) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inkAll(v)])) : x;
@@ -500,8 +511,12 @@ function newChart(box, {label, axis, fit = true, ...options} = {}) {
   if (fit) chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
   return chart;
 }
+function dropChart(chart) {
+  chartParts.delete(chart);
+  chart.remove();
+}
 const colorsOnly = x => Object.fromEntries(Object.entries(x).flatMap(([k, v]) => typeof v === "string" && v.startsWith("#") ? [[k, ink(v)]]
-  : v && Object.getPrototypeOf(v) === Object.prototype ? [[k, colorsOnly(v)]] : []));
+  : v && Object.getPrototypeOf(v) === Object.prototype && Object.keys(colorsOnly(v)).length ? [[k, colorsOnly(v)]] : []));    // an empty part, such as margins, would be an error
 document.addEventListener("themechange", () => {
   for (const parts of chartParts.values()) for (const [part, options] of parts) part.applyOptions(colorsOnly(options));
 });
@@ -523,7 +538,29 @@ const clock = () => new Date().toLocaleTimeString();
 let current = null;    // the stock on the chart. None until you open one
 const exampleTicker = () => `e.g. ${current || "AAPL"}`;    // dimmed, in empty ticker boxes
 let currentCurrency = "USD";    // what the stock on the chart trades in
-let shown = {symbol: $("symbol").value, period: $("period").value};   // what the chart refresh reloads
+// How long one candle is, and the ranges that Yahoo has for it. candles.py has the same list
+const SIZES = {
+  "1d": {ranges: {"1mo": "1 month", "6mo": "6 months", "1y": "1 year", "5y": "5 years"}, usual: "1y"},
+  "1h": {ranges: {"5d": "5 days", "1mo": "1 month", "6mo": "6 months", "2y": "2 years"}, usual: "1mo"},
+  "1m": {ranges: {"1d": "1 day", "5d": "5 days", "7d": "7 days"}, usual: "1d"}
+};
+// What was last open here: {symbol, period, interval}, or null. The dashboard's price chart follows it, also after a reload
+let lastChart = null;
+try {
+  const kept = JSON.parse(localStorage.getItem("lastChart"));
+  if (kept && SIZES[kept.interval]?.ranges[kept.period] && /^[A-Z0-9.-]{1,10}$/.test(kept.symbol)) lastChart = kept;
+} catch { /* nothing usable was saved */ }
+let interval = "1d";    // the chosen size of a candle
+const rangeOf = {};     // {size: the range you last had with it}
+function chooseSize(size, period = rangeOf[size] || SIZES[size].usual) {
+  interval = size;
+  rangeOf[size] = period;
+  $("period").replaceChildren(...Object.entries(SIZES[size].ranges).map(([value, name]) => new Option(name, value, value === period, value === period)));
+  document.querySelectorAll("[data-size]").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === size));
+}
+chooseSize(lastChart?.interval || "1d", lastChart?.period);
+let shown = {symbol: $("symbol").value, period: $("period").value, interval};   // what the chart refresh reloads
+let asked = "";      // the stock that is open or being opened
 let opening = 0;     // charts the user asked for that are still loading
 let portfolioLoaded = false;
 let latestPortfolio = null;
@@ -564,9 +601,13 @@ function failure(text) {
 function drawChart(q) {
   currentCurrency = q.currency;
   $("chartEmpty").hidden = true;
-  document.querySelectorAll("[data-side]").forEach(b => b.disabled = false);
+  document.querySelectorAll("[data-side],#shortOpen").forEach(b => b.disabled = false);
   $("quote").textContent = `${q.symbol} ${money(q.price, q.currency)}`;
   $("updated").textContent = `Updated at ${clock()}`;
+  chart.applyOptions({timeScale: {timeVisible: shown.interval !== "1d"}});
+  $("chartNote").textContent = shown.interval === "1d" ? "" : `Times are ${q.zone} time. ` +
+    (shown.interval === "1m" ? "Yahoo only keeps 1-minute prices for about a week." : "Yahoo keeps hourly prices for a little over 2 years.") +
+    " These candles leave out dividends, so older prices can differ a little from the 1-day candles. The chart updates every 3 minutes, or when you click Refresh chart.";
   candles.setData(q.candles);
   sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
 }
@@ -580,10 +621,18 @@ function drawChartEmpty(message = "") {
 }
 $("chartEmpty").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 
-const getChart = ({symbol, period}) => api(`/api/quote/${encodeURIComponent(symbol)}?period=${period}`);
+const getChart = ({symbol, period, interval}) => api(`/api/quote/${encodeURIComponent(symbol)}?period=${period}&interval=${interval}`);
+function rememberChart() {
+  const now = {...shown, symbol: current};
+  if (JSON.stringify(now) === JSON.stringify(lastChart)) return;
+  lastChart = now;
+  try { localStorage.setItem("lastChart", JSON.stringify(now)); } catch { /* it lasts until the page is closed */ }
+  document.dispatchEvent(new Event("chartchosen"));    // the dashboard's price chart listens for this
+}
 
-async function load() {
-  const want = {symbol: $("symbol").value, period: $("period").value};
+async function load(symbol = $("symbol").value) {
+  const want = {symbol, period: $("period").value, interval};
+  asked = symbol;
   const id = ++chartRequest;
   opening++;
   drawChartEmpty("Loading the chart…");
@@ -594,9 +643,14 @@ async function load() {
     shown = want;
     drawChart(q);
     chart.timeScale().fitContent();
+    rememberChart();
     $("msg").textContent = "";
   } catch (e) {
     if (id !== chartRequest) return;
+    if (current) {    // the buttons say again what is on the chart
+      asked = current;
+      chooseSize(shown.interval, shown.period);
+    }
     $("msg").textContent = e.message;
     drawChartEmpty();
   } finally {
@@ -625,6 +679,7 @@ async function refreshChart() {
     drawChart(q);
     if (first) {
       chart.timeScale().fitContent();
+      rememberChart();
       $("msg").textContent = "";
     }
   } catch (e) {
@@ -778,7 +833,7 @@ function drawCurrencies(p) {
   const abroad = p.holdings.filter(h => h.currency !== p.currency);
   $("currencies").hidden = !abroad.length;
   if (!abroad.length) return;
-  const parts = new Map([[p.currency, {value: p.cash, gain: null, rate: null}]]);
+  const parts = new Map([[p.currency, {value: p.cash + p.others, gain: null, rate: null}]]);
   for (const h of p.holdings) {
     const part = parts.get(h.currency) || {value: 0, gain: 0, rate: h.rate};
     parts.set(h.currency, {...part, value: part.value + h.value, gain: h.currency === p.currency ? null : part.gain + h.rate_pnl});
@@ -800,9 +855,10 @@ function drawToday(t) {
 function drawMoves(t) {
   const stocks = t ? t.stocks : [], low = Math.min(0, ...stocks.map(s => s.amount)), high = Math.max(0, ...stocks.map(s => s.amount)), span = high - low || 1;
   const at = n => (n - low) / span * 100;
-  $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, amount, percent}) => {
+  $("moves").classList.toggle("wide", stocks.some(s => s.name));    // "AAPL options" needs more space than "AAPL"
+  $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, name = symbol, amount, percent}) => {
     const color = tone(Math.round(amount * 100));
-    return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${symbol}</button>
+    return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${name}</button>
       <div class="bar"><i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(amount) / span * 100}%"></i><b style="left:${at(0)}%"></b></div>
       <span class="${color}">${signed(amount)}</span><span>${percent === null ? "" : change(percent / 100, 2)}</span></div>`;
   }).join("");
@@ -822,8 +878,9 @@ async function refresh() {
     drawToday(p.today);
     const cents = n => Math.round(n * 100);
     const gain = `<span class="${tone(cents(p.return))}">${signed(p.return)}</span>`, cash = accountMoney(p.cash);
-    $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>Cash</small>${cash}</div>`;
-    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney(p.dividends.reduce((sum, d) => sum + d.amount, 0))]]
+    const tied = p.cash - p.free > 0.005, free = accountMoney(p.free);    // part of it can back short positions and sold options
+    $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>${tied ? "Free cash" : "Cash"}</small>${tied ? free : cash}</div>`;
+    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ...(tied ? [["Free cash", free]] : []), ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney([...p.dividends, ...p.owed].reduce((sum, d) => sum + d.amount, 0))]]
       .map(([name, value]) => `<div>${name}<b>${value}</b></div>`).join("");
     table($("holdings"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr>${stockCell(h.symbol)}<td>${monthLine(h.symbol)}</td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
@@ -929,6 +986,16 @@ $("watchlist").onclick = e => {
 };
 
 $("search").onsubmit = e => { e.preventDefault(); load(); };
+// A stock that is open changes right away. The box can have the name of another one by now
+$("sizes").onclick = e => {
+  if (!e.target.dataset.size || e.target.dataset.size === interval) return;
+  chooseSize(e.target.dataset.size);
+  if (asked) load(asked);
+};
+$("period").onchange = () => {
+  rangeOf[interval] = $("period").value;
+  if (asked) load(asked);
+};
 $("chartRefresh").onclick = refreshChart;
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
   if (!current) return;
@@ -976,6 +1043,8 @@ schedule();
 <script src="/stock.js"></script>
 <script src="/stock_risk.js"></script>
 <script src="/technical.js"></script>
+<script src="/compare_chart.js"></script>
+<script src="/seasonality.js"></script>
 <script src="/orders.js"></script>
 <script src="/alerts.js"></script>
 <script src="/journal.js"></script>
@@ -985,6 +1054,7 @@ schedule();
 <script src="/performance.js"></script>
 <script src="/risk.js"></script>
 <script src="/cash.js"></script>
+<script src="/positions.js"></script>
 <script src="/reinvest.js"></script>
 <script src="/corporate_actions.js"></script>
 <script src="/cashflow.js"></script>
@@ -1004,6 +1074,7 @@ schedule();
 <script src="/harvest.js"></script>
 <script src="/transactions.js"></script>
 <script src="/export.js"></script>
+<script src="/funds.js"></script>
 <script src="/dcf.js"></script>
 <script src="/valuation.js"></script>
 <script src="/football.js"></script>
@@ -1026,9 +1097,12 @@ schedule();
 <script src="/company_research/shell.js"></script>
 <script src="/company_research/statements.js"></script>
 <script src="/company_research/estimates.js"></script>
+<script src="/company_research/calls.js"></script>
 <script src="/company_research/ownership.js"></script>
 <script src="/company_research/filings.js"></script>
 <script src="/company_research/peers.js"></script>
+<script src="/company_research/debt.js"></script>
+<script src="/company_numbers.js"></script>
 <script src="/takeovers.js"></script>
 <script src="/short_interest.js"></script>
 <script src="/dashboard_widgets.js"></script>
@@ -1040,7 +1114,7 @@ schedule();
 // Links to the sections of the two tabs that have many, in groups. A small screen has them as one menu
 const GROUPS = {
   portfolio: {
-    "Your money": ["Holdings", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
+    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
     "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from"],
     "Risk": ["Portfolio risk", "Portfolio analytics", "Portfolio X-ray", "Monte Carlo simulator"],
     "Your mix": ["Suggested mix", "Rebalance"],

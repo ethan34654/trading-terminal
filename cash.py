@@ -48,13 +48,13 @@ def earned(trades, splits, paid):
     return found
 
 
-def pay_dividends(con, trades, splits, paid):
+def pay_dividends(con, trades, splits, paid, table="dividends"):
     """Every dividend so far, oldest first, after saving the new ones.
 
     They are worked out from the trades each time, so one can't be missed while the app is off or be paid twice.
-    Shares and per share are in the shares of the ex-dividend date. The saved copy keeps a payment if Yahoo later stops listing it, for example because the stock was delisted.
+    table is short_dividends for the ones that a short seller owes. Shares and per share are in the shares of the ex-dividend date. The saved copy keeps a payment if Yahoo later stops listing it, for example because the stock was delisted.
     """
-    saved = {(s, day): tuple(rest) for s, day, *rest in con.execute("SELECT symbol, date, shares, per_share, amount FROM dividends")}
+    saved = {(s, day): tuple(rest) for s, day, *rest in con.execute(f"SELECT symbol, date, shares, per_share, amount FROM {table}")}
     now = earned(trades, splits, paid)
 
     def replaced(symbol, day):
@@ -63,10 +63,10 @@ def pay_dividends(con, trades, splits, paid):
 
     result = {**{key: row for key, row in saved.items() if not replaced(*key)}, **now}
     for key in saved.keys() - result.keys():
-        con.execute("DELETE FROM main.dividends WHERE portfolio = this_portfolio() AND symbol = ? AND date = ?", key)
+        con.execute(f"DELETE FROM main.{table} WHERE portfolio = this_portfolio() AND symbol = ? AND date = ?", key)
     for key, row in result.items():
         if saved.get(key) != row:
-            con.execute("INSERT OR REPLACE INTO main.dividends VALUES (this_portfolio(), ?, ?, ?, ?, ?)", (*key, *row))
+            con.execute(f"INSERT OR REPLACE INTO main.{table} VALUES (this_portfolio(), ?, ?, ?, ?, ?)", (*key, *row))
     return [{"symbol": s, "date": day, "shares": shares, "per_share": per_share, "amount": amount}
             for (s, day), (shares, per_share, amount) in sorted(result.items(), key=lambda r: (r[0][1], r[0][0]))]
 
@@ -115,9 +115,11 @@ def cash_router(connect, load, account):
         with closing(connect()) as con:
             con.execute("BEGIN IMMEDIATE")    # no trade can spend the same cash until this is saved
             if item.kind == "remove":
-                cash = account(con, *data)["cash"]
+                now = account(con, *data)
+                cash = now["free"]
                 if amount > round(cash, 2):
-                    raise HTTPException(400, f"You can withdraw up to {money(max(cash, 0), current().currency)}. The rest is invested. Sell something first to take out more.")
+                    rest = "The rest is invested. Sell something first to take out more." if now["cash"] == cash else "The rest is invested, or backs your short positions and sold options."
+                    raise HTTPException(400, f"You can withdraw up to {money(max(cash, 0), current().currency)}. {rest}")
                 amount = -min(amount, cash)    # the page shows whole cents, so removing all of it may round up
             con.execute("INSERT INTO main.cash_changes (portfolio, amount) VALUES (this_portfolio(), ?)", (amount,))
             con.execute("COMMIT")

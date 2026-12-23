@@ -20,6 +20,7 @@ from fastapi import APIRouter, HTTPException
 
 import economy
 import figures
+import fund_companies
 import news
 import search
 import short_interest
@@ -173,6 +174,21 @@ def check_fees():
     return Reading()
 
 
+def check_funds():
+    def newest(fund):
+        try:
+            _, _, day = fund_companies.full_list(fund, {"fundFamily": fund_companies.EXAMPLES[fund]})
+            return date.fromisoformat(day)
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(5) as pool:
+        days = dict(zip(fund_companies.EXAMPLES, pool.map(newest, fund_companies.EXAMPLES)))
+    # Vanguard's lists are of the end of a month and come out weeks later
+    behind = [f"{fund_companies.EXAMPLES[fund]} ({fund})" for fund, day in days.items() if day is None or weekdays_since(day, today()) > (50 if fund == "VOO" else 7)]
+    return Reading(max(day for day in days.values() if day), len(days), tuple(behind))
+
+
 SOURCES = [
     Source("yahoo prices", "Yahoo prices", "Daily prices, splits and dividends", "Almost everywhere", check_prices, 2),
     Source("yahoo company", "Yahoo company data", "Ratios, sectors and descriptions", "Trade, Ideas, Portfolio", check_company, 110),
@@ -195,6 +211,7 @@ SOURCES = [
            lambda: read_series(economy.fetch_statcan(), economy.STATCAN, {}, today()), 60),
     Source("bis", "Bank for International Settlements", "Interest rates of countries you add", "Economy", check_bis, 14),
     Source("sec", "SEC", "Company filings", "Research", check_sec, 45),
+    Source("fund companies", "Fund companies' own sites", "Everything that funds hold", "Research", check_funds, 7),
     Source("finra", "FINRA", "Short interest reports, twice a month", "Research", check_finra, 30),
     Source("borrow fees", "Interactive Brokers' list", "Borrow fees for short sellers", "Research", check_fees),
     Source("french", "Kenneth French's data library", "Factor returns", "Forecast, Portfolio", lambda: Reading(load_factors("5").index[-1].date()), 70),

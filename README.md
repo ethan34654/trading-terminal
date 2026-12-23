@@ -1,6 +1,6 @@
 # Trading Terminal
 
-Practice trading stocks with $100,000 of virtual money, then check whether your trades beat the S&P 500. It runs on your own computer, needs no account or API key, and never places a real trade.
+Practice trading stocks with $100,000 of virtual money, then check whether your trades beat the S&P 500. It runs on your own computer, needs no account or API key (only earnings call transcripts ask for a free one), and never places a real trade.
 
 Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
@@ -15,12 +15,12 @@ The portfolio switcher, a search box and your account total are at the top of th
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
-| **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
+| **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
 | **News** | News for your stocks and the market, and a financial calendar |
@@ -28,7 +28,9 @@ The portfolio switcher, a search box and your account total are at the top of th
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
-- **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
+- **Price charts:** candles of 1 day, 1 hour or 1 minute, with a moving average of 20 candles.
+- **Compare stocks and indexes:** up to six of them as lines that start together at 0%, from 1 month to 40 years.
+- **Seasonality:** how a stock usually did in each month of the year, how many years are behind that, and whether it could be luck.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
 - **Look and layout:** the account value, today's change and the tabs stay in view. Click a section's title to fold it, and the app remembers it. The **i** next to a title explains its numbers. The sun or moon at the top fades between a dark and a light page.
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
@@ -58,10 +60,12 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Rebalancing:** set a target for each stock and see the trades that get you there.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
-- **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, who owns the company, and its SEC filings.
+- **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, what was said on its earnings calls, who owns the company, and its SEC filings.
 - **Industry and competitors:** click any ratio of a stock to see it next to its industry's median and its competitors.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
+- **Chart company numbers:** any figure of up to 6 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
+- **Debt health:** whether a company can pay its interest, what it owes, and a bankruptcy risk score with what it is made of.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
@@ -69,6 +73,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
+- **ETFs and funds:** what a fund holds, what it costs, and how much any two funds have in common, for US and Canadian funds.
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
 - **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
@@ -77,7 +82,8 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Financial calendar:** earnings, dividends and US and Canadian economic announcements by month.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
-- **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option.
+- **Short selling:** bet on a falling stock with paper money: borrow shares, sell them and buy them back later.
+- **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
@@ -113,7 +119,7 @@ On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
 Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To try something new, create another portfolio. To erase everything and start over with $100,000, stop the app and delete that file.
 
-The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it.
+The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it. The update that added short selling and options saves a copy in the same way, and then only adds empty lists next to the old ones.
 
 ## A closer look
 
@@ -124,6 +130,7 @@ Click **Customize** to add, remove, drag and resize widgets. With a keyboard, us
 - **Widgets that show one stock**, such as a price chart, can be added more than once.
 - **On a phone** the widgets stand below each other. What you change there doesn't change the wide layout.
 - **A click on a widget's title** opens the full section.
+- **The price chart** follows the Trade tab: it shows the stock, range and candles you last opened there. To keep one on the same stock, click **Customize** and pick **One stock** in the widget.
 - **Where your money is** shows your stocks and cash as a pie chart. A stock has the same color there as in Portfolio.
 
 The layout is kept in `trades.db`.
@@ -165,6 +172,28 @@ Below the details of the stock on the chart. A beta of 1 means a stock moves as 
 
 The ratings table in `stock_risk.py` is [Aswath Damodaran's](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html) from January 2026. He updates it once a year.
 
+### Price chart
+
+Pick how long one candle is, then a range. Both change right away for the stock that is open.
+
+| One candle is | Ranges | How far back Yahoo goes |
+| --- | --- | --- |
+| **1 day** | 1 month to 5 years | As long as the stock has traded |
+| **1 hour** | 5 days to 2 years | 730 trading days, almost 3 years |
+| **1 minute** | 1, 5 or 7 trading days | About 8 trading days |
+
+Short candles show the time at the stock's own exchange and leave out dividends. Trading before and after market hours isn't included. The chart updates every 3 minutes, or when you click **Refresh chart**.
+
+### Compare stocks and indexes
+
+Below the stock's details in the Trade tab. Add stocks and funds by name or ticker, and indexes from the list. Your browser remembers them. Until you pick something, it shows the stock on the chart next to the S&P 500.
+
+If a stock is newer than the range you picked, every line starts on its first day. Dividends count for stocks and funds. Most indexes leave them out, and the page says which. Each line is in its own currency.
+
+### Seasonality
+
+The bars show the median return of each month, the thin lines the middle half of the years, and the numbers below them how many years ended higher. With fewer than 10 years, the bars are striped, because so few say little. A check called Friedman's test says how often luck alone would make the months differ this much.
+
 ### Technical analysis
 
 The buttons above the price chart switch each tool on or off, and the app remembers your choice.
@@ -175,6 +204,7 @@ The buttons above the price chart switch each tool on or off, and the app rememb
 - **MACD:** 12, 26 and 9 days. Arrows mark the days its line crossed the signal line.
 - **Fibonacci:** levels between the highest and lowest price of the range on the chart, or between two points you choose.
 - **Support and resistance:** up to three of the nearest prices on each side where the stock turned at least twice. It looks at the past year, or 5 years on the 5-year chart.
+- **On 1-hour and 1-minute candles** the same numbers count hours or minutes instead of days. Support and resistance still come from daily prices, and trendlines stay on the candles you drew them on.
 - **Trendlines:** click **Draw trendline**, then two points. The line continues to the right. Click a line to select and remove it. Lines are kept per stock in your browser, not in `trades.db`.
 
 A turning point needs five later days to confirm it, so a divergence or a new level always shows up at least five trading days late. It would not have been visible on the day itself. A crossover from today can still disappear before the market closes.
@@ -253,6 +283,17 @@ Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading
 
 **Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
 
+### ETFs and funds
+
+In the Research tab, or click **What it holds and overlap** on the page of any fund. Type a fund for its fee, size, holdings and sectors, then a second one to see how much they overlap.
+
+- **Overlap** adds up, for each company, the smaller of its two parts. If Apple is 8% of one fund and 5% of the other, that is 5% in common. Share classes and listings of one company count together, and a bond counts only if it is exactly the same bond.
+- **Funds of funds**, such as XEQT.TO, are followed into the funds they hold. VFV.TO holds VOO, so the two overlap completely.
+- **Full lists** come from the sites of iShares (US and Canada), Vanguard in the US, State Street (SPDR) and Invesco. Most are from the last trading day, and Vanguard's are from the end of a month.
+- **Other funds**, such as those of BMO, Global X and most of Vanguard Canada, have only Yahoo's list, usually the ten largest holdings. The overlap then says "at least", with the most it could be.
+- **Foreign stocks** often have no common ticker in these lists and are matched by name. Some are missed, so the overlap of two world funds can be a little higher than shown.
+- **Not counted:** the contracts of funds that multiply or reverse their market, such as TQQQ.
+
 ### Portfolio X-ray
 
 - **Funds:** if you own QQQ, the part of it in Apple counts as Apple. Yahoo lists only a fund's largest holdings, usually ten, so the rest is one row. It gives a fund's sectors, but not its countries or currencies. Funds that use borrowed money or bet against the market are counted as if they were ordinary ones.
@@ -303,12 +344,29 @@ Splits and special dividends change your holdings and cash by themselves. Free d
 
 - **Financial statements:** about 4 years and 5 quarters from Yahoo, as amounts, as part of revenue or assets, or as changes. A few main figures go back much further, from the company's own reports to the SEC.
 - **Analyst estimates:** expected profit and sales, how the estimates moved over 90 days, price targets, ratings and past surprises. These are other people's estimates, kept apart from the app's own forecasts.
+- **Earnings calls:** what managers said and what analysts asked, back to 2010, from [Alpha Vantage](https://www.alphavantage.co/support/#api-key). You need your own free key, which allows about 25 requests a day.
+  - **Paste the key** in the Earnings calls tab. It is kept in `.trading-terminal` in your home folder, outside this folder, and is only sent to Alpha Vantage. **Remove key** deletes it.
+  - **A transcript is only fetched when you click for it**, and then kept in `trades.db`, so opening it again uses no request.
+  - **Quarters** are the company's own fiscal ones. Companies whose year ends in January don't all number it the same way, so check the date in the call.
 - **Owners:** institutions, funds and insiders. Free data has only the latest quarter, so the app saves it for the stocks you trade, watch or look up, and builds the history from then on.
 - **SEC filings:** annual, quarterly and other reports, proxy statements and insider trades. Search the list, and save a filing to the News tab. Canadian companies also get a link to SEDAR+, which has no free data feed.
 - **Industry and competitors:** every ratio next to its industry and competitors. In the Trade tab, click a ratio, or **Compare with industry and competitors** for all of them.
   - **The industry number** is the median of up to 30 of the largest other companies in the same industry on Yahoo. Each figure says how many of them have it, and fewer than 5 is too few.
   - **An industry with fewer than 5 other companies**, such as Apple's, is replaced by the whole sector, and the page says so.
   - **Competitors** start as the largest companies in the industry, the same ones as in the valuation calculators. Type your own tickers to replace them. Your browser remembers them for each company.
+
+- **Debt health** has two main numbers:
+  - **Interest coverage** is how many times a year of operating income pays the interest, the same number as in Risk and beta.
+  - **The bankruptcy risk score** is Edward Altman's Z''-score of 1995, from four ratios of the company's books. Above 2.6 is the low-risk zone and below 1.1 the high-risk zone. It is a rough guide with many false alarms. Banks, insurers, real estate and companies that lend to their customers have none, because it wasn't made for them.
+
+### Chart company numbers
+
+Add up to 6 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
+
+- **Fiscal years** can end in different months. Each dot stands at the end of the company's own year, and the page says when they don't line up. The table puts a year next to the calendar year that most of it was in.
+- **How far back:** Yahoo has about 4 years and 5 quarters. Older numbers come from the company's reports to the SEC, only where the two agree on the periods they share. Otherwise the history is shorter.
+- **Multiples** cover up to 5 years, by week, and are worked out as in the football field. They need a company that trades and reports in US dollars.
+- **Different currencies** are turned into US dollars, at the average rate of each period, or the rate of the day for the balance sheet.
 
 ### DCF valuation
 
@@ -484,7 +542,7 @@ The machine learning models train on up to eight years of prices and again after
 | **Extreme value theory** | How bad a very rare day could be |
 
 - **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
-- **Pairs trading** is for learning only, because the app can't short stocks.
+- **Pairs trading** needs a short position in one of the two stocks. You can try it with [paper money](#short-selling-and-trading-options).
 
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl` first. Prices are kept until the next trading day has finished.
 
@@ -494,9 +552,32 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 - **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
 - **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates.
 
-Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. It only calculates: the paper account can't hold options.
+Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. **Trade this with paper money** places the strategy as a paper trade.
 
 **The volatility surface explorer** uses up to 13 expiration dates between a week and two years. Pick one or two dates to see their smile. Yahoo has no past implied volatility, so "historical" is always how much the stock really moved. While the market is closed there are few bids and asks, so the surface is rougher.
+
+### Short selling and trading options
+
+All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs or brings in, how much of your cash it ties up and what happens to your free cash.
+
+**Short selling:** open a stock on the Trade tab and click **Short or buy back**. You borrow shares and sell them, and buy them back later. Any stock with a price can be shorted, unless you own it.
+
+- **Cash behind it:** what the sale brought in stays in your cash, together with half of what the shares are worth. You can't spend that part. It moves with the stock's price.
+- **When losses grow:** once your cash no longer covers what buying back costs plus 30%, the app buys the shares back by itself at the latest price, the largest position first. In between, it warns you and takes no new trades that need cash. It checks every 5 minutes while the market is open and the app is running, and at every start. If the price jumped more than 20%, it waits up to an hour in case it is a split.
+- **Dividends** on a shorted stock are owed, so they come out of your cash. Splits are followed by themselves.
+
+**Options:** click a price in the option chain, or build a strategy. You buy at the ask and sell at the bid. A last trade is only used if it is from the same day. Only US stocks have options here, with 100 shares a contract.
+
+- **An option you bought** can lose no more than it cost.
+- **An option you sold** ties up the most it can still cost on its last day, minus what options you bought for the same day would bring in then. A sold call is backed by shares you own. Without them, it follows the rules of a short position.
+- **On its last day** an option ends by itself, 30 minutes after the market closes or at the next start of the app, always at that day's closing price. Its value is paid in cash. A sold call takes the shares you own at the strike, and a sold put without a bought one buys the shares at the strike if you have the cash. Otherwise the difference is settled in cash.
+
+**Short positions and options** in the Portfolio tab lists what is open, with its profit or loss, and closes it.
+
+- **Included everywhere it counts:** your account value, return, the comparison with the S&P 500, profit by stock, cash, transaction log and export.
+- **Counted as cash,** as if you closed them now: portfolio risk, analytics, X-ray, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
+- **Left out:** the tax estimate and the trading journal.
+- **Not like real life:** there are no fees for borrowing or trading and no interest, shares can always be borrowed, options are never used early, and there are no limit or stop orders for shorts and options. Prices are delayed. On days without a saved option price, your charts use a Black-Scholes estimate.
 
 ### Economy
 
@@ -646,6 +727,9 @@ This project is for education only and is not investment advice.
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
 | `stock_risk.py`, `stock_risk.js` | Risk and beta of the stock on the chart |
+| `candles.py` | Hourly and 1-minute candles of the price chart |
+| `compare_chart.py`, `compare_chart.js` | Stocks and indexes as lines from the same start, and their section of the page |
+| `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
@@ -659,6 +743,8 @@ This project is for education only and is not investment advice.
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
+| `positions.py` | What short positions and options are worth, how much cash backs them, and how they follow splits and dividends |
+| `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
@@ -676,10 +762,14 @@ This project is for education only and is not investment advice.
 | `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
-| `company_research/` | Statements, estimates, owners, filings and peers, one `.py` and one `.js` file each. `shell.js` holds their section of the page |
+| `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
+| `company_research/` | Statements, estimates, earnings calls, owners, filings, peers and debt health, one `.py` and one `.js` file each. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
+| `funds.py`, `funds.js` | Fund pages and overlap: figures and their section of the page |
+| `fund_holdings.py` | What a fund holds, funds inside funds, matching companies between lists, and the overlap |
+| `fund_companies.py` | Readers of the fund companies' own lists |
 | `competitors.py`, `competitors.js` | Company comparison: measures, leaders and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility and the Market tab |
@@ -710,7 +800,8 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_numbers.py`, `test_company_research.py`, `test_calls.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

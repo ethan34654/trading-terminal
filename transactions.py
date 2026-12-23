@@ -12,9 +12,11 @@ import portfolios
 from currencies import money
 from holding_changes import saved_changes
 from orders import opening
+from positions import EXPIRED, FORCED, SHARES, strike_text
+from positions import written as day_text
 from shared import add_script
 
-KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off"}
+KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off", "short": "Short sale", "option": "Option"}
 
 
 def has(con, table):
@@ -61,13 +63,27 @@ def entries(con, start, now=None):
     orders = query(con, "orders", "SELECT id, placed, symbol, side, kind, qty, price, limit_price, status, closed, note, trade_id, currency FROM orders ORDER BY id")
     by_order = {o["trade_id"]: o for o in orders if o["trade_id"]}
     reinvested = {r["trade_id"] for r in query(con, "reinvested", "SELECT trade_id FROM reinvested WHERE trade_id IS NOT NULL")}
+    by_option = {number for (number,) in con.execute("SELECT trade_id FROM option_trades WHERE trade_id IS NOT NULL")}
     for t in query(con, "trades", "SELECT id, ts, symbol, side, qty, price, currency, local_price FROM trades ORDER BY id"):
         order = by_order.get(t["id"])
-        how = f"order {order['id']} filled" if order else "reinvested dividends" if t["id"] in reinvested else "at the latest price"
+        how = f"order {order['id']} filled" if order else "reinvested dividends" if t["id"] in reinvested else "because an option you had sold expired" if t["id"] in by_option else "at the latest price"
         cost = t["qty"] * t["price"]
         add(seconds(t["ts"]), t["side"], f"{'Bought' if t['side'] == 'buy' else 'Sold'} {shares(t['qty'])}, {how}", t["symbol"],
             -cost if t["side"] == "buy" else cost, t["qty"], t["price"], f"Trade {t['id']}",
             local=None if t["currency"] == portfolios.current().currency else (t["local_price"], t["currency"]))
+    forced = "The app bought this back, because too little cash was behind it"
+    for t in query(con, "short_trades", "SELECT id, ts, symbol, side, qty, price, currency, local_price, note FROM short_trades ORDER BY id"):
+        amount = t["qty"] * t["price"]
+        add(seconds(t["ts"]), "short", f"{'Shorted' if t['side'] == 'short' else 'Bought back'} {shares(t['qty'])}", t["symbol"], amount if t["side"] == "short" else -amount, t["qty"], t["price"], f"Short sale {t['id']}",
+            forced if t["note"] == FORCED else "", local=None if t["currency"] == portfolios.current().currency else (t["local_price"], t["currency"]))
+    for t in query(con, "option_trades", "SELECT id, ts, symbol, kind, strike, expiry, side, qty, price, local_price, stock, note, trade_id FROM option_trades ORDER BY id"):
+        amount, over = t["qty"] * SHARES * t["price"], t["note"] == EXPIRED
+        what = f"{t['qty']:g} contract{'' if t['qty'] == 1 else 's'}, {strike_text(t['strike'])} {t['kind']} until {day_text(t['expiry'])}"
+        add(seconds(t["ts"]), "option", f"Expired: {what}, with {t['symbol']} at {money(t['stock'])}" if over else f"{'Bought' if t['side'] == 'buy' else 'Sold'} {what}", t["symbol"], amount if t["side"] == "sell" else -amount,
+            t["qty"] * SHARES, t["price"], f"Option {t['id']}", forced if t["note"] == FORCED else "It ended without value" if over and not t["price"] else "" if over else t["note"],
+            local=None if portfolios.current().currency == "USD" else (t["local_price"], "USD"))
+    for d in now["book"].dividends if now else query(con, "short_dividends", "SELECT symbol, date, shares, per_share, -amount AS amount FROM short_dividends ORDER BY date, symbol"):
+        add(opening(d["date"]), "dividend", f"Dividend you owed for {shares(d['shares'])} you were short", d["symbol"], d["amount"], d["shares"], d["per_share"], day=d["date"])
     for o in orders:
         add(o["placed"], "order", f"{order_text(o)}, placed", o["symbol"], ref=f"Order {o['id']}", note=o["note"] if o["status"] == "waiting" else "")
         if o["status"] == "cancelled":
@@ -78,15 +94,19 @@ def entries(con, start, now=None):
     for d in dividends:
         add(opening(d["date"]), "dividend", f"Dividend for {shares(d['shares'])}", d["symbol"], d["amount"], d["shares"], d["per_share"], day=d["date"])
     if now:
-        for s in now["splits"]:
+        for s in [*now["splits"], *now["book"].split_notes]:
             add(opening(s["date"]), "split", f"Split {s['new']}-for-{s['old']}", s["symbol"], s["cash"], day=s["date"],
-                note="The leftover part of a share was paid out in cash" if s["cash"] else "")
+                note="The leftover part of a share was paid out in cash" if s["cash"] > 0 else "The leftover part of a share you were short was bought back" if s["cash"] else "")
         recorded = {c["id"]: c for c in saved_changes(con)}
         for s in now["swaps"]:
             c = recorded.get(s["id"])
             if c:
                 got = f", received {shares(s['received'])} of {c['new_symbol']}" if c["new_symbol"] else ""
                 add(opening(s["date"]), "change", f"{c['kind'].capitalize()} for {shares(s['shares'])}{got}", c["symbol"], s["cash"], day=s["date"], ref=f"Change {c['id']}")
+        for s in now["book"].swaps:
+            c = recorded[s["id"]]
+            got = f", now short {shares(s['received'])} of {c['new_symbol']}" if c["new_symbol"] else ""
+            add(opening(s["date"]), "change", f"{c['kind'].capitalize()} for {shares(s['shares'])} you were short{got}", c["symbol"], s["cash"], day=s["date"], ref=f"Change {c['id']}")
 
     # Splits come before that day's other changes, and an order is placed before it is filled
     rank = {"split": 0, "change": 1, "dividend": 2, "order": 3}
