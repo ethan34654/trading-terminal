@@ -20,6 +20,7 @@ const workspace = (() => {
     .wsPage details{border-top:1px solid var(--line);padding:10px 0}
     .wsPage summary{cursor:pointer;overflow-wrap:anywhere}
     .wsPage details[open] summary{margin-bottom:10px}
+    #wsShow{margin-top:12px}
     #wsTable{min-width:820px}
     #wsTable td:nth-child(2),#wsTable th:nth-child(2){text-align:left}
     #wsTable td:nth-child(1){max-width:230px;overflow-wrap:anywhere}`;

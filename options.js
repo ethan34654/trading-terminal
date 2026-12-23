@@ -208,19 +208,26 @@
     $("ocBox").scrollTop = line.offsetTop - $("ocBox").clientHeight / 2;
   }
 
-  function showChain() {
-    const c = chain, move = c.volatility && c.volatility * Math.sqrt(c.years);
-    $("ocHead").textContent = `${c.name} (${c.symbol}), ${money(c.stock)}. Prices from ${moment(c.at)}${c.open ? "" : ", when the market last closed"}.`;
-    $("ocExpiry").innerHTML = c.expiries.map(e => `<option value="${e.date}">${day(e.date)} (${days(e.days)})</option>`).join("");
-    $("ocExpiry").value = c.expiry;
+  // Also on the company's page
+  function chainFacts(c) {
+    const move = c.volatility && c.volatility * Math.sqrt(c.years);
     const total = (kind, field) => c.rows.reduce((sum, r) => sum + (r[kind]?.[field] || 0), 0);
     const calls = total("call", "open_interest"), puts = total("put", "open_interest");
-    $("ocFacts").innerHTML = [
+    return [
       fact("Implied volatility", pct(c.volatility), "A year, from the options closest to today's price"),
       fact("Expected move", move ? `±${pct(move)}` : "n/a", move ? `${money(c.stock * Math.exp(-move))} to ${money(c.stock * Math.exp(move))} by this date, about 2 times out of 3` : "Too few prices"),
       fact("Volume, calls and puts", `${count(total("call", "volume"))} and ${count(total("put", "volume"))}`, "Contracts traded in the last session, on this date's options"),
       fact("Open interest, calls and puts", `${count(calls)} and ${count(puts)}`, calls ? `Contracts still open. ${(puts / calls).toFixed(2)} puts for each call` : "Contracts still open")
     ].join("");
+  }
+  const expiryList = c => c.expiries.map(e => `<option value="${e.date}">${day(e.date)} (${days(e.days)})</option>`).join("");
+
+  function showChain() {
+    const c = chain;
+    $("ocHead").textContent = `${c.name} (${c.symbol}), ${money(c.stock)}. Prices from ${moment(c.at)}${c.open ? "" : ", when the market last closed"}.`;
+    $("ocExpiry").innerHTML = expiryList(c);
+    $("ocExpiry").value = c.expiry;
+    $("ocFacts").innerHTML = chainFacts(c);
     $("ocNote").textContent = `Source: Yahoo Finance${c.delay ? `, delayed by about ${c.delay} minutes` : ""}. Implied volatility is worked out here with Black-Scholes and a safe rate of ${pct(Math.expm1(c.rate))} from US Treasury yields. ` +
       "A dash means there is no number, or no volatility explains the price." + (c.unusual ? ` Left out: ${c.unusual} options changed by a split or merger.` : "");
     $("ocOut").hidden = false;
@@ -245,7 +252,7 @@
     } catch (e) {
       if (id !== chainAsked) return;
       $("ocMsg").textContent = e.message;
-      if (expiry) $("ocExpiry").value = chain.expiry;
+      if (expiry && chain) $("ocExpiry").value = chain.expiry;
       else hideChain();
     }
   }
@@ -468,4 +475,46 @@
     if (result && !$("osOut").hidden) drawPayoff();
     if (greeks && !$("ogOut").hidden) drawGreekCharts();
   }).observe(builder);
+
+  // A short version on the company's page in the Workspace tab, see company.js
+  (window.companySections ||= []).push({id: "options", title: "Options", order: 65, async show(box, symbol) {
+    const load = expiry => api(`/api/options/chain/${encodeURIComponent(symbol)}${expiry ? `?expiry=${expiry}` : ""}`);
+    const first = await load();
+    box.className = "opt";
+    box.innerHTML = `<div class="row"><label>Expires on<select>${expiryList(first)}</select></label></div><div class="msg" role="status"></div><div class="facts"></div>
+      <h3>Strikes closest to today's price</h3><div class="scroll" tabindex="0" role="region" aria-label="Options near today's price"><table style="min-width:560px"></table></div><p class="dim" style="margin-top:10px"></p>`;
+    const [picker, message, facts, list, note] = ["select", ".msg", ".facts", "table", "p"].map(s => box.querySelector(s));
+    const draw = c => {
+      const rows = [...c.rows].sort((a, b) => Math.abs(a.strike - c.stock) - Math.abs(b.strike - c.stock)).slice(0, 7).sort((a, b) => a.strike - b.strike);
+      const quote = o => o ? `${price(o.bid)} / ${price(o.ask)}` : "–", volatility = o => o?.volatility ? pct(o.volatility) : "–";
+      picker.value = c.expiry;
+      facts.innerHTML = chainFacts(c);
+      list.innerHTML = "<tr><th>Strike</th><th>Call bid / ask</th><th>Call implied vol.</th><th>Put bid / ask</th><th>Put implied vol.</th></tr>" +
+        rows.map(r => `<tr><td>${price(r.strike)}</td><td>${quote(r.call)}</td><td>${volatility(r.call)}</td><td>${quote(r.put)}</td><td>${volatility(r.put)}</td></tr>`).join("");
+      note.textContent = `${c.symbol} at ${money(c.stock)}. Prices from ${moment(c.at)}, Yahoo Finance${c.delay ? `, delayed by about ${c.delay} minutes` : ""}. A price is for one share, and a contract is for 100.`;
+    };
+    draw(first);
+    let latest = 0;    // so an older, slower reply can't replace a newer one
+    picker.onchange = async () => {
+      const id = ++latest;
+      message.textContent = "Loading…";
+      try {
+        const c = await load(picker.value);
+        if (id !== latest) return;
+        draw(c);
+        message.textContent = "";
+      } catch (e) {
+        if (id === latest) message.textContent = e.message;
+      }
+    };
+    const more = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "Open the full chain and strategy builder"});
+    more.onclick = () => {
+      const expiry = picker.value;
+      goToTab("options");
+      $("ocSymbol").value = symbol;
+      $("ocForm").closest("section").scrollIntoView();
+      loadChain(symbol, expiry);
+    };
+    box.append(more);
+  }});
 })();

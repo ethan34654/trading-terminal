@@ -31,7 +31,7 @@
     </style>
     <h2>Dividend center</h2>
     <form id="dc" class="row">
-      <label>Ticker<input id="dcSymbol" required maxlength="10"></label>
+      <label>Ticker<input id="dcSymbol" data-ticker required placeholder="Company or ticker"></label>
       <button>Show dividends</button>
     </form>
     <div id="dcMsg" role="status">${hint}</div>
@@ -117,21 +117,31 @@
     svg.addEventListener("focusout", () => $("dcTip").hidden = true);
   }
 
+  // What it pays, and when. Also on the company's page.
+  const paysHtml = r => {
+    const p = r.expected.payments, now = r.payouts[0];
+    return stat("Expected over the next 12 months", p.length ? `${perShare(r.per_share)} per share` : "Nothing", p.length ? `${pct(r.yield, 2)} of the ${money(r.price)} price` : "No regular pattern to go by") +
+      stat("Paid over the past 12 months", `${perShare(r.paid_past_year)} per share`, "Special dividends included") +
+      (r.held ? stat(`Your ${r.held.toLocaleString("en-US")} ${r.held === 1 ? "share" : "shares"} could pay`, p.length ? `About ${money(r.held * r.per_share)}` : "Nothing", "Over the next 12 months, before tax") : "") +
+      (now ? stat("Goes to dividends", now.of_profit == null ? "n/a" : pct(now.of_profit, 0), now.of_profit == null ? "There was no profit to compare with" : `of profit, ${now.label === "year" ? `year to ${day(now.end)}` : `12 months to ${day(now.end)}`}`) : "");
+  };
+  const nextText = r => {
+    const last = r.payments[0], next = r.expected.payments[0];
+    return `Last ex-dividend date: ${day(last.date)}, ${perShare(last.amount)} per share. ` +
+      (next ? `Next one: ${next.due ? "due about now" : day(next.date)} (${next.listed ? "from Yahoo's calendar" : "an estimate"}). Own the stock before that day to get it.` : "No next one is expected.");
+  };
+  const growthHtml = r => [1, 3, 5, 10].map(n => stat(`Growth, ${n === 1 ? "past year" : `past ${n} years`}`, change(r.growth[n]), r.growth[n] == null ? "Too little to compare" : n === 1 ? "" : "a year")).join("") +
+      stat("Raised", `${count(r.record.raises, "year")} in a row`, r.record.last_cut ? `Last cut in ${r.record.last_cut}` : `No cut since ${r.record.since}, the first year Yahoo has`);
+
   function draw(r) {
     $("dcHead").textContent = `${r.name} (${r.symbol})`;
     $("dcOut").hidden = false;    // before the chart, which needs its width
     $("dcBody").hidden = !r.pays;
     const source = `Source: Yahoo Finance, downloaded ${new Date(r.checked_at * 1000).toLocaleString()}. Price from ${day(r.price_date)}.`;
     if (!r.pays) return $("dcNote").textContent = `${r.symbol} has never paid a dividend, as far as Yahoo knows. ${source}`;
-    const p = r.expected.payments, now = r.payouts[0], rec = r.record;
-    $("dcStats").innerHTML =
-      stat("Expected over the next 12 months", p.length ? `${perShare(r.per_share)} per share` : "Nothing", p.length ? `${pct(r.yield, 2)} of the ${money(r.price)} price` : "No regular pattern to go by") +
-      stat("Paid over the past 12 months", `${perShare(r.paid_past_year)} per share`, "Special dividends included") +
-      (r.held ? stat(`Your ${r.held.toLocaleString("en-US")} ${r.held === 1 ? "share" : "shares"} could pay`, p.length ? `About ${money(r.held * r.per_share)}` : "Nothing", "Over the next 12 months, before tax") : "") +
-      (now ? stat("Goes to dividends", now.of_profit == null ? "n/a" : pct(now.of_profit, 0), now.of_profit == null ? "There was no profit to compare with" : `of profit, ${now.label === "year" ? `year to ${day(now.end)}` : `12 months to ${day(now.end)}`}`) : "");
-    const last = r.payments[0], next = p[0];
-    $("dcNext").textContent = `Last ex-dividend date: ${day(last.date)}, ${perShare(last.amount)} per share. ` +
-      (next ? `Next one: ${next.due ? "due about now" : day(next.date)} (${next.listed ? "from Yahoo's calendar" : "an estimate"}). Own the stock before that day to get it.` : "No next one is expected.");
+    const p = r.expected.payments;
+    $("dcStats").innerHTML = paysHtml(r);
+    $("dcNext").textContent = nextText(r);
 
     $("dcScoreBox").hidden = !r.score;
     if (r.score) {
@@ -139,8 +149,7 @@
       $("dcChecks").innerHTML = "<tr><th>Check</th><th>Found</th><th>Points</th></tr>" + r.score.checks.map(c =>
         `<tr><td>${c.name}<small>${c.rule}</small></td><td>${c.found}</td><td>${c.got === null ? "not counted" : `${c.got.toFixed(0)} of ${c.points}`}</td></tr>`).join("");
     }
-    $("dcGrowth").innerHTML = [1, 3, 5, 10].map(n => stat(`Growth, ${n === 1 ? "past year" : `past ${n} years`}`, change(r.growth[n]), r.growth[n] == null ? "Too little to compare" : n === 1 ? "" : "a year")).join("") +
-      stat("Raised", `${count(rec.raises, "year")} in a row`, rec.last_cut ? `Last cut in ${rec.last_cut}` : `No cut since ${rec.since}, the first year Yahoo has`);
+    $("dcGrowth").innerHTML = growthHtml(r);
     drawChart();
     const big = n => n == null ? "n/a" : n.toLocaleString("en-US", {style: "currency", currency: r.currency, notation: "compact", maximumFractionDigits: 2});
     $("dcPayoutBox").hidden = !r.payouts.length;
@@ -223,11 +232,28 @@
   });
 
   const button = Object.assign(document.createElement("button"), {id: "stockDividends", textContent: "See its dividends", className: "plain"});
-  button.onclick = () => {
-    $("dcSymbol").value = current;
+  function openCenter(symbol) {
+    $("dcSymbol").value = symbol;
     goToTab("research");
     section.scrollIntoView({behavior: "smooth"});
     $("dc").requestSubmit();
-  };
+  }
+  button.onclick = () => openCenter(current);
   $("stockTest").parentElement.append(button);
+
+  // A short version on the company's page in the Workspace tab, see company.js
+  (window.companySections ||= []).push({id: "dividends", title: "Dividends", order: 54, async show(box, symbol) {
+    const r = await api(`/api/dividend-center/${encodeURIComponent(symbol)}`);
+    const source = `Source: Yahoo Finance, downloaded ${new Date(r.checked_at * 1000).toLocaleString()}.`;
+    if (!r.pays) {
+      box.innerHTML = `<p class="dim">${safe(r.symbol)} has never paid a dividend, as far as Yahoo knows. ${source}</p>`;
+      return;
+    }
+    const s = r.score;
+    box.innerHTML = `<div class="dcStats">${paysHtml(r)}${s && s.score !== null ? stat("Can it keep paying?", `${s.score} out of 100`, `${s.label}, by a rule of thumb`) : ""}</div><p>${nextText(r)}</p>
+      <h3>Growth of the dividend</h3><div class="dcStats">${growthHtml(r)}</div><p class="dim">${source}</p>`;
+    const more = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "See every dividend and what reinvesting could do"});
+    more.onclick = () => openCenter(symbol);
+    box.append(more);
+  }});
 })();

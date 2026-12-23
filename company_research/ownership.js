@@ -3,7 +3,7 @@
   const {add, safe, day, pct, change, compact, none, bars, foot} = companyResearch;
   const month = iso => day(iso, {month: "short", year: "numeric"});
 
-  add("ownership", "Owners", (box, r) => {
+  add("ownership", "Owners", (box, r, part) => {
     const {totals, owners} = r.history;
     const quarters = totals.map(t => t.reported);
     const stat = (name, value, about) => `<div><span class="dim">${name}</span><b>${value}</b><small>${about}</small></div>`;
@@ -20,7 +20,7 @@
         ${half ? stat("Insider trades, past 6 months", `${compact(half.got.shares ?? 0)} got, ${compact(half.sold.shares ?? 0)} sold`, "Shares. Those they got include awards from the company, not only shares they paid for") : ""}
       </div>
       <h3>Part held by institutions over time</h3>
-      ${totals.length > 1 ? '<div id="ownBars"></div>' : `<p>The history starts now${r.quarter ? `, with the reports for ${month(r.quarter)}` : ""}. Free data only has the latest quarter, so the app saves ${safe(r.symbol)} from today on and adds each new quarter while it's running.</p>`}
+      ${totals.length > 1 ? '<div data-id="ownBars"></div>' : `<p>The history starts now${r.quarter ? `, with the reports for ${month(r.quarter)}` : ""}. Free data only has the latest quarter, so the app saves ${safe(r.symbol)} from today on and adds each new quarter while it's running.</p>`}
       ${known.length ? `<div class="wide" style="margin-top:12px"><table><tr><th>Part of the company</th>${quarters.map(q => `<th>${month(q)}</th>`).join("")}</tr>
         ${known.map(([name, held]) => `<tr><td>${safe(name)}</td>${quarters.map(q => `<td>${pct(held[q], 2)}</td>`).join("")}</tr>`).join("")}</table></div>` : ""}
       ${list("Largest institutions", r.institutions, "The change is against each one's report for the quarter before.")}
@@ -28,6 +28,6 @@
       ${r.insiders.length ? `<h3>Insiders</h3><div class="wide" tabindex="0" role="region" aria-label="Insiders"><table class="names" style="min-width:640px"><tr><th>Name</th><th>Role</th><th>Shares</th><th>Latest trade</th><th>Date</th></tr>
         ${r.insiders.map(i => `<tr><td>${safe(i.name)}</td><td>${safe(i.role)}</td><td>${compact(i.shares)}</td><td>${safe(i.last) || none}</td><td>${i.date ? day(i.date) : none}</td></tr>`).join("")}</table></div>` : ""}
       ${foot(r, "Institutions have up to 45 days after a quarter ends to report, so these numbers are always some weeks old.")}`;
-    if (totals.length > 1) bars($("ownBars"), totals.map(t => [month(t.reported), t.percent]), n => pct(n), "Part held by institutions");
+    if (totals.length > 1) bars(part("ownBars"), totals.map(t => [month(t.reported), t.percent]), n => pct(n), "Part held by institutions");
   });
 })();

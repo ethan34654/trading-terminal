@@ -6,17 +6,17 @@ const companyResearch = (() => {
   section.id = "co";
   section.innerHTML = `
     <style>
-      #co [hidden]{display:none}
-      #co .dim,#co small{color:var(--dim)}
-      #co small{display:block;font-size:12px;font-weight:400}
+      :is(#co,.coPart) [hidden]{display:none}
+      :is(#co,.coPart) :is(.dim,small){color:var(--dim)}
+      :is(#co,.coPart) small{display:block;font-size:12px;font-weight:400}
       #coMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #coName{font-size:18px;margin:4px 0 10px}
-      .coPick{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line)}
-      .coPick button{background:none;color:var(--dim);padding:7px 14px;border-left:1px solid var(--line)}
+      .coPick{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+      .coPick button{border-radius:0;background:none;color:var(--dim);padding:7px 14px;border-left:1px solid var(--line)}
       .coPick button:first-child{border-left:0}
       .coPick button:hover{color:var(--text)}
       .coPick button:is([aria-selected=true],[aria-pressed=true]){background:var(--line);color:var(--text)}
-      #co button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
+      .coPick button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
       .coPart{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
       .coPart h3{font-size:14px;margin:26px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
       .coPart>h3:first-child,.coPart .first{margin-top:0;padding-top:0;border-top:0}
@@ -61,6 +61,9 @@ const companyResearch = (() => {
     const size = Math.abs(n), digits = size < 1000 ? 0 : String(Math.trunc(size)).length % 3 === 1 ? 2 : 1;
     return (n < 0 ? "−" : "") + size.toLocaleString("en-US", {notation: "compact", minimumFractionDigits: digits, maximumFractionDigits: digits});
   };
+
+  // The parts can be on the page twice, here and on the company's page, so they find their own elements by data-id
+  const within = box => id => box.querySelector(`[data-id="${id}"]`);
 
   // Buttons of which one is chosen. options: [[key, name], ...]
   function pick(box, label, options, chosen, onpick) {
@@ -129,7 +132,7 @@ const companyResearch = (() => {
       if (id !== round) return;
       $("coName").innerHTML = `<b>${safe(r.name)}</b>${r.name === r.symbol ? "" : ` <span class="dim">${r.symbol}</span>`}`;
       part.box.replaceChildren();
-      part.draw(part.box, r);
+      part.draw(part.box, r, within(part.box));
     } catch (e) {
       if (id !== round) return;
       part.symbol = null;    // choosing the tab again asks again
@@ -148,6 +151,38 @@ const companyResearch = (() => {
     parts.set(key, {tab, box, draw, symbol: null});
     open ??= key;
   }
+
+  // The same parts on the company's page in the Workspace tab, one at a time, see company.js
+  (window.companySections ||= []).push({id: "financials", title: "Financials, analysts, owners and filings", short: "Financials", order: 52, async show(place, wanted, page) {
+    if ((await page.stock.catch(() => null))?.fund) {
+      place.innerHTML = '<p class="dim">This is a fund, so it has no statements, estimates or insiders.</p>';
+      return;
+    }
+    const choice = document.createElement("div"), boxes = new Map();
+    place.append(choice);
+    const showPart = async key => {
+      boxes.forEach((box, k) => box.hidden = k !== key);
+      if (boxes.has(key)) return;    // already there or on its way
+      const box = Object.assign(document.createElement("div"), {className: "coPart", innerHTML: '<p class="dim" role="status">Loading…</p>'});
+      boxes.set(key, box);
+      place.append(box);
+      try {
+        const r = await api(`/api/company/${encodeURIComponent(wanted)}/${key}`);
+        box.replaceChildren();
+        parts.get(key).draw(box, r, within(box), 10);    // 10: how many filings to list first
+      } catch (e) {
+        boxes.delete(key);    // choosing it again asks again
+        box.innerHTML = `<p style="color:var(--act)" role="status">${safe(e.message)}</p>`;
+        box.classList.add("failed");
+      }
+    };
+    const first = parts.keys().next().value;
+    pick(choice, "What to show", [...parts].map(([key, p]) => [key, p.tab.textContent]), first, key => {
+      place.querySelectorAll(".failed").forEach(box => box.remove());
+      showPart(key);
+    });
+    await showPart(first);
+  }});
 
   $("coTabs").onkeydown = e => {
     const tabs = [...$("coTabs").children], at = tabs.indexOf(e.target);

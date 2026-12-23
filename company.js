@@ -4,7 +4,7 @@
 // Another script can add a section to the page, whether it loads before or after this file:
 //
 //   (window.companySections ||= []).push({
-//     id: "dividends", title: "Dividends", order: 55,    // order decides its place, see the numbers below
+//     id: "dividends", title: "Dividends", order: 55,    // order decides its place, see the numbers below. short: a shorter title for the links
 //     async show(box, symbol, page) { box.textContent = (await api(`/api/dividends/${encodeURIComponent(symbol)}`)).text; }
 //   });
 //
@@ -25,13 +25,12 @@
     #coHead .price{font-size:24px;font-weight:600;margin-right:8px}
     #coHead label.pick{white-space:nowrap}
     #coHead .row{margin-top:10px}
-    #coLinks{position:sticky;top:46px;z-index:4;display:flex;gap:4px 16px;overflow-x:auto;background:var(--bg);padding:10px 0;margin:-6px 0}
-    #coLinks button{flex:none;background:none;color:var(--dim);padding:0;font-weight:400}
-    #coLinks button:hover{color:var(--text);text-decoration:underline}
-    #panels #coSections section{scroll-margin-top:100px}
+    #coLinks{position:sticky;top:var(--tabs);z-index:4;flex-wrap:nowrap;gap:6px 15px;overflow-x:auto;background:var(--bg);padding:10px 0;margin:-6px 0}
+    #coLinks button{flex:none}
+    #panels #coSections section{scroll-margin-top:calc(var(--tabs) + 52px)}
     #coSections,.coTwo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
     #coSections .waiting{min-height:140px}
-    .coTwo{gap:24px}
+    .coTwo{gap:24px;margin-bottom:14px}
     @media (min-width:760px){.coTwo{grid-template-columns:repeat(2,minmax(0,1fr))}}
     .coTwo>div{border-top:3px solid var(--line);padding-top:8px}
     .coTwo>.for{border-color:var(--up)}.coTwo>.against{border-color:var(--down)}
@@ -103,8 +102,8 @@
     const made = page = newPage(symbol, saved, info);
     const list = [...sections].sort((a, b) => a.order - b.order);
     const holder = el("div", {id: "coSections"});
-    const links = el("div", {id: "coLinks", aria: {role: "navigation", label: "Sections of this page"}},
-      list.map(s => el("button", {type: "button", textContent: s.title, onclick: () => $(`co-${s.id}`).scrollIntoView()})));
+    const links = el("div", {id: "coLinks", className: "jump", aria: {role: "navigation", label: "Sections of this page"}},
+      list.map(s => el("button", {type: "button", textContent: s.short || s.title, onclick: () => $(`co-${s.id}`).scrollIntoView()})));
     box.replaceChildren(head(made), links, holder);
     const show = async (section, body) => {
       const target = el("div", {}, dim("Loading…"));
@@ -203,7 +202,7 @@
   }
 
   // ---------------------------------------------------------------- sections
-  const add = (order, id, title, show) => sections.push({order, id, title, show});
+  const add = (order, id, title, show, short) => sections.push({order, id, title, show, short});
 
   add(10, "position", "Your position", async (box, symbol, page) => {
     let inside = null;    // what the funds you own hold of it
@@ -227,7 +226,7 @@
       inside = {part: from.reduce((sum, [, value]) => sum + value, 0), names: from.map(([s]) => s)};
       draw();
     }, () => {});    // the shares you own directly are still right
-  });
+  }, "Position");
 
   const STATES = [["open", "Still open"], ["held up", "Held up"], ["proved wrong", "Proved wrong"]];
   add(20, "thesis", "Investment thesis", async (box, symbol, page) => {
@@ -260,7 +259,7 @@
     };
     box.append(thesis, says, el("div", {className: "coTwo"}, side("for", "Bullish arguments", "A reason it could do well"), side("against", "Bearish arguments", "A reason it could do badly")),
       hint("Come back after an earnings report and mark which arguments held up."));
-  });
+  }, "Thesis");
 
   const labelled = (text, input) => el("label", {className: "box"}, text, input);
   add(30, "targets", "Your price targets", async (box, symbol, page) => {
@@ -289,7 +288,7 @@
       page.loadPrices();
     }, {className: "row boxes", style: "margin-top:12px"}),
       hint("To get a message when the price is reached, add a smart alert on the Trade tab too. Targets are adjusted for stock splits."));
-  });
+  }, "Targets");
 
   add(40, "valuation", "Valuation", async (box, symbol, page) => {
     const now = el("div"), history = el("div"), compared = el("div"), says = el("div", {className: "says", aria: {role: "status"}});
@@ -375,7 +374,7 @@
       el("dd", {}, f.value === null ? dim("n/a") : WRITE[f.kind](f.value), el("small", {}, f.value === null ? f.missing : f.period))))));
     if (s.about) box.append(el("details", {style: "margin-top:14px"}, el("summary", {}, s.fund ? "What the fund does" : "What the company does"), el("p", {}, s.about)));
     box.append(hint(s.company_missing ? "Yahoo's company figures are unavailable right now, so only prices are shown." : `Source: Yahoo Finance, read at ${clock()}. Figures can have gaps or mistakes.`));
-  });
+  }, "Figures");
 
   // Quick ones from the forecasting lab, tested on the past two years like every forecast there
   const QUICK = {kind: "price", horizon: 30, years: 2, models: ["ets", "bayes"]};
@@ -438,7 +437,7 @@
     }
     const missing = r.failed.flatMap(f => f.what);
     box.append(el("p", {className: "dim", style: "margin-top:10px"}, (missing.length ? `Yahoo didn't give the ${missing.join(", ")}. ` : "") + "Source: Yahoo Finance. Saved items and their notes are in the News tab."));
-  });
+  }, "News");
 
   add(80, "memos", "Memos", async (box, symbol, page) => {
     const list = el("div"), boxes = new Map();    // by memo id, so a memo being written is never drawn again
@@ -508,7 +507,7 @@
       why.value = "";
     }, {style: "margin-top:12px"}), el("div", {className: "row"}, dim("Buys and sells show up here by themselves. Their reasons are written in the trading journal."),
       button("Open the trading journal", () => { goToTab("portfolio"); $("journal").scrollIntoView(); })));
-  });
+  }, "Decisions");
 
   // ---------------------------------------------------------------- the address
   let goingHome = false;    // whether the person asked for the page with all companies

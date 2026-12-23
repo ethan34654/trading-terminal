@@ -6,19 +6,22 @@
 <title>Paper trading terminal</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a}
+:root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a;--tabs:48px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 html{scrollbar-gutter:stable}
 main{max-width:1100px;margin:auto;padding:16px}
-#tabs{position:sticky;top:0;z-index:5;display:flex;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);margin:8px 0 16px}
-#tabs button{flex:none;background:none;color:var(--dim);padding:12px 16px;border-bottom:3px solid transparent}
-@media (max-width:480px){#tabs{justify-content:space-between}#tabs button{padding:12px 2px;font-size:12px}}
+#tabs{position:sticky;top:0;z-index:5;display:flex;background:var(--bg);border-bottom:1px solid var(--line);margin:8px 0 16px}
+#tabs button{flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 16px;border-bottom:3px solid transparent}
+/* Where ten tabs don't fit next to each other they stand in two rows, so that none is out of sight */
+@media (max-width:920px){:root{--tabs:80px}#tabs{display:grid;grid-template-columns:repeat(5,auto)}#tabs button{height:40px;padding:0 2px}}
+@media (max-width:480px){#tabs button{font-size:12px}}
+@media (max-width:350px){#tabs button{font-size:11px}}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
 #panels{position:relative}
-#panels,#panels section{scroll-margin-top:64px}
+#panels,#panels section{scroll-margin-top:calc(var(--tabs) + 16px)}
 .panel{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 /* Not display:none, because a chart in there would shrink to nothing and lose its zoom, and lists would lose their place */
 .panel:not(.open){visibility:hidden;position:absolute;top:0;left:0;right:0;height:0;overflow:hidden}
@@ -50,7 +53,7 @@ h2{font-size:16px;margin:0 0 8px}
 section{border-radius:6px}
 input,select,button,textarea{border-radius:4px}
 input[type=checkbox],input[type=radio]{accent-color:var(--act)}
-button{padding:8px 11px}.plain{padding:7px 10px}    /* a border is 1px, so all buttons and boxes in a row are equally tall */
+button{padding:8px 11px}.plain{padding:7px 10px}input[type=date]{padding-block:6px}    /* a border is 1px, so all buttons and boxes in a row are equally tall */
 button:hover:enabled{filter:brightness(1.1)}
 .plain:hover:enabled{filter:none;border-color:var(--dim)}
 #tabs button{border-radius:0}
@@ -63,6 +66,10 @@ section div[role=status]:empty:has(+:not([hidden])){margin-bottom:12px!important
 form.row{column-gap:12px}
 .hint{color:var(--dim)!important}    /* addClear sets this while a message line only says what the section does */
 #summary{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:6px}
+.jump{display:flex;flex-wrap:wrap;gap:6px 18px}
+.jump button{background:none;color:var(--dim);padding:0;font-weight:400}
+.jump button:hover:enabled{filter:none;color:var(--text);text-decoration:underline}
+@media (max-width:480px){.jump{flex-wrap:nowrap;overflow-x:auto}.jump button{flex:none}}
 #summary small{display:block;color:var(--dim);font-size:12px}
 
 /* Drop-down menus. Group names can't be clicked, so they look like headings: smaller, dimmer and on their own background.
@@ -178,7 +185,6 @@ function openTab(name) {
     t.tabIndex = t === tab ? 0 : -1;    // the arrow keys move between the tabs
     $(t.getAttribute("aria-controls")).classList.toggle("open", t === tab);
   });
-  tab.scrollIntoView({block: "nearest", inline: "nearest"});
   // Start at the top of the new tab, without moving the page if the top is already in view
   if ($("panels").getBoundingClientRect().top < $("tabs").offsetHeight) $("panels").scrollIntoView();
 }
@@ -548,5 +554,17 @@ schedule();
 <script src="/company_research/filings.js"></script>
 <script src="/workspace.js"></script>
 <script src="/company.js"></script>
+<script>
+// Links to the sections of the two tabs that have many
+for (const name of ["portfolio", "research"]) {
+  const panel = $(`panel-${name}`), links = document.createElement("div");
+  links.className = "jump";
+  links.setAttribute("role", "navigation");
+  links.setAttribute("aria-label", "Sections of this tab");
+  for (const section of panel.children)
+    links.append(Object.assign(document.createElement("button"), {type: "button", textContent: section.querySelector("h2").textContent, onclick: () => section.scrollIntoView()}));
+  panel.prepend(links);
+}
+</script>
 </body>
 </html>

@@ -28,7 +28,7 @@
     </style>
     <h2>Earnings reactions</h2>
     <form id="re" class="row">
-      <label>Ticker<input id="reSymbol" required maxlength="10"></label>
+      <label>Ticker<input id="reSymbol" data-ticker required placeholder="Company or ticker"></label>
       <button>Show reactions</button>
     </form>
     <div id="reMsg" role="status">${hint}</div>

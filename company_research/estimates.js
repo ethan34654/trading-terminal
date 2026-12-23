@@ -24,7 +24,7 @@
     }).join("");
   }
 
-  add("estimates", "Analyst estimates", (box, r) => {
+  add("estimates", "Analyst estimates", (box, r, part) => {
     const t = r.targets;
     const head = p => `<th scope="col">${p.name}${p.ends ? `<small>to ${quarter(p.ends)}</small>` : ""}</th>`;
     const block = (title, key, write) => {
@@ -51,12 +51,13 @@
           <td>${p.revisions.up == null ? none : `${p.revisions.up} raised, ${p.revisions.down ?? 0} lowered`}</td></tr>`).join("")}</table></div>` : ""}
       ${r.surprises.length ? `<h3>Past earnings surprises</h3><div class="wide"><table><tr><th>Quarter ended</th><th>Expected</th><th>Actual</th><th>Surprise</th></tr>
         ${r.surprises.map(s => `<tr><td>${quarter(s.quarter)}</td><td>${perShare(s.expected)}</td><td>${perShare(s.actual)}</td><td>${change(s.surprise)}</td></tr>`).join("")}</table></div>
-        <p id="estMore"></p>` : ""}
+        <p data-id="estMore"></p>` : ""}
       ${foot(r)}`;
-    const more = $("estMore");
+    const more = part("estMore");
     if (more) {
       const b = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "See every past report and what the stock did"});
       b.onclick = () => {
+        goToTab("research");    // the company page has this button too
         $("epsSymbol").value = r.symbol;
         $("epsSymbol").dispatchEvent(new Event("input", {bubbles: true}));
         $("eps").closest("section").scrollIntoView({behavior: "smooth"});
