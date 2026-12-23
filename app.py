@@ -20,6 +20,7 @@ from cash import cash_changes, cash_router, counts_from, create_tables, pay_divi
 from competitors import competitors_router
 from dcf import router as dcf_router
 from earnings import Earnings
+from economy import Economy
 from forecast import forecast_router
 from idea_test import router as idea_test_router
 from news import latest_news
@@ -444,6 +445,7 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
+app.include_router(Economy(connect, clean).router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 
