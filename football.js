@@ -51,16 +51,16 @@
   };
 
   function drawField(field, r, extra) {
-    const m = r.market, rows = [], missing = [];
+    const m = r.market, rows = [], notes = [];    // [name, words, whether it has a bar]
     for (const x of r.models) {
       if (!LABELS[x.model]) continue;
-      const values = (x.grid ? x.grid.cells.flat() : [x.low, x.high, x.value]).filter(v => v != null);
-      if (values.length) rows.push([LABELS[x.model], Math.min(...values), Math.max(...values)]);
-      else missing.push([LABELS[x.model], x.missing || "It gives no value."]);
+      const {low, high, why} = x.range;
+      if (low != null) rows.push([LABELS[x.model], low, high]);
+      if (why) notes.push([LABELS[x.model], why, low != null]);
     }
     for (const [name, x] of [["Its own past multiples", extra.history], ["Takeovers you added", extra.takeovers]]) {
       if (x?.low != null) rows.push([name, x.low, x.high]);
-      else missing.push([name, x?.missing || extra.failed]);
+      else notes.push([name, x?.missing || extra.failed]);
     }
     rows.push(["52-week trading range", m.fiftyTwoWeekLow, m.fiftyTwoWeekHigh], ["Analyst targets", m.targetLowPrice, m.targetHighPrice]);
     const shown = rows.filter(([, low, high]) => low != null && high != null);
@@ -93,9 +93,9 @@
     field.querySelector("[data-names]").innerHTML = shown.map(([name]) => `<div style="height:${ROW}px;line-height:${ROW}px">${name}</div>`).join("");
     plot.innerHTML = `<svg width="${W}" height="${H + 30}" style="display:block" role="img" aria-label="${shown.map(([n, l, h]) => `${n}: ${usd(l)} to ${usd(h)}`).join(", ")}">${grid}${bars}${price}</svg>`;
     plot.scrollLeft = at(r.price) - view / 2;
-    if (missing.length) {
+    if (notes.length) {
       const note = Object.assign(document.createElement("div"), {className: "hint"});
-      note.append(...missing.map(([name, why]) => Object.assign(document.createElement("p"), {textContent: `${name} isn't on the chart: ${why}`})));
+      note.append(...notes.map(([name, why, shown]) => Object.assign(document.createElement("p"), {textContent: `${name}${shown ? "" : " (not on the chart)"}: ${why}`})));
       field.append(note);
     }
   }

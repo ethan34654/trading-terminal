@@ -99,7 +99,8 @@
       const name = auto.model === "dcf" ? model.name : `<button class="link" data-model="${auto.model}" aria-pressed="${auto.model === open}">${model.name}</button>`;
       const yours = changed(auto.model) ? ' <span class="dim">your numbers</span>' : "";
       const row = `<tr class="${auto.model === open ? "open" : ""}"><td>${name}${yours}</td>`;
-      if (r.missing) return `${row}<td>n/a</td><td></td><td>${safe(r.missing)}</td></tr>`;
+      const none = r.missing || (r.range && r.range.low == null && r.range.why);
+      if (none) return `${row}<td>n/a</td><td></td><td>${safe(none)}</td></tr>`;
       if (auto.model === "reverse") return `${row}<td colspan="2">${r.implied == null ? "No growth rate fits" : `Needs ${pct(r.implied)} growth`}</td><td>${model.suits}</td></tr>`;
       return `${row}<td>${r.value == null ? "n/a" : money(r.value)}</td><td>${against(r.upside)}</td><td>${model.suits}</td></tr>`;
     }).join("");
