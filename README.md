@@ -22,7 +22,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
-| **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US and Canada |
+| **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
 | **News** | News for your stocks and the market, and a financial calendar |
 | **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
@@ -77,7 +77,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
-- **Economy:** the US and Canada side by side with interest rates, inflation, jobs, currencies and commodities.
+- **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add China, Germany, Japan, India, the UK and ten more.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
@@ -479,6 +479,8 @@ Results at expiration follow from the prices alone. Values before that, the chan
 ### Economy
 
 - **Sources** are the Federal Reserve, the Bank of Canada, FRED and Statistics Canada, plus Yahoo for currencies, commodities and the calendar. All are free, and every figure shows the date it is for.
+- **Other countries:** pick one under "Add a country" at the top of the tab. Up to four countries show at a time, the × next to a name removes one, and your browser remembers the choice. The figures come from the Bank for International Settlements (interest rates and inflation) and from the OECD and the World Bank through FRED (bond yields, jobs and growth). When the first one doesn't answer, FRED stands in with the overnight rate between banks and with inflation, for some countries only of whole years.
+- **What other countries lack:** the page says "No free source" where there is none, such as unemployment in China, India and Brazil. China's growth is only there for whole years. The bond market part and the coming announcements stay with the US and Canada.
 - **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out.
 - **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
 
@@ -665,6 +667,7 @@ This project is for education only and is not investment advice.
 | `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
 | `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `economy_countries.py` | The countries that can be added to the Economy tab |
 | `volatility_surface.py`, `volatility_surface.js` | Volatility surface explorer in the Options tab |
 | `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
 | `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |

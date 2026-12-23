@@ -43,7 +43,7 @@
     "Bond market": "yield curve treasury spread", "Currencies": "usd cad fx exchange rate", "Commodities": "oil gasoline gold silver platinum natural gas copper palladium corn wheat soybeans coffee sugar cocoa cotton cattle hogs",
   };
   // The Economy tab builds these only when it is first opened, so they aren't on the page yet
-  const LATER = [["Interest rates", "economy", "central bank fed policy rate"], ["Inflation", "economy", "cpi ppi prices"], ["Jobs", "economy", "unemployment employment payrolls"], ["Economic growth", "economy", "gdp"],
+  const LATER = [["Interest rates", "economy", "central bank fed policy rate ecb countries"], ["Inflation", "economy", "cpi ppi prices"], ["Jobs", "economy", "unemployment employment payrolls"], ["Economic growth", "economy", "gdp"],
     ["Bond market", "economy", "yield curve treasury spread"]];
   const words = text => text.toLowerCase().match(/[a-z0-9]+/g) || [];
   const hits = (text, wanted, whole = 0) => { const have = words(text); return wanted.length > 0 && wanted.every(w => have.some(h => w.length > whole ? h.startsWith(w) : h === w)); };

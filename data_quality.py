@@ -105,6 +105,12 @@ def check_fred():
         return read_series(dict(zip(economy.FRED, pool.map(fetch, economy.FRED))), economy.FRED, {}, today())
 
 
+def check_bis():
+    start = today() - timedelta(days=60)
+    found = economy.others.fetch_bis("policy", economy.ask, economy.rows_of, economy.weekly, start)
+    return read_series(found, sorted({economy.others.bis_area(code) for code in economy.others.COUNTRIES}), {}, today())
+
+
 def market_days(period):
     """(the days that should have a closing price by now, those that do). Yahoo can list a day for hours before its closing price."""
     closes = yf.Ticker(MARKET).history(period=period, auto_adjust=False)["Close"]
@@ -189,6 +195,7 @@ SOURCES = [
                                {economy.BOC_POLICY: "policy rate", **curve_names(economy.BOC_CURVE)}, today()), 5),
     Source("statcan", "Statistics Canada", "Canadian inflation, jobs and growth", "Economy",
            lambda: read_series(economy.fetch_statcan(), economy.STATCAN, {}, today()), 60),
+    Source("bis", "Bank for International Settlements", "Interest rates of countries you add", "Economy", check_bis, 14),
     Source("sec", "SEC", "Company filings", "Research", check_sec, 45),
     Source("finra", "FINRA", "Short interest reports, twice a month", "Research", check_finra, 30),
     Source("borrow fees", "Interactive Brokers' list", "Borrow fees for short sellers", "Research", check_fees),

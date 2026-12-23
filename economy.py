@@ -1,5 +1,5 @@
 """Economy dashboard: interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements,
-for the United States and Canada side by side.
+for the United States and Canada side by side. economy_countries.py has the other countries that can be added.
 
 Every source is free and needs no account or key:
 - the Federal Reserve and the Bank of Canada, for interest rates and government bond yields
@@ -25,6 +25,7 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+import economy_countries as others
 from market import changes
 from performance import MARKET_TIME
 
@@ -99,7 +100,7 @@ def read_fed(text):
 
 def read_fred(text):
     lines = list(csv.reader(io.StringIO(text)))
-    return {lines[0][1]: rows_of((line[0], line[1]) for line in lines[1:] if len(line) > 1)}
+    return {name: rows_of((line[0], line[at]) for line in lines[1:] if len(line) > at) for at, name in enumerate(lines[0]) if at}
 
 
 def read_boc(found):
@@ -151,7 +152,15 @@ def fetch_fred(name):
 
 
 SOURCES = {"fed": fetch_fed, "boc": fetch_boc, "statcan": fetch_statcan, **{f"fred {name}": (lambda name=name: fetch_fred(name)) for name in FRED}}
-SOURCE_NAMES = {"fed": "the Federal Reserve", "boc": "the Bank of Canada", "statcan": "Statistics Canada", "fred": "FRED"}
+SOURCE_NAMES = {"fed": "the Federal Reserve", "boc": "the Bank of Canada", "statcan": "Statistics Canada", "fred": "FRED",
+                "bis": "the Bank for International Settlements", "country": "FRED"}
+
+
+def other_sources(codes):
+    """The downloads for the countries that were added. The BIS sends all countries at once."""
+    return {"bis policy": lambda: others.fetch_bis("policy", ask, rows_of, weekly, first_day()),
+            "bis cpi": lambda: others.fetch_bis("cpi", ask, rows_of, weekly, first_day()),
+            **{f"country {code}": (lambda code=code: others.fetch_fred(code, ask, read_fred, FRED_URL, first_day())) for code in codes}}
 
 
 # ------------------------------------------------------------------ working the figures out
@@ -332,10 +341,10 @@ def add_decisions(events, today):
 class Economy:
     def __init__(self, connect):
         self.connect = connect
-        self.loading = {"figures": Lock(), "prices": Lock(), "calendar": Lock()}    # two open tabs share one round of downloads
+        self.loading = {"figures": Lock(), "countries": Lock(), "prices": Lock(), "calendar": Lock()}    # two open tabs share one round of downloads
         self.tried = {}
         self.router = APIRouter()
-        for path, work in (("/economy.js", self.script), ("/api/economy", self.overview),
+        for path, work in (("/economy.js", self.script), ("/api/economy", self.overview), ("/api/economy/countries", self.countries),
                            ("/api/economy/prices", self.prices), ("/api/economy/calendar", self.calendar)):
             self.router.add_api_route(path, work, methods=["GET"])
 
@@ -383,6 +392,22 @@ class Economy:
             raise HTTPException(502, "None of the statistics sites answered. Check your internet connection and try again in 15 minutes")
         series, curves = figures({name: value for name, (_, value) in found.items()})
         return {"series": series, "curves": curves, "at": min(at for at, _ in found.values()),
+                "failed": sorted({SOURCE_NAMES[name.split()[0]] for name in failed})}
+
+    def countries(self, codes: str = ""):
+        """The same figures of other countries. codes: such as "de,jp". Without any, only the list to choose from."""
+        wanted = list(dict.fromkeys(code for code in codes.lower().split(",") if code))
+        if unknown := [code for code in wanted if code not in others.COUNTRIES]:
+            raise HTTPException(400, f"No figures for {', '.join(unknown)}")
+        found, failed = {}, []
+        if wanted:
+            with self.loading["countries"]:
+                found, failed = self.refresh(other_sources(wanted), KEEP_SECONDS)
+        value = lambda name: found[name][1] if name in found else {}
+        series = {}
+        for code in wanted:
+            series.update(others.figures(code, value("bis policy"), value("bis cpi"), value(f"country {code}"), yearly))
+        return {"names": {code: about[0] for code, about in others.COUNTRIES.items()}, "lacking": others.LACKING, "series": series,
                 "failed": sorted({SOURCE_NAMES[name.split()[0]] for name in failed})}
 
     def prices(self):
