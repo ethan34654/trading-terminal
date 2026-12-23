@@ -150,7 +150,7 @@ def sector_table(corr):
 
 def under_stress(moves, found):
     """The same relations in each period, always between the same companies, and the pairs that changed most from calm to stress days."""
-    whole, _ = correlate(moves, found["10y"]["days"], list(NODES))
+    whole, _ = correlate(moves, found["10y"]["days"], [s for s in NODES if s in moves])
     symbols = [s for s in whole.columns if s != MARKET]
     stocks = [s for s in symbols if s in STOCKS]
     columns = [k for k in found if k not in ("1y", "3y")]

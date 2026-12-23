@@ -35,7 +35,8 @@
       #netGraph .node .hit{fill:transparent}
       #netGraph .node .dot{stroke:var(--bg);stroke-width:2px}
       #netGraph .node.picked .dot{stroke:#fff}
-      #netGraph .faded{opacity:.16}
+      #netGraph .faded{opacity:.2}
+      #netGraph text.faded{opacity:.4}
       #netZoom{position:absolute;right:8px;top:8px;display:flex;gap:4px}
       #netZoom button{min-width:36px;background:var(--panel)}
       #netTip{position:absolute;left:0;top:0;max-width:240px;padding:7px 10px;background:var(--panel);border:1px solid var(--dim);border-radius:4px;pointer-events:none}
@@ -52,6 +53,7 @@
       #netStress .group td{color:var(--dim);padding-top:12px;text-align:left}
       #netScale{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--dim);margin:8px 0}
       #netScale i{width:120px;height:10px;background:linear-gradient(90deg in oklab,#2370cd,#383838,#b8383a)}
+      #network td:first-child .link{text-align:left}
       .netPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0 32px}
       .netWide{overflow-x:auto}
       @media (max-width:860px){#netMain{grid-template-columns:minmax(0,1fr)}#netInfo{height:auto}}
@@ -97,6 +99,7 @@
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const two = v => v === null ? "n/a" : (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const drop = change => `${Math.round(change * 100)}%`.replace("-", "−");
   const color = v => v === null ? "transparent" : `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;    // as in the X-ray
   const list = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -167,6 +170,13 @@
       p.x = 34 + (p.x - x0) / (x1 - x0 || 1) * (w - 68);
       p.y = 50 + (p.y - y0) / (y1 - y0 || 1) * (h - 76);
     });
+    const room = width < 480 ? 14 : 19;    // keeps the dots of a tight group from covering each other
+    for (let round = 0; round < 80; round++) for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) {
+      const a = nodes[i], b = nodes[j], dx = a.x - b.x || 0.01, dy = a.y - b.y || 0.01, d = Math.hypot(dx, dy);
+      if (d >= room) continue;
+      const push = (room - d) / d / 2;
+      a.x += dx * push; a.y += dy * push; b.x -= dx * push; b.y -= dy * push;
+    }
     view = {k: 1, x: 0, y: 0};
   }
 
@@ -182,7 +192,7 @@
   function draw() {
     if (!data || !width) return;
     const limit = from(), one = hovered ?? (picked() >= 0 ? picked() : null), group = focus.startsWith("group:") ? focus.slice(6) : null;
-    const spots = nodes.map(at), sizes = nodes.map((_, i) => 5 + Math.min(Math.sqrt(links(i)), 7) * 0.8);
+    const spots = nodes.map(at), sizes = nodes.map((_, i) => (5 + Math.min(Math.sqrt(links(i)), 7) * 0.7) * (width < 480 ? 0.75 : 1));
     const lit = nodes.map((p, i) => one !== null ? i === one || Math.abs(matrix[one][i] ?? 0) >= limit : !group || p.group === group);
     // One path for each strength, because thousands of separate lines would be slow
     const paths = {};
@@ -286,7 +296,7 @@
   function drawStress(r) {
     const known = Object.fromEntries(data.periods.map(p => [p.id, p])), columns = r.columns.map(c => known[c]);
     if (columns.some(c => !c)) return;    // a new day began between the two answers
-    const detail = p => `${p.days.toLocaleString("en-US")} days${p.change == null ? "" : `, ${two(p.change * 100).split(".")[0]}%`}`;
+    const detail = p => `${p.days.toLocaleString("en-US")} days${p.change == null ? "" : `, ${drop(p.change)}`}`;
     const GROUPS = {stocks: "Companies with each other, on average", Bonds: "Bonds with the S&amp;P 500", Commodities: "Commodities with the S&amp;P 500"};
     let group = "";
     $("netStress").innerHTML = `<tr><th></th>${columns.map(p => `<th scope="col">${p.name}<small>${detail(p)}</small></th>`).join("")}</tr>` + r.rows.map(row => {
@@ -311,7 +321,7 @@
       g.append(...options);
       return g;
     };
-    const times = data.periods.map(p => [p.id, new Option(p.name + (p.change == null ? "" : `, ${two(p.change * 100).split(".")[0]}%`), p.id)]);
+    const times = data.periods.map(p => [p.id, new Option(p.name + (p.change == null ? "" : `, ${drop(p.change)}`), p.id)]);
     $("netPeriod").replaceChildren(group("Up to now", times.filter(([id]) => /^\d/.test(id)).map(t => t[1])), group("Calm and stress", times.filter(([id]) => !/^\d/.test(id)).map(t => t[1])));
     $("netPeriod").value = period;
     $("netFocus").replaceChildren(new Option("Everything", ""), ...data.groups.map(name => group(name, [new Option(`All of ${name}`, `group:${name}`),
@@ -322,7 +332,7 @@
 
   function drawNote() {
     const notes = [`From daily price changes on ${data.days.toLocaleString("en-US")} trading days between ${day(data.from)} and ${day(data.to)}. A correlation of 1 means always together, 0 unrelated and −1 always opposite. It describes the past and doesn't say why two move together.`,
-      "Dots that move alike are placed close to each other where possible. A dotted line is a weak link that only keeps the graph in one piece.",
+      "Dots that move alike are placed close to each other where possible, and keep their place when you pick another time. A dotted line is a weak link that only keeps the graph in one piece.",
       data.market ? "" : "Each pair's correlation is what is left after taking out the moves they share with the S&P 500.",
       "The companies are eight well-known large ones from each sector, picked by hand. Bonds and commodities are measured by funds.",
       data.too_new.length ? `${list(data.too_new)} ${data.too_new.length > 1 ? "have" : "has"} no prices for much of this time, so ${data.too_new.length > 1 ? "they aren't" : "it isn't"} shown.` : "",
@@ -345,7 +355,7 @@
       fillChoices();
       if (stressDay === r.periods[2].days + r.to) return;
       const s = await api("/api/network/stress");
-      if (data !== r) return;
+      if (id !== latest) return;
       drawStress(s);
       stressDay = r.periods[2].days + r.to;
     } catch (e) {
@@ -476,7 +486,7 @@
   $("netFocus").onchange = () => pick($("netFocus").value);
   $("netZoom").onclick = e => {
     const by = e.target.dataset.zoom;
-    if (by) zoomTo(by === "0" ? 1 : view.k * by);
+    if (by) zoomTo(by === "0" ? 1 : view.k * by, ...(picked() < 0 ? [] : at(nodes[picked()])));    // around the picked one
   };
   $("netAdd").onsubmit = e => {
     e.preventDefault();
