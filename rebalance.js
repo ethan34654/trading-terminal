@@ -7,7 +7,8 @@
       #rebTargets{margin:8px 0}
       #rebTargets :is(th,td):nth-child(2){width:44%;padding-inline:24px}
       #rebTargets .aim{position:relative;height:10px;background:var(--line);border-radius:0 4px 4px 0}
-      #rebTargets .aim i{display:block;height:100%;background:var(--fill);border-radius:0 4px 4px 0}
+      #rebTargets .aim i{position:absolute;left:0;height:100%;background:var(--fill);border-radius:0 4px 4px 0}
+      #rebTargets .aim i.up{background:var(--up)}#rebTargets .aim i.down{background:var(--down)}
       #rebTargets .aim b{position:absolute;top:-5px;width:3px;height:20px;margin-left:-1px;background:var(--text);border-radius:1px;box-shadow:0 0 0 1px var(--panel)}
       @media (max-width:640px){#rebTargets :is(th,td):nth-child(2),#rebKey,#rebTable :is(th,td):nth-child(5){display:none}}    /* the bars, and the part after the trades */
       #rebTargets input{width:90px;text-align:right}
@@ -28,7 +29,7 @@
       <button type="button" id="rebCurrent" class="plain">Use today's mix</button>
     </form>
     <form id="rebForm">
-      <div id="rebKey" class="key" hidden><span><i class="block" style="background:var(--fill)"></i>Now</span><span><i style="width:3px;height:14px;background:var(--text)"></i>Your target</span></div>
+      <div id="rebKey" class="key" hidden><span><i class="block" style="background:var(--fill)"></i>Now</span><span><i class="block" style="background:var(--up)"></i>To buy</span><span><i class="block" style="background:var(--down)"></i>To sell</span><span><i style="width:3px;height:14px;background:var(--text)"></i>Your target</span></div>
       <table id="rebTargets"></table>
       <div id="rebSum" role="status"></div>
       <div class="row">
@@ -60,10 +61,16 @@
   function sum() {
     const now = held(), all = symbols(), most = Math.max(1, ...all.map(s => Math.max(now[s] || 0, Math.min(typed(s) || 0, 100))));
     for (const s of all) {
-      const [bar, mark] = section.querySelector(`[data-aim="${s}"]`).children;
-      bar.style.width = `${(now[s] || 0) / most * 100}%`;
+      const [bar, gap, mark] = section.querySelector(`[data-aim="${s}"]`).children;
+      const have = now[s] || 0, want = typed(s) === null ? have : Math.max(0, Math.min(typed(s), 100));
+      // As the server does: a small difference is left alone, but a target of 0 always sells everything
+      const trade = Math.abs(want - have) > Number($("rebIgnore").value) || want === 0 && have > 0;
+      bar.style.width = `${(trade ? Math.min(have, want) : have) / most * 100}%`;
+      gap.className = trade ? tone(want - have) : "";
+      gap.style.left = `${Math.min(have, want) / most * 100}%`;
+      gap.style.width = `${trade ? Math.abs(want - have) / most * 100 : 0}%`;
       mark.hidden = typed(s) === null;
-      mark.style.left = `${Math.max(0, Math.min(typed(s) || 0, 100)) / most * 100}%`;
+      mark.style.left = `${want / most * 100}%`;
     }
     $("rebKey").hidden = !all.length;
     const asked = all.reduce((n, s) => n + (typed(s) || 0), 0);
@@ -84,7 +91,7 @@
     }
     $("rebTargets").dataset.stocks = all.join();
     table($("rebTargets"), ["Stock", "", "Now", "Target %", ""], all.map(s =>
-      `<tr><td>${s}</td><td><div class="aim" data-aim="${s}"><i></i><b></b></div></td><td data-now="${s}">${pct(now[s] || 0)}</td>
+      `<tr><td>${s}</td><td><div class="aim" data-aim="${s}"><i></i><i></i><b></b></div></td><td data-now="${s}">${pct(now[s] || 0)}</td>
         <td><input type="number" min="0" max="100" step="any" data-target="${s}" placeholder="Keep" aria-label="Target percent for ${s}"></td>
         <td>${s in now ? "" : `<button type="button" class="plain" data-drop="${s}" aria-label="Remove ${s}">Remove</button>`}</td></tr>`),
       "Buy a stock, or add one above to set a target for it.");
@@ -146,7 +153,7 @@
     clear();
     draw(true);
   };
-  $("rebIgnore").onchange = () => clear();
+  $("rebIgnore").onchange = () => { clear(); if (targets && latestPortfolio) sum(); };
   $("rebForm").onsubmit = async e => {
     e.preventDefault();
     if (!targets) return;
