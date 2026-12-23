@@ -27,7 +27,7 @@
     const group = Object.assign(document.createElement("optgroup"), {label: GROUPS[book]});
     group.append(...Object.entries(lists).map(([key, name]) => new Option(name, key)));
     return group;
-  }))).catch(e => $("exportMsg").textContent = `Couldn't load the lists: ${e.message}. Reload the page to try again.`);
+  }))).catch(e => $("exportMsg").textContent = `Couldn't load the lists: ${sentence(e.message)} Reload the page to try again.`);
 
   // Fetched first instead of followed as a link, so that a problem shows here and not on an empty page
   async function save(path) {

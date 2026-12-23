@@ -35,8 +35,6 @@
       .fc svg{display:block;width:100%;overflow:visible}
       .fc svg text{fill:var(--dim);font-size:12px}
       .fc svg .grid{stroke:var(--grid)}
-      .fcRead{min-height:40px;color:var(--dim);margin-top:4px}
-      .fcRead b{color:var(--text);font-weight:400}
       .fcKey{display:flex;flex-wrap:wrap;gap:6px 8px;margin:8px 0}
       .fcKey>*{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;font-weight:400}
       .fcKey>button{background:none;color:var(--text);border:1px solid var(--line)}
@@ -70,25 +68,21 @@
       <div id="fcHeld" hidden></div>
       <h3 id="fcChartTitle"></h3>
       <div class="fcKey" id="fcKey" role="group" aria-label="Model whose range and past forecasts are shown"></div>
-      <div id="fcChart"></div><div class="fcRead" id="fcChartRead"></div>
-      <div id="fcVolBox"><h3>Expected volatility per year</h3><div id="fcVol"></div><div class="fcRead" id="fcVolRead"></div></div>
+      <div id="fcChart"></div><div class="read" id="fcChartRead"></div>
+      <div id="fcVolBox"><h3>Expected volatility per year</h3><div id="fcVol"></div><div class="read" id="fcVolRead"></div></div>
       <div class="wide" tabindex="0" role="region" aria-label="Forecasts"><table id="fcNow"></table></div>
       <h3>Accuracy leaderboard</h3>
       <p class="dim" id="fcTested"></p>
       <div class="wide" tabindex="0" role="region" aria-label="Accuracy leaderboard"><table id="fcBoard"></table></div>
       <h3 id="fcPastTitle"></h3>
-      <div id="fcPast"></div><div class="fcRead" id="fcPastRead"></div>
+      <div id="fcPast"></div><div class="read" id="fcPastRead"></div>
       <ul id="fcNote" class="note"></ul>
     </div>`;
   section.classList.add("fc");
   $("panel-forecast").append(section);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = (n, digits = 1) => `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(digits)}%`;
-  const change = n => (n > 0.00005 ? "+" : "") + pct(Math.abs(n) < 0.00005 ? 0 : n);
   const worth = held => held ? accountMoney : n => money(n);    // the portfolio is worth something in its own currency
   const FORMATS = {percent: n => pct(n), money: n => money(n), number: n => n.toLocaleString("en-US", {maximumFractionDigits: 2})};
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const month = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", year: "numeric"});
   const mark = m => `<i class="line" style="border-color:${m.color};border-top-style:${m.style || "solid"}"></i>`;
 
@@ -293,7 +287,7 @@
     const {tests} = r, t = m.test;
     $("fcPastTitle").textContent = price ? `${m.name}: predicted and actual returns` : `${m.name}: predicted and actual volatility`;
     lines($("fcPast"), $("fcPastRead"), {
-      count: tests.count, when: i => `${r.horizon} trading days to ${day(tests.days[i])}`, at: dates(tests.days), format: price ? change : n => pct(n), axis: v => pct(v, 0), label: "Predicted and actual in each test",
+      count: tests.count, when: i => `${r.horizon} trading days to ${day(tests.days[i])}`, at: dates(tests.days), format: price ? n => signedPct(n) : n => pct(n), axis: v => pct(v, 0), label: "Predicted and actual in each test",
       series: [{name: "Actual", color: ACTUAL, values: t.actual}, {name: `Predicted by ${m.name}`, color: m.color, style: m.style, values: t.predicted}],
       band: price ? {low: t.low, high: t.high, color: m.color, name: m.name} : null,
       idle: `White is what happened in each test, ${m.style || "colored"} is what the model said beforehand.${price ? " The shaded area is its likely range. A flat line means it hardly dared to predict a move." : ""}`
@@ -412,7 +406,7 @@
         const part = (tag, text) => text ? `<${tag}>${safe(text)}</${tag}>` : "";
         out.innerHTML = (r.headline ? `<div class="fcHead">${safe(r.headline)}</div>` : "") +
           (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(minus(value))}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
-          (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[s.color ?? i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="fcRead"></div>`).join("") +
+          (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[s.color ?? i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="read"></div>`).join("") +
           (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(minus(cell ?? "n/a"))}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
           (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
         out.hidden = false;
@@ -434,5 +428,5 @@
     offered = found;
     showModels();
     if (found.reports.length) addTools(found.reports);
-  }).catch(err => $("fcMsg").textContent = `Couldn't load the models: ${err.message}. Reload the page to try again.`);
+  }).catch(err => $("fcMsg").textContent = `Couldn't load the models: ${sentence(err.message)} Reload the page to try again.`);
 })();

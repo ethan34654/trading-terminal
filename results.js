@@ -25,9 +25,7 @@
     <div id="gainMsg" role="status"></div>`;
   ($("benchNote") || $("perfBody")).closest("section").after(gains);
 
-  const sign = n => n > 0 ? "+" : "";
-  const percent = n => `${sign(n)}${fixed((Math.abs(n) < 0.00005 ? 0 : n) * 100, 2)}%`;
-  const signed = n => sign(n) + money(n);
+  const percent = n => signedPct(n, 2);
 
   $("gainTable").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 
@@ -48,11 +46,11 @@
     const low = Math.min(0, ...rows.map(s => s.profit)), high = Math.max(0, ...rows.map(s => s.profit)), span = high - low || 1;
     const zero = -low / span * 100;
     const bar = n => `<div class="bar"><i class="${tone(n)}" style="left:${n < 0 ? (n - low) / span * 100 : zero}%;width:${Math.abs(n) / span * 100}%"></i><b style="left:${zero}%"></b></div>`;
-    const part = n => r.most_put_in > 0 ? percent(n / r.most_put_in) : "–";
+    const part = n => r.most_put_in > 0 ? percent(n / r.most_put_in) : "–", colored = n => r.most_put_in > 0 ? change(n / r.most_put_in, 2) : "–";
     table($("gainTable"), ["Stock", "Profit", "From price", "From dividends", "Added to your return", "On what you paid"], rows.map(s =>
       `<tr><td>${s.symbol.includes(" ") ? s.symbol : `<button type="button" class="link" data-show="${s.symbol}" title="Open this stock">${s.symbol}</button>`}${s.held ? "" : ` <span class="dim">sold</span>`}${bar(s.profit)}</td><td class="${tone(s.profit)}">${signed(s.profit)}</td>` +
-      (s.bought ? `<td>${signed(s.profit - s.dividends)}</td><td>${money(s.dividends)}</td>` : "<td></td><td></td>") +
-      `<td>${part(s.profit)}</td><td>${s.bought ? percent(s.profit / s.bought) : ""}</td></tr>`));
+      (s.bought ? `<td class="${tone(s.profit - s.dividends)}">${signed(s.profit - s.dividends)}</td><td>${money(s.dividends)}</td>` : "<td></td><td></td>") +
+      `<td>${colored(s.profit)}</td><td>${s.bought ? change(s.profit / s.bought, 2) : ""}</td></tr>`));
     $("gainNote").textContent = `Counts everything since your first trade, including stocks you have sold. "Added to your return" is each profit as part of ${money(r.most_put_in)}, the most you have put in at one time, so the column adds up to your total return of ${part(r.total)}.`;
   }
 

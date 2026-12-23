@@ -21,9 +21,6 @@
       #rePlot svg:focus-visible{outline:2px solid var(--act)}
       #rePlot text{fill:var(--dim);font-size:12px}
       #rePlot text.name{fill:var(--text)}
-      #reTip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--line);padding:6px 10px;white-space:nowrap}
-      #reKey{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--dim)}
-      #reKey svg{width:26px;height:10px;margin-right:6px}
     </style>
     <h2>Earnings reactions</h2>
     <p>Shows how a stock moved in the days and weeks after past reports, and how much more it swings then.</p>
@@ -39,7 +36,7 @@
         <p id="reLink"></p>
         <h3>Average move after a report</h3>
         <div class="scroll" tabindex="0" role="region" aria-label="Average move after a report"><table id="reGroups"></table></div>
-        <div id="rePlotBox"><h3>Average path next to the S&amp;P 500</h3><div id="reKey"></div><div id="rePlot"></div></div>
+        <div id="rePlotBox"><h3>Average path next to the S&amp;P 500</h3><div id="reKey" class="key"></div><div id="rePlot"></div></div>
         <h3 id="reListTitle">Every report</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="reListTitle"><table id="reReports"></table></div>
       </div>
@@ -47,9 +44,6 @@
     </div>`;
   $("panel-research").append(section);
 
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const pct = n => `${(Math.abs(n) * 100).toFixed(1)}%`;
-  const change = n => n == null ? "n/a" : Math.abs(n) < 0.0005 ? "0.0%" : `<span class="${tone(n)}">${n < 0 ? "−" : "+"}${pct(n)}</span>`;
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
   const LINES = {beat: ["After beats", "var(--up)", ""], miss: ["After misses", "var(--down)", "6 4"]};    // dashes, so color isn't the only sign
   let latest = 0, shown = null;    // latest: so an older, slower reply can't replace a newer one
@@ -81,8 +75,8 @@
       svg += `<polyline points="${p.line.map((v, i) => `${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}" stroke-linejoin="round"/>
         <text class="name" x="${width - right + 8}" y="${ends.find(e => e.name === name).y}">${title}</text>`;
     }
-    $("rePlot").innerHTML = `<svg viewBox="0 0 ${width} ${height}" tabindex="0" role="img" aria-label="Average path of the stock minus the S&amp;P 500, from ${shown.before} trading days before a report to ${shown.after} after. The arrow keys move through the days.">${svg}<line id="reCross" y1="${top}" y2="${height - bottom}" stroke="var(--text)" visibility="hidden"/></svg><div id="reTip" hidden></div>`;
-    $("reKey").innerHTML = lines.map(([name, p]) => `<span><svg viewBox="0 0 26 10"><line x1="0" x2="26" y1="5" y2="5" stroke="${LINES[name][1]}" stroke-width="2" stroke-dasharray="${LINES[name][2]}"/></svg>${LINES[name][0]}, ${p.count} reports</span>`).join("");
+    $("rePlot").innerHTML = `<svg viewBox="0 0 ${width} ${height}" tabindex="0" role="img" aria-label="Average path of the stock minus the S&amp;P 500, from ${shown.before} trading days before a report to ${shown.after} after. The arrow keys move through the days.">${svg}<line id="reCross" y1="${top}" y2="${height - bottom}" stroke="var(--text)" visibility="hidden"/></svg>`;
+    $("reKey").innerHTML = lines.map(([name, p]) => `<span><svg width="26" height="10" viewBox="0 0 26 10"><line x1="0" x2="26" y1="5" y2="5" stroke="${LINES[name][1]}" stroke-width="2" stroke-dasharray="${LINES[name][2]}"/></svg>${LINES[name][0]}, ${p.count} reports</span>`).join("");
     const el = $("rePlot").firstChild;
     let at = shown.before;
     const show = i => {
@@ -91,11 +85,10 @@
       $("reCross").setAttribute("x1", x(at));
       $("reCross").setAttribute("x2", x(at));
       $("reCross").setAttribute("visibility", "visible");
-      $("reTip").hidden = false;
-      $("reTip").innerHTML = `<b>${away === 0 ? "Last close before the report" : `Trading day ${away < 0 ? "−" : "+"}${Math.abs(away)}`}</b>` + lines.map(([name, p]) => `<br>${LINES[name][0]} ${change(p.line[at])}`).join("");
-      $("reTip").style.left = `${at < points / 2 ? x(at) + 8 : Math.max(0, x(at) - 8 - $("reTip").offsetWidth)}px`;
+      const box = el.getBoundingClientRect(), high = Math.min(...lines.map(([, p]) => y(p.line[at])));
+      showBubble(`<b>${away === 0 ? "Last close before the report" : `Trading day ${away < 0 ? "−" : "+"}${Math.abs(away)}`}</b>` + lines.map(([name, p]) => `${LINES[name][0]} ${change(p.line[at])}`).join("<br>"), box.left + x(at) * box.width / width, box.top + high * box.height / height - 4);
     };
-    const hide = () => { $("reTip").hidden = true; $("reCross").setAttribute("visibility", "hidden"); };
+    const hide = () => { hideBubble(); $("reCross").setAttribute("visibility", "hidden"); };
     el.onmousemove = e => show(Math.round((e.offsetX * width / el.clientWidth - left) / (width - left - right) * (points - 1)));
     el.onmouseleave = hide;
     el.onfocus = () => show(at);
@@ -133,7 +126,7 @@
     const sign = {beat: "▲ beat", miss: "▼ missed", met: "matched"};
     $("reReports").innerHTML = `<tr><th>Reported</th><th>Profit per share</th><th>Overnight</th><th>Rest of that day</th>${r.horizons.map(n => `<th>${names[n]}</th>`).join("")}</tr>` + r.reports.map(e =>
       `<tr><td>${day(e.date)}<small>${{before: "before the open", after: "after the close", during: "during the day", unknown: "time not known"}[e.timing]}</small></td>
-        <td>${e.actual.toFixed(2)}<small>${e.result ? `${sign[e.result]}${e.surprise ? ` by ${pct(e.surprise)}` : ""}` : "no estimate"}</small></td><td>${change(e.gap)}</td><td>${change(e.rest)}</td>${r.horizons.map(n => `<td>${change(e.moves[n])}</td>`).join("")}</tr>`).join("");
+        <td>${e.actual.toFixed(2)}<small>${e.result ? `${sign[e.result]}${e.surprise ? ` by ${pct(Math.abs(e.surprise))}` : ""}` : "no estimate"}</small></td><td>${change(e.gap)}</td><td>${change(e.rest)}</td>${r.horizons.map(n => `<td>${change(e.moves[n])}</td>`).join("")}</tr>`).join("");
     $("reNote").textContent = [source, "Every move is measured from the last close before the news. When the time isn't known, the first day covers both days the news could have moved.",
       !r.market && "The S&P 500's prices are unavailable right now, so the comparison is missing.",
       "Sales surprises are in Earnings analysis above. These are averages of a few past reports, not a forecast of the next one."].filter(Boolean).join(" ");

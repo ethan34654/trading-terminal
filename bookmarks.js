@@ -61,7 +61,7 @@ const savedItems = (() => {
         b.focus();
       } catch (e) {
         label(b);
-        b.textContent = `Couldn't save it: ${e.message}. Try again`;
+        b.textContent = `Couldn't save it: ${sentence(e.message)} Try again`;
       }
     };
     return b;

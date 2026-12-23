@@ -17,7 +17,8 @@ try { document.documentElement.dataset.theme = localStorage.getItem("theme") ===
   --grid:#e4eaf0;--edge:#a9b8c6;--faint:#66788a;--hover:#0000000a;--mark:#e0edfa;--fill:#ecb440;--on:#17242f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-html{scrollbar-gutter:stable}
+*{scrollbar-width:thin}
+html{scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:var(--edge) transparent}    /* everything that scrolls inside the page has thin bars in its own colors */
 main{max-width:1100px;margin:auto;padding:0 16px 16px}
 /* The top bar and the tabs stay in view */
 #top{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:16px}
@@ -141,6 +142,14 @@ form.row{column-gap:12px}
 section .picks>button{padding:7px 10px;background:none;color:var(--dim);border:1px solid var(--line);font-weight:400}
 section .picks>button:hover:enabled{filter:none;color:var(--text);border-color:var(--dim)}
 section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--text);border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
+/* What the colors of a chart mean, and the line below it with the numbers of the day you point at */
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;margin:8px 0;color:var(--dim)}
+.key i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+.key i.block{width:10px;height:10px}
+.key i.dashed{height:0;background:none;border-top:3px dashed}
+.key svg{margin-right:6px;vertical-align:-1px}
+.read{min-height:20px;margin-top:4px;color:var(--dim)}
+.read b{color:var(--text);font-weight:400}
 /* Something to take note of */
 .warn{border-left:3px solid var(--act);padding:2px 0 2px 10px;margin:12px 0;max-width:90ch}
 .hint{color:var(--dim)!important}    /* addClear sets this while a message line only says what the section does */
@@ -178,6 +187,11 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 .about{margin:4px 0 14px;padding:4px 14px;border-left:3px solid var(--edge);background:var(--bg);border-radius:0 6px 6px 0;color:var(--dim)}
 .about>div{margin:8px 0;max-width:90ch}
 .about ul{margin:8px 0;padding-left:18px;max-width:90ch}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}    /* only for screen readers */
+/* Messages: amber asks for something, red says what went wrong, green what was done. An empty table says so in gray */
+.failed{color:var(--down)!important}.failed::before{content:"✕ "}
+.done{color:var(--up)!important}.done::before{content:"✓ "}
+.empty{padding:12px 6px;color:var(--dim)}.quiet{color:var(--dim)!important}
 /* Gray bars where something is still loading */
 .loading{display:block;color:var(--dim)!important}
 .loading::after{content:"";display:block;height:104px;margin:12px 0 4px;opacity:.8;background:
@@ -186,7 +200,7 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 @keyframes loading{to{opacity:.35}}
 /* A stock with its logo, or its first letters if there is none. Logos are made for a dark page, so they keep a dark tile */
 .stock{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
-.logo{position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px;overflow:hidden;border-radius:6px;background:var(--line);color:var(--dim);font-size:10px;font-weight:600}
+.logo{position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px;overflow:hidden;border-radius:6px;background:var(--line);color:var(--text);font-size:10px;font-weight:600}
 .logo img{position:absolute;inset:0;width:100%;height:100%;padding:3px;object-fit:contain;background:#1d2e3f;opacity:0}
 .logo img.there{opacity:1}
 .monthLine{display:inline-block;width:84px;height:24px;vertical-align:middle}
@@ -225,11 +239,17 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   .pie li b { font-weight: 600; }
   .pie li span { text-align: right; }
   .pie li span:last-child { color: var(--dim); }
-  .bubble { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; white-space: nowrap; text-align: center; background: #000; color: #fff; border: 2px solid #fff; padding: 12px 18px; border-radius: 16px; font-size: 18px; box-shadow: 0 6px 18px #0008; z-index: 5; }
+  .pie .name { padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; }
+  .pie .name:hover:enabled { filter: none; text-decoration: underline; }
+  /* The black box with a white edge over a chart, a part of a pie or a dot. showBubble puts it on the page */
+  .bubble { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; max-width: min(340px, calc(100vw - 16px)); text-align: center; text-wrap: balance; background: #000; color: #fff; border: 2px solid #fff; padding: 8px 14px; border-radius: 12px; font-size: 14px; box-shadow: 0 6px 18px #0008; --up: #4cc9a0; --down: #f0776c; }
   .bubble[hidden] { display: none; }
-  .bubble b, .bubble span { display: block; }
-  .bubble::before, .bubble::after { content: ""; position: absolute; top: 100%; left: calc(50% - var(--shift, 0px)); margin-left: -12px; border: 12px solid transparent; border-top-color: #fff; border-bottom: 0; }
-  .bubble::after { margin-left: -9px; border-width: 9px; border-top-color: #000; border-bottom: 0; }    /* the inside of the tip, over its white edge */
+  .bubble.big { padding: 12px 18px; border-radius: 16px; font-size: 18px; }
+  .bubble>:is(b, span:not([class])) { display: block; }    /* a colored number stays in its line */
+  .bubble::before, .bubble::after { content: ""; position: absolute; top: 100%; left: calc(50% + var(--shift, 0px)); margin-left: -10px; border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .bubble::after { margin-left: -7px; border-width: 7px; border-top-color: #000; border-bottom: 0; }    /* the inside of the tip, over its white edge */
+  .bubble.under::before, .bubble.under::after { top: auto; bottom: 100%; border-top: 0; border-bottom: 10px solid #fff; }
+  .bubble.under::after { border-bottom: 7px solid #000; }
 </style>
 </head>
 <body>
@@ -350,6 +370,14 @@ const currencySign = currency => inCurrency(0, currency, 0).replace("0", "").tri
 const tone = n => n > 0 ? "up" : n < 0 ? "down" : "";    // the color of a gain or a loss
 const fixed = (n, digits) => n.toFixed(digits).replace("-", "−");    // with the minus sign that money has
 const signed = (n, currency = shownPortfolio.currency) => (n >= 0.005 ? "+" : "") + money(Math.abs(n) < 0.005 ? 0 : n, currency);
+// Every section writes parts, changes, dates and text from elsewhere with these. A few have their own, where they mean something else
+const flat = (n, digits) => Number((n * 100).toFixed(digits)) || 0;    // a percentage as it will be read, so −0.04% is 0
+const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(flat(n, digits), digits)}%`;
+const signedPct = (n, digits = 1) => (flat(n, digits) > 0 ? "+" : "") + pct(n, digits);
+const change = (n, digits = 1) => n == null ? "n/a" : `<span class="${tone(flat(n, digits))}">${signedPct(n, digits)}</span>`;    // how much something rose or fell over time
+const day = (iso, part = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso.slice(0, 10) + "T00:00").toLocaleDateString("en-US", part);
+const when = seconds => new Date(seconds * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+const safe = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);    // text from elsewhere, so that it can't add HTML
 
 // The open tab is kept in the address (#news), so a reload stays on it and the browser's Back button works.
 const tabs = [...$("tabs").querySelectorAll("[role=tab]")];
@@ -408,14 +436,37 @@ function bringUp(el, options) {
 
 // Charts take colors and not CSS names, so every chart is made here. Its colors are written for a dark page, and a light
 // one gets these instead. Colors that aren't listed work on both.
+// The box that names what you point at, with its tip on x, y in the window. There is one for the whole page
+const bubble = Object.assign(document.createElement("div"), {className: "bubble", hidden: true});
+document.body.append(bubble);
+function showBubble(html, x, y, size = "") {
+  bubble.innerHTML = html;
+  bubble.className = `bubble ${size}`;
+  bubble.hidden = false;
+  bubble.style.translate = "0 0";
+  const {offsetWidth: wide, offsetHeight: tall} = bubble, room = document.documentElement.clientWidth;
+  const left = Math.max(8, Math.min(room - wide - 8, x - wide / 2)), under = y - tall - 14 < 4;
+  bubble.classList.toggle("under", under);
+  bubble.style.translate = `${left}px ${under ? y + 18 : y - tall - 14}px`;
+  bubble.style.setProperty("--shift", `${Math.max(16 - wide / 2, Math.min(wide / 2 - 16, x - left - wide / 2))}px`);
+}
+const hideBubble = () => bubble.hidden = true;
+
 const LIGHT_CHART = {"#162433": "#ffffff", "#8ea3b5": "#55677a", "#223446": "#e4eaf0", "#2a3d50": "#c6d1db", "#4cc9a0": "#0f8f66", "#f0776c": "#d0453a",
   "#e8b84a": "#a86f00", "#e3ecf3": "#17242f", "#ffffff": "#17242f", "#a9bac8": "#55677a", "#162433cc": "#ffffffcc", "#c98f1e": "#a86f00", "#a585e8": "#7a55c7"};
 const isLight = () => document.documentElement.dataset.theme === "light";
 const ink = color => isLight() && LIGHT_CHART[color] || color;
 const inkAll = x => typeof x === "string" ? ink(x) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inkAll(v)])) : x;
 const chartParts = new Map();    // {chart: [[it or one of its lines, its options for a dark page], ...]}
-function newChart(box, options) {
-  options = {...options, timeScale: {borderColor: "#2a3d50", minBarSpacing: 0.01, ...options.timeScale}, rightPriceScale: {borderColor: "#2a3d50", ...options.rightPriceScale}};    // the usual spacing can't fit many years on a phone
+// Every chart looks the same and shows everything it has, so the page scrolls normally over it. options changes that:
+// label: what it shows, for screen readers. axis: how to write a value next to it. fit: false for a chart that zooms.
+// Anything else goes to Lightweight Charts
+function newChart(box, {label, axis, fit = true, ...options} = {}) {
+  options = {autoSize: true, handleScroll: false, handleScale: false, layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
+    ...(axis && {localization: {priceFormatter: axis}}), ...options, grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}, ...options.grid},
+    timeScale: {borderColor: "#2a3d50", minBarSpacing: 0.01, ...options.timeScale}, rightPriceScale: {borderColor: "#2a3d50", ...options.rightPriceScale}};    // the usual spacing can't fit many years on a phone
+  box.setAttribute("role", "group");    // not an image, because it has a link in it
+  box.setAttribute("aria-label", label || "Chart");
   const chart = LightweightCharts.createChart(box, inkAll(options)), parts = [[chart, options]];
   for (const add of ["addLineSeries", "addCandlestickSeries", "addHistogramSeries"]) {
     const make = chart[add].bind(chart);
@@ -431,6 +482,7 @@ function newChart(box, options) {
     drop(series);
   };
   chartParts.set(chart, parts);
+  if (fit) chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
   return chart;
 }
 const colorsOnly = x => Object.fromEntries(Object.entries(x).flatMap(([k, v]) => typeof v === "string" && v.startsWith("#") ? [[k, ink(v)]]
@@ -440,12 +492,13 @@ document.addEventListener("themechange", () => {
 });
 
 const chart = newChart($("chart"), {
-  autoSize: true,
+  label: "Price of the stock",
+  fit: false,
   // Scrolling over the chart zooms it. Keep the newest candle in view then, because the price labels follow the last visible one.
   timeScale: {rightBarStaysOnScroll: true},
   handleScroll: {mouseWheel: false},
-  layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-  grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}}
+  handleScale: true,
+  grid: {vertLines: {color: "#223446"}}
 });
 const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"});
 const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
@@ -480,11 +533,17 @@ function retry(work) {
 async function api(url, body, method = body ? "POST" : "GET") {
   const headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
   const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})})
-    .catch(() => { throw new Error("The app isn't answering. Check that its window is still open, or start it again."); });
+    .catch(() => { throw failure("The app isn't answering. Check that its window is still open, or start it again."); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 410) location.reload();    // this portfolio was removed in another window, so the first one opens
-  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
+  if (!res.ok) throw failure(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
   return data;
+}
+const sentence = text => /[.!?…]$/.test(text) ? text : `${text}.`;    // so that another one can follow
+const failures = new Set();    // the texts of all problems so far. look.js makes a message red if it has one of these
+function failure(text) {
+  failures.add(text);
+  return new Error(text);
 }
 
 function drawChart(q) {
@@ -561,8 +620,9 @@ async function refreshChart() {
 }
 
 function table(el, head, rows, empty = "Nothing yet. Buy a stock to get started.") {
-  el.innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
-    (rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${empty}</td></tr>`);
+  const name = (h, i) => h || `<span class="unseen">${i ? "Actions" : "Name"}</span>`;    // a screen reader reads the name of a column with its cells
+  el.innerHTML = "<tr>" + head.map((h, i) => `<th>${name(h, i)}</th>`).join("") + "</tr>" +
+    (rows.length ? rows.join("") : `<tr><td class="empty" colspan="${head.length}">${empty}</td></tr>`);
 }
 
 // Adds a Clear button behind another button. It shows while there is a result or a message to clear, also during the
@@ -643,9 +703,8 @@ function drawTrades() {
 $("tradesShown").onchange = drawTrades;
 
 function splitNote(s) {
-  const day = new Date(s.date + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const part = s.cash ? ` The leftover part of a share was paid out as ${accountMoney(s.cash)} in cash.` : "";
-  return `${s.symbol} split ${s.new}-for-${s.old} on ${day}. Shares and average cost are adjusted for it, and Recent trades keeps the numbers from the day you traded.${part}`;
+  return `${s.symbol} split ${s.new}-for-${s.old} on ${day(s.date)}. Shares and average cost are adjusted for it, and Recent trades keeps the numbers from the day you traded.${part}`;
 }
 
 const names = {};
@@ -655,51 +714,40 @@ const names = {};
 function pie(box, parts, title, show) {
   const held = parts.filter(h => h.value > 0).sort((a, b) => b.value - a.value);
   const total = held.reduce((n, h) => n + h.value, 0);
-  const color = (h, i) => h.color || `hsl(${(210 + i * 137.5) % 360} 60% 58%)`;
+  const stocks = held.filter(h => !h.color);    // so that cash in the list doesn't change the color of a stock
+  const color = h => h.color || `hsl(${(210 + stocks.indexOf(h) * 137.5) % 360} 60% 58%)`;
   let done = 0;
   const spot = (r, part) => [21 + r * Math.sin(part / 50 * Math.PI), 21 - r * Math.cos(part / 50 * Math.PI)].map(n => n.toFixed(3)).join(" ");
   const ring = r => `M21 ${21 - r}A${r} ${r} 0 1 1 21 ${21 + r}A${r} ${r} 0 1 1 21 ${21 - r}Z`;
   // From one share of the way around to another. One part alone is the whole ring
   const piece = (from, to) => held.length === 1 ? ring(20.9) + ring(10.9)
     : `M${spot(20.9, from)}A20.9 20.9 0 ${to - from > 50 ? 1 : 0} 1 ${spot(20.9, to)}L${spot(10.9, to)}A10.9 10.9 0 ${to - from > 50 ? 1 : 0} 0 ${spot(10.9, from)}Z`;
-  const slices = held.map((h, i) => {
+  const slices = held.map(h => {
     const share = h.value / total * 100, from = done, name = h.symbol || h.name;
     done += share;
-    return `<path ${h.symbol ? `data-show="${h.symbol}" style="cursor:pointer"` : ""} data-name="${name}" data-mid="${from + share / 2}" data-value="${show(h.value)}" aria-label="${name}: ${show(h.value)}" d="${piece(from, done)}" fill="${color(h, i)}"></path>`;
+    return `<path ${h.symbol ? `data-show="${h.symbol}" style="cursor:pointer"` : ""} data-name="${name}" data-mid="${from + share / 2}" data-value="${show(h.value)}" d="${piece(from, done)}" fill="${color(h)}"></path>`;
   });
-  box.innerHTML = total ? `<div style="position:relative"><svg viewBox="-.5 -.5 43 43" width="225" role="img" aria-label="${title}">${slices.join("")}</svg><div class="bubble" hidden></div></div>
-    <ul>${held.map((h, i) => `<li><i style="background:${color(h, i)}"></i><b>${h.symbol || h.name}</b><span>${show(h.value)}</span><span>${(h.value / total * 100).toFixed(1)}%</span></li>`).join("")}</ul>` : "";
+  box.innerHTML = total ? `<svg viewBox="-.5 -.5 43 43" width="225" role="img" aria-label="${title}. The list next to it has the numbers.">${slices.join("")}</svg>
+    <ul>${held.map(h => `<li><i style="background:${color(h)}"></i>${h.symbol ? `<button type="button" class="name" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button>` : `<b>${h.name}</b>`}<span>${show(h.value)}</span><span>${(h.value / total * 100).toFixed(1)}%</span></li>`).join("")}</ul>` : "";
   box.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
   box.onmouseover = nameSlice;
-  box.onmouseout = e => { if (e.target.dataset.mid) box.querySelector(".bubble").hidden = true; };
+  box.onmouseout = e => { if (e.target.dataset.mid) hideBubble(); };
 }
 const drawPie = p => pie($("pie"), p.holdings, "Holdings by value", accountMoney);
 
 async function nameSlice(e) {
-  const slice = e.target, {show: symbol, name} = slice.dataset;
-  if (!slice.dataset.mid) return;
-  const bubble = e.currentTarget.querySelector(".bubble"), angle = slice.dataset.mid / 100 * 2 * Math.PI;
-  const say = () => bubble.innerHTML = `<b></b><span>${slice.dataset.value}</span>`;
-  const label = () => {
-    bubble.querySelector("b").textContent = names[name] || name;
-    bubble.style.marginLeft = "0px";
-    const box = bubble.getBoundingClientRect(), card = bubble.closest("section").getBoundingClientRect();
-    const shift = Math.max(0, card.left + 8 - box.left) - Math.max(0, box.right - card.right + 8);
-    bubble.style.marginLeft = `${shift}px`;
-    bubble.style.setProperty("--shift", `${shift}px`);
-  };
-  bubble.style.left = `${(21.5 + 15.9 * Math.sin(angle)) / 43 * 100}%`;
-  bubble.style.top = `${(21.5 - 15.9 * Math.cos(angle)) / 43 * 100}%`;
-  bubble.dataset.name = name;
-  bubble.hidden = false;
-  say();
+  const slice = e.target, {show: symbol, name, mid, value} = slice.dataset;
+  if (!mid) return;
+  const angle = mid / 100 * 2 * Math.PI, box = slice.ownerSVGElement.getBoundingClientRect();
+  const x = box.left + (21.5 + 15.9 * Math.sin(angle)) / 43 * box.width, y = box.top + (21.5 - 15.9 * Math.cos(angle)) / 43 * box.height;
+  const label = () => showBubble(`<b>${safe(names[name] || name)}</b><span>${value}</span>`, x, y, "big");
   label();
   if (!symbol || names[symbol]) return;
   const found = await api(`/api/search?q=${encodeURIComponent(symbol)}`).catch(() => []);
   const match = found.find(f => f.symbol === symbol);
   if (!match) return;
   names[symbol] = match.name;
-  if (bubble.dataset.name === name) label();
+  if (slice.matches(":hover")) label();
 }
 
 // Where the money is by the currency it is in, if the portfolio has stocks in another one
@@ -737,9 +785,10 @@ async function refresh() {
     $("stale").textContent = "";
     $("total").textContent = accountMoney(p.total);
     drawToday(p.today);
-    const gain = `<span class="${tone(p.return)}">${signed(p.return)}</span>`, cash = accountMoney(p.cash);
+    const cents = n => Math.round(n * 100);
+    const gain = `<span class="${tone(cents(p.return))}">${signed(p.return)}</span>`, cash = accountMoney(p.cash);
     $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>Cash</small>${cash}</div>`;
-    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ["Realized profit", accountMoney(p.realized)], ["Dividends", accountMoney(p.dividends.reduce((sum, d) => sum + d.amount, 0))]]
+    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney(p.dividends.reduce((sum, d) => sum + d.amount, 0))]]
       .map(([name, value]) => `<div>${name}<b>${value}</b></div>`).join("");
     table($("holdings"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr>${stockCell(h.symbol)}<td>${monthLine(h.symbol)}</td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
@@ -793,6 +842,7 @@ async function changeWatchlist(status, work) {
     document.dispatchEvent(new Event("watchlistchanged"));   // upcoming.js listens for this
   } catch (e) {
     $("watchMsg").textContent = e.message;
+    if ($("watchlist").querySelector(".loading")) $("watchlist").replaceChildren();
   }
   $("watch").parentElement.querySelectorAll("button").forEach(b => b.disabled = false);
 }

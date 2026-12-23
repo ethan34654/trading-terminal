@@ -47,7 +47,6 @@
   let currency = "USD";
   const cash = n => (Math.abs(n) < 0.005 ? 0 : n).toLocaleString(currency === "INR" ? "en-IN" : "en-US", {style: "currency", currency});
   const symbolOf = code => (0).toLocaleString("en-US", {style: "currency", currency: code, maximumFractionDigits: 0}).replace("0", "").trim();
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const count = n => `${n.toLocaleString("en-US", {maximumFractionDigits: 4})} ${n === 1 ? "share" : "shares"}`;
   let request = 0, saleRequest = 0;    // so an older, slower reply can't replace a newer one
   let sold = "";                       // what the holdings list was made from

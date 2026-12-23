@@ -122,6 +122,7 @@ Click **Customize** to add, remove, drag and resize widgets. With a keyboard, us
 - **Widgets that show one stock**, such as a price chart, can be added more than once.
 - **On a phone** the widgets stand below each other. What you change there doesn't change the wide layout.
 - **A click on a widget's title** opens the full section.
+- **Where your money is** shows your stocks and cash as a pie chart. A stock has the same color there as in Portfolio.
 
 The layout is kept in `trades.db`.
 
@@ -263,6 +264,7 @@ The biggest drop is the largest fall from a high to a later low since your first
 
 Click **Suggest a mix** for a steadier way to split the money you have in stocks, from the ones you own and watch. It never trades.
 
+- **The table** shows the shares you own now and what they are worth, the suggested part, and how many shares to buy or sell. The change is also a percentage of the shares you own, and a stock you don't own yet says "New".
 - **The goal** is the lowest volatility. Past returns are ignored, because they say little about future ones.
 - **Limits:** at most 25% in one stock, or 40% with three to five stocks. It needs at least three.
 - **The fair check** picks a mix from the year before and measures it on the past year, next to your mix and an equal split. The suggestion always looks good on the prices it was chosen from, so trust this check more.
@@ -617,6 +619,8 @@ This project is for education only and is not investment advice.
 | `shared.py` | What many files need: the ticker check, reading Yahoo's numbers, serving scripts and error messages |
 | `yahoo.py` | Checks prices before they are used, remembers daily prices for a while and fetches data that yfinance doesn't cover |
 | `dashboard.py`, `dashboard.js`, `dashboard_widgets.js` | The dashboard and its widgets. `dashboard.js` explains how to add a widget |
+| `index.html` | The page and its tabs, price chart, portfolio and watchlist, its styles and what all sections share: `money`, `pct`, `change` and `day` to write numbers and dates, `table`, `pie`, `newChart`, and the classes `key` and `read` for a chart's legend and numbers |
+| `look.js` | Folding, dark and light, loading, error and success messages, and the bubble next to the mouse over a chart |
 | `elements.js` | Small helpers that the dashboard builds its page with |
 | `global_search.py`, `global_search.js` | The search box at the top of the page |
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
@@ -690,5 +694,4 @@ This project is for education only and is not investment advice.
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
-| `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

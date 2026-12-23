@@ -35,7 +35,7 @@
     $("stHead").textContent = worst.amount < 0 ? `Of these, “${worst.name}” would hit your stocks hardest: your account would lose about ${whole(-worst.amount)}, or ${pct(-worst.account)}.` : "None of these crashes would have cost today's holdings money.";
     table($("stTable"), ["Crash", "S&amp;P 500", "Your account", "Change", "S&amp;P 500 back at its high"], r.crashes.map((c, i) =>
       `<tr><td><button class="link" data-crash="${i}" aria-expanded="false">${c.name}</button><div class="anDim">${day(c.from)} to ${day(c.to)}${c.estimated ? `. ${pct(c.estimated, 0)} of your stocks estimated` : ""}</div></td>
-        <td>${pct(c.market)}</td><td class="${tone(c.account)}">${signed(c.account)}</td><td class="${tone(c.amount)}">${whole(c.amount)}</td><td>${c.back ? day(c.back) : "Not yet"}</td></tr>`));
+        <td>${change(c.market)}</td><td>${change(c.account)}</td><td class="${tone(c.amount)}">${whole(c.amount)}</td><td>${c.back ? day(c.back) : "Not yet"}</td></tr>`));
     const picked = $("stWhat").value, sectors = [...new Set(r.holdings.map(h => h.sector))].sort();
     const group = (label, options) => {
       const g = Object.assign(document.createElement("optgroup"), {label});

@@ -40,9 +40,7 @@
       <div class="dqWide" tabindex="0" role="region" aria-label="Yahoo next to official figures"><table id="dqPairs"></table></div>
     </section>`;
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const day = iso => new Date(iso.slice(0, 10) + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const readable = text => safe(text).replace(/\b\d{4}-\d\d-\d\d\b/g, day);    // the server writes days as 2026-12-22
+  const readable = text => safe(text).replace(/\b\d{4}-\d\d-\d\d\b/g, d => day(d));    // the server writes days as 2026-12-22
   // Each state has its own sign and word, so that nobody has to go by the color
   const STATES = {ok: ["ok", "✓", "Good"], late: ["bad", "✕", "Out of date"], partial: ["look", "!", "Partly"], down: ["bad", "✕", "No answer"], look: ["look", "!", "Worth a look"], problem: ["bad", "✕", "Problem"]};
   const state = name => { const [look, sign, word] = STATES[name]; return `<span class="dqState ${look}"><i aria-hidden="true">${sign}</i>${word}</span>`; };
@@ -57,7 +55,6 @@
   function drawSources(r) {
     const good = r.sources.filter(s => s.status === "ok").length, not = r.sources.filter(s => s.status !== "ok").map(s => s.name);
     tile("Sources working", `${good} of ${r.sources.length}`, not.length ? `Look at ${not.join(", ")}` : "All answered with up-to-date data");
-    const when = at => new Date(at * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
     // Trouble first, and otherwise in the app's own order
     const rows = [...r.sources].sort((a, b) => (a.status === "ok") - (b.status === "ok"));
     table($("dqSources"), ["Source", "Now", "Newest data", "Answered in", "Past checks", "Used in"], rows.map(s => `<tr><td>${safe(s.name)}<small>${safe(s.gives)}</small></td>
@@ -75,9 +72,9 @@
       const h = s.history, name = `<td><button class="link" data-show="${safe(s.symbol)}" title="Show chart">${safe(s.symbol)}</button>${s.name ? `<small>${safe(s.name)}</small>` : ""}</td>`;
       const now = `<td>${state(s.status)}${s.reasons.map(x => `<small>${readable(x)}</small>`).join("")}</td>`;
       if (!h) return `<tr>${name}${now}<td colspan="4"></td></tr>`;
-      const moves = h.moves.slice(-3).reverse().map(m => `<small>${day(m.day)}: ${m.change > 0 ? "+" : "−"}${Math.abs(m.change * 100).toFixed(0)}%${m.split ? ", like a split" : ""}</small>`).join("");
+      const moves = h.moves.slice(-3).reverse().map(m => `<small>${day(m.day)}: ${change(m.change, 0)}${m.split ? ", like a split" : ""}</small>`).join("");
       const widest = s.sales && s.sales.map(x => x.gap).sort((a, b) => Math.abs(b) - Math.abs(a))[0];
-      return `<tr>${name}${now}<td>${h.count.toLocaleString("en-US")} days<small>${day(h.from)} to ${day(h.newest)}</small>${h.missing.length ? `<small>Missing: ${h.missing.slice(-3).map(day).join(", ")}${h.missing.length > 3 ? " and more" : ""}</small>` : ""}</td>
+      return `<tr>${name}${now}<td>${h.count.toLocaleString("en-US")} days<small>${day(h.from)} to ${day(h.newest)}</small>${h.missing.length ? `<small>Missing: ${h.missing.slice(-3).map(d => day(d)).join(", ")}${h.missing.length > 3 ? " and more" : ""}</small>` : ""}</td>
         <td>${h.moves.length || "None"}${moves}</td><td>${s.company_missing ? "Not sent" : s.figures ? `${s.figures - s.gaps.length} of ${s.figures}` : "None expected"}${s.gaps.length ? `<small>No ${safe(s.gaps.join(", "))}</small>` : ""}</td>
         <td>${s.sales ? `${s.sales.length} years ${big(widest)}` : `<span class="dim">Not compared</span>`}</td></tr>`;
     }), "You don't hold or watch any stocks yet.");

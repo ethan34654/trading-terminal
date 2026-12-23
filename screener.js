@@ -74,9 +74,7 @@
   $("screenExample").innerHTML += Object.keys(EXAMPLES).map(name => `<option>${name}</option>`).join("");
 
   // Names come from Yahoo and from the user, so they can't be trusted as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const count = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
-  const when = s => new Date(s * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
   const stockLink = s => `<button class="link" data-open="${safe(s.symbol)}" title="Show chart">${safe(s.symbol)}</button> <span class="dim">${safe(s.name)}</span>`;
   let metrics = null, sectors = [];
   let screens = [], newest = 0;    // the newest alert on the page

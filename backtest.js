@@ -12,8 +12,6 @@
       #btRuleText{color:var(--dim);margin:0 0 12px}
       #btMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #btHead{font-size:18px}
-      #btLegend{gap:16px;margin-top:12px;min-height:20px}
-      #btLegend i{display:inline-block;width:16px;height:2px;margin-right:6px;vertical-align:middle}
       #btChart{height:300px;margin:8px 0 12px}
       #btNote{color:var(--dim);padding-left:18px}
       #btOut h3{font-size:14px;margin:12px 0 4px}
@@ -39,12 +37,12 @@
     <div id="btMsg" role="status"></div>
     <div id="btOut" hidden>
       <div id="btHead"></div>
-      <div id="btLegend" class="row">
-        <span><i style="background:${STRATEGY}"></i>The rule <b id="btStrategy"></b></span>
-        <span><i style="background:${HOLD}"></i>Just holding <b id="btHold"></b></span>
-        <span id="btDay"></span>
+      <div class="key">
+        <span><i style="background:${STRATEGY}"></i>The rule</span>
+        <span><i style="background:${HOLD}"></i>Just holding</span>
       </div>
       <div id="btChart"></div>
+      <div id="btDay" class="read"></div>
       <table id="btStats"></table>
       <ul id="btNote" class="note">
         <li>A signal uses the day's closing price, so the trade happens at the next day's opening price.</li>
@@ -61,8 +59,8 @@
     </div>`;
   $("panel-research").append(section);
 
-  const day = n => `${n}-day average`;
-  const crossing = (fast, slow) => `${fast === 1 ? "the price closes" : `the ${day(fast)} crosses`} above ${fast === 1 ? "its" : "the"} ${day(slow)}`;
+  const average = n => `${n}-day average`;
+  const crossing = (fast, slow) => `${fast === 1 ? "the price closes" : `the ${average(fast)} crosses`} above ${fast === 1 ? "its" : "the"} ${average(slow)}`;
   function windows() {
     const rule = $("btRule").value;
     return rule === "own" ? [Number($("btFast").value), Number($("btSlow").value)] : rule.split(" ").map(Number);
@@ -77,34 +75,20 @@
     $("btRuleText").textContent = `Buy when ${fast && slow ? crossing(fast, slow) : "the short average crosses above the long one"}, and sell when it falls back below. How would that have done against just holding the stock?`;
   }
 
-  const written = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const pct = n => fixed(n * 100, 1) + "%";
   let chart, strategy, hold, last;
   let latest = 0;
 
-  function legend(date, a, b) {
-    $("btDay").textContent = date ? written(date) : "";
-    $("btStrategy").textContent = money(a);
-    $("btHold").textContent = money(b);
-  }
+  const showDay = (date, a, b) => $("btDay").textContent = date ? `${day(date)}: the rule ${money(a)}, just holding ${money(b)}` : "Point at the chart to see a day.";
 
   // Made on the first run, because the chart can't measure itself while the section is hidden.
   function makeChart() {
-    chart = newChart($("btChart"), {
-      autoSize: true,
-      handleScroll: false,
-      handleScale: false,
-      layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
-      grid: {vertLines: {color: "#223446"}, horzLines: {color: "#223446"}},
-      localization: {priceFormatter: n => "$" + Math.round(n).toLocaleString("en-US")}
-    });
+    chart = newChart($("btChart"), {label: "What the rule and just holding became, day by day", axis: n => "$" + Math.round(n).toLocaleString("en-US")});
     const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false});
     hold = line(HOLD);
     strategy = line(STRATEGY);
     chart.subscribeCrosshairMove(e => {
       const a = e.seriesData.get(strategy), b = e.seriesData.get(hold);
-      if (a && b) legend(e.time, a.value, b.value);
-      else legend(last.time, last.strategy, last.hold);
+      showDay(a && b && e.time, a?.value, b?.value);
     });
   }
 
@@ -112,7 +96,7 @@
     const s = r.strategy, h = r.hold;
     const gap = s.final - h.final;
     last = r.curve[r.curve.length - 1];
-    $("btHead").textContent = `${r.symbol}, ${written(r.curve[0].time)} to ${written(last.time)}: ` +
+    $("btHead").textContent = `${r.symbol}, ${day(r.curve[0].time)} to ${day(last.time)}: ` +
       (Math.abs(gap) < 0.005 ? "the rule and just holding ended level."
         : `the rule ended ${money(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} just holding.`);
     $("btOut").hidden = false;
@@ -120,13 +104,13 @@
     strategy.setData(r.curve.map(p => ({time: p.time, value: p.strategy})));
     hold.setData(r.curve.map(p => ({time: p.time, value: p.hold})));
     chart.timeScale().fitContent();
-    legend(last.time, last.strategy, last.hold);
+    showDay();
 
-    $("btStartNote").textContent = (r.late ? `There aren't enough earlier prices, so the test starts once the ${day(r.slow)} is ready. ` : "") +
+    $("btStartNote").textContent = (r.late ? `There aren't enough earlier prices, so the test starts once the ${average(r.slow)} is ready. ` : "") +
       `Holding buys on the first day. The rule stays in cash until ${crossing(r.fast, r.slow)} for the first time.`;
     const closed = r.trades.filter(t => t.sell_date);
     const wins = closed.filter(t => t.return > 0).length;
-    const signed = n => `<td class="${tone(n)}">${n > 0 ? "+" : ""}${pct(n)}</td>`, date = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+    const signed = n => `<td class="${tone(n)}">${n > 0 ? "+" : ""}${pct(n)}</td>`;
     const perYear = x => x.yearly === null ? "<td>Under a year</td>" : signed(x.yearly);
     const result = x => signed(x.return);
     table($("btStats"), [`Starting with ${money(r.start)}`, "The rule", "Just holding"], [
@@ -139,7 +123,7 @@
       `<tr><td>Win rate (finished trades that made money)</td><td>${closed.length ? `${pct(wins / closed.length)} (${wins} of ${closed.length})` : "None finished"}</td><td>n/a</td></tr>`
     ]);
     table($("btTrades"), ["Bought", "Price", "Sold", "Price", "Result"], r.trades.slice().reverse().map(t =>
-      `<tr><td>${date(t.buy_date)}</td><td>${money(t.buy_price)}</td><td>${t.sell_date ? date(t.sell_date) : "Still holding"}</td>` +
+      `<tr><td>${day(t.buy_date)}</td><td>${money(t.buy_price)}</td><td>${t.sell_date ? day(t.sell_date) : "Still holding"}</td>` +
       `<td>${money(t.sell_date ? t.sell_price : r.last_price)}</td>${result(t)}</tr>`),
       `The rule buys when ${crossing(r.fast, r.slow)}. That never happened in this period, so it never bought.`);
   }

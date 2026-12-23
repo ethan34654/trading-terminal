@@ -55,7 +55,6 @@
   document.head.append(style);
   $("newsBox").closest("section").after(section);
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const at = day => new Date(day + "T00:00");
   const long = day => at(day).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"});

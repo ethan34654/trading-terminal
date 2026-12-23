@@ -44,7 +44,6 @@ const companyResearch = (() => {
   let symbol = null, open = null;
   let round = 0;              // so a reply for an earlier company is dropped
 
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const day = (iso, part = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso.length === 7 ? iso + "-01T00:00" : iso.length > 10 ? iso : iso + "T00:00").toLocaleDateString("en-US", part);
   const none = '<span class="dim">n/a</span>';
   const pct = (n, digits = 1) => n == null ? none : `${n < 0 ? "−" : ""}${(Math.abs(n) * 100).toFixed(digits)}%`;
@@ -130,7 +129,7 @@ const companyResearch = (() => {
     } catch (e) {
       if (id !== round) return;
       part.symbol = null;    // choosing the tab again asks again
-      part.box.innerHTML = `<p style="color:var(--act)" role="status">${safe(e.message)}</p>`;
+      part.box.innerHTML = `<p role="status">${safe(e.message)}</p>`;
     }
   }
 

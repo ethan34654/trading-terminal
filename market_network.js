@@ -22,8 +22,6 @@
       #netAdded{display:flex;flex-wrap:wrap;gap:8px}
       #netMsg{min-height:20px;margin:10px 0;color:var(--act)}
       #netSays{font-size:18px;color:var(--text)!important}
-      #netKey{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--dim);margin:8px 0}
-      #netKey svg{vertical-align:-2px;margin-right:6px}
       #netMain{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px}
       #netBox{position:relative;height:640px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
       #netGraph{display:block;width:100%;height:100%;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y}
@@ -39,7 +37,6 @@
       #netGraph text.faded{opacity:.4}
       #netZoom{position:absolute;right:8px;top:8px;display:flex;gap:4px}
       #netZoom button{min-width:36px;background:var(--panel)}
-      #netTip{position:absolute;left:0;top:0;max-width:240px;padding:7px 10px;background:var(--panel);border:1px solid var(--dim);border-radius:4px;pointer-events:none}
       #netInfo{height:640px;overflow:auto}
       #netInfo h3{margin-top:0}
       #netInfo h3:not(:first-child){margin-top:16px}
@@ -70,11 +67,10 @@
     <div id="netMsg" role="status">Loading 10 years of prices. The first time each day takes some seconds…</div>
     <div id="netBody" hidden>
       <p id="netSays"></p>
-      <div id="netKey"></div>
+      <div id="netKey" class="key"></div>
       <div id="netMain">
         <div id="netBox"><svg id="netGraph" role="img" aria-label="Network graph. The lists next to it and below it have the same information."></svg>
-          <div id="netZoom"><button type="button" class="plain" data-zoom="1.4" aria-label="Zoom in">+</button><button type="button" class="plain" data-zoom="0.714" aria-label="Zoom out">−</button><button type="button" class="plain" data-zoom="0">Reset</button></div>
-          <div id="netTip" hidden></div></div>
+          <div id="netZoom"><button type="button" class="plain" data-zoom="1.4" aria-label="Zoom in">+</button><button type="button" class="plain" data-zoom="0.714" aria-label="Zoom out">−</button><button type="button" class="plain" data-zoom="0">Reset</button></div></div>
         <div id="netInfo" tabindex="0" role="region" aria-label="Closest links"></div>
       </div>
       <p id="netNote" class="note"></p>
@@ -96,9 +92,7 @@
   $("panel-market").append(section);
 
   // Names come from Yahoo, so they can't be trusted as HTML
-  const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const two = v => v === null ? "n/a" : (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const drop = change => `${Math.round(change * 100)}%`.replace("-", "−");
   const color = v => v === null ? "#383838" : `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;    // as in the X-ray
   const list = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
@@ -299,7 +293,7 @@
     const detail = p => `${p.days.toLocaleString("en-US")} days${p.change == null ? "" : `, ${drop(p.change)}`}`;
     const GROUPS = {stocks: "Companies with each other, on average", Bonds: "Bonds with the S&amp;P 500", Commodities: "Commodities with the S&amp;P 500"};
     let group = "";
-    $("netStress").innerHTML = `<tr><th></th>${columns.map(p => `<th scope="col">${p.name}<small>${detail(p)}</small></th>`).join("")}</tr>` + r.rows.map(row => {
+    $("netStress").innerHTML = `<tr><th><span class="unseen">Name</span></th>${columns.map(p => `<th scope="col">${p.name}<small>${detail(p)}</small></th>`).join("")}</tr>` + r.rows.map(row => {
       const head = row.group === group ? "" : `<tr class="group"><td colspan="${columns.length + 1}">${GROUPS[row.group]}</td></tr>`;
       group = row.group;
       return `${head}<tr><td>${safe(row.name)}</td>${row.values.map(v => `<td style="background:${color(v)}">${two(v)}</td>`).join("")}</tr>`;
@@ -399,7 +393,7 @@
     focus = what;
     $("netFocus").value = what;
     hovered = null;
-    $("netTip").hidden = true;
+    hideBubble();
     draw();
     drawInfo();
   }
@@ -430,7 +424,7 @@
     }
     pointers.set(e.pointerId, [x, y]);
     if (!drag.moved && Math.hypot(x - drag.start[0], y - drag.start[1]) < 5) return;
-    if (!drag.moved) { drag.moved = true; svg.setPointerCapture(e.pointerId); svg.classList.add("moving"); $("netTip").hidden = true; }
+    if (!drag.moved) { drag.moved = true; svg.setPointerCapture(e.pointerId); svg.classList.add("moving"); hideBubble(); }
     const [dx, dy] = [x - drag.last[0], y - drag.last[1]];
     drag.last = [x, y];
     if (drag.node != null) {
@@ -455,7 +449,7 @@
   addEventListener("pointerup", release);    // let go outside the graph
   svg.onpointerleave = () => {
     if (hovered !== null) { hovered = null; draw(); }
-    $("netTip").hidden = true;
+    hideBubble();
   };
   // A plain wheel scrolls the page, as over the other charts
   svg.addEventListener("wheel", e => {
@@ -465,13 +459,12 @@
   }, {passive: false});
 
   function tip(x, y) {
-    const el = $("netTip"), p = nodes[hovered];
-    el.hidden = !p;
-    if (!p) return;
+    const p = nodes[hovered];
+    if (!p) return hideBubble();
     const i = picked(), best = nodes.map((q, j) => [q, matrix[hovered][j], j]).filter(([, v, j]) => j !== hovered && v !== null).sort((a, b) => b[1] - a[1])[0];
-    el.innerHTML = `<b>${safe(p.name)}</b> <span class="dim">${p.symbol}, ${safe(p.group)}</span><br>${links(hovered)} links` +
-      (i >= 0 && i !== hovered ? `<br>${two(matrix[i][hovered])} with ${safe(nodes[i].label)}` : best ? `<br>Closest: ${safe(best[0].label)}, ${two(best[1])}` : "");
-    el.style.translate = `${Math.max(4, Math.min(x + 14, width - el.offsetWidth - 4))}px ${y + 18 + el.offsetHeight > height ? y - el.offsetHeight - 12 : y + 18}px`;
+    const box = $("netGraph").getBoundingClientRect();
+    showBubble(`<b>${safe(p.name)}</b>${p.symbol}, ${safe(p.group)}<br>${links(hovered)} links` +
+      (i >= 0 && i !== hovered ? `<br>${two(matrix[i][hovered])} with ${safe(nodes[i].label)}` : best ? `<br>Closest: ${safe(best[0].label)}, ${two(best[1])}` : ""), box.left + x, box.top + y);
   }
 
   // ---------------------------------------------------------------- controls

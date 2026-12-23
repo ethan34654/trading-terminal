@@ -33,10 +33,8 @@
     </form>
     <div id="cashMsg" role="status"></div>`);
 
-  const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const perShare = n => accountMoney(n, 6);
   const total = list => list.reduce((sum, x) => sum + x.amount, 0);
-  const signed = n => (n > 0 ? "+" : "") + money(n);
 
   function draw() {
     const p = latestPortfolio;
