@@ -31,7 +31,7 @@
       #economyEvents{min-width:640px}#economyEvents td:first-child{white-space:nowrap}:is(#economyEvents,#economyResults) .day td{color:var(--dim);padding-top:14px}
     </style>
     <section>
-      <div class="row economyHead"><h2>The economy now</h2><div class="row"><select id="economyAdd" aria-label="Add a country"></select><label for="economyYears" class="dim">Charts show</label>
+      <div class="row economyHead"><h2>The economy now</h2><div class="row"><select id="economyAdd" aria-label="Add an economy"></select><label for="economyYears" class="dim">Charts show</label>
         <select id="economyYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select>
         <button type="button" id="economyRefresh" class="plain">Refresh</button></div></div>
       <div id="economyMsg" role="status">Loading. The first time takes a few seconds…</div>
@@ -76,7 +76,7 @@
   // The figures that a chart can show. when: how to write its date. show: how to write its value
   const SECTIONS = [
     {id: "policy", title: "Interest rates", every: "day", show: exact, choices: [
-      ["policy", "Central bank rate", "The rate that each country's central bank sets. Loans, mortgages and savings follow it. The US line is the top of the Fed's range. Germany, France, Italy and Spain share the European Central Bank's rate."],
+      ["policy", "Central bank rate", "The rate that each country's central bank sets. Loans, mortgages and savings follow it. The US line is the top of the Fed's range. Germany, France, Italy and Spain share the European Central Bank's rate, here the one it pays banks on their deposits. It is also shown for the European Union, though some members, such as Poland and Sweden, have their own."],
       ["2y", "2-year government bond", "What investors ask to lend to the government for 2 years. It moves with where they expect the central bank's rate to go."],
       ["10y", "10-year government bond", "The safe return that mortgages, company loans and stock values are measured against. For the US and Canada this is the yield of each day, and for other countries the average of each month."]]},
     {id: "inflation", title: "Inflation", every: "month", show: v => pct(v), choices: [
@@ -84,8 +84,8 @@
       ["core", "Consumer prices without food and energy", "Food and energy prices jump around, so this shows the underlying trend better."],
       ["ppi", "Producer prices (PPI)", "What producers get for their goods, compared with a year earlier. It can reach shops later. The US figure also covers services and Canada's covers only industrial goods, so compare each with its own past."]]},
     {id: "jobs", title: "Jobs", every: "month", show: v => pct(v), choices: [
-      ["unemployment", "Unemployment rate", "People without a job who are looking for one, as a part of the workforce. The two countries count slightly differently, which makes Canada's rate about 1 point higher than the US one. For other countries it is the OECD's version, which counts everyone the same way."],
-      ["jobs", "Employment growth, past year", "How many more people have a job than a year earlier. The US figure asks employers and those of other countries ask households. Outside the US and Canada it is a figure for each quarter."],
+      ["unemployment", "Unemployment rate", "People without a job who are looking for one, as a part of the workforce. The two countries count slightly differently, which makes Canada's rate about 1 point higher than the US one. For the others it is the version of the OECD or Eurostat, which counts everyone the same way."],
+      ["jobs", "Employment growth, past year", "How many more people have a job than a year earlier. The US figure asks employers, the European Union's combines several counts, and those of other countries ask households. Outside the US and Canada it is a figure for each quarter."],
       ["new_jobs", "New jobs each month", "The change since the month before. Canada has about an eighth of the US workforce, so its numbers are smaller, and they jump around more.", people]]},
     {id: "growth", title: "Economic growth", every: "quarter", show: v => pct(v), choices: [
       ["gdp_year", "GDP, past year", "How much more the country produces than a year earlier, after inflation. For China there is only one figure for each whole year."],
@@ -117,7 +117,7 @@
   function drawPicker() {
     const select = $("economyAdd"), full = places.every(Boolean);
     const free = [...COUNTRIES.map(([code, name]) => [code, name]), ...Object.entries(others.names)].filter(([code]) => !places.includes(code));
-    select.replaceChildren(new Option(full ? "Four at most" : "Add a country…", ""), ...(full ? [] : free.map(([code, name]) => new Option(name, code))));
+    select.replaceChildren(new Option(full ? "Four at most" : "Add an economy…", ""), ...(full ? [] : free.map(([code, name]) => new Option(name, code))));
     select.disabled = full || !free.length;
   }
   $("economyAdd").onchange = e => { const code = e.target.value; if (code) choose(() => places[places.indexOf(null)] = code); };
@@ -165,13 +165,13 @@
       const line = section.querySelector(".read");
       chart.hover = time => line.textContent = (time ? "" : "Latest: ") + list.map(({code, name, found}) => {
         const row = found && (time ? found.points.findLast(([d]) => d <= time) : found.points.at(-1));
-        return row ? `${name} ${form(row[1])} (${SPAN[found.every || every](row[0])})` : `${name}: ${found ? "no figure" : absent(code, key)}`;
+        return row ? `${name} ${form(row[1])} (${SPAN[found.every || every](row[0])}${found.area ? `, ${found.area}` : ""})` : `${name}: ${found ? "no figure" : absent(code, key)}`;
       }).join(", ");
       chart.hover(null);
       chart.draw();
       const sources = [...new Set(list.map(c => c.found?.source).filter(Boolean))];
       section.querySelector("p.note").textContent = `${about} ${sources.length ? `Source: ${sources.join(" and ")}.` : ""}`;
-      table(section.querySelector("details table"), [name, ...list.map(c => escaped(c.name))], numberRows(list, every, form), "No figures.");
+      table(section.querySelector("details table"), [name, ...list.map(c => escaped(c.name) + (c.found?.area ? ` (${c.found.area})` : ""))], numberRows(list, every, form), "No figures.");
     };
     section.querySelector("select").onchange = draw;
     return {section, draw};
@@ -262,7 +262,7 @@
       if (!now) return `<td><span>${upper(absent(code, key))}</span></td>`;
       const often = found.every || every, when = SPAN[often], then = found.points.at(-1 - (yearAgo ? {day: 52, month: 12}[often] : 1));    // days are kept as weeks
       const low = code === "us" && key === "policy" ? figure("us", "policy_low")?.points.at(-1) : null;
-      return `<td><b>${low ? `${form(low[1])} to ` : ""}${form(now[1])}</b><div>${when(now[0])}${then ? `, ${low ? "top was " : ""}${form(then[1])} ${yearAgo ? "a year earlier" : `in ${when(then[0])}`}` : ""}${key === "policy" && often === "month" ? ". Overnight rate between banks" : ""}</div></td>`;
+      return `<td><b>${low ? `${form(low[1])} to ` : ""}${form(now[1])}</b><div>${when(now[0])}${then ? `, ${low ? "top was " : ""}${form(then[1])} ${yearAgo ? "a year earlier" : `in ${when(then[0])}`}` : ""}${key === "policy" && often === "month" ? ". Overnight rate between banks" : ""}${found.area ? `. For the ${found.area}` : ""}</div></td>`;
     };
     const row = (name, ...how) => `<tr><td>${name}</td>${list.map(c => cell(c.code, ...how)).join("")}</tr>`;
     const home = list.some(c => !others.names[c.code]), away = list.some(c => others.names[c.code]);
