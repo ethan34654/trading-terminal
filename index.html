@@ -47,7 +47,7 @@ main{max-width:1100px;margin:auto;padding:0 16px 16px}
 #tabs{display:flex}
 #tabs div{display:flex}
 #tabs div+div::before{content:"";width:1px;height:20px;margin:auto 7px;background:var(--edge)}
-#tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 770px)/24,13px);border-bottom:3px solid transparent}
+#tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 806px)/24,12px);border-bottom:3px solid transparent}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
@@ -229,6 +229,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
     <button role="tab" id="tab-dashboard" aria-controls="panel-dashboard">Dashboard</button>
     <button role="tab" id="tab-trade" aria-controls="panel-trade">Trade</button>
     <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio">Portfolio</button>
+    <button role="tab" id="tab-autotrader" aria-controls="panel-autotrader">AutoTrader</button>
   </div>
   <div role="presentation" data-name="Stocks">
     <button role="tab" id="tab-ideas" aria-controls="panel-ideas">Ideas</button>
@@ -305,6 +306,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"><tr><td class="loading">Loading…</td></tr></table></div>
 </section>
 </div>
+<div class="panel" role="tabpanel" id="panel-autotrader" aria-labelledby="tab-autotrader"></div>
 <div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
 <div class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research"></div>
 <div class="panel" role="tabpanel" id="panel-forecast" aria-labelledby="tab-forecast"></div>
@@ -888,6 +890,7 @@ schedule();
 <script src="/harvest.js"></script>
 <script src="/transactions.js"></script>
 <script src="/export.js"></script>
+<script src="/autotrader.js"></script>
 <script src="/dcf.js"></script>
 <script src="/valuation.js"></script>
 <script src="/football.js"></script>
