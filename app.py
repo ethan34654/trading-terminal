@@ -24,6 +24,9 @@ from metrics import metrics_router
 from optimize import optimize_router
 from risk import biggest_drop, spread
 from screener import Screener
+from bookmarks import bookmarks_router
+from events import events_router
+from market import Market
 from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest
@@ -411,6 +414,11 @@ def unwatch(symbol: str):
     with closing(connect()) as con:
         con.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
     return {"symbol": symbol}
+
+
+app.include_router(Market().router)    # market dashboard
+app.include_router(events_router(connect, portfolio))    # events and news of each stock
+app.include_router(bookmarks_router(connect))    # saved articles and events
 
 
 @app.get("/news.js")

@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-Your account total stays at the top of the page, and everything else is in five tabs:
+Your account total stays at the top of the page, and everything else is in six tabs:
 
 | Tab | What's in it |
 | --- | --- |
@@ -19,6 +19,7 @@ Your account total stays at the top of the page, and everything else is in five 
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | DCF valuation, valuation calculators, earnings analysis and strategy backtest |
 | **News** | News for your stocks and the market |
+| **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
@@ -41,6 +42,9 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Strategy backtest:** a 20-day average rule tested against buying once and holding.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
+- **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
+- **Events by stock:** earnings, dividends, splits, insider trades, analyst rating changes, company reports and news for each stock you hold or watch.
+- **Saved articles:** keep an article or event with your own note.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
 ## Run it
@@ -232,6 +236,26 @@ The rule buys after the price closes above its 20-day average and sells after it
 
 Click a ticker to open its chart at the top of the Trade tab.
 
+### Market dashboard
+
+Nothing is downloaded until you open the Market tab. Then it takes about 40 requests to Yahoo, and the answer is kept for 10 minutes, or until the next trading day once the market has closed.
+
+- **Sectors** are measured by the 11 SPDR sector funds, such as XLK for technology. Price only, without dividends.
+- **Rising and falling stocks, biggest moves, and new highs and lows** count the companies in Yahoo's lists for the 11 sectors with a price above $5. Preferred shares and most funds are left out, and so are the few companies whose market value Yahoo doesn't give. Pick the smallest company size to count at the top of the tab.
+- **Volatility** compares the VIX, what traders expect, with how much the S&P 500 really moved.
+- **Market mood** is the app's own score from 0 (fear) to 100 (greed), not a published index. It averages five signs: the S&P 500 against its 125-day average, the VIX against its 50-day average, and three comparisons over 20 trading days (stocks with government bonds, risky with safe bonds, and the average company with the largest ones). Each is ranked against its own past year, so 50 is an ordinary day. It doesn't predict anything.
+
+### Events by stock and saved articles
+
+In the News tab. Pick the stocks you own or your watchlist, then narrow it to one stock, a length of time or some kinds of events.
+
+- **Analyst ratings** list upgrades, downgrades and first ratings. Repeats of the same rating are left out.
+- **Company reports** are the 8-K and 6-K forms that companies file with the US market regulator when something important happens.
+- **Splits** show up on the day they happen. Yahoo's free data doesn't list them ahead of time, so an announced one only appears in the news.
+- **Up to 30 stocks** are covered at once. Events are kept for 12 hours and news for an hour.
+
+**Save** keeps an article or event at the bottom of the tab, where you can add a note. Saved items stay after the news feed has dropped the article. They are kept in `trades.db`, next to your trades.
+
 ### Earnings calendar and dividend forecast
 
 Both are in the Portfolio tab. Yahoo's calendar supplies the earnings dates, and the app marks each one **Confirmed** or **Estimate** as Yahoo does. If Yahoo gives a range of days or doesn't say, the date counts as an estimate.
@@ -292,6 +316,9 @@ This project is for education only and is not investment advice.
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
+| `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility, the mood score and the Market tab |
+| `events.py`, `events.js` | Events and news by stock, and their section of the page |
+| `bookmarks.py`, `bookmarks.js` | Saved articles and events with notes, and their section of the page |
 | `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |

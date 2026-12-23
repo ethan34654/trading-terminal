@@ -29,13 +29,13 @@ loading = Lock()     # two open tabs share one round of downloads
 
 
 # ------------------------------------------------------------------ data
-def remember(key, fetch):
+def remember(key, fetch, keep=KEEP_SECONDS):
     """(value, time it was downloaded). A failed download keeps the older value, or gives None if there isn't one."""
     checked, again, value = cache.get(key, (None, 0, None))
     if time.time() >= again:
         try:
             value, checked = fetch(), time.time()
-            again = checked + KEEP_SECONDS
+            again = checked + keep
         except Exception:
             again = time.time() + RETRY_SECONDS
         cache[key] = checked, again, value
