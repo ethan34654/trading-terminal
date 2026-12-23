@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in ten tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in eleven tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
@@ -18,12 +18,13 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, owners and SEC filings, company comparison, DCF valuation, valuation calculators, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, owners and SEC filings, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
-| **Options** | Option chain, strategy builder and Greeks calculator |
-| **Market** | Sectors, biggest moves, new highs and lows, and volatility |
+| **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
+| **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US and Canada |
 | **News** | News for your stocks and the market, and a financial calendar |
+| **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
@@ -37,7 +38,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
-- **Paper trading:** buy and sell whole shares, with holdings, average cost, profit and loss, and recent trades.
+- **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
@@ -57,6 +58,8 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, who owns the company, and its SEC filings.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
+- **Valuation football field:** the value ranges from several methods on one chart, next to today's price.
+- **Short interest:** how much of a stock is sold short, days to cover, and the change from a month earlier.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
 - **Earnings reactions:** how a stock moved in the days and weeks after past reports, after beats and after misses.
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
@@ -71,8 +74,12 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option.
+- **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, currencies and commodities.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
+- **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
+- **Data quality:** a check of every data source and of the prices and figures of your stocks.
+- **Model scorecard:** how the forecasting models did over all the stocks you tested, and whether saved forecasts came true.
 - **Events by stock:** earnings, dividends, splits, insider trades, analyst rating changes, company reports and news for each stock you hold or watch.
 - **Saved articles:** keep an article or event with your own note.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
@@ -306,6 +313,12 @@ Compares five methods for one stock: the DCF above and the four below. Open one 
 
 The dividend and residual income methods discount at the 10-year US Treasury yield plus beta times 5%. All of this covers companies that trade and report in USD.
 
+### Valuation football field and short interest
+
+In the Research tab. Type a ticker to see the range of values from the DCF, comparable companies, dividend discount and residual income methods, next to the 52-week trading range and analysts' price targets. The dashed line is today's price.
+
+**Short interest** shows the share of the float sold short, the days to cover and the shares short now and a month earlier. Yahoo's free data has no longer history and no borrow fees.
+
 ### Earnings analysis
 
 Up to 5 years of reports for one company, with its next report date on top.
@@ -436,7 +449,7 @@ The machine learning models train on up to eight years of prices and again after
 - **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
 - **Pairs trading** is for learning only, because the app can't short stocks.
 
-To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check. Prices are kept until the next trading day has finished.
+To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl` first. Prices are kept until the next trading day has finished.
 
 ### Options
 
@@ -446,9 +459,12 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 
 Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. It only calculates: the paper account can't hold options.
 
+**The volatility surface explorer** uses up to 13 expiration dates between a week and two years. Pick one or two dates to see their smile. Yahoo has no past implied volatility, so "historical" is always how much the stock really moved. While the market is closed there are few bids and asks, so the surface is rougher.
+
 ### Economy
 
 - **Sources** are the Federal Reserve, the Bank of Canada, FRED and Statistics Canada, plus Yahoo for currencies, commodities and the calendar. All are free, and every figure shows the date it is for.
+- **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out.
 - **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
 
 ### Watchlist
@@ -465,6 +481,26 @@ Nothing is downloaded until you open the Market tab. Then it takes about 35 requ
 - **Companies in a sector:** click a sector for a heatmap of its 60 largest companies (30 on a phone). A bigger box is a company worth more. Click a box to open its chart. Each sector takes 3 more requests.
 - **Rising and falling stocks, biggest moves, and new highs and lows** count the companies in Yahoo's lists for the 11 sectors with a price above $5. Preferred shares and most funds are left out, and so are the few companies whose market value Yahoo doesn't give. Pick the smallest company size to count at the top of the tab.
 - **Volatility** compares the VIX, what traders expect, with how much the S&P 500 really moved.
+
+### Market correlation network
+
+At the bottom of the Market tab: 88 large US companies, eight from each sector, with bonds and commodities measured by funds. Lines join the ones whose daily prices move together. Drag, zoom, click a dot, or add up to 15 stocks of your own.
+
+- **Time:** the past 1, 3 or 10 years, calm days, stress days, or one of the market's big falls.
+- **Calm and stress days** are the half of the past 10 years with the lowest VIX the day before, and the fifth with the highest.
+- **Leave out moves of the whole market** shows what is left after taking out what every stock shares with the S&P 500.
+
+A correlation describes the past and doesn't say why two things move together.
+
+### Data and models
+
+Opening the tab checks the data, at most every 30 minutes.
+
+- **Data sources** each get a small real request. The table shows whether they answered, how new their figures are, and the checks of the past 90 days.
+- **Your stocks' data** looks for missing days, prices that can't be right, jumps like an unlisted split, and sales that differ from the SEC filings. It covers up to 20 stocks you hold or watch.
+- **Do two sources agree?** compares Yahoo with official figures.
+- **Model scorecard** puts together the past tests of every stock you ran the forecasting lab on. A model is compared with the simplest baseline on the same days.
+- **Saved forecasts** keeps each run's forecast of a stock and checks it once its days have passed. That is the fairest test, but it takes months to fill.
 
 ### Events by stock and saved articles
 
@@ -606,12 +642,17 @@ This project is for education only and is not investment advice.
 | `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `financial_calendar.py`, `financial_calendar.js` | Financial calendar |
 | `dcf.py` | DCF model and sensitivity table |
+| `football.js` | Valuation football field and short interest, with the figures from `valuation.py` |
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
 | `reactions.py`, `reactions.js` | Earnings reactions, and their section of the page |
 | `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
 | `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `volatility_surface.py`, `volatility_surface.js` | Volatility surface explorer in the Options tab |
+| `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
+| `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |
+| `model_record.py`, `model_record.js` | Model scorecard and saved forecasts |
 | `backtest.py` | Moving average backtest |
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
 | `forecast_portfolio.py` | Turns today's holdings into one price table for the lab |
@@ -620,7 +661,8 @@ This project is for education only and is not investment advice.
 | `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py` | Checks of the features they are named after |
+| `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |

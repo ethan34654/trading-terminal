@@ -2,7 +2,7 @@
 
 Two sources, both from Yahoo and only read while the Market tab is open:
 - its lists of US-listed stocks (about 18 requests), for everything that counts or ranks stocks
-- daily prices of 11 sector funds, a few indexes, for sectors and volatility
+- daily prices of 11 sector funds and a few indexes, for sectors and volatility
 """
 import json
 import logging
