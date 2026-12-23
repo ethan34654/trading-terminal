@@ -48,6 +48,7 @@ from tax import tax_router
 from technical import technical_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
+from workspace import workspace_router
 from xray import xray_router
 
 ROOT = Path(__file__).parent
@@ -454,6 +455,7 @@ app.include_router(Market().router)    # market dashboard
 app.include_router(Economy(connect, clean).router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
+app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
 
 
 @app.get("/news.js")

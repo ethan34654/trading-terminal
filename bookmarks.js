@@ -68,6 +68,7 @@ const savedItems = (() => {
   }
 
   function open(key) {
+    goToTab("news");    // the company page has Save buttons too
     $("savedFind").value = "";
     filter();
     const box = [...$("savedList").children].find(el => el.item.key === key);
