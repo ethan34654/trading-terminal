@@ -371,14 +371,14 @@
         const part = (tag, text) => text ? `<${tag}>${safe(text)}</${tag}>` : "";
         out.innerHTML = (r.headline ? `<div class="fcHead">${safe(r.headline)}</div>` : "") +
           (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(value)}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
-          (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="fcRead"></div>`).join("") +
+          (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[s.color ?? i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="fcRead"></div>`).join("") +
           (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(cell ?? "n/a")}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
           (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
         out.hidden = false;
         const plots = out.querySelectorAll(".plot");
         (r.charts || []).forEach((c, i) => lines(plots[i], plots[i].nextElementSibling, {
           count: c.dates.length, when: n => day(c.dates[n]), at: dates(c.dates), format: FORMATS[c.format], axis: c.format === "percent" ? v => +(v * 100).toFixed(2) + "%" : FORMATS[c.format], label: c.title,
-          series: c.series.map((s, n) => ({...s, color: COLORS[n]})), idle: "Point at the chart for a day's values."
+          series: c.series.map((s, n) => ({...s, color: COLORS[s.color ?? n]})), idle: "Point at the chart for a day's values."
         }));
         message.textContent = "";
       } catch (err) {

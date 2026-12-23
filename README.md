@@ -18,7 +18,7 @@ Your account total stays at the top of the page, and everything else is in seven
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
-| **Forecast** | Forecasting models tested on past prices, and a volatility and risk tool |
+| **Forecast** | Forecasting models tested on past prices, a volatility and risk tool, and the market regime |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 | **News** | News for your stocks and the market |
 
@@ -326,8 +326,11 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 | **ARIMA, SARIMA** | The price, from its latest changes. SARIMA adds a weekly rhythm |
 | **Exponential smoothing (ETS)** | The price, from a level, trend or weekly rhythm in which the newest days count most |
 | **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
+| **Hidden Markov Model** | The price or volatility, from the chance that the stock is in a calm or a wild regime |
 
 **Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow.
+
+The **Market regime** tool there shows whether a stock, or the market through SPY, is bullish, bearish or sideways, with low or high volatility, and how likely that is to change within a week or a month. Pick one of two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell. `python -m unittest test_regimes` checks it.
 
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
 
