@@ -30,6 +30,13 @@ FEEDS = {
 }
 SITES = {"finance.yahoo.com": "Yahoo Finance"}    # Yahoo links straight to other publishers, known only by their site
 NAME_ENDINGS = r"(?i)(,? (inc|corp|corporation|company|co|ltd|limited|plc|holdings?|group|technologies|platforms|n\.v|s\.a)\.?|\.com|,? & co\.?)+$"
+# Headings that some summaries start with, often with their line break lost, as in "Key TakeawaysA firm"
+HEADING = re.compile(r"^(Key Takeaways?|Key Points|Quick Read)(?! (?:From|For|Of|In|On) ) ?(?=[A-Z0-9$“‘\"'])")
+# Numbers split after the decimal point, as in "$92. 71 billion". After a month, as in "on Dec. 21. 30% of", two sentences meet instead
+SPLIT_NUMBER = re.compile(r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? )?(?<![\d.,])(\d{1,3}(?:,\d{3})*)\. "
+                          r"(?=\d+(?:%| (?:million|billion|trillion)\b))")
+# The same for prices, as in "$155. 07 on Friday"
+SPLIT_PRICE = re.compile(r"(\$\d[\d,]*)\. (?=\d\d\b)")
 
 names = {}
 cache = {}
@@ -40,13 +47,19 @@ def plain(text):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", text or "")).split())
 
 
+def mend(text):
+    """Joins the split numbers that some publishers send."""
+    text = SPLIT_NUMBER.sub(lambda m: m[0] if m[1] else f"{m[2]}.", text)
+    return SPLIT_PRICE.sub(r"\1.", text)
+
+
 def shorten(text):
     return text if len(text) <= SUMMARY_LENGTH else text[:SUMMARY_LENGTH].rsplit(" ", 1)[0] + "…"
 
 
 def article(title, summary, url, source, when):
     """One article, or None if it has no headline, date or normal web link."""
-    title, url = plain(title), (url or "").strip()
+    title, url = mend(plain(title)), (url or "").strip()
     try:
         link = urlsplit(url)
     except ValueError:
@@ -56,7 +69,7 @@ def article(title, summary, url, source, when):
     if when.tzinfo is None:
         when = when.replace(tzinfo=timezone.utc)
     site = link.hostname.removeprefix("www.")
-    return {"title": title, "summary": shorten(plain(summary)), "url": url,
+    return {"title": title, "summary": shorten(HEADING.sub(r"\1: ", mend(plain(summary)))), "url": url,
             "source": source or SITES.get(site, site), "site": site, "time": when.astimezone(timezone.utc)}
 
 
