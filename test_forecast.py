@@ -71,7 +71,7 @@ class EveryModel(unittest.TestCase):
         for model in forecast.MODELS.values():
             with self.subTest(model.key):
                 extra = {s: made_up_prices(seed=3) for s in model.extra}
-                later = {s: t.where(t.index <= prices.index[1100], t * 5) for s, t in extra.items()}
+                later = {s: t.mul(np.where(t.index <= prices.index[1100], 1, 5), axis=0) for s, t in extra.items()}
                 a, b = (forecast.walk_forward(model, p, e, [1100], HORIZON)[0] for p, e in ((prices, extra), (crash, later)))
                 for part in ("center", "low", "high"):
                     np.testing.assert_allclose(getattr(a, part), getattr(b, part), rtol=1e-6, atol=1e-9)
