@@ -18,8 +18,8 @@ Your account total stays at the top of the page, and everything else is in six t
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
-| **News** | News for your stocks and the market |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
+| **News** | News for your stocks and the market |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
@@ -346,7 +346,7 @@ The Buy and Sell buttons are market orders, which fill right away. The others wa
 - **Stop:** sells once the price falls to yours, or buys once it rises to yours.
 - **Stop-limit:** the same, but never at a worse price than your limit. If the price jumps past both, the order waits for it to come back to your limit, so it may never fill.
 
-**Waiting**, **Filled** and **Cancelled** show your orders in three lists, with market orders among the filled ones.
+**Waiting**, **Filled** and **Cancelled** show your orders in three lists, with market orders and reinvested dividends among the filled ones.
 
 The app checks Yahoo's one-minute prices every minute, even if the page is closed. Orders wait until they fill or you cancel them.
 

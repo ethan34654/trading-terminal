@@ -27,6 +27,17 @@ def utc_now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def create_table(con):
+    # What left each stock's waiting dividends: a purchase, or money kept as cash because the stock was sold (no trade)
+    con.execute("CREATE TABLE IF NOT EXISTS reinvested (id INTEGER PRIMARY KEY, symbol TEXT, amount REAL, trade_id INTEGER)")
+
+
+def purchases(con):
+    """The ids of the trades that reinvested dividends."""
+    create_table(con)
+    return {trade_id for (trade_id,) in con.execute("SELECT trade_id FROM reinvested WHERE trade_id IS NOT NULL")}
+
+
 class Reinvest:
     def __init__(self, connect, load, account):
         """connect: the journal's, so that purchases can have a note. load and account: app.py's."""
@@ -45,8 +56,7 @@ class Reinvest:
         con = self.connect_journal()
         # When it was on, as New York dates. The last day counts too, and an empty one means it is on now.
         con.execute("CREATE TABLE IF NOT EXISTS reinvest_periods (id INTEGER PRIMARY KEY, first TEXT, last TEXT)")
-        # What left each stock's waiting dividends: a purchase, or money kept as cash because the stock was sold (no trade)
-        con.execute("CREATE TABLE IF NOT EXISTS reinvested (id INTEGER PRIMARY KEY, symbol TEXT, amount REAL, trade_id INTEGER)")
+        create_table(con)
         return con
 
     @staticmethod

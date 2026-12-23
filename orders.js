@@ -56,7 +56,7 @@
     "buy stop-limit": "Once the stock climbs to your stop, it buys, but never above your limit. If it opens above the limit, it waits for the price to come back, so you can miss the rise."
   };
   const NAMES = {"buy limit": "Buy at or below", "sell limit": "Sell at or above", "sell stop": "Sell if it falls to", "buy stop": "Buy if it rises to",
-    "sell stop-limit": "Sell if it falls to", "buy stop-limit": "Buy if it rises to", "buy market": "Buy now (market)", "sell market": "Sell now (market)"};
+    "sell stop-limit": "Sell if it falls to", "buy stop-limit": "Buy if it rises to", "buy market": "Buy now (market)", "sell market": "Sell now (market)", "buy dividends": "Buy with dividends"};
   const TITLES = {waiting: "Waiting", filled: "Filled", cancelled: "Cancelled"};
   const name = o => NAMES[`${o.side} ${o.kind}`];
   const price = o => o.price === null ? "Market price" : o.limit_price ? `${money(o.price)}, limit ${money(o.limit_price)}` : money(o.price);
@@ -92,7 +92,7 @@
     $("ordersState").textContent = state;
     $("ordersState").className = r.waiting.length && r.problem ? "bad" : "";
 
-    const done = r.filled.filter(o => o.id);    // not the ones from the Buy and Sell buttons
+    const done = r.filled.filter(o => o.id);    // not the ones from the Buy and Sell buttons or from dividends
     const fresh = filled ? done.filter(o => !filled.has(o.id)) : [];
     filled = new Set(done.map(o => o.id));
     if (!fresh.length) return;

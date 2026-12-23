@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from performance import MARKET_TIME, fetch_from
+from reinvest import purchases
 
 CHECK_SECONDS = 60
 ASLEEP_SECONDS = 5 * 60         # a longer gap between checks means the computer was asleep
@@ -162,11 +163,12 @@ class OrderBook:
         con.execute("COMMIT")
 
     def market_orders(self, con):
-        """Trades made with the Buy and Sell buttons, in the form of filled orders."""
+        """Trades made with the Buy and Sell buttons or by reinvest.py, in the form of filled orders."""
+        reinvested = purchases(con)
         found = con.execute("SELECT id, ts, symbol, side, qty, price FROM trades WHERE id NOT IN "
                             "(SELECT trade_id FROM orders WHERE trade_id IS NOT NULL) ORDER BY id DESC LIMIT ?", (CLOSED_ORDERS,))
-        return [{"id": None, "trade_id": trade_id, "symbol": symbol, "side": side, "kind": "market", "qty": qty, "price": None, "limit_price": None,
-                 "status": "filled", "fill": price, "closed": datetime.fromisoformat(ts).replace(tzinfo=timezone.utc).timestamp(), "note": ""}
+        return [{"id": None, "trade_id": trade_id, "symbol": symbol, "side": side, "kind": "dividends" if trade_id in reinvested else "market",
+                 "qty": qty, "price": None, "limit_price": None, "status": "filled", "fill": price, "closed": datetime.fromisoformat(ts).replace(tzinfo=timezone.utc).timestamp(), "note": ""}
                 for trade_id, ts, symbol, side, qty, price in found]
 
     def rows(self, con, where, *values):
