@@ -1,0 +1,81 @@
+"""The web addresses of the Portfolio analytics section. The calculations are in the files it imports."""
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+
+import drawdown
+import frontier
+import harvest
+import portfolio_risk
+import stress
+from performance import fetch_from, trading_date
+from tax import exchange_rates, who
+
+ROOT = Path(__file__).parent
+SCRIPTS = ("analytics", "frontier", "portfolio_risk", "stress", "drawdown", "harvest")
+
+
+def analytics_router(portfolio, performance, connect, clean, load_traded, account):
+    """All from app.py, passed in because app.py imports this file."""
+    router = APIRouter()
+
+    def script(name):
+        return lambda: FileResponse(ROOT / f"{name}.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    for name in SCRIPTS:
+        router.get(f"/{name}.js")(script(name))
+
+    def owned():
+        now = portfolio()
+        if not now["holdings"]:
+            raise HTTPException(400, "You don't own any stocks yet, so there is nothing to analyze. Buy one first.")
+        return now
+
+    @router.post("/api/frontier")
+    def explore(ask: frontier.Ask):
+        now = portfolio()
+        return frontier.explore(ask, now["holdings"], now["total"], clean)
+
+    @router.get("/api/risk-by-holding")
+    def risk_by_holding():
+        return portfolio_risk.by_holding(owned()["holdings"])
+
+    @router.get("/api/factor-exposure")
+    def factor_exposure():
+        return portfolio_risk.by_factor(owned()["holdings"])
+
+    @router.get("/api/stress")
+    def stress_test():
+        now = owned()
+        return stress.stress(now["holdings"], now["total"])
+
+    @router.get("/api/drawdown")
+    def drawdowns(of: str = "mix", years: int = 5):
+        if of == "account":
+            return drawdown.of_account(performance()["points"])
+        if of != "mix" or years not in (1, 3, 5, 10):
+            raise HTTPException(400, "Invalid choice")
+        return drawdown.of_mix(owned()["holdings"], years)
+
+    @router.get("/api/harvest")
+    def tax_losses(country: str, income: float = 0, choice: str = "", state: float = 0, gains_rate: float = 0, dividends_rate: float = 0,
+                   us_rate: float = 30, picked: str | None = None):
+        """picked: the stocks to sell, separated by commas. Without it, every stock at a loss."""
+        c, person = who(country, income, choice, {"state": state, "gains_rate": gains_rate, "dividends_rate": dividends_rate, "us_rate": us_rate})
+        today = trading_date(datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
+        trades, data = load_traded()
+        with closing(connect()) as con:
+            now = account(con, *data, trades=trades)
+        prices = {}
+        for symbol in now["positions"]:
+            if not data[0][symbol]:
+                raise HTTPException(404, f"No data for {symbol}")
+            prices[symbol] = data[0][symbol][-1][1]
+        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today))
+        return {**harvest.losers(c, person, now, prices, now["dividends"], rates, today, None if picked is None else picked.split(",")),
+                "watch": c.watch, "country": c.name}
+
+    return router

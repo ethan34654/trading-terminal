@@ -78,6 +78,25 @@ def describe(c):
             "extras": [{"key": key, "question": question, "usual": usual} for key, question, usual in c.extras]}
 
 
+def who(country, income, choice, typed):
+    """The country's rules and the person's answers, checked. typed: the percentages, some of which the country may not ask for."""
+    if country not in COUNTRIES:
+        raise HTTPException(400, "Pick a country from the list")
+    c = COUNTRIES[country]
+    if not 0 <= income <= 1_000_000_000:    # also refuses NaN
+        raise HTTPException(400, "Other income must be zero or more")
+    person = {"income": income}
+    if c.choice:
+        if choice not in c.choice[1]:
+            raise HTTPException(400, f"{c.choice[0]}: pick one from the list")
+        person["choice"] = choice
+    for key, question, _ in c.extras:
+        if not 0 <= typed[key] <= 100:
+            raise HTTPException(400, f"{question.removesuffix(', %')} must be between 0% and 100%")
+        person[key] = typed[key]
+    return c, person
+
+
 def tax_router(connect, clean, load, account):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
@@ -94,22 +113,7 @@ def tax_router(connect, clean, load, account):
     def estimate(country: str, income: float = 0, choice: str = "", state: float = 0, gains_rate: float = 0, dividends_rate: float = 0,
                  us_rate: float = 30, symbol: str = "", qty: int = 0):
         """The tax so far. With a symbol and qty, also what selling those shares now would add."""
-        if country not in COUNTRIES:
-            raise HTTPException(400, "Pick a country from the list")
-        c = COUNTRIES[country]
-        if not 0 <= income <= 1_000_000_000:    # also refuses NaN
-            raise HTTPException(400, "Other income must be zero or more")
-        person = {"income": income}
-        if c.choice:
-            if choice not in c.choice[1]:
-                raise HTTPException(400, f"{c.choice[0]}: pick one from the list")
-            person["choice"] = choice
-        typed = {"state": state, "gains_rate": gains_rate, "dividends_rate": dividends_rate, "us_rate": us_rate}
-        for key, question, _ in c.extras:
-            if not 0 <= typed[key] <= 100:
-                raise HTTPException(400, f"{question.removesuffix(', %')} must be between 0% and 100%")
-            person[key] = typed[key]
-
+        c, person = who(country, income, choice, {"state": state, "gains_rate": gains_rate, "dividends_rate": dividends_rate, "us_rate": us_rate})
         today = trading_date(datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
         trades, data = load()
         with closing(connect()) as con:
