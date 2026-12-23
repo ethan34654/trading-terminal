@@ -2,7 +2,7 @@
 (() => {
   const FIRST = "#3987e5", SECOND = "#d95926", THIRD = "#199e70";    // checked for color blindness on this background
   const RAMP = ["#1c3f69", "#1b64be", "#338ced", "#84b9f3", "#dcebfd"].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));    // low to high
-  const HEIGHT = 420, NEAR_PX = 40;
+  const TALL = 480, NEAR_PX = 40;
   const style = document.createElement("style");
   style.textContent = `
     .vs .key i.dot{width:8px;height:8px;border-radius:50%}
@@ -10,7 +10,7 @@
     .vs .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 32px}
     .vs .pair>div{min-width:0}
     .vs h3+p{margin-top:0}
-    #vsCanvas{display:block;width:100%;height:${HEIGHT}px;cursor:grab;touch-action:pan-y}
+    #vsCanvas{display:block;width:100%;height:${TALL}px;cursor:grab;touch-action:pan-y}
     #vsCanvas:active{cursor:grabbing}
     #vsCanvas:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
     #vsHeat{max-height:none}
@@ -163,6 +163,8 @@
   function draw3d() {
     const canvas = $("vsCanvas"), W = canvas.clientWidth, sharp = devicePixelRatio || 1;
     if (!W) return;
+    const HEIGHT = Math.min(TALL, Math.round(W * 0.85));    // no empty space around it on a phone
+    canvas.style.height = `${HEIGHT}px`;
     canvas.width = W * sharp;
     canvas.height = HEIGHT * sharp;
     const c = canvas.getContext("2d"), {places, surface, smiles} = data, colors = range(), css = getComputedStyle(document.documentElement);
@@ -172,7 +174,7 @@
     const roots = smiles.map(s => Math.sqrt(s.days)), first = roots[0], length = roots.at(-1) - first || 1;
     const X = p => (p - 1) / (places.at(-1) - 1), Y = i => (roots[i] - first) / length * 2 - 1, Z = v => (v - low) / (high - low) * 1.1 - 0.55;
     // On a narrow screen the box is smaller, but its height isn't squeezed as much
-    const size = Math.min(W / 3.3, HEIGHT / 2.9), [sinA, cosA, sinB, cosB] = [Math.sin(turn), Math.cos(turn), Math.sin(tilt), Math.cos(tilt)];
+    const size = Math.min(W / 4.2, HEIGHT / 2.8), [sinA, cosA, sinB, cosB] = [Math.sin(turn), Math.cos(turn), Math.sin(tilt), Math.cos(tilt)];
     const at = (x, y, z) => { const a = x * cosA - y * sinA, b = x * sinA + y * cosA; return [W / 2 + a * size, HEIGHT / 2 + 4 - (b * sinB + z * cosB) * size, b * cosB - z * sinB]; };
     const line = (a, b, color) => { c.strokeStyle = color; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
     const grid = "#2a3d50", dim = css.getPropertyValue("--dim").trim(), bottom = -0.55;
@@ -185,14 +187,20 @@
     for (const v of steps) { line(at(-1, backY, Z(v)), at(1, backY, Z(v)), grid); line(at(backX, -1, Z(v)), at(backX, 1, Z(v)), grid); }
     c.fillStyle = dim;
     const write = (text, [x, y], out) => { c.textAlign = Math.abs(out) < 6 ? "center" : out > 0 ? "left" : "right"; c.fillText(text, x, y + 4); };
-    const middle = at(0, 0, bottom);
-    for (const p of strikes) { const s = at(X(p), -backY * 1.13, bottom); write(place(p), s, s[0] - at(X(p), 0, bottom)[0]); }
-    let last = null;
+    let last = null;    // a label that would touch the one before is skipped
+    const touches = (text, [x, y]) => last && Math.abs(x - last[0]) < c.measureText(text).width + 8 && Math.abs(y - last[1]) < 14;
+    for (const p of strikes) {
+      const s = at(X(p), -backY * 1.13, bottom);
+      if (touches(place(p), s)) continue;
+      last = s;
+      write(place(p), s, s[0] - at(X(p), 0, bottom)[0]);
+    }
+    last = null;
     smiles.forEach((s, i) => {
-      const spotHere = at(-backX * 1.1, Y(i), bottom);
-      if (last && Math.hypot(spotHere[0] - last[0], (spotHere[1] - last[1]) * 2) < 34) return;
-      last = spotHere;
-      write(W < 500 ? `${Math.ceil(s.days)}d` : shortDay(s.expiry), spotHere, spotHere[0] - at(0, Y(i), bottom)[0]);
+      const here = at(-backX * 1.1, Y(i), bottom), text = W < 500 ? `${Math.ceil(s.days)}d` : shortDay(s.expiry);
+      if (touches(text, here)) return;
+      last = here;
+      write(text, here, here[0] - at(0, Y(i), bottom)[0]);
     });
     // The height is written on the outer edge of a back wall
     const edge = [[backX, -backY], [-backX, backY]].map(([x, y]) => [x, y, at(x, y, 0)[0]]).sort((a, b) => a[2] - b[2])[0];
@@ -273,10 +281,10 @@
   // ---------------------------------------------------------------- the rest
   function drawSmile() {
     const find = id => data.smiles.find(s => s.expiry === $(id).value), one = find("vsOne"), two = find("vsTwo"), picked = [one, two].filter((s, i, all) => s && all.indexOf(s) === i), colors = [FIRST, SECOND];
-    const all = picked.flatMap(s => s.points.map(p => p.at)), steps = ticks(Math.min(...all), Math.max(...all), 6);
+    const all = picked.flatMap(s => s.points.map(p => p.at)), dollars = ticks(Math.min(...all) * data.stock, Math.max(...all) * data.stock, 6);
     $("vsSmileKey").innerHTML = picked.map((s, i) => `<span><i class="dot" style="background:${colors[i]}"></i>${day(s.expiry)} (${days(s.days)})</span>`).join("");
     plot($("vsSmile"), picked.map((s, i) => ({color: colors[i], dots: true, points: s.points.map(p => [p.at, p.volatility])})), {
-      label: "Implied volatility at each strike", height: 320, xTicks: steps, xText: v => money(v * data.stock).replace(/\.\d+$/, data.stock < 20 ? "$&" : ""), marks: [{x: 1, label: `${data.symbol} today, ${money(data.stock)}`}],
+      label: "Implied volatility at each strike", height: 320, xTicks: dollars.map(v => v / data.stock), xText: v => money(v * data.stock).replace(".00", ""), marks: [{x: 1, label: `${data.symbol} today, ${money(data.stock)}`}],
       read: v => picked.map(s => {
         const p = s.points.reduce((a, b) => Math.abs(b.at - v) < Math.abs(a.at - v) ? b : a);
         return `${day(s.expiry)}: the ${money(p.strike)} ${p.kind} has ${pct(p.volatility)} implied volatility.`;
@@ -285,7 +293,7 @@
     });
   }
 
-  const DAYS = [7, 14, 30, 60, 90, 180, 365, 545, 730], span = d => d < 30 ? `${d} d` : d < 365 ? `${Math.round(d / 30.4)} mo` : `${+(d / 365).toFixed(1)} yr`;
+  const DAYS = [7, 14, 30, 60, 90, 180, 365, 545, 730], span = d => d < 30 ? `${d} d` : d < 350 ? `${Math.round(d / 30.4)} mo` : `${+(d / 365).toFixed(1)} yr`;
   function drawTerm() {
     const {smiles} = data, when = v => smiles.find(s => s.days === v);
     // The chart ends on the last day, so earnings after it don't fit
@@ -353,7 +361,8 @@
   function show() {
     const d = data, [low, high] = range(), list = d.smiles.map(s => `<option value="${s.expiry}">${day(s.expiry)} (${days(s.days)})</option>`).join("");
     const closest = want => d.smiles.reduce((a, b) => Math.abs(b.days - want) < Math.abs(a.days - want) ? b : a).expiry;
-    $("vsHead").textContent = `${d.name} (${d.symbol}), ${money(d.stock)}. Prices from ${moment(d.at)}${d.open ? "" : ", when the market last closed"}.`;
+    $("vsHead").textContent = `${d.name} (${d.symbol}), ${money(d.stock)}. Prices from ${moment(d.at)}${d.open ? "" : ", when the market last closed"}.` +
+      (d.smiles.filter(s => !s.quoted).length > d.smiles.length / 2 ? " There are few bids and asks right now, so most of this comes from the day's last trades and is rougher. It is best while the market is open." : "");
     $("vsFacts").innerHTML = facts();
     $("vsScale").innerHTML = `${pct(low, 0)}<i style="background:linear-gradient(90deg,${RAMP.map(rgb).join()})"></i>${pct(high, 0)} implied volatility`;
     $("vsOne").innerHTML = list;
