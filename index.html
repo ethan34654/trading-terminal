@@ -113,6 +113,12 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   optgroup option{font-size:14px}
   optgroup+optgroup{border-top:1px solid #46607a}
 }
+  [data-group="commodities"] > div:nth-child(2) { max-height: 320px; overflow-y: auto; }
+  [data-group="commodities"] tr:first-child th { position: sticky; top: 0; background: var(--panel); }
+  #bubble { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; white-space: nowrap; text-align: center; background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 16px; font-size: 18px; box-shadow: 0 6px 18px #0008; z-index: 5; }
+  #bubble[hidden] { display: none; }
+  #bubble b, #bubble span { display: block; }
+  #bubble::after { content: ""; position: absolute; top: 100%; left: calc(50% - var(--shift, 0px)); margin-left: -12px; border: 12px solid transparent; border-top-color: var(--text); border-bottom: 0; }
 </style>
 </head>
 <body>
@@ -180,6 +186,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 </div>
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
 <section><h2>Holdings</h2><table id="holdings"></table>
+  <div id="pie" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin-top:16px"></div>
   <div id="currencies" hidden>
     <h3>By currency</h3>
     <table id="currencyTable"></table>
@@ -437,6 +444,51 @@ function splitNote(s) {
   return `${s.symbol} split ${s.new}-for-${s.old} on ${day}. Shares and average cost are adjusted for it, and Recent trades keeps the numbers from the day you traded.${part}`;
 }
 
+const names = {};
+
+function drawPie(p) {
+  const held = p.holdings.filter(h => h.value > 0).sort((a, b) => b.value - a.value);
+  const total = held.reduce((n, h) => n + h.value, 0);
+  const color = i => `hsl(${(210 + i * 137.5) % 360} 60% 58%)`;
+  let done = 0;
+  const slices = held.map((h, i) => {
+    const share = h.value / total * 100, from = done;
+    done += share;
+    return `<circle data-show="${h.symbol}" data-mid="${from + share / 2}" data-value="${accountMoney(h.value)}" aria-label="${h.symbol}: ${accountMoney(h.value)}" style="cursor:pointer" r="15.915" cx="21" cy="21" fill="none" stroke="${color(i)}" stroke-width="10" pathLength="100" stroke-dasharray="${share} ${100 - share}" stroke-dashoffset="${25 - from}"></circle>`;
+  });
+  $("pie").innerHTML = total ? `<div style="position:relative"><svg viewBox="0 0 42 42" width="220" role="img" aria-label="Holdings by value">${slices.join("")}</svg><div id="bubble" hidden></div></div>
+    <div>${held.map((h, i) => `<div><span style="color:${color(i)}">&#x25A0;</span> ${h.symbol} ${accountMoney(h.value)} (${(h.value / total * 100).toFixed(1)}%)</div>`).join("")}</div>` : "";
+}
+
+$("pie").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+$("pie").onmouseover = async e => {
+  const slice = e.target, symbol = slice.dataset.show;
+  if (!symbol || !slice.dataset.mid) return;
+  const bubble = $("bubble"), angle = slice.dataset.mid / 100 * 2 * Math.PI;
+  const say = () => bubble.innerHTML = `<b></b><span>${slice.dataset.value}</span>`;
+  const label = () => {
+    bubble.querySelector("b").textContent = names[symbol] || symbol;
+    bubble.style.marginLeft = "0px";
+    const box = bubble.getBoundingClientRect(), card = bubble.closest("section").getBoundingClientRect();
+    const shift = Math.max(0, card.left + 8 - box.left) - Math.max(0, box.right - card.right + 8);
+    bubble.style.marginLeft = `${shift}px`;
+    bubble.style.setProperty("--shift", `${shift}px`);
+  };
+  bubble.style.left = `${(21 + 15.915 * Math.sin(angle)) / 42 * 100}%`;
+  bubble.style.top = `${(21 - 15.915 * Math.cos(angle)) / 42 * 100}%`;
+  bubble.dataset.symbol = symbol;
+  bubble.hidden = false;
+  say();
+  label();
+  if (names[symbol]) return;
+  const found = await api(`/api/search?q=${encodeURIComponent(symbol)}`).catch(() => []);
+  const match = found.find(f => f.symbol === symbol);
+  if (!match) return;
+  names[symbol] = match.name;
+  if (bubble.dataset.symbol === symbol) label();
+};
+$("pie").onmouseout = e => { if (e.target.dataset.mid) $("bubble").hidden = true; };
+
 // Where the money is by the currency it is in, if the portfolio has stocks in another one
 function drawCurrencies(p) {
   const abroad = p.holdings.filter(h => h.currency !== p.currency);
@@ -466,6 +518,7 @@ async function refresh() {
       p.holdings.map(h => `<tr><td><button class="link" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button></td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
         <td class="${tone(h.pnl)}">${accountMoney(h.pnl)}${h.currency === p.currency ? "" : `<small class="local">${accountMoney(h.rate_pnl)} from the exchange rate</small>`}</td></tr>`));
     drawCurrencies(p);
+    drawPie(p);
     $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
     recentTrades = p.trades;
@@ -628,6 +681,7 @@ schedule();
 <script src="/export.js"></script>
 <script src="/dcf.js"></script>
 <script src="/valuation.js"></script>
+<script src="/football.js"></script>
 <script src="/earnings.js"></script>
 <script src="/reactions.js"></script>
 <script src="/dividend_center.js"></script>
@@ -637,7 +691,6 @@ schedule();
 <script src="/options.js"></script>
 <script src="/market.js"></script>
 <script src="/economy.js"></script>
-<script src="/economy_company.js"></script>
 <script src="/bookmarks.js"></script>
 <script src="/news.js"></script>
 <script src="/events.js"></script>
@@ -688,7 +741,7 @@ for (const [name, groups] of Object.entries(GROUPS)) {
     menu.append(options);
   }
   links.append(menu);
-  panel.prepend(links);
+  panel[name === "portfolio" ? "append" : "prepend"](links);
 }
 </script>
 </body>

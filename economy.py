@@ -58,7 +58,20 @@ CURRENCIES = {"CAD=X": ("USD/CAD", "Canadian dollars for 1 US dollar"), "EURCAD=
               "JPY=X": ("USD/JPY", "Japanese yen for 1 US dollar"), "DX-Y.NYB": ("US dollar index", "The US dollar against six other currencies")}
 COMMODITIES = {"CL=F": ("Oil, WTI", "US dollars a barrel, US oil"), "BZ=F": ("Oil, Brent", "US dollars a barrel, the world's yardstick"),
                "NG=F": ("Natural gas", "US dollars per million British thermal units"), "GC=F": ("Gold", "US dollars an ounce"),
-               "SI=F": ("Silver", "US dollars an ounce"), "HG=F": ("Copper", "US dollars a pound")}
+               "SI=F": ("Silver", "US dollars an ounce"), "HG=F": ("Copper", "US dollars a pound"),
+               "PL=F": ("Platinum", "US dollars an ounce"),
+               "PA=F": ("Palladium", "US dollars an ounce"),
+               "HO=F": ("Heating oil", "US dollars a gallon"),
+               "RB=F": ("Gasoline", "US dollars a gallon"),
+               "ZC=F": ("Corn", "US cents a bushel"),
+               "ZW=F": ("Wheat", "US cents a bushel"),
+               "ZS=F": ("Soybeans", "US cents a bushel"),
+               "KC=F": ("Coffee", "US cents a pound"),
+               "SB=F": ("Sugar", "US cents a pound"),
+               "CC=F": ("Cocoa", "US dollars a tonne"),
+               "CT=F": ("Cotton", "US cents a pound"),
+               "LE=F": ("Live cattle", "US cents a pound"),
+               "HE=F": ("Lean hogs", "US cents a pound")}
 
 log = logging.getLogger("uvicorn.error")
 

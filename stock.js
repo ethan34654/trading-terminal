@@ -55,9 +55,11 @@
   let shownSymbol = null;    // whose details are on screen
   let latest = 0;            // so an older, slower reply can't replace a newer one
 
+  const CHANGES = ["Sales growth", "Profit growth", "Price change"];
+  const verdict = f => CHANGES.includes(f.name) ? tone(f.value) : "";
   const fact = f => `<div><dt>${safe(f.name)}</dt><dd>${f.value === null
     ? `<b class="none">Not available</b><small>${safe(f.missing)}</small>`
-    : `<b>${WRITE[f.kind](f.value)}</b><small>${safe(f.period)}</small>`}</dd></div>`;
+    : `<b class="${verdict(f)}">${WRITE[f.kind](f.value)}</b><small>${safe(f.period)}</small>`}</dd></div>`;
 
   function draw(r) {
     currency = r.currency;

@@ -97,7 +97,7 @@ const companyResearch = (() => {
           const shape = up ? `M${left} ${zero}V${y + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${zero}z` : `M${left} ${zero}V${zero + size - r}q0 ${r} ${r} ${r}h${wide - 2 * r}q${r} 0 ${r} ${-r}V${zero}z`;
           const said = (points.length - 1 - i) % every === 0, at = Math.max(28, Math.min(x, width - 28));    // so the outer labels aren't cut off
           return `<g><title>${safe(label)}: ${v == null ? "not available" : write(v)}</title><rect x="${slot * i}" y="0" width="${slot}" height="${height}" fill="transparent"/>` +
-            (v ? `<path d="${shape}" fill="#338ced"/>` : "") +
+            (v ? `<path d="${shape}" fill="var(--${up ? "up" : "down"})"/>` : "") +
             (said ? `<text class="value" x="${at}" y="${up ? y - 6 : zero + size + 14}" text-anchor="middle">${v == null ? "n/a" : write(v)}</text><text x="${at}" y="${height - 5}" text-anchor="middle">${safe(label)}</text>` : "") + "</g>";
         }).join("") + `<line x1="0" x2="${width}" y1="${zero}" y2="${zero}" stroke="var(--dim)"/></svg>`;
     };

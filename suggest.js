@@ -58,7 +58,6 @@
           <span class="dim">${i.owned ? `With the ${money(i.owned)} you own, ` : ""}${pct(i.weight, 1)} of your account</span></div>
       </div>
       <dl>
-        ${fact("Score", `${i.score} of 100`)}
         ${fact(`Price at ${time(i.priced_at)}`, money(i.price))}
         ${fact("P/E", r.pe.toFixed(1))}
         ${fact("Dividend yield", r.dividend_yield ? pct(r.dividend_yield, 1) : "None")}
@@ -99,8 +98,8 @@
       `Your cash is split evenly between them, in whole shares. No stock goes above ${pct(x.max_weight)} of your account, counting shares you own, so some cash usually stays unused.`,
       "The cutoffs are reasonable starting points. Only the price trend part can be tested on past prices, in the section below. The rules don't read news, forecasts or your DCF, and a high score can still lose money."
     ].map(text => `<li>${text}</li>`).join("");
-    table($("ideasOthers"), ["Stock", "Score", "Why not"], r.others.map(o =>
-      `<tr><td>${safe(o.name)}${o.name === o.symbol ? "" : ` (${o.symbol})`}</td><td>${o.score ?? "n/a"}</td><td>${safe(o.reason)}</td></tr>`), "Every stock was suggested.");
+    table($("ideasOthers"), ["Stock", "Why not"], r.others.map(o =>
+      `<tr><td>${safe(o.name)}${o.name === o.symbol ? "" : ` (${o.symbol})`}</td><td>${safe(o.reason)}</td></tr>`), "Every stock was suggested.");
     $("ideasOut").hidden = false;
   }
 
