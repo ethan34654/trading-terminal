@@ -16,6 +16,7 @@ from fastapi.responses import Response
 
 import currencies
 import portfolios
+from positions import SHARES, strike_text
 from shared import add_script
 from transactions import KINDS, load_log, query
 
@@ -63,6 +64,22 @@ class Lists:
         return [("Trade", "number"), ("Time (UTC)", "time"), ("Stock", "text"), ("Side", "text"), ("Shares", "number"), ("Price", "price"), ("Amount", "money"), ("Trades in", "text"), ("Price there", "price"),
                 ("Reason", "text"), ("Note", "long")], rows
 
+    def positions(self):
+        now = self.portfolio()
+        rows = [[s["symbol"], "Short", -s["qty"], s["avg"], s["price"], s["value"], s["pnl"], None, None] for s in now["shorts"]]
+        rows += [[o["symbol"], f"{strike_text(o['strike'])} {o['kind']}", o["contracts"], o["avg"], o["price"], o["value"], o["pnl"], o["strike"], day(o["expiry"])] for o in now["options"]]
+        return [("Stock", "text"), ("Position", "text"), ("Shares or contracts", "number"), ("Average price per share", "price"), ("Latest price per share", "price"), ("Value", "money"),
+                ("Unrealized profit", "money"), ("Strike, US dollars", "price"), ("Expires", "date")], rows
+
+    def shorts_and_options(self):
+        rows = [[utc(t["ts"]), "short", t["symbol"], "", t["side"], t["qty"], t["price"], t["qty"] * t["price"], None, None, t["note"]]
+                for t in self.rows("short_trades", "SELECT * FROM short_trades ORDER BY id DESC")]
+        rows += [[utc(t["ts"]), "option", t["symbol"], t["kind"], t["side"], t["qty"], t["price"], t["qty"] * SHARES * t["price"], t["strike"], day(t["expiry"]), t["note"]]
+                 for t in self.rows("option_trades", "SELECT * FROM option_trades ORDER BY id DESC")]
+        rows.sort(key=lambda r: r[0], reverse=True)
+        return [("Time (UTC)", "time"), ("Type", "text"), ("Stock", "text"), ("Option", "text"), ("Side", "text"), ("Shares or contracts", "number"), ("Price per share", "price"), ("Amount", "money"),
+                ("Strike, US dollars", "price"), ("Expires", "date"), ("Note", "long")], rows
+
     def orders(self):
         rows = [[o["id"], utc(o["placed"]), o["symbol"], o["side"], o["kind"], o["qty"], o["price"], o["limit_price"], o["status"], utc(o["closed"]), o["fill"], o["currency"], o["note"]]
                 for o in self.rows("orders", "SELECT * FROM orders ORDER BY id DESC")]
@@ -94,7 +111,7 @@ class Lists:
 
 
 # name in the address -> what it is called. The two groups are the two workbooks
-PORTFOLIO = {"holdings": "Holdings", "transactions": "Transaction log", "trades": "Trades", "orders": "Orders", "dividends": "Dividends", "cash": "Cash changes"}
+PORTFOLIO = {"holdings": "Holdings", "transactions": "Transaction log", "trades": "Trades", "positions": "Shorts and options", "shorts_and_options": "Short and option trades", "orders": "Orders", "dividends": "Dividends", "cash": "Cash changes"}
 SAVED = {"watchlist": "Watchlist", "articles": "Saved articles"}
 BOOKS = {"portfolio": PORTFOLIO, "saved": SAVED}
 

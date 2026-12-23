@@ -1,7 +1,7 @@
 """Options tab: the option chain of a stock, a Greeks calculator, and a builder that shows what a strategy can make or lose.
 
 Prices come from Yahoo and are delayed. Black-Scholes and implied volatility come from forecast_models/options.py. Nothing
-here places a trade or touches trades.db.
+here places a trade or touches trades.db. practice.py does that.
 
 A strategy is judged at expiration from the prices alone, which needs no model. Its value before expiration and its chance of
 a profit do: they are Black-Scholes estimates.

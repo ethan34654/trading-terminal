@@ -69,20 +69,20 @@ def rebalance_router(connect, clean, load, account):
         closes = data[0]
         with closing(connect()) as con:
             now = account(con, *data, trades=trades)
-        held = now["positions"]
+        held, own_cash = now["positions"], now["free"]    # not the cash that backs short positions and sold options
         for symbol in {*held, *targets}:
             if not closes[symbol]:
                 raise HTTPException(404, f"No data for {symbol}")
         prices = {s: closes[s][-1][1] for s in {*held, *targets}}
-        total = now["cash"] + sum(qty * prices[s] for s, (qty, _) in held.items())
+        total = own_cash + sum(qty * prices[s] for s, (qty, _) in held.items())
         if total <= 0:
-            raise HTTPException(400, "Your account is empty. Add cash first.")
+            raise HTTPException(400, "Your account is empty. Add cash first." if now["book"].empty else "All your cash backs your short positions and sold options. Add cash first.")
         kept = sum(qty * prices[s] for s, (qty, _) in held.items() if s not in targets) / total * 100
         asked = sum(targets.values())
         if asked + kept > 100.005:
             raise HTTPException(400, f"Your targets add up to {asked:.1f}%" + (f", and the stocks without a target are {kept:.1f}%" if kept else "")
                                 + ". Together they can't be more than 100%.")
-        after, cash = plan(held, prices, now["cash"], targets, item.ignore)
+        after, cash = plan(held, prices, own_cash, targets, item.ignore)
         with closing(connect()) as con:
             con.execute("BEGIN")
             con.execute("DELETE FROM main.targets WHERE portfolio = this_portfolio()")
@@ -96,6 +96,6 @@ def rebalance_router(connect, clean, load, account):
                            "now": qty * prices[symbol] / total * 100, "after": after[symbol] * prices[symbol] / total * 100,
                            "owned": qty, "shares": change, "profit": -change * (prices[symbol] - avg) if change < 0 else 0})
         return {"stocks": stocks, "total": total, "ignore": item.ignore,
-                "cash": {"now": now["cash"] / total * 100, "after": cash / total * 100, "owned": now["cash"], "amount": cash, "target": max(100 - asked - kept, 0)}}
+                "cash": {"now": own_cash / total * 100, "after": cash / total * 100, "owned": own_cash, "amount": cash, "target": max(100 - asked - kept, 0)}}
 
     return router

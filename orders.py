@@ -120,12 +120,13 @@ def first_hit(order, bars):
 
 
 class OrderBook:
-    def __init__(self, connect, clean, market_data, saved_trades, whole_account):
+    def __init__(self, connect, clean, market_data, saved_trades, whole_account, why_not):
         self.connect = connect
         self.clean = clean
         self.market_data = market_data
         self.saved_trades = saved_trades
         self.whole_account = whole_account
+        self.why_not = why_not    # practice.py's
         self.stopping = threading.Event()
         self.checked = None       # when the last check finished
         self.newest = None        # the time of the newest price seen, which shows delays and holidays
@@ -141,9 +142,10 @@ class OrderBook:
     def market_orders(self, con):
         """Trades made with the Buy and Sell buttons or by reinvest.py, in the form of filled orders."""
         reinvested = purchases(con)
+        by_option = {number for (number,) in con.execute("SELECT trade_id FROM option_trades WHERE trade_id IS NOT NULL")}
         found = con.execute("SELECT id, ts, symbol, side, qty, local_price, currency FROM trades WHERE id NOT IN "
                             "(SELECT trade_id FROM orders WHERE trade_id IS NOT NULL) ORDER BY id DESC LIMIT ?", (CLOSED_ORDERS,))
-        return [{"id": None, "trade_id": trade_id, "symbol": symbol, "side": side, "kind": "dividends" if trade_id in reinvested else "market",
+        return [{"id": None, "trade_id": trade_id, "symbol": symbol, "side": side, "kind": "dividends" if trade_id in reinvested else "option" if trade_id in by_option else "market",
                  "qty": qty, "price": None, "limit_price": None, "status": "filled", "fill": price, "closed": datetime.fromisoformat(ts).replace(tzinfo=timezone.utc).timestamp(), "note": "",
                  "currency": currency}
                 for trade_id, ts, symbol, side, qty, price, currency in found]
@@ -201,11 +203,8 @@ class OrderBook:
             con.execute("BEGIN IMMEDIATE")
             if con.execute("SELECT COUNT(*) FROM orders WHERE status = 'waiting'").fetchone()[0] >= WAITING_LIMIT:
                 raise HTTPException(400, f"Up to {WAITING_LIMIT} orders can wait at once. Cancel one first.")
-            cash, held = self.account(con, data)
-            if order.side == "buy" and order.qty * (limit or order.price) * rate > cash:
-                raise HTTPException(400, "Not enough cash")
-            if order.side == "sell" and order.qty > held.get(symbol, 0):
-                raise HTTPException(400, "Not enough shares")
+            if problem := self.why_not(self.whole_account(con, *data), symbol, order.side, order.qty, (limit or order.price) * rate):
+                raise HTTPException(400, problem)
             now = time.time()
             order_id = con.execute(
                 "INSERT INTO main.orders (portfolio, placed, symbol, side, kind, qty, price, limit_price, since, basis, currency) "
@@ -295,10 +294,9 @@ class OrderBook:
         """What one unit of the stock's currency is worth in the portfolio's, on the day of its latest price."""
         return currencies.rate(currencies.currency_of(symbol), portfolios.current().currency, closes[symbol][-1][0])
 
-    def account(self, con, data):
-        """Cash and shares held, in today's shares. data: market_data's."""
-        now = self.whole_account(con, *data)
-        return now["cash"], {symbol: qty for symbol, (qty, _) in now["positions"].items()}
+    def held(self, con, data):
+        """Shares held, in today's shares. data: market_data's."""
+        return {symbol: qty for symbol, (qty, _) in self.whole_account(con, *data)["positions"].items()}
 
     def settle(self, waiting, bars, now):
         """Adjusts orders for splits, fills the ones that reached their price, and drops sells without shares."""
@@ -332,7 +330,7 @@ class OrderBook:
             for (when, _, price), order in hits:
                 self.fill(con, order, when, price, data, now)
 
-            _, held = self.account(con, data)
+            held = self.held(con, data)
             for order in self.rows(con, "status = 'waiting' AND side = 'sell'"):
                 # Before the open on the day of a split, the shares are restated already but the order isn't
                 ahead = any(opening(day) > now for day, _ in splits.get(order["symbol"], ()))
@@ -369,12 +367,10 @@ class OrderBook:
         return True
 
     def fill(self, con, order, when, price, data, now):
-        cash, held = self.account(con, data)
         currency, rate = currencies.currency_of(order["symbol"]), self.rate(order["symbol"], data[0])
-        if order["side"] == "buy" and order["qty"] * price * rate > cash:
-            return self.close(con, order, now, f"Not enough cash when the price reached {money(price, currency)}")
-        if order["side"] == "sell" and order["qty"] > held.get(order["symbol"], 0):
-            return self.close(con, order, now, "You no longer had enough shares")
+        if problem := self.why_not(self.whole_account(con, *data), order["symbol"], order["side"], order["qty"], price * rate):
+            return self.close(con, order, now, {"Not enough cash": f"Not enough cash when the price reached {money(price, currency)}",
+                                                "Not enough shares": "You no longer had enough shares"}.get(problem, problem))
         # The trade gets the time of its price. If you traded since, it gets that time, because trades are kept in order.
         ts = datetime.fromtimestamp(when, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         latest = con.execute("SELECT MAX(ts) FROM trades").fetchone()[0]
