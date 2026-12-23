@@ -9,7 +9,7 @@
     return made;
   }
 
-  add("filings", "SEC filings", (box, r, part, first = FIRST) => {
+  add("filings", "SEC filings", (box, r, part) => {
     const groups = Object.entries(r.groups).filter(([key]) => r.filings.some(f => f.group === key));
     box.innerHTML = `
       <style>
@@ -56,7 +56,7 @@
       const words = part("filFind").value.toLowerCase().split(/\s+/).filter(Boolean);
       const found = r.filings.filter(f => (group === "all" || (group === "main" ? MAIN.includes(f.group) : f.group === group)) &&
         words.every(w => `${f.form} ${f.name} ${f.about} ${(f.trades || []).join(" ")} ${r.groups[f.group]} ${f.filed} ${day(f.filed)}`.toLowerCase().includes(w)));
-      const shown = all ? found : found.slice(0, first);
+      const shown = all ? found : found.slice(0, FIRST);
       part("filList").replaceChildren(...shown.map(build));
       part("filMsg").textContent = !found.length ? "No filings match." : `${found.length} ${found.length === 1 ? "filing" : "filings"}, newest first`;
       part("filMore").hidden = found.length <= shown.length;

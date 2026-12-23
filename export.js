@@ -1,4 +1,4 @@
-// Export of your portfolio and research to Excel or CSV. Uses $, api and shownPortfolio from index.html.
+// Export of your portfolio, watchlist and saved articles to Excel or CSV. Uses $, api and shownPortfolio from index.html.
 (() => {
   const section = document.createElement("section");
   section.id = "exportBox";
@@ -9,20 +9,20 @@
       #exportBox .dim{color:var(--dim);margin:8px 0 0;max-width:90ch}
     </style>
     <h2>Export</h2>
-    <p>Save the open portfolio or your research as a file for Excel, Google Sheets or Numbers. An Excel file has every list on its own sheet, and a CSV file has one list.</p>
+    <p>Save the open portfolio, or your watchlist and saved articles, as a file for Excel, Google Sheets or Numbers. An Excel file has every list on its own sheet, and a CSV file has one list.</p>
     <div class="row">
       <button type="button" data-book="portfolio">Portfolio to Excel</button>
-      <button type="button" data-book="research">Research to Excel</button>
+      <button type="button" data-book="saved">Watchlist and articles to Excel</button>
     </div>
     <form class="row">
       <label>One list <select id="exportList"></select></label>
       <button class="plain">Save as CSV</button>
     </form>
     <div id="exportMsg" role="status"></div>
-    <p class="dim">The files hold everything you wrote, such as memos and trade notes, so check them before you share one. Prices come from Yahoo and can be delayed.</p>`;
+    <p class="dim">The files hold everything you wrote, such as trade notes, so check them before you share one. Prices come from Yahoo and can be delayed.</p>`;
   $("panel-portfolio").append(section);
 
-  const GROUPS = {portfolio: "Portfolio", research: "Research"};
+  const GROUPS = {portfolio: "Portfolio", saved: "Saved lists"};
   api("/api/export").then(books => $("exportList").replaceChildren(...Object.entries(books).map(([book, lists]) => {
     const group = Object.assign(document.createElement("optgroup"), {label: GROUPS[book]});
     group.append(...Object.entries(lists).map(([key, name]) => new Option(name, key)));

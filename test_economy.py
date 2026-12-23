@@ -6,12 +6,9 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
-import numpy as np
 import pandas as pd
 
-import dcf
 import economy
-import economy_company
 
 
 def months(first, values, step=1):
@@ -87,9 +84,19 @@ class Figures(unittest.TestCase):
 
 
 class Downloads(unittest.TestCase):
+    def test_a_single_day_of_prices_is_asked_for_again(self):
+        table = lambda n: pd.DataFrame({"Close": range(1, n + 1)}, index=pd.date_range("2026-01-05", periods=n), dtype=float)
+        for answers, count in (([table(1), table(3)], 3), ([table(1), table(1)], None)):
+            with mock.patch.object(economy.yf, "Ticker") as ticker:
+                ticker.return_value.history.side_effect = answers
+                if count:
+                    self.assertEqual(len(economy.fetch_price("CC=F")), count)
+                else:
+                    self.assertRaises(ValueError, economy.fetch_price, "CC=F")
+
     def test_a_failure_keeps_the_older_value_and_waits(self):
         with tempfile.TemporaryDirectory() as folder:
-            page = economy.Economy(lambda: sqlite3.connect(Path(folder) / "t.db", isolation_level=None), str.upper)
+            page = economy.Economy(lambda: sqlite3.connect(Path(folder) / "t.db", isolation_level=None))
             good, bad = mock.Mock(return_value={"X": [["2026-01-01", 1.0]]}), mock.Mock(side_effect=OSError("offline"))
             with mock.patch.object(economy.time, "time", return_value=1000):
                 self.assertEqual(page.refresh({"a": good}, 60)[1], [])
@@ -97,35 +104,6 @@ class Downloads(unittest.TestCase):
                 found, failed = page.refresh({"a": bad}, 60)
                 page.refresh({"a": bad}, 60)
             self.assertEqual((found["a"], failed, bad.call_count), ((1000, good.return_value), ["a"], 1))
-
-
-class Company(unittest.TestCase):
-    def moves(self):
-        random = np.random.default_rng(3)
-        table = pd.DataFrame({name: random.normal(0, 0.1 if name == "rates" else 2, 260) for name in economy_company.PRICES}, index=pd.date_range("2021-01-04", periods=260, freq="W"))
-        table["stock"] = table["market"] + 8 * table["rates"] - 0.5 * table["oil"] + random.normal(0, 0.5, 260)
-        return table
-
-    def test_finds_the_links_that_were_put_in(self):
-        found = economy_company.reaction(self.moves(), {"market": 0, "rates": 1, "oil": 0, "cad": 0})
-        self.assertLess(found["low"], 8.33)
-        self.assertGreater(found["high"], 8.33)    # e^0.08 - 1
-        clear = {p["driver"]: p["clear"] for p in found["parts"]}
-        self.assertTrue(clear["market"] and clear["rates"] and clear["oil"])
-
-    def test_two_changes_add_up(self):
-        one, two, both = (economy_company.reaction(self.moves(), {"market": 0, "rates": r, "oil": o, "cad": 0})["effect"] for r, o in ((1, 0), (0, 20), (1, 20)))
-        self.assertAlmostEqual((1 + one / 100) * (1 + two / 100), 1 + both / 100, 9)
-
-    def test_higher_rates_lower_the_dcf_value(self):
-        year = {"revenue": 1000, "operating_income": 200, "pretax_income": 190, "net_income": 150, "interest_expense": 10, "cash": 50, "cash_and_investments": 80,
-                "total_debt": 300, "shares": 100, "capex": -40, "da": 40}
-        data = {"price": 20, "beta": 1, "years": [{**year, "revenue": r, "period_end": f"{y}-12-31"} for y, r in ((2023, 900), (2024, 950), (2025, 1000))]}
-        up, down = economy_company.value_change(data, 0.045, 1), economy_company.value_change(data, 0.045, -1)
-        self.assertLess(up["change"], 0)
-        self.assertGreater(down["change"], 0)
-        self.assertAlmostEqual(up["of_profit"], 3 / 200)
-        self.assertAlmostEqual(up["values"][0], dcf.value(data, dcf.assumptions(data, 0.045), "base")["value"])
 
 
 if __name__ == "__main__":

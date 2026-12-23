@@ -1,8 +1,8 @@
-"""Market dashboard: sectors, biggest moves, new highs and lows, breadth, volatility and mood.
+"""Market dashboard: sectors, biggest moves, new highs and lows, breadth and volatility.
 
 Two sources, both from Yahoo and only read while the Market tab is open:
 - its lists of US-listed stocks (about 18 requests), for everything that counts or ranks stocks
-- daily prices of 11 sector funds, a few indexes and three other funds, for sectors, volatility and mood
+- daily prices of 11 sector funds and a few indexes, for sectors and volatility
 """
 import json
 import logging
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from math import log, sqrt
 from pathlib import Path
-from statistics import mean, stdev
+from statistics import stdev
 from threading import Lock
 from urllib.parse import quote
 
@@ -33,8 +33,7 @@ SECTOR_FUNDS = {
     "Basic Materials": "XLB", "Real Estate": "XLRE", "Utilities": "XLU",
 }
 SP500, VIX, VIX_3M, NASDAQ_VIX = "^GSPC", "^VIX", "^VIX3M", "^VXN"
-STOCKS, EQUAL_WEIGHT, RISKY_BONDS, SAFE_BONDS = "SPY", "RSP", "HYG", "IEF"
-PRICES = [*SECTOR_FUNDS.values(), SP500, VIX, VIX_3M, NASDAQ_VIX, STOCKS, EQUAL_WEIGHT, RISKY_BONDS, SAFE_BONDS]
+PRICES = [*SECTOR_FUNDS.values(), SP500, VIX, VIX_3M, NASDAQ_VIX]
 FIELDS = ["symbol", "longName", "shortName", "currency", "marketCap", "regularMarketPrice", "regularMarketTime", "regularMarketChangePercent",
           "regularMarketDayHigh", "regularMarketDayLow", "fiftyTwoWeekHigh", "fiftyTwoWeekLow", "fiftyDayAverageChangePercent",
           "twoHundredDayAverageChangePercent", "firstTradeDateMilliseconds"]
@@ -45,7 +44,6 @@ COMPANIES = 60              # in a sector's heatmap. Smaller ones would be too s
 MOVERS = 10
 EXTREMES = 50               # new highs or lows listed. The counts cover all of them
 YEAR_DAYS = 252             # trading days
-MIN_SIGNALS = 3             # fewer than this say too little about the market's mood
 
 
 # ------------------------------------------------------------------ data
@@ -103,9 +101,9 @@ def fetch_prices(symbol):
     return {"close": dict(zip(days, data["Close"].tolist())), "total": dict(zip(days, data["Adj Close"].tolist()))}
 
 
-def fetch_closes(symbols):
-    """Two years of daily closes for up to SPARK_STOCKS stocks, as {symbol: {date: close}}."""
-    url = f"{SPARK_URL}?symbols={quote(','.join(symbols))}&range=2y&interval=1d"
+def fetch_closes(symbols, span="2y"):
+    """Daily closes for up to SPARK_STOCKS stocks, as {symbol: {date: close}}."""
+    url = f"{SPARK_URL}?symbols={quote(','.join(symbols))}&range={span}&interval=1d"
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(request, timeout=20) as reply:
         found = json.load(reply)
@@ -212,50 +210,6 @@ def volatility(prices):
     return result
 
 
-def mood(prices):
-    """The app's own mood score from 0 (fear) to 100 (greed), or None with too few signals.
-
-    Each signal is ranked against its own past year, so 50 is an ordinary day for it. The score is their plain average.
-    """
-    if STOCKS not in prices:
-        return None
-    # Only days that every source has, because the VIX also gets values on some days without stock trading
-    used = [s for s in (STOCKS, SP500, VIX, EQUAL_WEIGHT, RISKY_BONDS, SAFE_BONDS) if s in prices]
-    days = sorted(set.intersection(*(set(prices[s]["close"]) for s in used)))
-    series = {s: [prices[s]["total"][d] for d in days] for s in used}
-
-    def over_average(symbol, length):
-        v = series[symbol]
-        return [v[i] / mean(v[i - length + 1:i + 1]) - 1 for i in range(length - 1, len(v))]
-
-    def lead(symbol, other):
-        """How much more one gained than the other over 20 trading days."""
-        a, b = series[symbol], series[other]
-        return [a[i] / a[i - 20] - b[i] / b[i - 20] for i in range(20, len(a))]
-
-    signals = [
-        ("trend", [SP500], lambda: over_average(SP500, 125), 1),
-        ("vix", [VIX], lambda: over_average(VIX, 50), -1),    # a high VIX is a sign of fear
-        ("bonds", [STOCKS, SAFE_BONDS], lambda: lead(STOCKS, SAFE_BONDS), 1),
-        ("junk", [RISKY_BONDS, SAFE_BONDS], lambda: lead(RISKY_BONDS, SAFE_BONDS), 1),
-        ("broad", [EQUAL_WEIGHT, STOCKS], lambda: lead(EQUAL_WEIGHT, STOCKS), 1),
-    ]
-    found, past = [], {5: [], 21: []}
-    for key, needs, work, sign in signals:
-        if not all(s in used for s in needs):
-            continue
-        values = [sign * v for v in work()]
-        if len(values) < YEAR_DAYS + max(past):
-            continue
-        found.append({"key": key, "value": sign * values[-1], "score": rank(values[-YEAR_DAYS:]) * 100})
-        for ago, scores in past.items():
-            scores.append(rank(values[-YEAR_DAYS - ago:-ago]) * 100)
-    if len(found) < MIN_SIGNALS:
-        return None
-    return {"date": days[-1], "score": mean(s["score"] for s in found), "week_ago": mean(past[5]), "month_ago": mean(past[21]),
-            "signals": found, "of": len(signals)}
-
-
 # ------------------------------------------------------------------ page
 class Market:
     def __init__(self):
@@ -311,7 +265,7 @@ class Market:
         # A few stocks are in two sectors' lists, and this keeps one of each
         stocks = list({symbol: s for found in lists.values() for symbol, s in found.items()}.values())
         return {"at": at, "open": is_open(time.time()), "size": size, "stocks": stock_summary(stocks, size) if stocks else None,
-                "sectors": sector_rows(prices), "volatility": volatility(prices), "mood": mood(prices),
+                "sectors": sector_rows(prices), "volatility": volatility(prices),
                 "failed": {"stocks": failed["stocks"], "prices": failed["prices"]}}
 
     def sector_companies(self, sector: str):

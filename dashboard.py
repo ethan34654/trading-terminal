@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 ROOT = Path(__file__).parent
 COLUMNS = 12
 MAX_ROW = 2000
+REMOVED = ("research", "intelligence")    # widgets of tabs that are gone. A layout saved before that can still have them
 
 
 class Wide(BaseModel):
@@ -68,7 +69,7 @@ def dashboard_router(connect_trades):
     def saved():
         with closing(connect()) as con:
             row = con.execute("SELECT widgets FROM dashboard").fetchone()
-        return {"widgets": json.loads(row[0]) if row else None}
+        return {"widgets": [w for w in json.loads(row[0]) if w["type"] not in REMOVED] if row else None}
 
     @router.put("/api/dashboard")
     def save(layout: Layout):

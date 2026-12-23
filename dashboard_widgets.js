@@ -1,7 +1,7 @@
 // The widgets of the sections that existed before the dashboard. How to offer one from another file is in dashboard.js.
-// Uses the helpers of workspace.js, and from index.html latestPortfolio, recentTrades, watched, openChart and goToTab.
+// Uses the helpers of elements.js, and from index.html latestPortfolio, recentTrades, watched, openChart and goToTab.
 (() => {
-  const {el, change, grid, row} = workspace;
+  const {el, change, grid, row} = elements;
   const add = def => (window.dashboardWidgets ??= []).push(def);
   const style = document.createElement("style");
   style.textContent = `
@@ -190,28 +190,15 @@
     }
   });
 
-  add({
-    id: "research", name: "Companies you research", group: "Stocks", size: [6, 6], on: ["researched", "watchlistchanged"], open: openAt("workspace"),
-    async draw(box, {get}) {
-      const {companies} = await get("/api/workspace");
-      list(box, ["Company", "Category", "Last change"], companies.filter(c => c.updated).slice(0, 20).map(c => {
-        const page = el("button", {type: "button", className: "link", textContent: c.symbol, title: "Open its research page", onclick: () => location.hash = `workspace/${c.symbol}`});
-        return row([page, ` ${c.name || ""}`], c.category || "", workspace.day(c.updated));
-      }), "No research yet. You can start on the Workspace tab.");
-      return "";
-    }
-  });
-
   const percent = n => n === null ? "n/a" : colored(n, `${n > 0 ? "+" : ""}${(n * 100).toFixed(2)}%`);
   add({
     id: "market", name: "Market today", group: "Markets and news", size: [4, 6], open: openAt("market"),
     async draw(box, {get}) {
-      const r = await get("/api/market?size=2"), index = r.sectors.find(s => !s.fund), {stocks, volatility, mood} = r;
+      const r = await get("/api/market?size=2"), index = r.sectors.find(s => !s.fund), {stocks, volatility} = r;
       box.replaceChildren(el("div", {className: "dashStats"},
         index && stat("S&P 500", percent(index.day), ["On ", day(index.date)]),
         stocks && stat("Stocks rising", stocks.count ? `${Math.round(stocks.rising / stocks.count * 100)}%` : "n/a", `Of ${stocks.count.toLocaleString("en-US")}`),
-        volatility && stat("VIX", volatility.vix.toFixed(1), "Expected swings"),
-        mood && stat("Mood", `${Math.round(mood.score)} of 100`, "The app's own score")));
+        volatility && stat("VIX", volatility.vix.toFixed(1), "Expected swings")));
       return {source: "Source: Yahoo", at: r.at * 1000};
     }
   });

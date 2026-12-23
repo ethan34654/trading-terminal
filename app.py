@@ -24,23 +24,25 @@ from company_research import company_research_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
 from dashboard import dashboard_router
+from data_quality import DataQuality
 from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
 from export import export_router
 from financial_calendar import calendar_router
+from football_field import football_field_router
 from forecast import forecast_router
 from global_search import global_search_router
 from holding_changes import holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
-from intelligence import intelligence_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
+from model_record import ModelRecord
 from montecarlo import montecarlo_router
 from optimize import optimize_router
 from reactions import reactions_router
@@ -49,9 +51,11 @@ from reinvest import Reinvest
 from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
+from short_interest import short_interest_router
 from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
+from market_network import network_router
 from splits import restate
 from stock import details
 from suggest import Unavailable, suggest
@@ -60,7 +64,7 @@ from technical import technical_router
 from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
-from workspace import workspace_router
+from volatility_surface import volatility_surface_router
 from xray import xray_router
 
 ROOT = Path(__file__).parent
@@ -278,6 +282,11 @@ def quote(symbol: str, period: str = "1y"):
     return {"symbol": symbol, "price": candles[-1]["close"], "currency": currencies.currency_of(symbol), "candles": candles}
 
 
+@app.get("/elements.js")
+def elements_script():
+    return FileResponse(ROOT / "elements.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/search.js")
 def search_script():
     return FileResponse(ROOT / "search.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
@@ -419,10 +428,13 @@ def portfolio():
 
 
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
+app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
+app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
+app.include_router(volatility_surface_router(clean))    # implied volatility by strike and date
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
@@ -525,7 +537,8 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
-economy = Economy(connect, clean)
+app.include_router(network_router(clean))    # what moves together in the market
+economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
@@ -533,12 +546,12 @@ app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(dashboard_router(connect))    # the widgets on the dashboard
-app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
-app.include_router(intelligence_router(connect, portfolio))    # a company's scores
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
 app.include_router(global_search_router(connect))
+app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
+app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
 
 
 @app.get("/news.js")

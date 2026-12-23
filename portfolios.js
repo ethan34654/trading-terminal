@@ -53,7 +53,7 @@ function showPortfolio(id, tab) {
       <button>Create</button>
     </form>
     <div id="pfMsg" role="status"></div>
-    <p class="dim">Each portfolio has its own cash, trades, orders, alerts, dividends, targets and journal. Your watchlist, research, screens and saved articles are shared. Orders, alerts and dividend reinvestment keep working in every portfolio, also in the ones you aren't looking at.</p>
+    <p class="dim">Each portfolio has its own cash, trades, orders, alerts, dividends, targets and journal. Your watchlist, screens and saved articles are shared. Orders, alerts and dividend reinvestment keep working in every portfolio, also in the ones you aren't looking at.</p>
     <p class="dim">A portfolio's currency can't be changed later, because its whole history is counted in it. You can buy stocks in any currency either way.</p>`;
   const top = $("total").closest("section");
   top.prepend(box);

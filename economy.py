@@ -25,7 +25,6 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from economy_company import company_reaction
 from market import changes
 from performance import MARKET_TIME
 
@@ -246,9 +245,12 @@ def figures(raw):
 
 # ------------------------------------------------------------------ currencies and commodities
 def fetch_price(symbol):
-    data = yf.Ticker(symbol).history(period="5y", auto_adjust=False).dropna(subset=["Close"])
-    if data.empty:
-        raise ValueError(f"No prices for {symbol}")
+    for _ in range(2):    # Yahoo sometimes sends only the latest day, and all of them when asked again
+        data = yf.Ticker(symbol).history(period="5y", auto_adjust=False).dropna(subset=["Close"])
+        if len(data) > 1:
+            break
+    else:
+        raise ValueError(f"No past prices for {symbol}")
     return {d.strftime("%Y-%m-%d"): float(c) for d, c in data["Close"].items()}
 
 
@@ -328,20 +330,17 @@ def add_decisions(events, today):
 
 # ------------------------------------------------------------------ web
 class Economy:
-    def __init__(self, connect, clean):
-        self.connect, self.clean = connect, clean
+    def __init__(self, connect):
+        self.connect = connect
         self.loading = {"figures": Lock(), "prices": Lock(), "calendar": Lock()}    # two open tabs share one round of downloads
         self.tried = {}
         self.router = APIRouter()
-        for path, work in (("/economy.js", self.script), ("/economy_company.js", self.company_script), ("/api/economy", self.overview),
-                           ("/api/economy/prices", self.prices), ("/api/economy/calendar", self.calendar), ("/api/economy/company/{symbol}", self.company)):
+        for path, work in (("/economy.js", self.script), ("/api/economy", self.overview),
+                           ("/api/economy/prices", self.prices), ("/api/economy/calendar", self.calendar)):
             self.router.add_api_route(path, work, methods=["GET"])
 
     def script(self):
         return FileResponse(ROOT / "economy.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
-
-    def company_script(self):
-        return FileResponse(ROOT / "economy_company.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
     # ---- downloads, kept in trades.db
     def saved(self):
@@ -405,15 +404,3 @@ class Economy:
             raise HTTPException(502, "Yahoo didn't send the calendar. Try again in 15 minutes")
         at, events = found["calendar"]
         return {"events": add_decisions(events, datetime.now(MARKET_TIME).date()), "at": at, "failed": bool(failed), "now": datetime.now(timezone.utc).isoformat()}
-
-    def company(self, symbol: str, rates: float = 0, oil: float = 0, cad: float = 0, market: float = 0, years: int = 5):
-        """How a company's stock and value might react. rates is in percentage points, the others are changes in percent."""
-        limits = (("rates", rates, -5, 5), ("oil", oil, -80, 200), ("cad", cad, -40, 60), ("market", market, -80, 100))
-        for name, value, low, high in limits:
-            if not low <= value <= high:
-                raise HTTPException(400, f"Use a change between {low} and {high} for {name}")
-        if years not in (2, 5, 10):
-            raise HTTPException(400, "Invalid period")
-        if not any((rates, oil, cad, market)):
-            raise HTTPException(400, "Fill in at least one change")
-        return company_reaction(self.clean(symbol), {"rates": rates, "oil": oil, "cad": cad, "market": market}, years)

@@ -240,20 +240,4 @@
   }
   button.onclick = () => openCenter(current);
   $("stockTest").parentElement.append(button);
-
-  // A short version on the company's page in the Workspace tab, see company.js
-  (window.companySections ||= []).push({id: "dividends", title: "Dividends", order: 54, async show(box, symbol) {
-    const r = await api(`/api/dividend-center/${encodeURIComponent(symbol)}`);
-    const source = `Source: Yahoo Finance, downloaded ${new Date(r.checked_at * 1000).toLocaleString()}.`;
-    if (!r.pays) {
-      box.innerHTML = `<p class="dim">${safe(r.symbol)} has never paid a dividend, as far as Yahoo knows. ${source}</p>`;
-      return;
-    }
-    const s = r.score;
-    box.innerHTML = `<div class="dcStats">${paysHtml(r)}${s && s.score !== null ? stat("Can it keep paying?", `${s.score} out of 100`, `${s.label}, by a rule of thumb`) : ""}</div><p>${nextText(r)}</p>
-      <h3>Growth of the dividend</h3><div class="dcStats">${growthHtml(r)}</div><p class="dim">${source}</p>`;
-    const more = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "See every dividend and what reinvesting could do"});
-    more.onclick = () => openCenter(symbol);
-    box.append(more);
-  }});
 })();

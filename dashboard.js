@@ -1,5 +1,5 @@
 // The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, clock, current, goToTab and REFRESH_MS from
-// index.html and the helpers of workspace.js. The widgets of the existing sections are in dashboard_widgets.js.
+// index.html and the helpers of elements.js. The widgets of the existing sections are in dashboard_widgets.js.
 //
 // Any script can offer a widget, before or after this one has loaded:
 //
@@ -21,7 +21,7 @@
 //
 // draw only runs while the dashboard is on screen. If it throws, the box keeps what it had and the message is shown below it.
 (() => {
-  const {el, button, remover} = workspace;
+  const {el, button, remover} = elements;
   const COLUMNS = 12, ROW = 44, GAP = 16;    // a row includes the gap below it
   const MIN_W = 3, MIN_H = 3, MAX_H = 24;
   const PHONE = 700;                         // narrower than this, the widgets stand below each other

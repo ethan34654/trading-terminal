@@ -161,16 +161,17 @@ def row_volatility(row, stock):
 
 
 def recent(cache, key, seconds):
-    for old in [k for k, (at, _) in cache.items() if time.time() - at >= seconds]:
+    for old in [k for k, (at, _) in list(cache.items()) if time.time() - at >= seconds]:
         cache.pop(old, None)
-    return cache[key][1] if key in cache else None
+    return cache.get(key, (0, None))[1]    # several dates can be loading at once
 
 
 def get_expiries(symbol, now):
     days = recent(expiries, symbol, EXPIRY_SECONDS)
     if days is None:
         try:
-            days = list(yf.Ticker(symbol).options)
+            # Right after the app starts, Yahoo sometimes answers without any dates, and has them when asked again
+            days = list(yf.Ticker(symbol).options) or list(yf.Ticker(symbol).options)
         except Exception:
             raise HTTPException(502, f"Yahoo didn't send options for {symbol}. Try again in a few minutes")
         if days:

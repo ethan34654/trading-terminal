@@ -1,4 +1,4 @@
-"""Export: your portfolio and research as Excel workbooks, or one list at a time as CSV.
+"""Export: your portfolio and your saved lists as Excel workbooks, or one list at a time as CSV.
 
 Everything comes from trades.db and the latest prices. The portfolio lists are about the open portfolio, with amounts in its
 currency unless a column names another. Times are UTC. Nothing leaves the computer.
@@ -83,37 +83,9 @@ class Lists:
         return [("Time (UTC)", "time"), ("Kind", "text"), ("Stock", "text"), ("What happened", "long"), ("Shares", "number"), ("Price", "price"), ("Change in cash", "money"),
                 ("Cash after", "money"), ("Reference", "text"), ("Note", "long")], rows
 
-    def companies(self):
-        folders = {}
-        for f in self.rows("research_in_folders", "SELECT symbol, name FROM research_in_folders JOIN research_folders ON id = folder ORDER BY name"):
-            folders.setdefault(f["symbol"], []).append(f["name"])
-        watched = [w["symbol"] for w in self.rows("watchlist", "SELECT symbol FROM watchlist ORDER BY id")]
-        saved = self.rows("research_companies", "SELECT * FROM research_companies ORDER BY symbol")
-        rows = [[c["symbol"], c["name"], c["category"], ", ".join(folders.get(c["symbol"], [])), "yes" if c["symbol"] in watched else "no", c["thesis"], utc(c["updated"])] for c in saved]
-        rows += [[s, "", "", "", "yes", "", None] for s in watched if s not in {c["symbol"] for c in saved}]
-        return [("Stock", "text"), ("Company", "text"), ("Category", "text"), ("Folders", "text"), ("On watchlist", "text"), ("Thesis", "long"), ("Changed (UTC)", "time")], rows
-
-    def arguments(self):
-        rows = [[a["symbol"], "For" if a["side"] == "for" else "Against", a["text"], a["state"], utc(a["created"])]
-                for a in self.rows("research_arguments", "SELECT * FROM research_arguments ORDER BY symbol, created")]
-        return [("Stock", "text"), ("Side", "text"), ("Argument", "long"), ("How it turned out", "text"), ("Written (UTC)", "time")], rows
-
-    def targets(self):
-        rows = [[t["symbol"], t["target"], day(t["due"]), t["price"], utc(t["created"]), t["note"]] for t in self.rows("research_targets", "SELECT * FROM research_targets ORDER BY symbol, created")]
-        return [("Stock", "text"), ("Target", "price"), ("By", "date"), ("Price when you set it", "price"), ("Set (UTC)", "time"), ("Note", "long")], rows
-
-    def valuations(self):
-        rows = [[v["symbol"], v["method"], v["value"], v["result"], v["price"], "; ".join(f"{a}: {b}" for a, b in json.loads(v["assumptions"])), v["note"], utc(v["created"])]
-                for v in self.rows("research_valuations", "SELECT * FROM research_valuations ORDER BY symbol, created")]
-        return [("Stock", "text"), ("Method", "text"), ("Value per share", "price"), ("Result", "text"), ("Price that day", "price"), ("Assumptions", "long"), ("Note", "long"), ("Saved (UTC)", "time")], rows
-
-    def memos(self):
-        rows = [[m["symbol"], m["title"], m["body"], utc(m["created"]), utc(m["updated"])] for m in self.rows("research_memos", "SELECT * FROM research_memos ORDER BY symbol, created")]
-        return [("Stock", "text"), ("Title", "text"), ("Memo", "long"), ("Written (UTC)", "time"), ("Changed (UTC)", "time")], rows
-
-    def decisions(self):
-        rows = [[d["symbol"], d["decision"], d["text"], d["price"], utc(d["created"])] for d in self.rows("research_decisions", "SELECT * FROM research_decisions ORDER BY created DESC")]
-        return [("Stock", "text"), ("Decision", "text"), ("Why", "long"), ("Price that day", "price"), ("Written (UTC)", "time")], rows
+    def watchlist(self):
+        rows = [[w["symbol"]] for w in self.rows("watchlist", "SELECT symbol FROM watchlist ORDER BY id")]
+        return [("Stock", "text")], rows
 
     def articles(self):
         rows = [[b["title"], ", ".join(json.loads(b["about"])), b["kind"], b["source"], b["time"][:10], b["note"], b["url"], utc(b["saved"])]
@@ -123,8 +95,8 @@ class Lists:
 
 # name in the address -> what it is called. The two groups are the two workbooks
 PORTFOLIO = {"holdings": "Holdings", "transactions": "Transaction log", "trades": "Trades", "orders": "Orders", "dividends": "Dividends", "cash": "Cash changes"}
-RESEARCH = {"companies": "Companies", "arguments": "Arguments", "targets": "Price targets", "valuations": "Valuations", "memos": "Memos", "decisions": "Decisions", "articles": "Saved articles"}
-BOOKS = {"portfolio": PORTFOLIO, "research": RESEARCH}
+SAVED = {"watchlist": "Watchlist", "articles": "Saved articles"}
+BOOKS = {"portfolio": PORTFOLIO, "saved": SAVED}
 
 
 # ------------------------------------------------------------------ files
@@ -205,7 +177,7 @@ def export_router(connect, load, account, portfolio):
         return Lists(con, portfolio, lambda: load_log(connect, load, account))
 
     def send(content, name, kind):
-        if name in PORTFOLIO | BOOKS and name != "research" and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
+        if name in PORTFOLIO | BOOKS and name != "saved" and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
             name = "-".join([re.sub(r"[^a-z0-9]+", "-", portfolios.current().name.lower()).strip("-") or f"portfolio-{portfolios.current().id}", name])
         stamp = datetime.now().strftime("%Y-%m-%d")
         return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="trading-terminal-{name}-{stamp}.{"xlsx" if kind == EXCEL else "csv"}"', "Cache-Control": "no-store"})
@@ -219,8 +191,8 @@ def export_router(connect, load, account, portfolio):
         return BOOKS
 
     @router.get("/api/export/{book}.xlsx")
-    def workbook(book: Literal["portfolio", "research"]):
-        about = [("Trading Terminal", f"Your {book}, from a practice account with virtual money"),
+    def workbook(book: Literal["portfolio", "saved"]):
+        about = [("Trading Terminal", f"Your {'portfolio' if book == 'portfolio' else 'watchlist and saved articles'}, from a practice account with virtual money"),
                  ("Exported", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")), ("Times", "UTC, unless a column only has a date")]
         sheets = {}
         with closing(connect()) as con:
@@ -237,13 +209,11 @@ def export_router(connect, load, account, portfolio):
                 about += [("Account total", float(now["total"])), ("Cash", float(now["cash"])), ("Total return", float(now["return"])), ("Realized profit", float(now["realized"]))]
             except HTTPException as e:
                 about.append(("Account total", f"Not included: {e.detail}"))
-        else:
-            about.append(("Amounts per share", "In the shares of the day you saved them. A stock split since then isn't counted here"))
         return send(write_book(about, sheets), book, EXCEL)
 
     @router.get("/api/export/{name}.csv")
     def one_list(name: str):
-        if name not in PORTFOLIO | RESEARCH:
+        if name not in PORTFOLIO | SAVED:
             raise HTTPException(404, "There is no such list")
         with closing(connect()) as con:
             return send(write_csv(*getattr(lists(con), name)()), name, "text/csv; charset=utf-8")
