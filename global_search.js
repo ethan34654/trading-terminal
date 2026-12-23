@@ -32,7 +32,7 @@
 
   // Other words for sections, because people don't search for their exact titles
   const ALSO = {
-    "Holdings": "pie chart allocation positions shares currency exchange rate", "Cash and dividends": "deposit withdraw money balance", "Efficient frontier": "markowitz optimization", "Portfolio analytics": "efficient frontier markowitz optimization risk stress test crash drawdown rolling returns factor tax-loss harvesting",
+    "Holdings": "add withdraw deposit cash pie chart allocation positions shares currency exchange rate", "Cash and dividends": "deposit withdraw money balance", "Efficient frontier": "markowitz optimization", "Portfolio analytics": "efficient frontier markowitz optimization risk stress test crash drawdown rolling returns factor tax-loss harvesting",
     "Monte Carlo simulator": "simulation future", "Your account and the S&P 500": "performance benchmark", "Your returns against benchmarks": "spy qqq xiu index sharpe sortino volatility performance",
     "Portfolio X-ray": "diversification correlation country currency sector", "Portfolio risk": "volatility beta drawdown", "Corporate actions": "split merger spin-off buyback", "Tax estimate": "taxes capital gains",
     "Company research": "income statement balance sheet cash flow financial statements analyst estimates price targets owners institutional insider sec filings 10-K 10-Q 8-K sedar", "DCF valuation": "discounted cash flow intrinsic value wacc",

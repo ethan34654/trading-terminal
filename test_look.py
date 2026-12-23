@@ -33,6 +33,12 @@ class Today(unittest.TestCase):
         paid = [{"date": "2026-12-22", "amount": 7}, {"date": "2026-12-23", "amount": 3}]
         self.assertAlmostEqual(self.change([("2026-12-21", "KO", "buy", 10, 100)], dividends=paid)["amount"], 113)
 
+    def test_added_and_withdrawn_cash_is_no_gain_or_loss(self):
+        trades = [("2026-12-21", "KO", "buy", 10, 100)]
+        before = self.change(trades)
+        after = look.day_change(trades, {"KO": DAYS}, (), 4_000, [("2026-12-22", -1), ("2026-12-23", -6_000)])    # 6,000 of it today
+        self.assertEqual((after["amount"], after["percent"]), (before["amount"], before["percent"]))
+
     def test_a_market_that_was_closed_that_day_adds_nothing(self):
         closes = {"KO": DAYS, "XIU.TO": DAYS[:2]}
         trades = [("2026-12-21", "KO", "buy", 1, 100), ("2026-12-21", "XIU.TO", "buy", 50, 100)]

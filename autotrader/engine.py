@@ -31,6 +31,7 @@ from fastapi import HTTPException
 
 import forecast
 import portfolios
+from cash import counts_from
 from idea_test import SECTOR
 from look import day_change
 from orders import ASLEEP_SECONDS, CLOSES, LATE_MINUTES, OPENS, SETTLE_SECONDS, SPLIT_JUMP, SPLIT_WAIT_SECONDS, is_open, minute_prices, opening
@@ -369,6 +370,35 @@ class Engine:
             self.wake.set()
 
     # ------------------------------------------------------------------ the account
+    @staticmethod
+    def set_aside(order, limits):
+        """The cash that a waiting order to buy will need, with all costs."""
+        return order["qty"] * risk.buy_price(order["price"], limits) + limits.commission
+
+    def withdraw(self, amount):
+        """Takes cash out, as long as it isn't invested or set aside for a waiting order. Returns what was taken out."""
+        account = store.read(self.connect)
+        if not account:
+            raise HTTPException(404, "Create the AutoTrader's account first")
+        with portfolios.use(account.portfolio), closing(self.connect()) as con:
+            trades, now = self.saved_trades(con), time.time()
+            # Splits and dividends change the cash. They are downloaded before the transaction, which keeps everything else waiting
+            data = self.market_data(sorted({t[1] for t in trades}), fetch_from(trades[0][0])) if trades else ({}, {}, {})
+            con.execute("BEGIN IMMEDIATE")
+            if len(self.saved_trades(con)) != len(trades):
+                raise HTTPException(503, "An order filled just now. Try again")
+            cash = self.whole_account(con, *data)["cash"]
+            waiting = sum(self.set_aside(o, store.account(con).limits) for o in store.orders(con, "status = 'pending' AND side = 'buy'"))
+            free = max(cash - waiting, 0)
+            if amount > round(free, 2):
+                raise HTTPException(400, f"You can withdraw up to ${free:,.2f}. The rest is invested" + (f", and ${waiting:,.2f} is set aside for orders that are waiting" if waiting else "") + ". Sell something first to take out more.")
+            taken = min(amount, free)    # the page shows whole cents, so withdrawing all of it may round up
+            store.change_cash(con, account.portfolio.id, -taken, now)
+            store.log(con, "settings", f"You withdrew ${amount:,.2f} in cash.")
+            con.execute("COMMIT")
+        self.wake.set()
+        return amount
+
     def snapshot(self, con, account, data, now, without=None):
         """(risk.Snapshot, {stock: (shares, average cost)}, trades in today's shares). without: an order that shouldn't count."""
         state = self.whole_account(con, *data)
@@ -376,7 +406,7 @@ class Engine:
         price = lambda s: data.closes[s][-1][1] if data.closes.get(s) else positions[s][1]
         values = {s: qty * price(s) for s, (qty, _) in positions.items()}
         equity = state["cash"] + sum(values.values())
-        change = day_change(state["trades"], data.closes, state["dividends"], equity)
+        change = day_change(state["trades"], data.closes, state["dividends"], equity, [(counts_from(c["ts"]), c["amount"]) for c in state["changes"]])
         lost = max(0, -(change["percent"] or 0) / 100) if change and change["date"] == ny_day(now) else 0
         cash, today = state["cash"], 0
         for o in store.orders(con, "status = 'pending' OR (status = 'filled' AND closed > ?)", now - 86400):
@@ -387,7 +417,7 @@ class Engine:
                 continue
             today += 1
             if o["side"] == "buy":
-                cost = o["qty"] * risk.buy_price(o["price"], account.limits) + account.limits.commission
+                cost = self.set_aside(o, account.limits)
                 values[o["symbol"]] = values.get(o["symbol"], 0) + cost
                 cash -= cost
         return risk.Snapshot(equity, cash, values, today, lost, account.blocked_day == ny_day(now)), positions, state["trades"]

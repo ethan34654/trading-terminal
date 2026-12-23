@@ -16,7 +16,7 @@ import forecast
 import portfolios
 from benchmarks import against_funds
 from dcf import treasury_yield
-from performance import trading_date
+from performance import IndexFund, trading_date
 
 from . import history, risk, store
 from .engine import Engine, ny_day
@@ -41,6 +41,7 @@ class Begin(BaseModel):
 
 
 class Cash(BaseModel):
+    kind: str = Field("add", pattern="^(add|remove)$")
     amount: float = Field(ge=0.01, le=1_000_000_000, allow_inf_nan=False)
 
 
@@ -79,10 +80,10 @@ def model_choices():
 
 
 def day_line(times, bars, shares, cash, filled, added=()):
-    """What the account was worth at each of the times, from what it is now and the trades and added cash since then, undone one by one.
+    """What the account was worth at each of the times, from what it is now and the trades and cash changes since then, undone one by one.
 
     bars: {stock: its (start of the minute, open, ...)}. shares, cash: now. filled: the day's orders, oldest first.
-    added: [(when, amount), ...], the cash you added.
+    added: [(when, amount), ...], the cash you added. Withdrawn cash is negative.
     """
     shares, left, places, worth = dict(shares), list(filled), {s: len(rows) - 1 for s, rows in bars.items()}, []
     for t in reversed(times):
@@ -102,12 +103,12 @@ def day_line(times, bars, shares, cash, filled, added=()):
 
 
 def market_line(times, prices, start, added):
-    """The same money in the market: what it was worth at each of the times. Added cash goes in at the next price, or at the last one."""
-    units, left, worth = start / prices[0], sorted(a for a in added if a[0] > times[0]), []
+    """The same money in the market: what it was worth at each of the times. Added cash goes in, and withdrawn cash comes out, at the next price or at the last one."""
+    fund, left, worth = IndexFund(start, prices[0]), sorted(a for a in added if a[0] > times[0]), []
     for t, price in zip(times, prices):
         while left and (left[0][0] <= t or t == times[-1]):
-            units += left.pop(0)[1] / price
-        worth.append(units * price)
+            fund.move(left.pop(0)[1], price)
+        worth.append(fund.value(price))
     return worth
 
 
@@ -216,12 +217,13 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
         return {"state": new.state}
 
     @router.post("/api/autotrader/cash")
-    def add_cash(new: Cash):
-        """Saved like cash added to any other portfolio, so it is never counted as a gain."""
+    def change_cash(new: Cash):
         amount = round(new.amount, 2)
+        if new.kind == "remove":
+            return {"amount": -engine.withdraw(amount)}
+
         def work(con):
-            ts = datetime.fromtimestamp(time.time(), timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-            con.execute("INSERT INTO main.cash_changes (portfolio, ts, amount) VALUES (?, ?, ?)", (store.account(con).portfolio.id, ts, amount))
+            store.change_cash(con, store.account(con).portfolio.id, amount, time.time())
             store.log(con, "settings", f"You added ${amount:,.2f} in cash.")
         change(work)
         return {"amount": amount}
@@ -388,22 +390,23 @@ def autotrader_router(connect, clean, market_data, saved_trades, whole_account, 
         for p in positions:
             sectors[p["sector"] or "Unknown sector"] = sectors.get(p["sector"] or "Unknown sector", 0) + p["weight"]
         today = now["today"] if now["today"] and now["today"]["date"] == trading_date(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())) else None
-        start, added = auto.portfolio.start, sum(c["amount"] for c in now["cash_changes"])
+        start, changes = auto.portfolio.start, [c["amount"] for c in now["cash_changes"]]
+        put_in = list(accumulate([start, *changes]))
         for row in rows.values():
             row["profit"] = row["realized"] + row["open"] + row["dividends"]
-            row["return"] = row["profit"] / (start + added)
+            row["return"] = row["profit"] / max(put_in)
         top = max(sectors.items(), key=lambda s: s[1], default=None)
-        return {"total": now["total"], "cash": now["cash"], "start": start, "added": added, "return": total_return(auto, now, start + added), "profit": now["return"], "today": now["today"], "trades": len(filled),
+        return {"total": now["total"], "cash": now["cash"], "start": start, "added": sum(c for c in changes if c > 0), "withdrawn": -sum(c for c in changes if c < 0), "return": total_return(auto, now, put_in[-1]), "profit": now["return"], "today": now["today"], "trades": len(filled),
                 "costs": sum(o["costs"] or 0 for o in filled), "positions": positions, "strategies": [r for r in rows.values() if not r["deleted"] or r["closed"] or r["positions"]],
                 "use": {"position": max((p["weight"] for p in positions), default=0), "invested": 1 - now["cash"] / now["total"] if now["total"] else 0, "sector": top[1] if top else 0, "sector_name": top[0] if top else "",
                         "positions": len(positions), "trades": sum(trading_ts(o) == trading_date(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())) for o in filled),
                         "daily_loss": max(0, -(today["percent"] or 0) / 100) if today else 0}}
 
     def total_return(auto, now, put_in):
-        """Without the effect of added cash: a gain from before it isn't spread over the new money too. None if the history can't be loaded."""
+        """Without the effect of added and withdrawn cash: a gain from before it isn't spread over the new money too. None if the history can't be loaded."""
         first = min((t[0] for t in now["trades"]), default=None)
         if not first or all(c["ts"] <= first for c in now["cash_changes"]):
-            return now["return"] / put_in
+            return now["return"] / put_in if put_in > 0.005 else 0
         try:
             with portfolios.use(auto.portfolio):
                 points = performance()["points"]

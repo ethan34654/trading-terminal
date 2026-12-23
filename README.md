@@ -35,7 +35,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
-- **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
+- **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash removed and dividends by month or year.
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
@@ -175,11 +175,11 @@ A turning point needs five later days to confirm it, so a divergence or a new le
 Both lines start with the same money, at the last close before your first trade. The chart adds one point per trading day, and the newest one follows the latest prices.
 
 - **Dividends** count on both sides. Yours go to your cash. The S&P 500 side is the index with dividends reinvested (^SP500TR on Yahoo).
-- **Cash you add or remove** goes in or out of both sides on the same day, so it is never a profit or a loss. Percentages compare the profit with the most money you have put in at one time.
+- **Cash you add or withdraw** goes in or out of both sides on the same day, so it is never a profit or a loss. Percentages compare the profit with the most money you have put in at one time.
 
 ### Cash and dividends
 
-In the Portfolio tab, type an amount and click **Add cash** or **Remove cash**. You can't remove more than you have. Below that, a short sum and a list explain your balance.
+In the Portfolio tab, type an amount under the account's numbers and click **Add cash** or **Withdraw cash**. You can't withdraw more than you have in cash. Under **Cash and dividends**, a short sum and a list explain your balance.
 
 - **Who gets a dividend:** you need to own the shares before the ex-dividend date. If you sell them on that day or later, you still get it.
 - **When it is paid:** on the ex-dividend date. Real companies pay days or weeks later, but free data often leaves out that date. The share price usually falls by about the dividend on that day, so paying it then also keeps your account's value fair.
@@ -603,7 +603,7 @@ In the tests of the forecasting lab no price model clearly beat "the price stays
 
 **When it holds still:** if prices are missing or more than 20 minutes old, it doesn't trade until they are back. If a price is more than 20% away from the last close, it waits for the first hour of the day in case the stock split.
 
-**Adding cash.** You can add cash at any time. It isn't counted as a gain, so the returns and the daily loss leave it out, and the S&P 500 line gets the same amount at the same time.
+**Adding and withdrawing cash.** You can add cash at any time, and withdraw what isn't invested or set aside for a waiting order. Neither is counted as a gain or a loss, so the returns and the daily loss leave it out, and the S&P 500 line changes by the same amount at the same time.
 
 **Charts.** The progress line shows the gain or loss in dollars, minute by minute on the latest trading day or day by day since the first trade, next to the same money in the S&P 500. The day's line is worked out from the trades and Yahoo's prices, so closing the app leaves no gap in it. A pie chart shows how the money is spread over stocks and cash.
 
