@@ -596,6 +596,8 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 ## Limits
 
 - Prices come from Yahoo and can be delayed.
+- Prices that can't be right, such as zero, are left out. If the newest price of a stock is more than 7 days old, Holdings says so and you can't buy it, but you can still sell it.
+- In waiting orders, a one-minute price that is more than 10% away from the minutes around it is ignored. A real jump counts as soon as the next minute confirms it.
 - Orders that wait for a price, and alerts about a stock, only work for US and Canadian markets.
 - DCF, valuation calculators, company comparison, stock ideas and the strategy backtest only cover stocks that trade in US dollars.
 - The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. The other orders only fill during market hours. Neither has fees.
@@ -612,6 +614,8 @@ This project is for education only and is not investment advice.
 | File | What it does |
 | --- | --- |
 | `app.py` | Web server, prices, paper trades and watchlist |
+| `shared.py` | What many files need: the ticker check, reading Yahoo's numbers, serving scripts and error messages |
+| `yahoo.py` | Checks prices before they are used, remembers daily prices for a while and fetches data that yfinance doesn't cover |
 | `dashboard.py`, `dashboard.js`, `dashboard_widgets.js` | The dashboard and its widgets. `dashboard.js` explains how to add a widget |
 | `elements.js` | Small helpers that the dashboard builds its page with |
 | `global_search.py`, `global_search.js` | The search box at the top of the page |
@@ -682,6 +686,7 @@ This project is for education only and is not investment advice.
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
 | `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
