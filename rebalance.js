@@ -1,5 +1,6 @@
-// Rebalancing: target parts for each stock, and the trades that reach them. Uses $, api, money, table and latestPortfolio from index.html.
+// Rebalancing: target parts for each stock, and the trades that reach them. Uses $, api, accountMoney, table and latestPortfolio from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const section = document.createElement("section");
   section.innerHTML = `
     <style>

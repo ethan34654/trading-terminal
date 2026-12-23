@@ -1,4 +1,4 @@
-// Smart alerts. Uses $, api, table, current and goToTab from index.html, and openChart to open a stock.
+// Smart alerts. Uses $, api, table, current and goToTab from index.html, openChart to open a stock and showPortfolio from portfolios.js.
 (() => {
   const POLL_MS = 30 * 1000;    // only asks the app, not Yahoo
   const section = document.createElement("section");
@@ -75,8 +75,8 @@
 
   // unit: before the number box. first: what the box starts with. hint: when it goes off
   const KINDS = {
-    price_above: {name: a => `Rises to ${money(a.target)}`, unit: "$", hint: "Goes off when the price reaches your target or passes it."},
-    price_below: {name: a => `Falls to ${money(a.target)}`, unit: "$", hint: "Goes off when the price reaches your target or passes it."},
+    price_above: {name: a => `Rises to ${money(a.target, a.currency)}`, unit: "Price", hint: "Goes off when the price reaches your target or passes it."},
+    price_below: {name: a => `Falls to ${money(a.target, a.currency)}`, unit: "Price", hint: "Goes off when the price reaches your target or passes it."},
     day_drop: {name: a => `Falls ${a.target}% in one day`, unit: "%", first: 5, hint: "Compares the latest price with the previous close."},
     loss: {name: a => `Falls ${a.target}% below your cost`, unit: "%", first: 10, hint: "For a stock you hold. Compares the latest price with your average cost, without dividends."},
     rsi_above: {name: a => `RSI rises above ${a.target}`, unit: "RSI", first: 70, hint: "RSI runs from 0 to 100 and shows how one-sided the recent price moves were. Above 70 is often called overbought. A strong stock can stay there for weeks."},
@@ -124,20 +124,22 @@
       <button class="plain" data-delete="${a.id}" aria-label="Delete the ${safe(a.symbol)} alert">Delete</button></td></tr>`));
 
     const unseen = r.done.filter(a => !a.seen);
-    banner.hidden = !r.unseen;
-    const text = !r.unseen ? "" : r.unseen === 1 ? `Alert: ${unseen[0].message} ` : `${r.unseen} alerts went off. The newest: ${unseen[0].message} `;
+    const other = r.elsewhere[0];    // the newest one from another portfolio, if there is none from this one
+    banner.hidden = !r.unseen && !other;
+    const text = !r.unseen && other ? `Alert in ${other.name}: ${other.message} ` : !r.unseen ? "" : r.unseen === 1 ? `Alert: ${unseen[0].message} ` : `${r.unseen} alerts went off. The newest: ${unseen[0].message} `;
     if (banner.dataset.text !== text) {    // rewriting it would make a screen reader say it again
       banner.dataset.text = text;
-      banner.innerHTML = text && `${safe(text)}<button class="link">See ${r.unseen === 1 ? "it" : "them"}</button>`;
+      banner.innerHTML = text && `${safe(text)}<button class="link">${r.unseen ? `See ${r.unseen === 1 ? "it" : "them"}` : `Open ${safe(other.name)}`}</button>`;
+      banner.dataset.portfolio = r.unseen ? "" : other.portfolio;
     }
 
     const key = a => `alert-${a.id}-${a.fired}`;
     if (known && "Notification" in window && Notification.permission === "granted")
-      unseen.filter(a => !known.has(key(a))).forEach(a => {
+      [...unseen, ...r.elsewhere].filter(a => !known.has(key(a))).forEach(a => {
         const note = new Notification(`${a.symbol} alert`, {body: a.message, tag: key(a)});    // the tag stops two open pages from both showing it
-        note.onclick = () => { window.focus(); see(); };
+        note.onclick = () => { window.focus(); see(a.portfolio); };
       });
-    known = new Set(r.done.map(key));
+    known = new Set([...r.done, ...r.elsewhere].map(key));
   }
 
   async function update() {
@@ -152,11 +154,12 @@
     }
   }
 
-  function see() {
+  function see(portfolio) {
+    if (portfolio) return showPortfolio(portfolio, "trade");
     goToTab("trade");
     $("alertDoneBox").scrollIntoView({behavior: "smooth", block: "center"});
   }
-  banner.onclick = e => { if (e.target.tagName === "BUTTON") see(); };
+  banner.onclick = e => { if (e.target.tagName === "BUTTON") see(Number(banner.dataset.portfolio)); };
 
   function showKind() {
     const kind = $("alertKind").value, {unit, first, averages, ratio, hint} = KINDS[kind];

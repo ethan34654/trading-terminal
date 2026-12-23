@@ -8,7 +8,7 @@ from tax import outcome, rate_on
 def losers(country, person, now, prices, dividends, rates, today, picked=None):
     """The holdings at a loss, and the tax with and without selling the picked ones. picked: symbols, or None for all.
 
-    prices: {symbol: latest price} of what is held, in US dollars.
+    prices: {symbol: latest price} of what is held, in the portfolio's currency.
     """
     trades = now["trades"]
 

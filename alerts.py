@@ -3,6 +3,10 @@
 A background thread reads each stock's daily prices every two minutes while the market is open, so no browser tab has
 to be open. An alert goes off when its condition becomes true. If it is true already when you turn the alert on, the
 alert waits until it stops being true and then happens again. After it goes off, it stays off until you turn it on again.
+
+An alert belongs to the portfolio it was made in, and the page also mentions the ones that went off in another. target
+is in the stock's own currency and in the shares of the day of basis. met is whether the condition was true at the last
+check, and start is the newest day's prices when it last became untrue. basis and fired are in seconds.
 """
 import json
 import logging
@@ -17,6 +21,9 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import currencies
+import portfolios
+from currencies import money
 from orders import LATE_MINUTES, is_open, opening
 from performance import MARKET_TIME
 from screener import last_session_end
@@ -40,7 +47,7 @@ KINDS = {
     "ratio_below": (0.01, 10000, RATIOS),
 }
 PRICES = ("price_above", "price_below")
-COLUMNS = ("id", "symbol", "kind", "target", "option", "basis", "met", "start", "reading", "note", "status", "fired", "message", "seen")
+COLUMNS = ("id", "symbol", "kind", "target", "option", "basis", "met", "start", "reading", "note", "status", "fired", "message", "seen", "currency")
 
 
 class NewAlert(BaseModel):
@@ -69,10 +76,6 @@ def rsi(closes, days=RSI_DAYS):
         up = (up * (days - 1) + max(m, 0)) / days
         down = (down * (days - 1) + max(-m, 0)) / days
     return 50.0 if up == down == 0 else 100 * up / (up + down)
-
-
-def dollars(n):
-    return f"${n:,.2f}"
 
 
 def percent(n):
@@ -132,10 +135,11 @@ def adjust_for_splits(alert, stock, now):
 def judge(alert, stock, held, now):
     """Whether the condition is true, the current value as text, and what to say if the alert goes off.
 
-    held: {symbol: average cost}. Raises Unclear when it can't be judged.
+    held: {symbol: (average cost, what to say about its exchange rate)}. Raises Unclear when it can't be judged.
     """
     symbol, kind, target, option = (alert[k] for k in ("symbol", "kind", "target", "option"))
     price = stock.price
+    dollars = lambda n: money(n, alert["currency"])
     if kind in PRICES:
         high, low = stock.since(alert["start"])
         above = kind == "price_above"
@@ -167,8 +171,9 @@ def judge(alert, stock, held, now):
     if kind == "loss":
         if symbol not in held:
             raise Unclear(f"You don't hold {symbol}")
-        change = (price / held[symbol] - 1) * 100
-        return change <= -target, f"{change:+.1f}% from your cost", f"{symbol} is {percent(-change)} below your average cost of {dollars(held[symbol])}, at {dollars(price)}."
+        cost, counted = held[symbol]
+        change = (price / cost - 1) * 100
+        return change <= -target, f"{change:+.1f}% from your cost", f"{symbol} is {percent(-change)} below your average cost of {dollars(cost)}{counted}, at {dollars(price)}."
     value = ratio(symbol, option, price)
     return value < target, f"{option} {value:.1f}", f"{symbol}'s {option} fell below {target:g}. It is {value:.2f}, at {dollars(price)}."
 
@@ -187,7 +192,7 @@ def ratio(symbol, name, price):
 
 class AlertBook:
     def __init__(self, connect, clean, download, portfolio):
-        self.connect_trades = connect
+        self.connect = connect
         self.clean = clean
         self.download = download
         self.portfolio = portfolio
@@ -203,17 +208,6 @@ class AlertBook:
             ("/api/alerts/{alert_id}", "DELETE", self.delete),
         ]:
             self.router.add_api_route(path, work, methods=[method])
-
-    def connect(self):
-        con = self.connect_trades()
-        # target is in the shares of the day of basis. met is whether the condition was true at the last check, and
-        # start is the newest day's prices when it last became untrue. basis and fired are in seconds.
-        con.execute(
-            "CREATE TABLE IF NOT EXISTS smart_alerts ("
-            "id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, kind TEXT, target REAL, option TEXT, basis REAL, met INTEGER, start TEXT,"
-            "reading TEXT DEFAULT '', note TEXT DEFAULT '', status TEXT DEFAULT 'on', fired REAL, message TEXT DEFAULT '', seen INTEGER DEFAULT 0)"
-        )
-        return con
 
     def rows(self, con, where, *values):
         found = [dict(zip(COLUMNS, row)) for row in con.execute(f"SELECT {', '.join(COLUMNS)} FROM smart_alerts WHERE {where}", values)]
@@ -232,7 +226,10 @@ class AlertBook:
             on = self.rows(con, "status = 'on' ORDER BY id DESC")
             done = self.rows(con, "status = 'done' ORDER BY fired DESC, id DESC LIMIT ?", DONE_SHOWN)
             unseen = con.execute("SELECT COUNT(*) FROM smart_alerts WHERE status = 'done' AND NOT seen").fetchone()[0]
-        return {"on": on, "done": done, "unseen": unseen, "checked": self.checked, "problem": self.problem,
+            elsewhere = [dict(zip(("id", "symbol", "message", "fired", "portfolio", "name"), row)) for row in con.execute(
+                "SELECT a.id, symbol, message, fired, p.id, p.name FROM main.smart_alerts a JOIN portfolios p ON p.id = a.portfolio "
+                "WHERE status = 'done' AND NOT seen AND p.id != this_portfolio() ORDER BY fired DESC LIMIT ?", (DONE_SHOWN,))]
+        return {"on": on, "done": done, "unseen": unseen, "elsewhere": elsewhere, "checked": self.checked, "problem": self.problem,
                 "open": is_open(time.time()), "ratios": RATIOS}
 
     def load(self, symbol):
@@ -242,6 +239,7 @@ class AlertBook:
     def begin(self, alert, stock):
         """Sets what the alert compares with from now on."""
         now = time.time()
+        alert["currency"] = currencies.currency_of(alert["symbol"])
         if stock.split_ahead(now):
             raise HTTPException(400, f"{alert['symbol']} splits its shares today. Set the alert after the market opens at 9:30 AM New York time.")
         if alert["kind"] in PRICES and "basis" in alert:
@@ -255,7 +253,9 @@ class AlertBook:
         return alert
 
     def costs(self):
-        return {h["symbol"]: h["avg"] for h in self.portfolio()["holdings"]}
+        """What the shares of the current portfolio cost on average, at today's exchange rate."""
+        own = portfolios.current().currency
+        return {h["symbol"]: (h["avg"] / h["rate"], "" if h["currency"] == own else f" counted in {own}") for h in self.portfolio()["holdings"]}
 
     def check_room(self, con):
         if con.execute("SELECT COUNT(*) FROM smart_alerts WHERE status = 'on'").fetchone()[0] >= ON_LIMIT:
@@ -270,15 +270,18 @@ class AlertBook:
         if lowest is not None and (new.target is None or not lowest <= new.target <= highest):
             raise HTTPException(400, f"Use a number from {lowest:g} to {highest:,g}")
         symbol = self.clean(new.symbol)
+        if not currencies.keeps_new_york_hours(symbol):
+            raise HTTPException(400, "Alerts only work for stocks on US and Canadian markets for now")
         alert = self.begin({"symbol": symbol, "kind": new.kind, "target": new.target if lowest is not None else None,
                             "option": new.option if options else None}, self.load(symbol))
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")
             self.check_room(con)
             alert["id"] = con.execute(
-                "INSERT INTO smart_alerts (symbol, kind, target, option, basis, met, start, reading) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO main.smart_alerts (portfolio, symbol, kind, target, option, basis, met, start, reading, currency) "
+                "VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (alert["symbol"], alert["kind"], alert["target"], alert["option"], alert["basis"], alert["met"],
-                 json.dumps(alert["start"]), alert["reading"])).lastrowid
+                 json.dumps(alert["start"]), alert["reading"], alert["currency"])).lastrowid
             con.execute("COMMIT")
         return alert
 
@@ -291,20 +294,20 @@ class AlertBook:
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")
             self.check_room(con)
-            con.execute("UPDATE smart_alerts SET status = 'on', target = ?, basis = ?, met = ?, start = ?, reading = ?, note = '', seen = 1 "
-                        "WHERE id = ? AND status = 'done'",
+            con.execute("UPDATE main.smart_alerts SET status = 'on', target = ?, basis = ?, met = ?, start = ?, reading = ?, note = '', seen = 1 "
+                        "WHERE portfolio = this_portfolio() AND id = ? AND status = 'done'",
                         (alert["target"], alert["basis"], alert["met"], json.dumps(alert["start"]), alert["reading"], alert_id))
             con.execute("COMMIT")
         return alert
 
     def delete(self, alert_id: int):
         with closing(self.connect()) as con:
-            con.execute("DELETE FROM smart_alerts WHERE id = ?", (alert_id,))
+            con.execute("DELETE FROM main.smart_alerts WHERE portfolio = this_portfolio() AND id = ?", (alert_id,))
         return {"id": alert_id}
 
     def seen(self, seen: Seen):
         with closing(self.connect()) as con:
-            con.execute("UPDATE smart_alerts SET seen = 1 WHERE status = 'done' AND fired <= ?", (seen.up_to,))
+            con.execute("UPDATE main.smart_alerts SET seen = 1 WHERE portfolio = this_portfolio() AND status = 'done' AND fired <= ?", (seen.up_to,))
         return {}
 
     # The background check
@@ -334,17 +337,23 @@ class AlertBook:
         return now - tried >= CHECK_SECONDS if is_open(now, LATE_MINUTES) else tried < last_session_end(now)
 
     def check(self, now):
-        with closing(self.connect()) as con:
-            alerts = self.rows(con, "status = 'on' ORDER BY id")
+        """All portfolios at once, so that a stock with alerts in several of them is one request."""
+        alerts, accounts = [], {}
+        for portfolio in portfolios.every(self.connect):
+            with portfolios.use(portfolio), closing(self.connect()) as con:
+                found = self.rows(con, "status = 'on' ORDER BY id")
+            alerts += [{**a, "portfolio": portfolio.id} for a in found]
+            accounts[portfolio.id] = portfolio
         due = sorted({a["symbol"] for a in alerts if self.due(a["symbol"], now)})
         if not due:
             return
-        held, held_problem = {}, ""
-        if any(a["kind"] == "loss" and a["symbol"] in due for a in alerts):
-            try:
-                held = self.costs()
-            except HTTPException as e:
-                held_problem = e.detail
+        held, held_problem = {}, {}    # by portfolio
+        for number in {a["portfolio"] for a in alerts if a["kind"] == "loss" and a["symbol"] in due}:
+            with portfolios.use(accounts[number]):
+                try:
+                    held[number] = self.costs()
+                except HTTPException as e:
+                    held_problem[number] = e.detail
         for symbol in due:    # one at a time, because there is no hurry
             if self.stopping.is_set():
                 return
@@ -358,7 +367,8 @@ class AlertBook:
             self.tried[symbol] = now
             for alert in alerts:
                 if alert["symbol"] == symbol:
-                    self.update(alert, stock, held, held_problem if alert["kind"] == "loss" and not problem else problem, now)
+                    number = alert["portfolio"]
+                    self.update(alert, stock, held.get(number, {}), held_problem.get(number, "") if alert["kind"] == "loss" and not problem else problem, now)
         self.checked = time.time()
 
     def update(self, alert, stock, held, problem, now):
@@ -381,10 +391,10 @@ class AlertBook:
             except Unclear as e:
                 problem = str(e)
         with closing(self.connect()) as con:
-            con.execute("UPDATE smart_alerts SET target = ?, basis = ?, met = ?, start = ?, reading = ?, note = ? WHERE id = ? AND status = 'on' AND basis = ?",
+            con.execute("UPDATE main.smart_alerts SET target = ?, basis = ?, met = ?, start = ?, reading = ?, note = ? WHERE id = ? AND status = 'on' AND basis = ?",
                         (alert["target"], alert["basis"], alert["met"], json.dumps(alert["start"]), alert["reading"], problem, alert["id"], basis))
             if message:
-                con.execute("UPDATE smart_alerts SET status = 'done', fired = ?, message = ?, seen = 0 WHERE id = ? AND status = 'on' AND basis = ?",
+                con.execute("UPDATE main.smart_alerts SET status = 'done', fired = ?, message = ?, seen = 0 WHERE id = ? AND status = 'on' AND basis = ?",
                             (time.time(), message, alert["id"], alert["basis"]))
 
     def split_doubt(self, alert, stock):

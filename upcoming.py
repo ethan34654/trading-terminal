@@ -15,6 +15,7 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+import currencies
 from performance import MARKET_TIME
 
 KEEP_SECONDS = 12 * 3600     # these change rarely, and the page can ask far more often
@@ -48,7 +49,8 @@ def fetch_dividends(symbol):
     data = ticker.history(period="5y", auto_adjust=False)
     if data.empty:
         raise ValueError("no prices")    # an outage looks the same as a delisted stock
-    paid = data["Dividends"]
+    _, units = currencies.learn(symbol, ticker.history_metadata["currency"])
+    paid = data["Dividends"] / units
     return {"fund": ticker.history_metadata.get("instrumentType") in FUNDS,
             "paid": [(d.date(), float(x)) for d, x in paid[paid > 0].items()]}
 
@@ -177,7 +179,7 @@ def upcoming(holdings, versions, held, watched, today):
         elif found["dates"] is None:
             failed.append(symbol)
         elif report := next_earnings(found["dates"], today):
-            earnings.append({"symbol": symbol, "held": symbol in held, **report})
+            earnings.append({"symbol": symbol, "held": symbol in held, "currency": currencies.currency_of(symbol), **report})
         else:
             no_date.append(symbol)
     earnings.sort(key=lambda e: (e["from"], e["symbol"]))
@@ -191,8 +193,9 @@ def upcoming(holdings, versions, held, watched, today):
                 dividends["failed"].append(h["symbol"])
                 continue
             expected = forecast(found["past"]["paid"], found["fund"], (found["dates"] or {}).get("Ex-Dividend Date"), today)
-            dividends["stocks"].append({"symbol": h["symbol"], "qty": h["qty"], "value": h["value"], **expected,
-                                        "income": h["qty"] * sum(p["amount"] for p in expected["payments"])})
+            # What a share pays stays in the stock's currency. rate turns it into the portfolio's
+            dividends["stocks"].append({"symbol": h["symbol"], "qty": h["qty"], "value": h["value"], "currency": h["currency"], "rate": h["rate"], **expected,
+                                        "income": h["qty"] * h["rate"] * sum(p["amount"] for p in expected["payments"])})
         dividends["stocks"].sort(key=lambda s: (-s["income"], s["symbol"]))
         dividends["income"] = sum(s["income"] for s in dividends["stocks"])
         dividends["value"] = sum(s["value"] for s in dividends["stocks"])

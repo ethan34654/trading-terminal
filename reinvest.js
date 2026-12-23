@@ -1,5 +1,6 @@
-// Dividend reinvestment, inside the Cash and dividends section from cash.js. Uses $, api, money, table and latestPortfolio from index.html.
+// Dividend reinvestment, inside the Cash and dividends section from cash.js. Uses $, api, accountMoney, table and latestPortfolio from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const box = document.createElement("div");
   box.innerHTML = `
     <style>

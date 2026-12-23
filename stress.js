@@ -1,7 +1,7 @@
 // Stress test: past crashes on today's holdings, and a fall you make up. Uses analytics.js, and $, api, table and tone from index.html.
 (() => {
   const {add, day, pct, signed, notes} = analytics;
-  const whole = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});    // cents would look more exact than this is
+  const whole = n => accountMoney(n, 0);    // cents would look more exact than this is
   let data = null;
 
   const {box} = add({

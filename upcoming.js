@@ -1,4 +1,4 @@
-// Upcoming earnings dates and the dividend forecast. Uses $, api, money, clock, openChart and watched from index.html.
+// Upcoming earnings dates and the dividend forecast. Uses $, api, money, accountMoney, clock, openChart and watched from index.html.
 (() => {
   const HOUR = 60 * 60 * 1000;
   const earnings = document.createElement("section"), dividends = document.createElement("section");
@@ -40,7 +40,7 @@
 
   const at = iso => new Date(iso + "T00:00");
   const day = (iso, year = true) => at(iso).toLocaleDateString("en-US", {month: "short", day: "numeric", ...(year && {year: "numeric"})});
-  const perShare = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 4});
+  const perShare = (n, currency) => inCurrency(n, currency, 4);
   const tag = (sure, text) => `<span class="upTag${sure ? " sure" : ""}">${text}</span>`;
   const link = symbol => `<button class="link" data-show="${symbol}" title="Show chart">${symbol}</button>`;
   const paragraphs = lines => lines.filter(Boolean).map(text => `<p>${text}</p>`).join("");
@@ -55,7 +55,7 @@
     table($("earnTable"), ["Stock", "Report date", "", "Date is", "Expected profit per share"], reports.map(e =>
       `<tr><td>${link(e.symbol)} <span class="upDim">${e.held ? "you own it" : "watchlist"}</span></td>
         <td>${e.from === e.to ? day(e.from) : `${day(e.from, false)} to ${day(e.to)}`}</td><td class="upDim">${away(e.from)}</td>
-        <td>${tag(e.confirmed, e.confirmed ? "Confirmed" : "Estimate")}</td><td>${e.eps === null ? "n/a" : money(e.eps)}</td></tr>`),
+        <td>${tag(e.confirmed, e.confirmed ? "Confirmed" : "Estimate")}</td><td>${e.eps === null ? "n/a" : money(e.eps, e.currency)}</td></tr>`),
       no_date.length + funds.length + failed.length ? "No upcoming dates found." : "Buy a stock or add one to your watchlist to see its next earnings date.");
     $("earnNote").innerHTML = paragraphs([
       reports.length && "Dates and expected profit come from Yahoo. The expected profit per share is the average of analysts' guesses. A date marked Estimate isn't confirmed and can move by days or weeks, and even a confirmed date can change.",
@@ -67,7 +67,7 @@
   }
 
   function assumption(s) {
-    const left = s.one_off.length ? ` Leaves out ${s.one_off.map(o => `${perShare(o.amount)} on ${day(o.date)}`).join(" and ")}, which looks like a one-time payment.` : "";
+    const left = s.one_off.length ? ` Leaves out ${s.one_off.map(o => `${perShare(o.amount, s.currency)} on ${day(o.date)}`).join(" and ")}, which looks like a one-time payment.` : "";
     const why = {
       none: "No regular dividends in the past 5 years.",
       new: `Only one regular dividend so far, on ${s.last && day(s.last)}. That's too few to see a pattern.`,
@@ -77,8 +77,8 @@
     const amounts = s.payments.map(p => p.amount);
     const pays = s.a_year === 52 || s.a_year === 12 || s.a_year === 4 ? `Pays ${often[s.a_year]}.` : `Pays about ${often[s.a_year]}.`;
     return `${pays} ` + {
-      latest: `Assumes it keeps paying its latest ${perShare(amounts[0] ?? 0)}.`,
-      average: `Assumes its average of the past year, ${perShare(amounts[0] ?? 0)}.`,
+      latest: `Assumes it keeps paying its latest ${perShare(amounts[0] ?? 0, s.currency)}.`,
+      average: `Assumes its average of the past year, ${perShare(amounts[0] ?? 0, s.currency)}.`,
       repeat: "Assumes the same amounts as last time.",
     }[s.basis] + left;
   }
@@ -98,24 +98,24 @@
       $("divNote").innerHTML = paragraphs([failed || "You don't own any stocks, so there is nothing to forecast."]);
       return;
     }
-    const all = d.stocks.flatMap(s => s.payments.map(p => ({...p, symbol: s.symbol, qty: s.qty, total: p.amount * s.qty})))
+    const all = d.stocks.flatMap(s => s.payments.map(p => ({...p, symbol: s.symbol, qty: s.qty, currency: s.currency, total: p.amount * s.qty * s.rate})))
       .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.symbol < b.symbol ? -1 : 1);
     const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
     const [next] = all;
     $("divStats").innerHTML =
-      stat("Could pay over the next 12 months", `About ${money(d.income)}`, "Before tax") +
-      stat("Compared with their value today", `${(d.income / d.value * 100).toFixed(2)}%`, `of ${money(d.value)} in stocks`) +
-      (next ? stat("Next one", `${next.symbol}, ${next.due ? "due about now" : day(next.date)}`, `About ${money(next.total)}, ${next.listed ? "date from Yahoo's calendar" : "estimated date"}`) : "");
+      stat("Could pay over the next 12 months", `About ${accountMoney(d.income)}`, "Before tax") +
+      stat("Compared with their value today", `${(d.income / d.value * 100).toFixed(2)}%`, `of ${accountMoney(d.value)} in stocks`) +
+      (next ? stat("Next one", `${next.symbol}, ${next.due ? "due about now" : day(next.date)}`, `About ${accountMoney(next.total)}, ${next.listed ? "date from Yahoo's calendar" : "estimated date"}`) : "");
     $("divStocks").innerHTML = "<tr><th>Stock</th><th>Shares</th><th>Next 12 months</th><th>Of its value</th><th>How it's worked out</th></tr>" +
-      d.stocks.map(s => `<tr><td>${link(s.symbol)}</td><td>${s.qty}</td><td>${money(s.income)}</td><td>${(s.income / s.value * 100).toFixed(2)}%</td><td>${assumption(s)}</td></tr>`).join("");
+      d.stocks.map(s => `<tr><td>${link(s.symbol)}</td><td>${s.qty}</td><td>${accountMoney(s.income)}</td><td>${(s.income / s.value * 100).toFixed(2)}%</td><td>${assumption(s)}</td></tr>`).join("");
     let month = "";
     table($("divNext"), ["Stock", "Own it before", "Date is", "Per share", "Shares", "Could pay"], all.map(p => {
       const name = at(p.date).toLocaleDateString("en-US", {month: "long", year: "numeric"});
       const total = all.filter(q => q.date.slice(0, 7) === p.date.slice(0, 7)).reduce((sum, q) => sum + q.total, 0);
-      const head = name === month ? "" : `<tr class="month"><td colspan="5">${name}</td><td>${money(total)}</td></tr>`;
+      const head = name === month ? "" : `<tr class="month"><td colspan="5">${name}</td><td>${accountMoney(total)}</td></tr>`;
       month = name;
       return `${head}<tr><td>${link(p.symbol)}</td><td>${p.due ? "about now" : day(p.date)}</td><td>${tag(p.listed, p.listed ? "Listed by Yahoo" : "Estimate")}</td>
-        <td>${perShare(p.amount)}</td><td>${p.qty}</td><td>${money(p.total)}</td></tr>`;
+        <td>${perShare(p.amount, p.currency)}</td><td>${p.qty}</td><td>${accountMoney(p.total)}</td></tr>`;
     }), "None of your stocks is expected to pay a dividend.");
     $("divNote").innerHTML = paragraphs([
       "Every amount is an estimate, even where Yahoo lists the date. Companies can raise, cut or stop dividends at any time.",

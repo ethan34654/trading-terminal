@@ -1,5 +1,6 @@
-// Cash: adding and removing it, the dividends paid into it, and how it adds up. Uses $, api, money, table, refresh and latestPortfolio from index.html.
+// Cash: adding and removing it, the dividends paid into it, and how it adds up. Uses $, api, accountMoney, table, refresh and latestPortfolio from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -14,7 +15,7 @@
     </style>
     <h2>Cash and dividends</h2>
     <form id="cashForm" class="row">
-      <label for="cashAmount">Amount in $</label>
+      <label for="cashAmount">Amount in ${shownPortfolio.currency}</label>
       <input id="cashAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="5000">
       <button name="kind" value="add">Add cash</button>
       <button name="kind" value="remove" class="plain">Remove cash</button>
@@ -32,7 +33,7 @@
   $("holdings").closest("section").after(section);
 
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const perShare = n => n.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 6});
+  const perShare = n => accountMoney(n, 6);
   const total = list => list.reduce((sum, x) => sum + x.amount, 0);
   const signed = n => (n > 0 ? "+" : "") + money(n);
 

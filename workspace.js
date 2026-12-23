@@ -298,9 +298,9 @@ const workspace = (() => {
     return row(
       [el("button", {className: "link", type: "button", textContent: c.symbol, title: "Open its research page", onclick: () => openPage(c.symbol)}), c.name && el("span", {className: "dim"}, c.name)],
       category,
-      !p ? "…" : p.error ? el("span", {className: "dim"}, p.error) : money(p.price),
+      !p ? "…" : p.error ? el("span", {className: "dim"}, p.error) : money(p.price, p.currency),
       p?.percent != null ? change(p.percent) : "",
-      t ? [money(t.target), el("span", {className: "dim"}, `${pct(Math.abs(t.gap))} ${t.gap >= 0 ? "above" : "below"} the price`)] : c.targets ? el("span", {className: "dim"}, p ? "None waiting" : "…") : "",
+      t ? [money(t.target, p?.currency), el("span", {className: "dim"}, `${pct(Math.abs(t.gap))} ${t.gap >= 0 ? "above" : "below"} the price`)] : c.targets ? el("span", {className: "dim"}, p ? "None waiting" : "…") : "",
       el("span", {className: "dim"}, work(c) || (c.watched ? "On your watchlist" : "Nothing yet")),
       c.updated ? day(c.updated) : "");
   }
@@ -326,7 +326,7 @@ const workspace = (() => {
   // What was decided or traded, as cells. company.js shows the ones of one company.
   const logRow = (x, withStock, remove) => row(day(x.created),
     ...(withStock ? [el("button", {className: "link", type: "button", textContent: x.symbol, onclick: () => openPage(x.symbol)})] : []),
-    x.side ? `${x.side === "buy" ? "Bought" : "Sold"} ${x.qty} at ${money(x.price)}` : [x.decision, x.price && el("span", {className: "dim"}, `Price then ${money(x.price)}`)],
+    x.side ? `${x.side === "buy" ? "Bought" : "Sold"} ${x.qty} at ${money(x.price, x.currency)}` : [x.decision, x.price && el("span", {className: "dim"}, `Price then ${money(x.price, x.currency)}`)],
     el("div", {className: "text"}, x.reason && el("b", {}, x.reason), x.reason && x.text && "\n", x.text || (x.side && !x.reason ? el("span", {className: "dim"}, "No reason in the journal yet") : "")),
     ...(remove ? [x.side ? "" : remove(x)] : []));
 

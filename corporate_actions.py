@@ -115,8 +115,8 @@ def split_actions(splits):
     return found
 
 
-def special_dividends(dividends):
-    return [action("special", d, f"Special dividend of ${a:,.4g} per share", "Much larger than its regular dividends, and not repeated since.")
+def special_dividends(dividends, currency="USD"):
+    return [action("special", d, f"Special dividend of {'$' if currency == 'USD' else currency + ' '}{a:,.4g} per share", "Much larger than its regular dividends, and not repeated since.")
             for d, a in split_one_offs(dividends)[1]]
 
 
@@ -187,7 +187,7 @@ def look_up(symbol, today):
     if paid is None:
         result["failed"].append("splits and dividends")
     else:
-        result["actions"] += [*split_actions(paid["splits"]), *special_dividends(paid["dividends"])]
+        result["actions"] += [*split_actions(paid["splits"]), *special_dividends(paid["dividends"], paid["currency"])]
     if not fund:
         flows, at = remember(("cash flows", symbol), lambda: fetch_flows(symbol))
         times.append(at)

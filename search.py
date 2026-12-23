@@ -4,6 +4,8 @@ import time
 
 import yfinance as yf
 
+from currencies import keeps_new_york_hours
+
 KINDS = {"EQUITY": "Stock", "ETF": "ETF"}
 CACHE_SECONDS = 3600
 CACHE_SIZE = 500
@@ -17,15 +19,18 @@ class Unavailable(Exception):
 
 
 def usable(quote, text):
-    """Stocks and ETFs the rest of the app can open. Yahoo gives foreign listings a dot, as in AAPL.TO."""
+    """Stocks and ETFs on US and Canadian markets. Others need their full ticker, or a name would bring up too many of them.
+
+    Yahoo gives foreign listings a dot, as in SHOP.TO.
+    """
     symbol = quote["symbol"]
     if quote.get("quoteType") not in KINDS or not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol):
         return False
-    return "." not in symbol or symbol == text.upper()    # some foreign listings trade in USD, so a full ticker still works
+    return keeps_new_york_hours(symbol) or symbol == text.upper()
 
 
 def find(text):
-    """Up to 8 matches, in Yahoo's order, except that an exact ticker always comes first."""
+    """Up to 8 matches, in Yahoo's order, except that an exact ticker comes first and Canadian listings come last."""
     text = " ".join(text.split())[:LONGEST]
     if not text:
         return []
@@ -40,7 +45,7 @@ def find(text):
         raise Unavailable
     found = [{"symbol": q["symbol"], "name": q.get("longname") or q.get("shortname") or q["symbol"],
               "kind": KINDS[q["quoteType"]], "exchange": q.get("exchDisp") or ""} for q in quotes if usable(q, text)]
-    found.sort(key=lambda m: m["symbol"] != text.upper())    # keeps the order of the rest
+    found.sort(key=lambda m: (m["symbol"] != text.upper(), "." in m["symbol"]))    # keeps the order of the rest. Canadian ones go last
     if len(cache) >= CACHE_SIZE:
         cache.clear()
     cache[key] = (time.time(), found[:8])

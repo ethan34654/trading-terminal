@@ -12,6 +12,7 @@ import harvest
 import portfolio_risk
 import stress
 from performance import fetch_from, trading_date
+from portfolios import current
 from tax import exchange_rates, who
 
 ROOT = Path(__file__).parent
@@ -74,8 +75,8 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
             if not data[0][symbol]:
                 raise HTTPException(404, f"No data for {symbol}")
             prices[symbol] = data[0][symbol][-1][1]
-        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today))
+        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today), current().currency)
         return {**harvest.losers(c, person, now, prices, now["dividends"], rates, today, None if picked is None else picked.split(",")),
-                "watch": c.watch, "country": c.name}
+                "own": current().currency, "watch": c.watch, "country": c.name}
 
     return router

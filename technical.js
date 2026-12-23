@@ -1,6 +1,7 @@
 // Technical analysis on the price chart: Bollinger Bands, RSI, MACD, Fibonacci levels, support and resistance, and
-// trendlines. Uses $, api, money, chart, candles, current and shown from index.html.
+// trendlines. Uses $, api, inCurrency, currentCurrency, chart, candles, current and shown from index.html.
 (() => {
+  const money = n => inCurrency(n, currentCurrency);
   const TOOLS = {bands: "Bollinger Bands", rsi: "RSI", macd: "MACD", fib: "Fibonacci", levels: "Support and resistance"};
   const FROM_APP = ["bands", "rsi", "macd", "levels"];    // technical.py works these out. The rest needs only the candles
   const RATIOS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];

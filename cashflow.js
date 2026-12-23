@@ -1,5 +1,6 @@
-// Cash flow by month or year, inside the Cash and dividends section from cash.js. Uses $, money, table and latestPortfolio from index.html.
+// Cash flow by month or year, inside the Cash and dividends section from cash.js. Uses $, accountMoney, table and latestPortfolio from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const BARS = 12;    // periods in the chart. The table has all of them
   const box = document.createElement("div");
   box.innerHTML = `

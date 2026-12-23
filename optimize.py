@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from backtest import START, worst_drop
-from metrics import FUND, YEAR, beta, daily_returns, kept, volatility
+from metrics import FUND, YEAR, beta, daily_returns, latest_price, volatility
 
 ROOT = Path(__file__).parent
 MIN_STOCKS = 3
@@ -98,7 +98,7 @@ def optimize(holdings, watched):
     def stock(symbol, weight):
         """The weights now and in the suggestion, and the whole shares to buy or sell to get there."""
         h = held.get(symbol)
-        price = h["price"] if h else float(kept[symbol][1].iloc[-1])
+        price = h["price"] if h else latest_price(symbol)
         owned = h["qty"] if h else 0
         return {"symbol": symbol, "current": owned * price / invested if invested else None, "suggested": float(weight),
                 "volatility": volatility(past[symbol]), "owned": owned,

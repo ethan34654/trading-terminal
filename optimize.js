@@ -1,5 +1,6 @@
-// Suggested weights for the stocks you own and watch. Uses $, api, money and table from index.html.
+// Suggested weights for the stocks you own and watch. Uses $, api, accountMoney and table from index.html.
 (() => {
+  const money = accountMoney;    // every amount here is in the portfolio's currency
   const section = document.createElement("section");
   section.innerHTML = `
     <style>

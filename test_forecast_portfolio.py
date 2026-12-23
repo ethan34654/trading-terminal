@@ -100,7 +100,7 @@ class Run(unittest.TestCase):
             return tables[symbol].copy()
 
         run = {"progress": {}, "result": None, "error": None, "cancelled": False, "asked": forecast.time.time()}
-        account = {"holdings": [{"symbol": s, "value": v} for s, v in holdings.items()], "cash": 50.0}
+        account = {"currency": "USD", "holdings": [{"symbol": s, "value": v} for s, v in holdings.items()], "cash": 50.0}
         with patch.object(forecast, "load", load):
             forecast.work(run, self.ask(kind), account)
         return run

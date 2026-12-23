@@ -44,14 +44,9 @@ def plan(held, prices, cash, targets, ignore):
     return after, max(left(), 0)
 
 
-def rebalance_router(connect_trades, clean, load, account):
+def rebalance_router(connect, clean, load, account):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
-
-    def connect():
-        con = connect_trades()
-        con.execute("CREATE TABLE IF NOT EXISTS targets (symbol TEXT PRIMARY KEY, percent REAL)")
-        return con
 
     @router.get("/rebalance.js")
     def script():
@@ -60,7 +55,7 @@ def rebalance_router(connect_trades, clean, load, account):
     @router.get("/api/targets")
     def saved():
         with closing(connect()) as con:
-            return dict(con.execute("SELECT symbol, percent FROM targets ORDER BY rowid"))
+            return dict(con.execute("SELECT symbol, percent FROM targets ORDER BY place"))
 
     @router.post("/api/rebalance")
     def suggest(item: Plan):
@@ -92,8 +87,8 @@ def rebalance_router(connect_trades, clean, load, account):
         after, cash = plan(held, prices, now["cash"], targets, item.ignore)
         with closing(connect()) as con:
             con.execute("BEGIN")
-            con.execute("DELETE FROM targets")
-            con.executemany("INSERT INTO targets VALUES (?, ?)", targets.items())
+            con.execute("DELETE FROM main.targets WHERE portfolio = this_portfolio()")
+            con.executemany("INSERT INTO main.targets VALUES (this_portfolio(), ?, ?)", targets.items())
             con.execute("COMMIT")
         stocks = []
         for symbol in [*held, *(s for s in targets if s not in held)]:

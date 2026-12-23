@@ -71,7 +71,8 @@ class Routes(unittest.TestCase):
 
     def connect(self):
         con = sqlite3.connect(self.db, isolation_level=None)
-        con.execute("CREATE TABLE IF NOT EXISTS trades (id INTEGER PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP, symbol TEXT, side TEXT, qty INTEGER, price REAL)")
+        con.execute("CREATE TABLE IF NOT EXISTS trades (id INTEGER PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP, symbol TEXT, side TEXT, qty INTEGER, price REAL,"
+                    "local_price REAL AS (price), currency TEXT DEFAULT 'USD')")
         con.execute("CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY, symbol TEXT UNIQUE)")
         return con
 

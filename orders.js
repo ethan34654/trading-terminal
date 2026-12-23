@@ -1,4 +1,4 @@
-// Limit, stop and stop-limit orders, and the list of every order. Uses $, api, money, table, clock, current and refresh from index.html.
+// Limit, stop and stop-limit orders, and the list of every order. Uses $, api, money, currentCurrency, table, clock, current and refresh from index.html.
 (() => {
   const POLL_MS = 20 * 1000;    // only asks the app, not Yahoo
   const section = document.createElement("section");
@@ -19,7 +19,7 @@
       #ordersMore:empty{display:none}
     </style>
     <h2>Orders</h2>
-    <p id="ordersIntro">Buy or sell by itself at a price you set, with paper money. <strong>This only works while the app is running</strong> and your computer is awake. This page can be closed. Prices come from Yahoo and can be delayed, so a fill can show up here some minutes after it happened.</p>
+    <p id="ordersIntro">Buy or sell by itself at a price you set, with paper money. <strong>This only works while the app is running</strong> and your computer is awake. This page can be closed. Prices come from Yahoo and can be delayed, so a fill can show up here some minutes after it happened. Prices are in the currency the stock trades in.</p>
     <form id="orderForm" class="row">
       <label>Stock <input id="orderSymbol" required maxlength="10"></label>
       <select id="orderType" aria-label="Order type">
@@ -30,8 +30,8 @@
         <option value="sell stop-limit">Sell if it falls to (stop-limit)</option>
         <option value="buy stop-limit">Buy if it rises to (stop-limit)</option>
       </select>
-      <label><span id="orderPriceName">Price $</span> <input id="orderPrice" type="number" min="0.01" step="0.01" required></label>
-      <label id="orderLimitBox" hidden>Limit $ <input id="orderLimit" type="number" min="0.01" step="0.01"></label>
+      <label><span id="orderPriceName">Price</span> <input id="orderPrice" type="number" min="0.01" step="0.01" required></label>
+      <label id="orderLimitBox" hidden>Limit <input id="orderLimit" type="number" min="0.01" step="0.01"></label>
       <label>Shares <input id="orderQty" type="number" min="1" step="1" value="1" required></label>
       <button>Place order</button>
     </form>
@@ -59,8 +59,8 @@
     "sell stop-limit": "Sell if it falls to", "buy stop-limit": "Buy if it rises to", "buy market": "Buy now (market)", "sell market": "Sell now (market)", "buy dividends": "Buy with dividends"};
   const TITLES = {waiting: "Waiting", filled: "Filled", cancelled: "Cancelled"};
   const name = o => NAMES[`${o.side} ${o.kind}`];
-  const price = o => o.price === null ? "Market price" : o.limit_price ? `${money(o.price)}, limit ${money(o.limit_price)}` : money(o.price);
-  const notes = o => [o.triggered ? `Reached its stop, waiting for ${money(o.limit_price)} or better` : "", o.note]
+  const price = o => o.price === null ? "Market price" : o.limit_price ? `${money(o.price, o.currency)}, limit ${money(o.limit_price, o.currency)}` : money(o.price, o.currency);
+  const notes = o => [o.triggered ? `Reached its stop, waiting for ${money(o.limit_price, o.currency)} or better` : "", o.note]
     .filter(Boolean).map(text => `<div class="note">${text}</div>`).join("");
   const when = s => new Date(s * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
   let latest = 0;       // so an older, slower reply can't replace a newer one
@@ -79,7 +79,7 @@
       "No orders are waiting.");
     else table($("orders"), ["Stock", "Order", "Price", "Shares", "Time", "Result"], r[list].map(o => `<tr>
       <td>${o.symbol}</td><td>${name(o)}</td><td>${price(o)}</td><td>${o.qty}</td><td>${when(o.closed)}</td>
-      <td>${o.status === "filled" ? `${o.side === "buy" ? "Bought" : "Sold"} at ${money(o.fill)}` : o.note ? `Cancelled. ${o.note}` : "Cancelled by you"}</td></tr>`),
+      <td>${o.status === "filled" ? `${o.side === "buy" ? "Bought" : "Sold"} at ${money(o.fill, o.currency)}` : o.note ? `Cancelled. ${o.note}` : "Cancelled by you"}</td></tr>`),
       list === "filled" ? "Nothing has filled yet." : "No order was cancelled.");
     $("ordersMore").textContent = r[list].length < r.counts[list] ? `The newest ${r[list].length} are listed.` : "";
 
@@ -96,7 +96,7 @@
     const fresh = filled ? done.filter(o => !filled.has(o.id)) : [];
     filled = new Set(done.map(o => o.id));
     if (!fresh.length) return;
-    $("ordersMsg").textContent = "Filled: " + fresh.map(o => `${o.side === "buy" ? "bought" : "sold"} ${o.qty} ${o.symbol} at ${money(o.fill)}`).join(", ");
+    $("ordersMsg").textContent = "Filled: " + fresh.map(o => `${o.side === "buy" ? "bought" : "sold"} ${o.qty} ${o.symbol} at ${money(o.fill, o.currency)}`).join(", ");
     refresh();
     document.dispatchEvent(new Event("traded"));
   }
@@ -123,7 +123,7 @@
   function hint() {
     const both = $("orderType").value.endsWith("stop-limit");
     $("ordersHint").textContent = HINTS[$("orderType").value];
-    $("orderPriceName").textContent = both ? "Stop $" : "Price $";
+    $("orderPriceName").textContent = both ? "Stop" : "Price";
     $("orderLimitBox").hidden = !both;
     $("orderLimit").required = both;
     if (!both) $("orderLimit").value = "";
