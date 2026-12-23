@@ -16,7 +16,7 @@ ONLY_SHOWN = 10
 KEEP_SECONDS = 12 * 3600
 ASSETS = {"stockPosition": "Stocks", "bondPosition": "Bonds", "cashPosition": "Cash", "preferredPosition": "Preferred shares",
           "convertiblePosition": "Convertible bonds", "otherPosition": "Other"}
-RATINGS = {"us_government": "US government", "aaa": "AAA", "aa": "AA", "a": "A", "bbb": "BBB", "bb": "BB", "b": "B", "below_b": "Below B", "other": "Not rated"}
+RATINGS = {"us_government": "US government (also in the grades below)", "aaa": "AAA", "aa": "AA", "a": "A", "bbb": "BBB", "bb": "BB", "b": "B", "below_b": "Below B", "other": "Not rated"}
 YAHOO_DOWN = "Yahoo didn't answer. Try again in a few minutes"
 
 
@@ -76,6 +76,15 @@ def most_alike(assets_a, assets_b):
     return min(1, sum(min(r["part"], theirs.get(r["name"], 0)) for r in assets_a))
 
 
+def side_by_side(rows_a, rows_b):
+    """The parts of two funds by name, largest first. Nothing if one fund has none, since that would look like a 0."""
+    if not rows_a or not rows_b:
+        return []
+    a, b = ({r["name"]: r["part"] for r in rows} for rows in (rows_a, rows_b))
+    both = [{"name": name, "a": a.get(name, 0), "b": b.get(name, 0)} for name in {**a, **b}]
+    return sorted(both, key=lambda r: -max(r["a"], r["b"]))
+
+
 def fund_page(symbol):
     symbol, info = open_fund(symbol)
     profile = profile_of(symbol)
@@ -106,9 +115,12 @@ def compare(a, b):
         if not pieces or not any(p.listing.rows for p in pieces.values()):
             raise HTTPException(404, f"No free source says what {symbol} holds, so the overlap can't be worked out")
     result = fund_holdings.overlap(*found)
-    result["high"] = max(result["low"], min(result["high"], most_alike(profile_of(a).get("assets"), profile_of(b).get("assets"))))
-    return {**result, "a": {"symbol": a, "name": info_a.get("longName") or a, "bets": bets(info_a), **about_list(a, found[0])},
-            "b": {"symbol": b, "name": info_b.get("longName") or b, "bets": bets(info_b), **about_list(b, found[1])},
+    profiles = [profile_of(s) for s in (a, b)]
+    result["high"] = max(result["low"], min(result["high"], most_alike(*(p.get("assets") for p in profiles))))
+    about = [{"symbol": s, "name": info.get("longName") or s, "currency": info.get("currency") or "USD", "bets": bets(info), **about_list(s, pieces)}
+             for s, info, pieces in zip((a, b), (info_a, info_b), found)]
+    return {**result, "a": about[0], "b": about[1],
+            "sectors": side_by_side(*(p.get("sectors") for p in profiles)), "assets": side_by_side(*(p.get("assets") for p in profiles)),
             "shared": result["shared"][:SHARED_SHOWN], "shared_count": len(result["shared"]),
             "only_a": result["only_a"][:ONLY_SHOWN], "only_b": result["only_b"][:ONLY_SHOWN]}
 

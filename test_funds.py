@@ -200,6 +200,12 @@ class Page(unittest.TestCase):
         self.assertAlmostEqual(funds.most_alike(stocks, bonds), 0.01)
         self.assertEqual(funds.most_alike([], bonds), 1)
 
+    def test_side_by_side(self):
+        rows = funds.side_by_side([{"name": "Technology", "part": 0.4}, {"name": "Energy", "part": 0.1}], [{"name": "Energy", "part": 0.6}, {"name": "Utilities", "part": 0.2}])
+        self.assertEqual(rows, [{"name": "Energy", "a": 0.1, "b": 0.6}, {"name": "Technology", "a": 0.4, "b": 0}, {"name": "Utilities", "a": 0, "b": 0.2}])
+        self.assertEqual(funds.side_by_side([{"name": "Technology", "part": 1}], []), [])    # a bond fund without sectors
+        self.assertEqual(funds.side_by_side(None, None), [])
+
     def test_fee(self):
         self.assertAlmostEqual(funds.yearly_fee({"netExpenseRatio": 0.09}, {"fee": 0.5}), 0.0009)
         self.assertEqual(funds.yearly_fee({}, {"fee": 0.0018}), 0.0018)

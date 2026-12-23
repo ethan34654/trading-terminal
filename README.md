@@ -285,7 +285,7 @@ Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading
 
 ### ETFs and funds
 
-In the Research tab, or click **What it holds and overlap** on the page of any fund. Type a fund for its fee, size, holdings and sectors, then a second one to see how much they overlap.
+In the Research tab, or click **What it holds and overlap** on the page of any fund. Type a fund for its fee, size, holdings and sectors, a chart of its returns, and a ring that shows where $1,000 in it goes. Then type a second one to see how much they overlap, as two circles, with the sectors, shared companies and returns of both next to each other.
 
 - **Overlap** adds up, for each company, the smaller of its two parts. If Apple is 8% of one fund and 5% of the other, that is 5% in common. Share classes and listings of one company count together, and a bond counts only if it is exactly the same bond.
 - **Funds of funds**, such as XEQT.TO, are followed into the funds they hold. VFV.TO holds VOO, so the two overlap completely.
