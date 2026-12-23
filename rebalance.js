@@ -169,5 +169,14 @@
   document.addEventListener("portfolio", () => targets ? draw() : load());
   document.addEventListener("traded", () => clear("Your holdings changed. Click Suggest trades again."));
   document.addEventListener("cashchanged", () => clear("Your cash changed. Click Suggest trades again."));
+  // frontier.js sends a mix here: {symbol: percent of the account}. It replaces all the targets.
+  document.addEventListener("usemix", e => {
+    if (!targets) return;
+    clear();
+    targets = Object.fromEntries(Object.entries(e.detail).map(([s, percent]) => [s, String(percent)]));
+    draw(true);
+    $("rebMsg").textContent = "These targets are the mix you chose. Click Suggest trades to see the trades.";
+    section.scrollIntoView({behavior: "smooth"});
+  });
   load();
 })();

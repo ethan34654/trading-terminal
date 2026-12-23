@@ -10,16 +10,19 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-Your account total stays at the top of the page, and everything else is in seven tabs:
+Your account total stays at the top of the page, and everything else is in ten tabs:
 
 | Tab | What's in it |
 | --- | --- |
 | **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
+| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
+| **Research** | Financial statements, analyst estimates, owners and SEC filings, company comparison, DCF valuation, valuation calculators, earnings analysis and reactions, dividend center and strategy backtest |
+| **Workspace** | A page for each company with everything about it, your thesis, price targets and memos, plus folders and a decision log |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
+| **Options** | Option chain, strategy builder and Greeks calculator |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
+| **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US and Canada |
 | **News** | News for your stocks and the market |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
@@ -38,14 +41,20 @@ Your account total stays at the top of the page, and everything else is in seven
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ and XIU.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
+- **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
+- **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
 - **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
 - **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Rebalancing:** set a target for each stock and see the trades that get you there.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
+- **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, who owns the company, and its SEC filings.
+- **Research workspace:** a page for each company that brings its numbers, valuations, dividends, options and news together with your own arguments, price targets and memos.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
+- **Earnings reactions:** how a stock moved in the days and weeks after past reports, after beats and after misses.
+- **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
@@ -55,6 +64,8 @@ Your account total stays at the top of the page, and everything else is in seven
 - **Forecast tools:** the market regime, mean reversion, a momentum ranking, pairs trading, option prices, CAPM, Fama-French factors and the risk of a rare crash.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
+- **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option.
+- **Economy:** the US and Canada side by side, with a look at how a company might react to changes in rates, oil, the Canadian dollar or the market.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
 - **Events by stock:** earnings, dividends, splits, insider trades, analyst rating changes, company reports and news for each stock you hold or watch.
 - **Saved articles:** keep an article or event with your own note.
@@ -216,6 +227,37 @@ Click **Suggest a mix** for a steadier way to split the money you have in stocks
 - **Limits:** at most 25% in one stock, or 40% with three to five stocks. It needs at least three.
 - **The fair check** picks a mix from the year before and measures it on the past year, next to your mix and an equal split. The suggestion always looks good on the prices it was chosen from, so trust this check more.
 
+### Portfolio analytics
+
+One section of the Portfolio tab with seven views. All of them use past prices, and none of them trades.
+
+- **Efficient frontier:** pick up to 15 stocks to see 5,000 random ways to split money over them, and the mixes with the least risk for their return. A slider picks the risk you accept, and the mix can become your rebalancing targets. Past averages say little about future returns, so you can switch to the return that is fair for each stock's risk (CAPM), and a check on the past year shows how such a mix really did.
+- **Risk by holding and factor exposure:** which stocks add the most risk, and how your stocks lean towards size, value, momentum and other factors.
+- **Stress test:** what past crashes would have done to today's holdings, or a fall you make up. A stock that wasn't trading in a crash gets the market's fall times its beta, marked as an estimate.
+- **Drawdowns and rolling returns:** falls from a high, and returns over 30 days, 90 days and a year.
+- **Tax-loss harvesting:** your holdings at a loss and what selling them would do to this year's tax. It uses your answers from the tax estimate.
+
+### Corporate actions
+
+Splits and special dividends change your holdings and cash by themselves. Free data doesn't say what holders get in a merger or spin-off, so you record the terms once and the app works out your shares, cost and cash. Removing the record undoes it, and your saved trades never change. The tax estimate treats such a swap as a sale, and the trading journal keeps following the original stock.
+
+### Company research
+
+- **Financial statements:** about 4 years and 5 quarters from Yahoo, as amounts, as part of revenue or assets, or as changes. A few main figures go back much further, from the company's own reports to the SEC.
+- **Analyst estimates:** expected profit and sales, how the estimates moved over 90 days, price targets, ratings and past surprises. These are other people's estimates, kept apart from the app's own forecasts.
+- **Owners:** institutions, funds and insiders. Free data has only the latest quarter, so the app saves it for the stocks you trade, watch or look up, and builds the history from then on.
+- **SEC filings:** annual, quarterly and other reports, proxy statements and insider trades. Search the list, and save a filing to the News tab. Canadian companies also get a link to SEDAR+, which has no free data feed.
+
+### Research workspace
+
+Type a company in the Workspace tab to open its page, or click **Open research page** below its chart. It shows your position, valuations, key figures, financial statements, dividends, a quick forecast, options and news.
+
+- **What you add:** a thesis with bullish and bearish arguments, price targets with a date, saved valuations to compare, memos from templates you can change, and decisions such as waiting.
+- **Folders and categories** organize the companies. Everything on your watchlist is listed too.
+- **The decision log** lists your trades with their reasons from the trading journal, next to the decisions you wrote.
+
+Everything you write is kept in `trades.db` on your computer.
+
 ### DCF valuation
 
 ![Bear, base and bull values per share for Microsoft, their assumptions, and a sensitivity table](docs/screenshots/dcf.png)
@@ -253,6 +295,12 @@ Up to 5 years of reports for one company, with its next report date on top.
 - **Yearly growth** covers sales, profit and profit per share for the last few fiscal years.
 
 It updates only when you click **Show earnings**, and company figures are kept for 12 hours.
+
+### Earnings reactions and dividend center
+
+- **Earnings reactions** show the average move after beats and misses, next to the S&P 500, and how much more the stock swings around a report.
+- **The dividend center** has a sustainability score out of 100. It is a rule of thumb from payout ratios, past cuts and similar checks, which are all listed with their points. It doesn't promise that a dividend continues.
+- **The reinvestment projection** works out the growth you type, and isn't a forecast.
 
 ### Stock ideas
 
@@ -369,6 +417,20 @@ The machine learning models train on up to eight years of prices and again after
 
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check. Prices are kept until the next trading day has finished.
 
+### Options
+
+- **The chain** has bid, ask, volume, open interest and implied volatility for each strike. Prices come from Yahoo and are delayed.
+- **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
+- **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates.
+
+Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. It only calculates: the paper account can't hold options.
+
+### Economy
+
+- **Sources** are the Federal Reserve, the Bank of Canada, FRED and Statistics Canada, plus Yahoo for currencies, commodities and the calendar. All are free, and every figure shows the date it is for.
+- **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
+- **How might a company react?** shows how a stock moved with rates, oil, USD/CAD and the market in past weeks, and what a different interest rate does to its DCF value. Neither is a forecast.
+
 ### Watchlist
 
 ![Watchlist with Apple's price and its change since the previous close](docs/screenshots/watchlist.png)
@@ -451,6 +513,7 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 - Prices come from Yahoo and can be delayed.
 - The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. The other orders only fill during market hours. Neither has fees.
 - Dividends arrive on the ex-dividend date, earlier than in real life, and before tax.
+- Mergers and spin-offs only change your holdings after you record them under Corporate actions.
 - Holdings adjust for stock splits, using the splits Yahoo reports. If a split leaves part of a share, it is paid out in cash.
 - The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
 - The DCF is an estimate for learning, and small changes to its inputs move the result a lot.
@@ -484,6 +547,12 @@ This project is for education only and is not investment advice.
 | `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
 | `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
+| `analytics.py`, `analytics.js` | Portfolio analytics: the section and what its views share |
+| `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
+| `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
+| `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
+| `company_research/` | Statements, estimates, owners and filings, one `.py` and one `.js` file each. `shell.js` holds their section of the page |
+| `workspace.py`, `workspace.js`, `company.js` | Research workspace, and the page of each company. `company.js` explains how to add a section to it |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
@@ -496,6 +565,11 @@ This project is for education only and is not investment advice.
 | `dcf.py` | DCF model and sensitivity table |
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
+| `reactions.py`, `reactions.js` | Earnings reactions, and their section of the page |
+| `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
+| `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
+| `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `economy_company.py`, `economy_company.js` | How a company might react to the economy |
 | `backtest.py` | Moving average backtest |
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
 | `forecast_portfolio.py` | Turns today's holdings into one price table for the lab |
@@ -504,6 +578,7 @@ This project is for education only and is not investment advice.
 | `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_economy.py`, `test_options.py`, `test_workspace.py` | Checks of the features they are named after |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

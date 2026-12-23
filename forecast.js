@@ -12,11 +12,15 @@
       #fcForm label:not(.pick)>*,.fcTool form label>*{color:var(--text)}
       .fcTool form label{max-width:100%;grid-template-columns:minmax(0,max-content)}
       .fcTool select{max-width:100%}
+      .fcTool form>label select{width:340px}    /* so it stays put when another tool is picked */
       #fcForm fieldset{flex-basis:100%;border:0;padding:0;margin:4px 0;display:flex;flex-wrap:wrap;gap:6px 28px;min-width:0}
       #fcForm legend{padding:0 0 4px;color:var(--dim)}
       #fcForm .pick{display:flex;gap:6px;align-items:center;cursor:pointer}
-      #fcForm .group{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
-      #fcForm .group b{font-weight:400;color:var(--dim)}
+      #fcModels{border:1px solid var(--line);border-radius:4px}
+      #fcForm .group{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding-right:12px}
+      #fcForm .group+.group{border-top:1px solid var(--line)}
+      #fcForm .group b{align-self:stretch;width:150px;padding:8px 12px;background:var(--bg);font-weight:600;font-size:12px;color:var(--dim)}
+      @media (max-width:640px){#fcForm .group{padding:0 0 8px}#fcForm .group b{width:100%}#fcForm .group .pick{padding-left:12px}}
       #fcForm label[hidden]{display:none}
       #fcHeld{border:1px solid var(--line);border-left:3px solid var(--act);padding:2px 14px;margin:12px 0;max-width:100ch}
       #fcMsg,.fcMsg{min-height:20px;margin:8px 0;color:var(--act)}
@@ -54,7 +58,7 @@
       <label>Forecast<select id="fcKind"><option value="price">Price</option><option value="volatility">Volatility</option></select></label>
       <label>How far ahead<select id="fcHorizon"><option value="5">5 trading days</option><option value="30" selected>30 trading days</option><option value="90">90 trading days</option></select></label>
       <label>Test on the past<select id="fcYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
-      <fieldset><legend id="fcMost"></legend><div id="fcModels" class="row" style="gap:6px 28px"></div></fieldset>
+      <fieldset><legend id="fcMost"></legend><div id="fcModels" class="row" style="flex:1;gap:0"></div></fieldset>
       <button>Run models</button>
     </form>
     <div id="fcMsg" role="status"></div>
@@ -178,7 +182,7 @@
   function showModels() {
     const list = offered.models.filter(m => m.kind === $("fcKind").value && !m.baseline);
     let left = offered.most;
-    $("fcModels").innerHTML = [...new Set(list.map(m => m.category))].map(name => `<div class="group"><b>${safe(name)}:</b>${list.filter(m => m.category === name)
+    $("fcModels").innerHTML = [...new Set(list.map(m => m.category))].map(name => `<div class="group"><b>${safe(name)}</b>${list.filter(m => m.category === name)
       .map(m => `<label class="pick" title="${safe(m.about)}"><input type="checkbox" value="${safe(m.key)}" ${m.checked && left-- > 0 ? "checked" : ""}>${safe(m.name)}</label>`).join("")}</div>`).join("");
     $("fcMost").textContent = `Models, up to ${offered.most}. Simple baselines are always included.`;
     limit();

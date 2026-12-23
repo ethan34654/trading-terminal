@@ -14,21 +14,29 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from alerts import AlertBook
+from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
+from company_research import company_research_router
 from competitors import competitors_router
+from corporate_actions import corporate_actions_router
 from dcf import router as dcf_router
+from dividend_center import dividend_center_router
 from earnings import Earnings
+from economy import Economy
 from forecast import forecast_router
+from holding_changes import create_table as create_changes, holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
 from news import latest_news
+from options import options_router
 from orders import OrderBook
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
 from montecarlo import montecarlo_router
 from optimize import optimize_router
+from reactions import reactions_router
 from rebalance import rebalance_router
 from reinvest import Reinvest
 from results import results_router
@@ -37,13 +45,14 @@ from screener import Screener
 from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
-from splits import in_todays_shares
+from splits import restate
 from stock import details
 from suggest import Unavailable, suggest
 from tax import tax_router
 from technical import technical_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
+from workspace import workspace_router
 from xray import xray_router
 
 ROOT = Path(__file__).parent
@@ -66,6 +75,7 @@ def connect():
     )
     con.execute("CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY, symbol TEXT UNIQUE)")
     create_tables(con)    # dividends, and added or removed cash
+    create_changes(con)   # mergers and spin-offs
     return con
 
 
@@ -100,7 +110,13 @@ def history(symbol, period=None, adjust=True, start=None):
 
 
 def market_data(symbols, start):
-    """Closes, splits and dividends since start for each stock, from the same download so that they agree."""
+    """Closes, splits and dividends since start for each stock, from the same download so that they agree.
+
+    Also has the stocks that came from a merger or spin-off, because no trade names them.
+    """
+    with closing(connect()) as con:
+        symbols = list(dict.fromkeys([*symbols, *received(con)]))
+
     def load(symbol):
         try:
             data, splits, dividends = download(symbol, adjust=False, start=start)
@@ -173,13 +189,15 @@ def load_traded(*extra):
 
 def account(con, closes, splits, paid, trades=None):
     """The whole account after every trade, split, dividend and cash change. trades: the saved ones, if already loaded."""
-    restated, applied = in_todays_shares(saved_trades(con) if trades is None else trades, splits, closes)
+    if any(s not in closes for s in received(con)):
+        raise HTTPException(503, "Your holdings changed while prices were loading. Try again.")    # a merger or spin-off was just recorded
+    restated, applied, swaps = restate(saved_trades(con) if trades is None else trades, splits, closes, saved_changes(con))
     dividends = pay_dividends(con, restated, splits, paid)
     changes = cash_changes(con)
     cash, realized, positions = replay(restated)
     cash += sum(d["amount"] for d in dividends) + sum(c["amount"] for c in changes)
     return {"cash": cash if abs(cash) >= 0.005 else 0, "realized": realized, "positions": positions, "trades": restated,
-            "splits": applied, "dividends": dividends, "changes": changes}
+            "splits": applied, "dividends": dividends, "changes": changes, "swaps": swaps}
 
 
 class Order(BaseModel):
@@ -199,6 +217,7 @@ app.include_router(cash_router(connect, load_traded, account))    # adding and r
 app.include_router(Reinvest(journal.connect, load_traded, account).router)    # buys shares with dividends
 app.include_router(rebalance_router(connect, clean, load_traded, account))
 app.include_router(tax_router(connect, clean, load_traded, account))
+app.include_router(holding_changes_router(connect, clean, load_traded, account))    # mergers and spin-offs
 
 
 @app.get("/")
@@ -332,8 +351,10 @@ def portfolio():
     total = cash + sum(h["value"] for h in holdings)
     added = sum(c["amount"] for c in now["changes"])
 
+    swapped = sum(s["moved"] for s in now["swaps"])    # cost that went from one stock to another, without any cash
+
     def traded(side):
-        return float(sum(qty * price for _, _, s, qty, price in now["trades"] if s == side))
+        return float(sum(qty * price for _, _, s, qty, price in now["trades"] if s == side)) - swapped
 
     return {"cash": cash, "total": total, "return": total - START_CASH - added,    # added cash isn't profit
             "start": START_CASH, "bought": traded("buy"), "sold": traded("sell"),
@@ -342,9 +363,11 @@ def portfolio():
             "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
+app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
+app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
@@ -410,6 +433,7 @@ app.include_router(optimize_router(portfolio, connect))
 app.include_router(xray_router(portfolio, connect))
 app.include_router(results_router(connect, load_traded, account, performance, START_CASH))
 app.include_router(montecarlo_router(portfolio))
+app.include_router(analytics_router(portfolio, performance, connect, clean, load_traded, account))    # portfolio analytics
 
 
 @app.get("/api/watchlist")
@@ -444,8 +468,13 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
+app.include_router(Economy(connect, clean).router)    # interest rates, inflation, jobs and growth in the US and Canada
+app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
+app.include_router(dividend_center_router(portfolio))
+app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
+app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
 
 
 @app.get("/news.js")
