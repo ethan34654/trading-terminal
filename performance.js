@@ -1,5 +1,5 @@
 // Account value compared with the S&P 500. Uses $, api, money, tone and clock from index.html.
-(() => {
+const performanceNow = (() => {
   const ACCOUNT = "#c98500", SP500 = "#3987e5";
   const section = document.createElement("section");
   section.innerHTML = `
@@ -31,6 +31,7 @@
 
   let chart, account, sp500;
   let points = [];
+  let last = null, problem = "";    // the reply on screen, and what went wrong since
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   // Made on first use, because the chart needs a visible box to fit its lines to.
@@ -96,12 +97,17 @@
     try {
       const r = await api("/api/performance");
       if (id !== latest) return;
+      last = {...r, at: Date.now()};
+      problem = "";
       draw(r);
       $("perfMsg").textContent = "";
+      document.dispatchEvent(new Event("performance"));    // the dashboard listens for this
     } catch (e) {
       if (id !== latest) return;
       if ($("perfNote").textContent === "Loading…") $("perfNote").textContent = "";
       $("perfMsg").textContent = `Couldn't update the comparison at ${clock()}: ${e.message}`;
+      problem = e.message;
+      document.dispatchEvent(new Event("performance"));
     }
   }
 
@@ -109,4 +115,11 @@
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();
+
+  // For the dashboard: the numbers on screen, or the next ones if there are none yet
+  return async () => {
+    if (!last && !problem) await new Promise(done => document.addEventListener("performance", done, {once: true}));
+    if (!last) throw new Error(problem);
+    return last;
+  };
 })();

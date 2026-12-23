@@ -21,6 +21,7 @@ from cash import cash_changes, cash_router, counts_from, create_tables, pay_divi
 from company_research import company_research_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
+from dashboard import dashboard_router
 from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
@@ -474,6 +475,7 @@ app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
+app.include_router(dashboard_router(connect))    # the widgets on the dashboard
 app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
 
 
