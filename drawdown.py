@@ -71,8 +71,9 @@ def analyze(growth, market):
 def of_mix(holdings, years):
     returns, weights, left_out, limited_by = todays_mix(holdings)
     limited_by = limited_by if len(returns) < years * YEAR else None
+    # The close before the first return. A weekday before it could be a holiday, on which there is no close
+    first = returns.index[-years * YEAR - 1] if len(returns) > years * YEAR else returns.attrs["first_close"]
     returns = returns.tail(years * YEAR)
-    first = returns.index[0] - pd.offsets.BDay(1)    # the close before the first return
 
     def grow(daily):
         return pd.concat([pd.Series([1.0], index=[first]), (1 + daily).cumprod()])

@@ -138,11 +138,23 @@ class Drawdown(unittest.TestCase):
     def test_a_mix_of_one_stock_is_that_stock(self):
         days = pd.bdate_range("2024-01-02", periods=300)
         returns = pd.DataFrame({"A": 0.001, "SPY": 0.0005}, days)
+        returns.attrs["first_close"] = pd.Timestamp("2023-12-29")
         with patch.object(drawdown, "todays_mix", lambda h: (returns, pd.Series({"A": 1.0}), {}, "A")):
             found = drawdown.of_mix([], 1)
         self.assertEqual(len(found["times"]), 253)
         self.assertAlmostEqual(found["rolling"][2]["stats"]["yours"]["latest"], 1.001 ** 252 - 1)
         self.assertIsNone(found["limited_by"])
+
+    def test_it_starts_on_a_day_with_a_close(self):
+        """The weekday before the first return can be a holiday, such as New Year's Day."""
+        days = pd.bdate_range("2023-01-03", periods=600).drop("2024-01-01")
+        returns = pd.DataFrame({"A": 0.001, "SPY": 0.0005}, days)
+        returns.attrs["first_close"] = pd.Timestamp("2022-12-30")    # January 2 was a holiday
+        with patch.object(drawdown, "todays_mix", lambda h: (returns, pd.Series({"A": 1.0}), {}, None)):
+            self.assertEqual(drawdown.of_mix([], 3)["times"][0], "2022-12-30")
+        after_holiday = returns.iloc[:list(days).index(pd.Timestamp("2024-01-02")) + 252]
+        with patch.object(drawdown, "todays_mix", lambda h: (after_holiday, pd.Series({"A": 1.0}), {}, None)):
+            self.assertEqual(drawdown.of_mix([], 1)["times"][0], "2023-12-29")
 
 
 class Harvest(unittest.TestCase):

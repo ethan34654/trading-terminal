@@ -52,7 +52,9 @@ def past_returns(symbols):
     newest = max(columns, key=lambda s: columns[s].index[0])
     prices = pd.DataFrame(currencies.convert_closes({s: c.reindex(days, method="ffill") for s, c in columns.items()}, portfolios.current().currency)).dropna()
     limited_by = newest if columns[newest].index[0] > days[0] + pd.Timedelta(days=7) else None
-    return prices.pct_change(fill_method=None).iloc[1:], left_out, limited_by
+    returns = prices.pct_change(fill_method=None).iloc[1:]
+    returns.attrs["first_close"] = prices.index[0]    # the day the first return counts from
+    return returns, left_out, limited_by
 
 
 # ------------------------------------------------------------------ simulation
