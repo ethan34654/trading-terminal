@@ -34,7 +34,6 @@ from forecast import forecast_router
 from global_search import global_search_router
 from holding_changes import holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
-from intelligence import intelligence_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
@@ -60,7 +59,6 @@ from technical import technical_router
 from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
-from workspace import workspace_router
 from xray import xray_router
 
 ROOT = Path(__file__).parent
@@ -276,6 +274,11 @@ def quote(symbol: str, period: str = "1y"):
         for d, r in data.iterrows()
     ]
     return {"symbol": symbol, "price": candles[-1]["close"], "currency": currencies.currency_of(symbol), "candles": candles}
+
+
+@app.get("/elements.js")
+def elements_script():
+    return FileResponse(ROOT / "elements.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/search.js")
@@ -533,8 +536,6 @@ app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(dashboard_router(connect))    # the widgets on the dashboard
-app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
-app.include_router(intelligence_router(connect, portfolio))    # a company's scores
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files

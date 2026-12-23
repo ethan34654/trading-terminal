@@ -62,7 +62,7 @@ const companyResearch = (() => {
     return (n < 0 ? "−" : "") + size.toLocaleString("en-US", {notation: "compact", minimumFractionDigits: digits, maximumFractionDigits: digits});
   };
 
-  // The parts can be on the page twice, here and on the company's page, so they find their own elements by data-id
+  // The parts find their own elements by data-id
   const within = box => id => box.querySelector(`[data-id="${id}"]`);
 
   // Buttons of which one is chosen. options: [[key, name], ...]
@@ -151,38 +151,6 @@ const companyResearch = (() => {
     parts.set(key, {tab, box, draw, symbol: null});
     open ??= key;
   }
-
-  // The same parts on the company's page in the Workspace tab, one at a time, see company.js
-  (window.companySections ||= []).push({id: "financials", title: "Financials, analysts, owners and filings", short: "Financials", order: 52, async show(place, wanted, page) {
-    if ((await page.stock.catch(() => null))?.fund) {
-      place.innerHTML = '<p class="dim">This is a fund, so it has no statements, estimates or insiders.</p>';
-      return;
-    }
-    const choice = document.createElement("div"), boxes = new Map();
-    place.append(choice);
-    const showPart = async key => {
-      boxes.forEach((box, k) => box.hidden = k !== key);
-      if (boxes.has(key)) return;    // already there or on its way
-      const box = Object.assign(document.createElement("div"), {className: "coPart", innerHTML: '<p class="dim" role="status">Loading…</p>'});
-      boxes.set(key, box);
-      place.append(box);
-      try {
-        const r = await api(`/api/company/${encodeURIComponent(wanted)}/${key}`);
-        box.replaceChildren();
-        parts.get(key).draw(box, r, within(box), 10);    // 10: how many filings to list first
-      } catch (e) {
-        boxes.delete(key);    // choosing it again asks again
-        box.innerHTML = `<p style="color:var(--act)" role="status">${safe(e.message)}</p>`;
-        box.classList.add("failed");
-      }
-    };
-    const first = parts.keys().next().value;
-    pick(choice, "What to show", [...parts].map(([key, p]) => [key, p.tab.textContent]), first, key => {
-      place.querySelectorAll(".failed").forEach(box => box.remove());
-      showPart(key);
-    });
-    await showPart(first);
-  }});
 
   $("coTabs").onkeydown = e => {
     const tabs = [...$("coTabs").children], at = tabs.indexOf(e.target);

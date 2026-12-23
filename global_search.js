@@ -32,15 +32,15 @@
 
   // Other words for sections, because people don't search for their exact titles
   const ALSO = {
-    "Holdings": "positions shares currency exchange rate", "Cash and dividends": "deposit withdraw money balance", "Efficient frontier": "markowitz optimization", "Portfolio analytics": "efficient frontier markowitz optimization risk stress test crash drawdown rolling returns factor tax-loss harvesting",
+    "Holdings": "pie chart allocation positions shares currency exchange rate", "Cash and dividends": "deposit withdraw money balance", "Efficient frontier": "markowitz optimization", "Portfolio analytics": "efficient frontier markowitz optimization risk stress test crash drawdown rolling returns factor tax-loss harvesting",
     "Monte Carlo simulator": "simulation future", "Your account and the S&P 500": "performance benchmark", "Your returns against benchmarks": "spy qqq xiu index sharpe sortino volatility performance",
     "Portfolio X-ray": "diversification correlation country currency sector", "Portfolio risk": "volatility beta drawdown", "Corporate actions": "split merger spin-off buyback", "Tax estimate": "taxes capital gains",
     "Company research": "income statement balance sheet cash flow financial statements analyst estimates price targets owners institutional insider sec filings 10-K 10-Q 8-K sedar", "DCF valuation": "discounted cash flow intrinsic value wacc",
     "Valuation calculators": "dividend discount residual income comparable reverse dcf", "Greeks calculator": "delta gamma theta vega rho black-scholes", "Strategy builder": "options covered call put spread iron condor payoff",
     "Option chain": "calls puts strike implied volatility open interest", "Technical analysis": "", "Orders": "limit stop stop-limit", "Smart alerts": "notification price alert portfolio alert", "Trading journal": "notes reasons trades",
     "Transaction log": "audit history every transaction", "Export": "download excel csv spreadsheet backup", "Financial calendar": "earnings dates dividends economic events", "Volatility": "vix", "Market mood": "fear greed sentiment",
-    "Market Forecasting Lab": "arima garch lstm xgboost random forest prediction model", "Strategy backtest": "moving average crossover", "Research workspace": "memo thesis folder notes price target", "Recent trades": "history",
-    "Bond market": "yield curve treasury spread", "Currencies": "usd cad fx exchange rate", "Commodities": "oil gold silver natural gas copper",
+    "Market Forecasting Lab": "arima garch lstm xgboost random forest prediction model", "Strategy backtest": "moving average crossover", "Recent trades": "history",
+    "Bond market": "yield curve treasury spread", "Currencies": "usd cad fx exchange rate", "Commodities": "oil gasoline gold silver platinum natural gas copper palladium corn wheat soybeans coffee sugar cocoa cotton cattle hogs",
   };
   // The Economy tab builds these only when it is first opened, so they aren't on the page yet
   const LATER = [["Interest rates", "economy", "central bank fed policy rate"], ["Inflation", "economy", "cpi ppi prices"], ["Jobs", "economy", "unemployment employment payrolls"], ["Economic growth", "economy", "gdp"],
@@ -105,7 +105,6 @@
     return filter?.parentElement;
   });
   const openOwn = {
-    company: o => location.hash = `workspace/${o.symbol}`, workspace: () => goToTab("workspace"),
     journal: () => reveal("portfolio", sectionCalled("portfolio", "Trading journal")), saved: () => reveal("news", () => $("savedBox")),
   };
 
@@ -115,9 +114,8 @@
     const score = title => title.toLowerCase() === typed ? 3 : title.toLowerCase().startsWith(typed) ? 2 : 1;
     const best = items => Math.max(...items.map(i => i.score ?? score(i.title)));
     const found = [
-      {name: "Companies and funds", items: companies.flatMap((c, i) => [
-        {title: c.name, note: c.symbol, detail: `${c.kind === "ETF" ? "ETF" : c.exchange || "Stock"}, open its chart`, go: () => openChart(c.symbol), score: c.symbol.toLowerCase() === typed ? (upper ? 4 : 2.5) : score(c.name)},
-        ...(i ? [] : [{title: `Research page of ${c.name}`, note: c.symbol, go: () => location.hash = `workspace/${c.symbol}`, score: 0}])])},
+      {name: "Companies and funds", items: companies.map(c => (
+        {title: c.name, note: c.symbol, detail: `${c.kind === "ETF" ? "ETF" : c.exchange || "Stock"}, open its chart`, go: () => openChart(c.symbol), score: c.symbol.toLowerCase() === typed ? (upper ? 4 : 2.5) : score(c.name)}))},
       {name: "Sectors", items: r.sectors.map(s => ({title: s, note: "Market", detail: "Its largest companies and how they moved", go: () => { choose($("mapSector"), s); reveal("market", () => $("mapBox")); }}))},
       {name: "Financial metrics", items: r.metrics.flatMap((m, i) => [{title: m.name, note: m.fact ? `See it for ${current || $("symbol").value}` : "Stock screener", detail: m.meaning, go: () => openMetric(m), score: m.exact ? 5 : undefined},
         ...(m.fact && m.filter && !i ? [{title: `Find stocks by ${m.name === "P/E" ? m.name : m.name[0].toLowerCase() + m.name.slice(1)}`, note: "Stock screener", go: () => openFilter(m), score: 0}] : [])])},

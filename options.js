@@ -475,46 +475,4 @@
     if (result && !$("osOut").hidden) drawPayoff();
     if (greeks && !$("ogOut").hidden) drawGreekCharts();
   }).observe(builder);
-
-  // A short version on the company's page in the Workspace tab, see company.js
-  (window.companySections ||= []).push({id: "options", title: "Options", order: 65, async show(box, symbol) {
-    const load = expiry => api(`/api/options/chain/${encodeURIComponent(symbol)}${expiry ? `?expiry=${expiry}` : ""}`);
-    const first = await load();
-    box.className = "opt";
-    box.innerHTML = `<div class="row"><label>Expires on<select>${expiryList(first)}</select></label></div><div class="msg" role="status"></div><div class="facts"></div>
-      <h3>Strikes closest to today's price</h3><div class="scroll" tabindex="0" role="region" aria-label="Options near today's price"><table style="min-width:560px"></table></div><p class="dim" style="margin-top:10px"></p>`;
-    const [picker, message, facts, list, note] = ["select", ".msg", ".facts", "table", "p"].map(s => box.querySelector(s));
-    const draw = c => {
-      const rows = [...c.rows].sort((a, b) => Math.abs(a.strike - c.stock) - Math.abs(b.strike - c.stock)).slice(0, 7).sort((a, b) => a.strike - b.strike);
-      const quote = o => o ? `${price(o.bid)} / ${price(o.ask)}` : "–", volatility = o => o?.volatility ? pct(o.volatility) : "–";
-      picker.value = c.expiry;
-      facts.innerHTML = chainFacts(c);
-      list.innerHTML = "<tr><th>Strike</th><th>Call bid / ask</th><th>Call implied vol.</th><th>Put bid / ask</th><th>Put implied vol.</th></tr>" +
-        rows.map(r => `<tr><td>${price(r.strike)}</td><td>${quote(r.call)}</td><td>${volatility(r.call)}</td><td>${quote(r.put)}</td><td>${volatility(r.put)}</td></tr>`).join("");
-      note.textContent = `${c.symbol} at ${money(c.stock)}. Prices from ${moment(c.at)}, Yahoo Finance${c.delay ? `, delayed by about ${c.delay} minutes` : ""}. A price is for one share, and a contract is for 100.`;
-    };
-    draw(first);
-    let latest = 0;    // so an older, slower reply can't replace a newer one
-    picker.onchange = async () => {
-      const id = ++latest;
-      message.textContent = "Loading…";
-      try {
-        const c = await load(picker.value);
-        if (id !== latest) return;
-        draw(c);
-        message.textContent = "";
-      } catch (e) {
-        if (id === latest) message.textContent = e.message;
-      }
-    };
-    const more = Object.assign(document.createElement("button"), {type: "button", className: "plain", textContent: "Open the full chain and strategy builder"});
-    more.onclick = () => {
-      const expiry = picker.value;
-      goToTab("options");
-      $("ocSymbol").value = symbol;
-      $("ocForm").closest("section").scrollIntoView();
-      loadChain(symbol, expiry);
-    };
-    box.append(more);
-  }});
 })();

@@ -85,20 +85,6 @@ def snippet(text, wanted):
 
 def own_things(con):
     """Everything you wrote or saved, newest first within each kind, as (kind, symbol, title, text, what the page opens)."""
-    for m in query(con, "research_memos", "SELECT symbol, title, body FROM research_memos ORDER BY updated DESC"):
-        yield "Memo", m["symbol"], m["title"] or "Memo without a title", m["body"], "company"
-    for c in query(con, "research_companies", "SELECT symbol, name, thesis FROM research_companies ORDER BY updated DESC"):
-        if c["thesis"]:
-            yield "Thesis", c["symbol"], c["name"] or c["symbol"], c["thesis"], "company"
-    for a in query(con, "research_arguments", "SELECT symbol, side, text FROM research_arguments ORDER BY created DESC"):
-        yield f"Argument {a['side']}", a["symbol"], a["symbol"], a["text"], "company"
-    for d in query(con, "research_decisions", "SELECT symbol, decision, text FROM research_decisions ORDER BY created DESC"):
-        yield "Decision", d["symbol"], d["decision"], d["text"], "company"
-    for kind, table in (("Price target", "targets"), ("Valuation", "valuations")):
-        for t in query(con, f"research_{table}", f"SELECT symbol, note FROM research_{table} WHERE note != '' ORDER BY created DESC"):
-            yield kind, t["symbol"], t["symbol"], t["note"], "company"
-    for f in query(con, "research_folders", "SELECT name FROM research_folders ORDER BY name"):
-        yield "Folder", "", f["name"], "", "workspace"
     for n in query(con, "journal", "SELECT symbol, side, reason, note FROM journal JOIN trades ON id = trade_id ORDER BY id DESC"):
         yield "Journal note", n["symbol"], n["reason"] or f"Your {n['side']}", n["note"], "journal"
     for b in query(con, "bookmarks", "SELECT about, title, note FROM bookmarks ORDER BY saved DESC"):

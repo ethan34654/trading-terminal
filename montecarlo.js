@@ -97,18 +97,20 @@
     $("mcBarsTitle").textContent = `Where the runs ended after ${r.years} ${r.years === 1 ? "year" : "years"}`;
     const {from, width, parts} = c.bars, n = parts.length, max = Math.max(...parts) * 1.1;
     const slot = (W - LEFT - RIGHT) / n, x = v => LEFT + (v - from) / width * slot, y = p => H - BOTTOM - p / max * (H - TOP - BOTTOM);
+    const even = Math.max(LEFT, Math.min(W - RIGHT, x(r.put_in)));    // left of it a run ended with less than was put in
     const column = (p, i) => {
       const left = LEFT + i * slot + 1, w = slot - 2, top = y(p), round = Math.min(4, H - BOTTOM - top, w / 2);
-      return p ? `<path d="M${left},${H - BOTTOM}V${top + round}q0,${-round} ${round},${-round}h${w - 2 * round}q${round},0 ${round},${round}V${H - BOTTOM}Z" fill="${COLOR}"/>` : "";
+      return p ? `<path d="M${left},${H - BOTTOM}V${top + round}q0,${-round} ${round},${-round}h${w - 2 * round}q${round},0 ${round},${round}V${H - BOTTOM}Z"/>` : "";
     };
+    const half = (id, from, to, color) => `<clipPath id="${id}"><rect x="${from}" y="0" width="${Math.max(0, to - from)}" height="${H}"/></clipPath><g fill="${color}" clip-path="url(#${id})">${parts.map(column).join("")}</g>`;
     const every = Math.ceil(n / 6);
     const labels = Array.from({length: n}, (_, i) => i).filter(i => i % every === 0 && i < n - 1);
     const at = x(r.target), inside = at >= LEFT && at <= W - RIGHT - slot, flip = at > W * 0.65;
     $("mcBars").innerHTML = svg("How many simulated runs ended at each value", ticks(max).map(p => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(p)}" y2="${y(p)}"/><text x="${LEFT - 8}" y="${y(p) + 4}" text-anchor="end">${+(p * 100).toFixed(1)}%</text>`).join("") +
-      parts.map(column).join("") + labels.map(i => `<text x="${LEFT + i * slot}" y="${H - 8}" text-anchor="middle">${short(from + i * width)}</text>`).join("") +
+      half("mcLoss", 0, even, "var(--down)") + half("mcGain", even, W, "var(--up)") + labels.map(i => `<text x="${LEFT + i * slot}" y="${H - 8}" text-anchor="middle">${short(from + i * width)}</text>`).join("") +
       (inside ? `<line class="goal" x1="${at}" x2="${at}" y1="${TOP - 8}" y2="${H - BOTTOM}"/><text class="goalText" x="${at + (flip ? -6 : 6)}" y="${TOP - 6}" text-anchor="${flip ? "end" : "start"}">Your goal, ${short(r.target)}</text>` : "") +
       parts.map((_, i) => `<rect data-i="${i}" x="${LEFT + i * slot}" y="${TOP}" width="${slot}" height="${H - TOP - BOTTOM}" fill="transparent"/>`).join(""));
-    const idle = "Each bar is the part of the runs that ended in that range. The last bar holds everything above it. Point at a bar for its numbers.";
+    const idle = `Each bar is the part of the runs that ended in that range. Red is less than the ${whole(r.put_in)} you put in, and green is more. The last bar holds everything above it. Point at a bar for its numbers.`;
     $("mcBarsRead").textContent = idle;
     const picture = $("mcBars").firstChild;
     picture.onpointermove = e => {

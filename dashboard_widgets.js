@@ -1,7 +1,7 @@
 // The widgets of the sections that existed before the dashboard. How to offer one from another file is in dashboard.js.
-// Uses the helpers of workspace.js, and from index.html latestPortfolio, recentTrades, watched, openChart and goToTab.
+// Uses the helpers of elements.js, and from index.html latestPortfolio, recentTrades, watched, openChart and goToTab.
 (() => {
-  const {el, change, grid, row} = workspace;
+  const {el, change, grid, row} = elements;
   const add = def => (window.dashboardWidgets ??= []).push(def);
   const style = document.createElement("style");
   style.textContent = `
@@ -187,18 +187,6 @@
         row(a.symbol ? stock(a.symbol) : "Your account", a.message, new Date(a.fired * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))),
         r.on.length ? "None yet." : "No alerts are on. You can set them on the Trade tab.", {className: "words"});
       return `${r.on.length} ${r.on.length === 1 ? "alert is" : "alerts are"} on`;
-    }
-  });
-
-  add({
-    id: "research", name: "Companies you research", group: "Stocks", size: [6, 6], on: ["researched", "watchlistchanged"], open: openAt("workspace"),
-    async draw(box, {get}) {
-      const {companies} = await get("/api/workspace");
-      list(box, ["Company", "Category", "Last change"], companies.filter(c => c.updated).slice(0, 20).map(c => {
-        const page = el("button", {type: "button", className: "link", textContent: c.symbol, title: "Open its research page", onclick: () => location.hash = `workspace/${c.symbol}`});
-        return row([page, ` ${c.name || ""}`], c.category || "", workspace.day(c.updated));
-      }), "No research yet. You can start on the Workspace tab.");
-      return "";
     }
   });
 
