@@ -1,4 +1,4 @@
-"""Limit and stop orders: paper orders that wait until the market reaches a price.
+"""Limit, stop and stop-limit orders: paper orders that wait until the market reaches a price.
 
 A background thread checks once a minute while the app runs, so no browser tab has to be open. It reads Yahoo's
 one-minute prices and only fills an order at a price from a minute that began after the order was placed. Prices
@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from performance import MARKET_TIME, fetch_from
+from reinvest import purchases
 
 CHECK_SECONDS = 60
 ASLEEP_SECONDS = 5 * 60         # a longer gap between checks means the computer was asleep
@@ -29,17 +30,20 @@ SPLIT_JUMP = 1.2
 OPENS, CLOSES = 9 * 60 + 30, 16 * 60    # New York time, in minutes
 LATE_MINUTES = 30               # keep checking after the close, for prices that arrive late
 WAITING_LIMIT = 20
-RECENT_ORDERS = 20
+CLOSED_ORDERS = 100             # filled and cancelled ones on the page, each
 
-COLUMNS = ("id", "placed", "symbol", "side", "kind", "qty", "price", "status", "since", "basis", "closed", "fill", "note")
+COLUMNS = ("id", "placed", "symbol", "side", "kind", "qty", "price", "status", "since", "basis", "closed", "fill", "note",
+           "limit_price", "triggered", "trade_id")
+ADDED = {"limit_price": "REAL", "triggered": "REAL", "trade_id": "INTEGER"}    # columns that older trades.db files don't have
 
 
 class NewOrder(BaseModel):
     symbol: str
     side: str = Field(pattern="^(buy|sell)$")
-    kind: str = Field(pattern="^(limit|stop)$")
+    kind: str = Field(pattern="^(limit|stop|stop-limit)$")
     qty: int = Field(gt=0, le=1000000)
     price: float = Field(gt=0, le=1000000)
+    limit_price: float | None = Field(None, gt=0, le=1000000)    # only for a stop-limit, whose price is the stop
 
 
 def market_minute(when):
@@ -67,22 +71,46 @@ def minute_prices(symbol):
     return [(t.timestamp(), float(r.Open), float(r.High), float(r.Low)) for t, r in data.iterrows() if is_open(t.timestamp())]
 
 
-def first_hit(order, bars):
-    """The first (time, reached after the open of that minute, price) that fills the order, or None.
+def reached(bars, since, want, falling):
+    """The first (time, reached after the open of that minute, price) at or past the wanted price, or None.
 
-    A minute that opens past the order's price fills at that open, which is what the market offered.
-    Otherwise the order fills at its own price, if the minute traded there.
+    A minute that opens past it counts at that open, which is what the market offered. Otherwise it counts at the
+    wanted price, if the minute traded there. falling: whether lower prices are past it, rather than higher ones.
     """
-    falling = (order["side"] == "buy") == (order["kind"] == "limit")    # filled by a price at or below the order's
-    want = order["price"]
     for start, first, high, low in bars:
-        if start < order["since"]:
+        if start < since:
             continue
         if first <= want if falling else first >= want:
             return start, False, first
         if low <= want if falling else high >= want:
             return start, True, want
     return None
+
+
+def stop_hit(order, bars):
+    """When a stop-limit reaches its stop, in the form of reached(). None for other orders, and once it has."""
+    if order["kind"] == "stop-limit" and not order["triggered"]:
+        return reached(bars, order["since"], order["price"], order["side"] == "sell")
+
+
+def first_hit(order, bars):
+    """What fills the order first, in the form of reached(), or None.
+
+    A stop-limit turns into a limit order at its stop. Its limit is never better than its stop, so it fills right there,
+    unless a minute opened past the limit too. Then it waits for the price to come back, from that open onward.
+    """
+    buying = order["side"] == "buy"
+    if order["kind"] == "stop":
+        return reached(bars, order["since"], order["price"], not buying)
+    if order["kind"] == "limit":
+        return reached(bars, order["since"], order["price"], buying)
+    since, limit = order["since"], order["limit_price"]
+    if not order["triggered"]:
+        stop = stop_hit(order, bars)
+        if not stop or (stop[2] <= limit if buying else stop[2] >= limit):
+            return stop
+        since = stop[0]
+    return reached(bars, since, limit, buying)
 
 
 class OrderBook:
@@ -112,9 +140,36 @@ class OrderBook:
         con.execute(
             "CREATE TABLE IF NOT EXISTS orders ("
             "id INTEGER PRIMARY KEY, placed REAL, symbol TEXT, side TEXT, kind TEXT, qty INTEGER, price REAL,"
-            "status TEXT DEFAULT 'waiting', since REAL, basis REAL, closed REAL, fill REAL, note TEXT DEFAULT '')"
+            "status TEXT DEFAULT 'waiting', since REAL, basis REAL, closed REAL, fill REAL, note TEXT DEFAULT '', "
+            f"{', '.join(f'{name} {kind}' for name, kind in ADDED.items())})"
         )
+        if "trade_id" not in {row[1] for row in con.execute("PRAGMA table_info(orders)")}:
+            self.upgrade(con)
         return con
+
+    def upgrade(self, con):
+        """Adds the newer columns to an older trades.db, and finds the trade that each filled order made."""
+        con.execute("BEGIN IMMEDIATE")
+        have = {row[1] for row in con.execute("PRAGMA table_info(orders)")}    # another request may have been first
+        for name, kind in ADDED.items():
+            if name not in have:
+                con.execute(f"ALTER TABLE orders ADD COLUMN {name} {kind}")
+        if "trade_id" not in have:
+            for order in self.rows(con, "status = 'filled' ORDER BY closed, id"):
+                con.execute("UPDATE orders SET trade_id = (SELECT MIN(id) FROM trades WHERE symbol = ? AND side = ? AND qty = ? AND price = ? "
+                            "AND ts >= ? AND id NOT IN (SELECT trade_id FROM orders WHERE trade_id IS NOT NULL)) WHERE id = ?",
+                            (order["symbol"], order["side"], order["qty"], order["fill"],
+                             datetime.fromtimestamp(order["closed"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), order["id"]))
+        con.execute("COMMIT")
+
+    def market_orders(self, con):
+        """Trades made with the Buy and Sell buttons or by reinvest.py, in the form of filled orders."""
+        reinvested = purchases(con)
+        found = con.execute("SELECT id, ts, symbol, side, qty, price FROM trades WHERE id NOT IN "
+                            "(SELECT trade_id FROM orders WHERE trade_id IS NOT NULL) ORDER BY id DESC LIMIT ?", (CLOSED_ORDERS,))
+        return [{"id": None, "trade_id": trade_id, "symbol": symbol, "side": side, "kind": "dividends" if trade_id in reinvested else "market",
+                 "qty": qty, "price": None, "limit_price": None, "status": "filled", "fill": price, "closed": datetime.fromisoformat(ts).replace(tzinfo=timezone.utc).timestamp(), "note": ""}
+                for trade_id, ts, symbol, side, qty, price in found]
 
     def rows(self, con, where, *values):
         found = con.execute(f"SELECT {', '.join(COLUMNS)} FROM orders WHERE {where}", values)
@@ -128,14 +183,27 @@ class OrderBook:
     def listing(self):
         with closing(self.connect()) as con:
             waiting = self.rows(con, "status = 'waiting' ORDER BY id DESC")
-            closed = self.rows(con, "status != 'waiting' ORDER BY closed DESC, id DESC LIMIT ?", RECENT_ORDERS)
+            filled = self.rows(con, "status = 'filled' ORDER BY closed DESC, id DESC LIMIT ?", CLOSED_ORDERS) + self.market_orders(con)
+            cancelled = self.rows(con, "status = 'cancelled' ORDER BY closed DESC, id DESC LIMIT ?", CLOSED_ORDERS)
+            made = con.execute("SELECT COUNT(*) FROM trades").fetchone()[0]
+            dropped = con.execute("SELECT COUNT(*) FROM orders WHERE status = 'cancelled'").fetchone()[0]
+        filled.sort(key=lambda o: (-o["closed"], -(o["trade_id"] or 0)))
         for order in waiting:
             order["note"] = self.symbol_notes.get(order["symbol"]) or order["note"]
-        return {"waiting": waiting, "closed": closed, "checked": self.checked, "newest": self.newest,
+        return {"waiting": waiting, "filled": filled[:CLOSED_ORDERS], "cancelled": cancelled,
+                "counts": {"waiting": len(waiting), "filled": made, "cancelled": dropped}, "checked": self.checked, "newest": self.newest,
                 "problem": self.problem, "open": is_open(time.time())}
 
     def place(self, order: NewOrder):
         symbol = self.clean(order.symbol)
+        limit = order.limit_price if order.kind == "stop-limit" else None
+        if order.kind == "stop-limit":
+            if limit is None:
+                raise HTTPException(400, "A stop-limit order needs a limit price too")
+            if order.side == "sell" and limit > order.price:
+                raise HTTPException(400, "To sell, the limit must be at or below the stop. It is the lowest price you accept.")
+            if order.side == "buy" and limit < order.price:
+                raise HTTPException(400, "To buy, the limit must be at or above the stop. It is the highest price you accept.")
         with closing(self.connect()) as con:
             trades = self.saved_trades(con)
         now = time.time()
@@ -148,25 +216,26 @@ class OrderBook:
             # Until the open it isn't certain whether Yahoo's price is from before or after the split
             raise HTTPException(400, f"{symbol} splits its shares today. Place the order after the market opens at 9:30 AM New York time.")
         latest = closes[symbol][-1][1]
-        if order.kind == "stop" and order.side == "sell" and order.price >= latest:
+        if order.kind != "limit" and order.side == "sell" and order.price >= latest:
             raise HTTPException(400, f"A stop to sell must be below the latest price, ${latest:,.2f}. To sell at a higher price, use a limit.")
-        if order.kind == "stop" and order.side == "buy" and order.price <= latest:
+        if order.kind != "limit" and order.side == "buy" and order.price <= latest:
             raise HTTPException(400, f"A stop to buy must be above the latest price, ${latest:,.2f}. To buy at a lower price, use a limit.")
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")
             if con.execute("SELECT COUNT(*) FROM orders WHERE status = 'waiting'").fetchone()[0] >= WAITING_LIMIT:
                 raise HTTPException(400, f"Up to {WAITING_LIMIT} orders can wait at once. Cancel one first.")
             cash, held = self.account(con, data)
-            if order.side == "buy" and order.qty * order.price > cash:
+            if order.side == "buy" and order.qty * (limit or order.price) > cash:
                 raise HTTPException(400, "Not enough cash")
             if order.side == "sell" and order.qty > held.get(symbol, 0):
                 raise HTTPException(400, "Not enough shares")
             now = time.time()
             order_id = con.execute(
-                "INSERT INTO orders (placed, symbol, side, kind, qty, price, since, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (now, symbol, order.side, order.kind, order.qty, order.price, now, now)).lastrowid
+                "INSERT INTO orders (placed, symbol, side, kind, qty, price, limit_price, since, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (now, symbol, order.side, order.kind, order.qty, order.price, limit, now, now)).lastrowid
             con.execute("COMMIT")
-        return {"id": order_id, "symbol": symbol, "side": order.side, "kind": order.kind, "qty": order.qty, "price": order.price}
+        return {"id": order_id, "symbol": symbol, "side": order.side, "kind": order.kind, "qty": order.qty, "price": order.price,
+                "limit_price": limit}
 
     def cancel(self, order_id: int):
         with closing(self.connect()) as con:
@@ -222,7 +291,7 @@ class OrderBook:
                 bars = dict(zip(symbols, pool.map(self.prices_or_none, symbols)))
             self.symbol_notes = {s: "Prices unavailable, trying again every minute" for s, rows in bars.items() if rows is None}
             self.newest = max((rows[-1][0] for rows in bars.values() if rows), default=self.newest)
-        hit = any(first_hit(o, bars.get(o["symbol"]) or ()) for o in waiting)
+        hit = any(find(o, bars.get(o["symbol"]) or ()) for o in waiting for find in (stop_hit, first_hit))
         if hit or last_trade != self.settled_trade or (bars and now - self.settled >= SETTLE_SECONDS):
             self.settle(waiting, bars, now)
 
@@ -252,10 +321,15 @@ class OrderBook:
 
             hits = []
             for order in waiting:
-                hit = first_hit(order, bars.get(order["symbol"]) or ())
-                if hit and self.may_be_split(hit, closes[order["symbol"]], now):
+                prices = bars.get(order["symbol"]) or ()
+                stop, hit = stop_hit(order, prices), first_hit(order, prices)
+                if any(h and self.may_be_split(h, closes[order["symbol"]], now) for h in (stop, hit)):
                     self.symbol_notes[order["symbol"]] = "The price jumped, so this waits up to an hour in case the stock split"
-                elif hit:
+                    continue
+                if stop and stop != hit:    # it opened past the limit, so from then on only the limit counts
+                    order["triggered"] = order["since"] = stop[0]
+                    con.execute("UPDATE orders SET triggered = ?, since = ? WHERE id = ?", (stop[0], stop[0], order["id"]))
+                if hit:
                     hits.append((hit, order))
             # Oldest price first. If one minute reached both a stop and a limit, nobody knows which came first,
             # so the stop goes first, which is the more careful guess.
@@ -288,14 +362,15 @@ class OrderBook:
             ratio = Fraction(ratio).limit_denominator(10000)
             order["qty"] = int(order["qty"] * ratio)    # whole shares, as holdings are after a split
             order["price"] /= float(ratio)
+            order["limit_price"] = order["limit_price"] and order["limit_price"] / float(ratio)
             order["basis"] = begins
             order["since"] = max(order["since"], begins)
             order["note"] = f"Adjusted for the {ratio.numerator}-for-{ratio.denominator} split on {day}"
             if not order["qty"]:
                 self.close(con, order, now, f"The {ratio.numerator}-for-{ratio.denominator} split on {day} left less than one share")
                 return False
-            con.execute("UPDATE orders SET qty = ?, price = ?, basis = ?, since = ?, note = ? WHERE id = ?",
-                        (order["qty"], order["price"], order["basis"], order["since"], order["note"], order["id"]))
+            con.execute("UPDATE orders SET qty = ?, price = ?, limit_price = ?, basis = ?, since = ?, note = ? WHERE id = ?",
+                        (order["qty"], order["price"], order["limit_price"], order["basis"], order["since"], order["note"], order["id"]))
         return True
 
     def fill(self, con, order, when, price, data, now):
@@ -307,9 +382,9 @@ class OrderBook:
         # The trade gets the time of its price. If you traded since, it gets that time, because trades are kept in order.
         ts = datetime.fromtimestamp(when, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         latest = con.execute("SELECT MAX(ts) FROM trades").fetchone()[0]
-        con.execute("INSERT INTO trades (ts, symbol, side, qty, price) VALUES (?, ?, ?, ?, ?)",
-                    (max(ts, latest or ts), order["symbol"], order["side"], order["qty"], price))
-        con.execute("UPDATE orders SET status = 'filled', closed = ?, fill = ? WHERE id = ?", (when, price, order["id"]))
+        trade_id = con.execute("INSERT INTO trades (ts, symbol, side, qty, price) VALUES (?, ?, ?, ?, ?)",
+                               (max(ts, latest or ts), order["symbol"], order["side"], order["qty"], price)).lastrowid
+        con.execute("UPDATE orders SET status = 'filled', closed = ?, fill = ?, trade_id = ? WHERE id = ?", (when, price, trade_id, order["id"]))
 
     def close(self, con, order, now, note):
         con.execute("UPDATE orders SET status = 'cancelled', closed = ?, note = ? WHERE id = ?", (now, note, order["id"]))

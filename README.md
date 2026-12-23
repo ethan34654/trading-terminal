@@ -10,14 +10,15 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-Your account total stays at the top of the page, and everything else is in five tabs:
+Your account total stays at the top of the page, and everything else is in six tabs:
 
 | Tab | What's in it |
 | --- | --- |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, limit and stop orders, watchlist |
-| **Portfolio** | Holdings, cash and dividends, comparison with the S&P 500, portfolio risk, recent trades |
+| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
+| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | DCF valuation, valuation calculators, earnings analysis and strategy backtest |
+| **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
+| **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 | **News** | News for your stocks and the market |
 
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
@@ -25,22 +26,35 @@ Your account total stays at the top of the page, and everything else is in five 
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
+- **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
+- **Cash flow:** cash added, cash removed and dividends by month or year.
+- **Tax estimate:** what your gains and dividends would cost in Canadian tax, and what selling a stock now would add.
 - **Paper trading:** buy and sell whole shares of USD stocks, with holdings, average cost, profit and loss, and recent trades.
-- **Limit and stop orders:** paper orders that buy or sell by themselves at a price you set, while the app is running.
+- **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
+- **Smart alerts:** a message when a stock reaches a price, RSI level, moving average crossover, drop or valuation you set.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
-- **Portfolio risk:** how much of your account is in each stock, each sector and cash, its biggest drop so far, and how today's holdings would have moved over the past year.
+- **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ and XIU.
+- **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
+- **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
+- **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
+- **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
+- **Rebalancing:** set a target for each stock and see the trades that get you there.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
+- **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
 - **Stock idea test:** the price trend part of those rules on 5 or 10 years of past prices, against the S&P 500 and holding every stock on the list.
-- **Strategy backtest:** a 20-day average rule tested against buying once and holding.
+- **Strategy backtest:** moving average rules, such as the 50-day crossing the 200-day, tested against buying once and holding.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
+- **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing, and whether the mood leans to fear or greed.
+- **Events by stock:** earnings, dividends, splits, insider trades, analyst rating changes, company reports and news for each stock you hold or watch.
+- **Saved articles:** keep an article or event with your own note.
 - **News:** up to 9 recent articles about the stocks you hold or watch and the wider market, each with a link to its source.
 
 ## Run it
@@ -79,7 +93,7 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 - **Companies that report in another currency** have no price ratios, because their figures and their US price don't match.
 - **ETFs** show their fee, yield and size instead.
 
-Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. A limit or stop order asks you to check the ticker first.
+Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
 
 Company figures are kept for an hour.
 
@@ -118,9 +132,28 @@ In the Portfolio tab, type an amount and click **Add cash** or **Remove cash**. 
 
 Amounts are before tax and come from Yahoo, so one can show up late or be corrected.
 
+**Reinvest my dividends** saves up each stock's new dividends until they cover a whole share, then buys it at the latest price. It checks every 15 minutes while the app is running, even if the page is closed. Until then the money stays in your cash. If you sell all of a stock, what it had saved up stays in cash.
+
+**Cash flow** adds up the cash you added, the cash you removed and your dividends by month or year.
+
+### Tax estimate
+
+For someone living in Canada, holding these stocks in a regular taxable account. Pick your province or territory and type your other yearly income. That choice is kept in your browser. Nothing is taken out of your cash.
+
+- **Capital gains:** half of a gain is taxed. The cost is the average cost of your shares, and each trade is converted to Canadian dollars at that day's exchange rate. Losses lower gains in the same year and carry forward to later ones.
+- **Selling at a loss:** if you also buy the stock from 30 days before to 30 days after, and still own some at the end, some or all of the loss doesn't count yet. The app adds it to the cost of the shares you keep, following the Canada Revenue Agency's formula.
+- **Dividends** are treated as foreign, with 15% kept by the US and counted towards your Canadian tax. Dividends from Canadian companies are usually taxed less than this shows.
+- **The year** of a sale is the one it settles in, one business day later, so a sale on the last trading day of December counts in the next year.
+
+The rates are for 2026 and are used for every year until `tax_rates.py` is updated. Only the basic personal credit is included. This is not tax advice.
+
+### Rebalancing
+
+Type a target percentage for each stock and click **Suggest trades**. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
+
 ### Trading journal
 
-At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Filled limit and stop orders and older trades can have notes too.
+At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Orders that filled by themselves and older trades can have notes too.
 
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
 - **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
@@ -129,13 +162,36 @@ The journal and Recent trades show your last 100 trades. Pick **Last 500** or **
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
+### Returns against SPY, QQQ and XIU
+
+Percentages count from the last close before your first trade, with dividends on every side. XIU trades in Canadian dollars, so its result is turned into US dollars. Cash you add or remove doesn't count as a return.
+
+Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
+
+**Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
+
+### Portfolio X-ray
+
+- **Funds:** if you own QQQ, the part of it in Apple counts as Apple. Yahoo lists only a fund's largest holdings, usually ten, so the rest is one row. It gives a fund's sectors, but not its countries or currencies. Funds that use borrowed money or bet against the market are counted as if they were ordinary ones.
+- **Country and currency** are where a company has its head office and what it reports its results in. Many companies also earn money elsewhere.
+- **Warnings** start at 20% of your account in one company and 40% in one sector, and you can change both. They also show at the top of the page.
+- **How your stocks move together** uses the past year of daily prices. "As well as 2 unrelated stocks" is the diversification ratio squared: with equal amounts of unrelated, equally jumpy stocks, it is the number of stocks.
+
+### Monte Carlo simulator
+
+Pick an amount, a number of years and, if you like, money to add each month. Each simulated month is 21 trading days in a row from up to 10 years of real prices, and all your stocks take the same days. That keeps their real swings and correlations.
+
+Nobody knows the average return to come, and it matters most. So every result is shown twice: with your stocks' past average, and with an ordinary return, which is the 10-year US Treasury yield plus 5% a year times your stocks' beta. The past average usually flatters stocks that were picked after they did well.
+
+Your mix stays as it is today, and cash earns nothing. Taxes, costs and inflation are left out. The history starts when your newest stock did, and a stock with less than a year of prices is left out.
+
 ### Portfolio risk
 
-Every percentage is a part of the whole account, cash included. Sectors come from Yahoo, and funds such as ETFs are grouped as "Funds" because one fund can hold many sectors.
+Every percentage is a part of the whole account, cash included. Sectors come from Yahoo.
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or remove doesn't count as a rise or a drop.
 
-**Volatility, beta and Sharpe ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the Sharpe ratio leaves it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
+**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
 
 ### Suggested mix
 
@@ -208,15 +264,27 @@ Trading costs, taxes and interest on cash are left out. Prices are kept for 12 h
 
 ### Stock screener
 
-Set limits on 11 figures, such as market value, P/E, dividend yield and price change, and pick sectors if you like. **Show matches** lists the stocks that pass. **Save and watch** keeps up to 10 screens and checks them by itself.
+Set limits on 15 figures, such as P/E, sales growth, return on equity, debt and free cash flow, and pick sectors if you like. **Show matches** lists the stocks that pass. **Save and watch** keeps up to 10 screens and checks them by itself.
 
 - **The stocks** come from Yahoo's lists for the 11 sectors: about 3,200 on the New York Stock Exchange and Nasdaq with a price above $5. The page says how many were checked and when. A watchlist stock outside those lists isn't included.
 - **Checks** run every 30 minutes of market hours and once after the close, while the app is running, even if the page is closed. Each one takes about 20 requests to Yahoo. Without a saved screen, nothing is downloaded until you click.
 - **New matches** show above the tabs and on the Ideas tab. The stocks that pass when you save or change a screen are its starting point, so they don't cause alerts. If you open the app after a break, stocks that started passing meanwhile are announced then.
 - **Missing figures** never count as passing. Those stocks are listed separately with what is missing. If a stock couldn't be checked for a while, it is compared with the last time it could be, so coming back isn't news by itself.
 - **A stock that keeps crossing a limit** is announced at most once a day per screen.
+- **Sales growth, profit margin, debt to equity and free cash flow** aren't in Yahoo's lists, so the app looks them up per company, and only for stocks that pass your other filters. The first time can take a minute or two. After that they are kept for two days.
+- **Free cash flow** is a part of sales, so it works for every currency. Type 0 under "At least" for companies with positive free cash flow. It says little about banks and insurers, and neither does their debt.
+- **Debt and free cash flow can differ from the stock details.** The screener works them out from the financial statements, and Yahoo's own ratios there can count them another way, such as with leases.
 
-Yahoo's lists don't include sales growth, profit margin or debt, so you can't filter on those. Just after a stock split, some of Yahoo's figures can be wrong for a while and cause a false match.
+Just after a stock split, some of Yahoo's figures can be wrong for a while and cause a false match.
+
+### Company comparison
+
+In the Research tab, add 2 to 5 companies by name or ticker. The best number in each row is highlighted, and the boxes on top show who leads the most measures in each category.
+
+- **The ratios** are the same as in the stock details. For value and debt the lowest number leads, apart from free cash flow yield and the current ratio. For growth, profit and returns the highest leads.
+- **A missing number** says why, and that company can't lead the row. A row needs at least two numbers to have a leader.
+- **Past performance** counts dividends. The chart starts on the first day that all the companies have prices for, up to five years back.
+- **Leading isn't a recommendation.** The cheapest company can be cheap for a reason, and normal debt and margins differ between industries.
 
 ### Strategy backtest
 
@@ -224,13 +292,37 @@ Yahoo's lists don't include sales growth, profit margin or debt, so you can't fi
 
 *Over these five years of Microsoft prices, the rule did much worse than just holding.*
 
-The rule buys after the price closes above its 20-day average and sells after it closes back below. Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. The backtest never touches your paper trades.
+Pick a rule: the price and its 20-day average, the 20-day and 50-day averages, the 50-day and 200-day averages, or two lengths of your own up to 250 days. It buys after the shorter one crosses above the longer one, and sells after it falls back below. The result shows the return in total and per year, the biggest drop, and the win rate, next to just holding.
+
+Each signal trades at the next day's opening price, because a day's close isn't known until the day is over. The averages use prices from before the period you pick, so they are ready on its first day. The backtest never touches your paper trades.
+
+The 50-day and 200-day rule often makes only a few trades in 10 years. That is too few to tell skill from luck.
 
 ### Watchlist
 
 ![Watchlist with Apple's price and its change since the previous close](docs/screenshots/watchlist.png)
 
 Click a ticker to open its chart at the top of the Trade tab.
+
+### Market dashboard
+
+Nothing is downloaded until you open the Market tab. Then it takes about 40 requests to Yahoo, and the answer is kept for 10 minutes, or until the next trading day once the market has closed.
+
+- **Sectors** are measured by the 11 SPDR sector funds, such as XLK for technology. Price only, without dividends.
+- **Rising and falling stocks, biggest moves, and new highs and lows** count the companies in Yahoo's lists for the 11 sectors with a price above $5. Preferred shares and most funds are left out, and so are the few companies whose market value Yahoo doesn't give. Pick the smallest company size to count at the top of the tab.
+- **Volatility** compares the VIX, what traders expect, with how much the S&P 500 really moved.
+- **Market mood** is the app's own score from 0 (fear) to 100 (greed), not a published index. It averages five signs: the S&P 500 against its 125-day average, the VIX against its 50-day average, and three comparisons over 20 trading days (stocks with government bonds, risky with safe bonds, and the average company with the largest ones). Each is ranked against its own past year, so 50 is an ordinary day. It doesn't predict anything.
+
+### Events by stock and saved articles
+
+In the News tab. Pick the stocks you own or your watchlist, then narrow it to one stock, a length of time or some kinds of events.
+
+- **Analyst ratings** list upgrades, downgrades and first ratings. Repeats of the same rating are left out.
+- **Company reports** are the 8-K and 6-K forms that companies file with the US market regulator when something important happens.
+- **Splits** show up on the day they happen. Yahoo's free data doesn't list them ahead of time, so an announced one only appears in the news.
+- **Up to 30 stocks** are covered at once. Events are kept for 12 hours and news for an hour.
+
+**Save** keeps an article or event at the bottom of the tab, where you can add a note. Saved items stay after the news feed has dropped the article. They are kept in `trades.db`, next to your trades.
 
 ### Earnings calendar and dividend forecast
 
@@ -246,10 +338,15 @@ The dividend forecast assumes each company keeps paying what it pays now. It is 
 
 Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The two sections update every hour, and when you trade or change your watchlist.
 
-### Limit and stop orders
+### Orders
+
+The Buy and Sell buttons are market orders, which fill right away. The others wait for a price:
 
 - **Limit:** buys at your price or lower, or sells at your price or higher.
 - **Stop:** sells once the price falls to yours, or buys once it rises to yours.
+- **Stop-limit:** the same, but never at a worse price than your limit. If the price jumps past both, the order waits for it to come back to your limit, so it may never fill.
+
+**Waiting**, **Filled** and **Cancelled** show your orders in three lists, with market orders and reinvested dividends among the filled ones.
 
 The app checks Yahoo's one-minute prices every minute, even if the page is closed. Orders wait until they fill or you cancel them.
 
@@ -258,6 +355,21 @@ The app checks Yahoo's one-minute prices every minute, even if the page is close
 - **Cash and shares** aren't set aside. They are checked again when the price is reached, and the order is cancelled if there isn't enough. A sell order is also cancelled once you hold too few shares for it.
 - **Stock splits** change a waiting order's shares and price to match. If a price is more than 20% away from the previous close, the order waits up to an hour in case Yahoo reports a split late, then fills at the price it had reached.
 
+### Smart alerts
+
+In the Trade tab. Pick a stock and what to wait for:
+
+- **Price:** it rises or falls to your target, falls by a percentage in one day, or falls by a percentage below your average cost.
+- **RSI (14 days):** it rises above 70 or falls below 30, or levels you choose.
+- **Moving averages:** the price crosses its 20-day average, the 20-day crosses the 50-day, or the 50-day crosses the 200-day. This is judged on closing prices, so the alert comes about 30 minutes after the market closes.
+- **Valuation:** P/E, forward P/E, price to sales, price to book or EV/EBITDA falls below your number.
+
+An alert goes off once, shows above the tabs, and can be turned on again. If its condition is already true when you set it, it waits for the next time. You can also get desktop notifications while the page is open in your browser.
+
+- **Checks** run about every 2 minutes while the market is open and once after it closes, while the app is running. A price target that was reached while the app was off still goes off the next time you open it. The other kinds only look at the latest figures.
+- **Up to 20 alerts** can be on at once, to limit requests to Yahoo.
+- **Stock splits** change a price target to match.
+
 ### Automatic refresh
 
 While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF or valuation result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest and the stock idea test update only when you run them.
@@ -265,7 +377,7 @@ While the page is open, whichever of its tabs you are on, the charts, portfolio,
 ## Limits
 
 - Prices come from Yahoo and can be delayed.
-- The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. Limit and stop orders only fill during market hours. Neither has fees.
+- The Buy and Sell buttons fill at the latest price Yahoo has, even when the market is closed. The other orders only fill during market hours. Neither has fees.
 - Dividends arrive on the ex-dividend date, earlier than in real life, and before tax.
 - Holdings adjust for stock splits, using the splits Yahoo reports. If a split leaves part of a share, it is paid out in cash.
 - The backtest leaves out trading costs, taxes and interest on cash. Past results don't predict future ones.
@@ -282,21 +394,35 @@ This project is for education only and is not investment advice.
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
-| `risk.py`, `risk.js` | Portfolio risk: stocks, sectors, cash and biggest drop, and their section of the page |
+| `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
-| `metrics.py`, `metrics.js` | Volatility, beta and Sharpe ratio of today's holdings, inside the portfolio risk section |
+| `metrics.py`, `metrics.js` | Volatility, beta, Sharpe ratio and Sortino ratio of today's holdings, inside the portfolio risk section |
+| `results.py`, `results.js` | Returns against SPY, QQQ and XIU, the profit of each stock, and their sections of the page |
+| `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
+| `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and removing cash, and their section of the page |
-| `orders.py`, `orders.js` | Limit and stop orders: the background check, fills and their section of the page |
+| `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
+| `cashflow.js` | Cash flow by month or year, inside the cash section |
+| `tax.py`, `tax.js` | Tax estimate: gains, losses and dividends in Canadian dollars, and its section of the page |
+| `tax_rates.py` | Canadian federal and provincial tax rates |
+| `rebalance.py`, `rebalance.js` | Target percentages, the trades that reach them and their section of the page |
+| `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
+| `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
+| `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
+| `competitors.py`, `competitors.js` | Company comparison: measures, leaders and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
+| `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility, the mood score and the Market tab |
+| `events.py`, `events.js` | Events and news by stock, and their section of the page |
+| `bookmarks.py`, `bookmarks.js` | Saved articles and events with notes, and their section of the page |
 | `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
 | `dcf.py` | DCF model and sensitivity table |
 | `valuation.py`, `valuation.js` | Dividend discount, residual income, comparable companies and reverse DCF, and their section of the page |
 | `earnings.py`, `earnings.js` | Past earnings against estimates, saved sales estimates, and their section of the page |
-| `backtest.py` | 20-day average backtest |
+| `backtest.py` | Moving average backtest |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `index.html` | The page and its tabs, price chart, portfolio and watchlist |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

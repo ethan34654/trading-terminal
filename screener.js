@@ -66,6 +66,7 @@
   $("stale").after(banner);
 
   const EXAMPLES = {
+    "Growing, profitable, low debt, not expensive": {pe: [null, 20], roe: [15, null], growth: [15, null], debt_equity: [null, 1], cash_margin: [0, null]},
     "Cheap dividend payers": {cap: [10, null], pe: [null, 15], dividend: [3, null]},
     "Near their high and rising": {cap: [2, null], year: [30, null], high: [-5, null], average: [5, null]},
     "Profitable and not expensive": {cap: [10, null], forward_pe: [null, 20], roe: [15, null]},
@@ -82,16 +83,17 @@
   let editing = null;              // the id of the saved screen in the form
   let latest = 0, run = 0;         // so an older, slower reply can't replace a newer one
 
+  const unitOf = key => metrics.find(m => m.key === key).unit;
   const label = key => metrics.find(m => m.key === key).label;
   const amount = (n, unit) => unit.startsWith("$") ? `$${n.toLocaleString("en-US", {maximumFractionDigits: 2})}${unit.slice(1)}` : `${n.toLocaleString("en-US", {maximumFractionDigits: 2})}${unit}`;
 
   function show(key, value) {
     if (value === null) return `<span class="dim">no data</span>`;
-    if (value === "never") return `<span class="dim">${key === "pe" || key === "forward_pe" ? "loss" : "negative"}</span>`;
+    if (value === "never") return `<span class="dim">${{pe: "loss", forward_pe: "loss", growth: "no sales before", margin: "no sales", cash_margin: "no sales"}[key] || "negative"}</span>`;
     if (key === "price") return money(value);
     if (key === "cap") return `$${value.toLocaleString("en-US", {maximumFractionDigits: value < 10 ? 1 : 0})}B`;
     if (key === "volume") return `$${value.toLocaleString("en-US", {maximumFractionDigits: value < 10 ? 1 : 0})}M`;
-    return value.toFixed(1) + (metrics.find(m => m.key === key).unit === "%" ? "%" : "");
+    return value.toFixed(key === "debt_equity" ? 2 : 1) + (unitOf(key).startsWith("%") ? "%" : "");
   }
 
   function describe(rules) {
@@ -158,11 +160,17 @@
     const buttons = section.querySelectorAll("#screenForm button, #screenSaved button");
     buttons.forEach(b => b.disabled = true);
     $("screenMsg").textContent = status;
+    // Reading company figures for the first time can take a minute or two, so show how far it is
+    const progress = setInterval(async () => {
+      const {reading} = await api("/api/screener").catch(() => ({}));
+      if (reading && section.querySelector("#screenForm button").disabled) $("screenMsg").textContent = `Reading company figures: ${reading[0].toLocaleString("en-US")} of ${reading[1].toLocaleString("en-US")}…`;
+    }, 2000);
     try {
       $("screenMsg").textContent = await job() || "";
     } catch (e) {
       $("screenMsg").textContent = e.message;
     }
+    clearInterval(progress);
     section.querySelectorAll("#screenForm button, #screenSaved button").forEach(b => b.disabled = false);
   }
 
@@ -237,6 +245,7 @@
       + (c.at ? `, read on ${when(c.at)}.` : ".")
       + (failed.length ? ` Yahoo's list was unavailable for ${failed.join(", ")}.` : "")
       + (c.short ? ` Yahoo left out ${count(c.short, "stock")} from its own lists this time.` : "")
+      + (c.no_answer ? ` Yahoo didn't send company figures for ${count(c.no_answer, "stock")}, so try again in 15 minutes.` : "")
       + " Funds such as ETFs aren't included.";
   }
 

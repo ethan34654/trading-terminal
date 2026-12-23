@@ -10,26 +10,37 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from alerts import AlertBook
 from search import Unavailable as SearchUnavailable, find
-from backtest import MIN_DAYS, backtest
+from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
+from competitors import competitors_router
 from dcf import router as dcf_router
 from earnings import Earnings
 from idea_test import router as idea_test_router
 from news import latest_news
 from orders import OrderBook
 from journal import Journal
-from performance import SP500, compare, fetch_from, trading_date
+from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from metrics import metrics_router
+from montecarlo import montecarlo_router
 from optimize import optimize_router
+from rebalance import rebalance_router
+from reinvest import Reinvest
+from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
+from bookmarks import bookmarks_router
+from events import events_router
+from market import Market
 from splits import in_todays_shares
 from stock import details
 from suggest import Unavailable, suggest
+from tax import tax_router
 from technical import technical_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
+from xray import xray_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -177,9 +188,13 @@ class Watch(BaseModel):
     symbol: str
 
 
-app.include_router(Journal(connect, closes_and_splits).router)
-app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # limit and stop orders
+journal = Journal(connect, closes_and_splits)
+app.include_router(journal.router)
+app.include_router(OrderBook(connect, clean, market_data, saved_trades, account).router)    # orders that wait for a price
 app.include_router(cash_router(connect, load_traded, account))    # adding and removing cash
+app.include_router(Reinvest(journal.connect, load_traded, account).router)    # buys shares with dividends
+app.include_router(rebalance_router(connect, clean, load_traded, account))
+app.include_router(tax_router(connect, clean, load_traded, account))
 
 
 @app.get("/")
@@ -235,18 +250,24 @@ def backtest_script():
 
 
 @app.get("/api/backtest/{symbol}")
-def run_backtest(symbol: str, period: str = "5y"):
+def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20):
     symbol = clean(symbol)
     if period not in ("1y", "2y", "5y", "10y"):
         raise HTTPException(400, "Invalid period")
-    data = history(symbol, period)
-    if len(data) < MIN_DAYS:
-        raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and a backtest needs at least {MIN_DAYS}")
+    if not 1 <= fast < slow <= MAX_WINDOW:
+        raise HTTPException(400, f"Use a short average that is shorter than the long one, and a long one of up to {MAX_WINDOW} days")
+    start = test_start(datetime.now(MARKET_TIME).date(), int(period[:-1]))
+    data = history(symbol, start=download_from(start, slow))
+    if len(data) < min_days(slow):
+        raise HTTPException(400, f"{symbol} has {len(data)} days of prices, and this rule needs at least {min_days(slow)}")
     days = [d.strftime("%Y-%m-%d") for d in data.index]
-    return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist())}
+    if days[-1] < start:
+        raise HTTPException(400, f"{symbol} has no prices from this period")
+    return {"symbol": symbol, **backtest(days, data.Open.tolist(), data.Close.tolist(), fast, slow, start)}
 
 
 app.include_router(Screener(connect).router)    # stock screener and its alerts
+app.include_router(competitors_router(connect, clean, history))    # companies side by side
 
 
 @app.get("/suggest.js")
@@ -318,6 +339,7 @@ def portfolio():
 
 
 app.include_router(Earnings(connect).router)    # past earnings against estimates
+app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
 app.include_router(upcoming_router(connect, portfolio))    # earnings dates and dividend forecast
 
 
@@ -380,6 +402,9 @@ def risk():
 
 app.include_router(metrics_router(portfolio))
 app.include_router(optimize_router(portfolio, connect))
+app.include_router(xray_router(portfolio, connect))
+app.include_router(results_router(connect, load_traded, account, performance, START_CASH))
+app.include_router(montecarlo_router(portfolio))
 
 
 @app.get("/api/watchlist")
@@ -411,6 +436,11 @@ def unwatch(symbol: str):
     with closing(connect()) as con:
         con.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
     return {"symbol": symbol}
+
+
+app.include_router(Market().router)    # market dashboard
+app.include_router(events_router(connect, portfolio))    # events and news of each stock
+app.include_router(bookmarks_router(connect))    # saved articles and events
 
 
 @app.get("/news.js")
