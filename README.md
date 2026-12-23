@@ -601,7 +601,7 @@ In the tests of the forecasting lab no price model clearly beat "the price stays
 
 **Limits** cover the size of one stock, one sector and all stocks together, the number of stocks and of trades a day, a daily loss limit, stop-loss and take-profit, and a waiting time after a stop-loss. The limits on trades and losses a day only hold back buying, so a stop-loss can always sell. It can't borrow or go short.
 
-**When it holds still:** if prices are missing or more than 20 minutes old, it doesn't trade until they are back. If a price is more than 20% away from the last close, it waits for the first hour of the day in case the stock split.
+**When it holds still:** if prices are missing or more than 20 minutes old, it doesn't trade until they are back. If only one stock it owns has no fresh price, it buys nothing, because the limits can't be checked, but still guards the others. Without daily prices there are no new signals, while stop-losses and take-profits keep working. If a price is more than 20% away from the last close, it waits for the first hour of the day in case the stock split.
 
 **Adding and withdrawing cash.** You can add cash at any time, and withdraw what isn't invested or set aside for a waiting order. Neither is counted as a gain or a loss, so the returns and the daily loss leave it out, and the S&P 500 line changes by the same amount at the same time.
 

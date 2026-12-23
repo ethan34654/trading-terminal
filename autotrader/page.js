@@ -231,8 +231,9 @@
   const DAYS_ENOUGH = 5;    // trading days before the chart opens on all of them instead of on the latest one
   const plus = n => `${n >= 0.005 ? "+" : ""}${money(Math.abs(n) < 0.005 ? 0 : n)}`;
   const minute = t => new Date(t * 1000).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"});
-  let curve = null, points = [], span = null, curveAsked = 0;
-  $("atSpans").onclick = e => { if (e.target.dataset.span) { span = e.target.dataset.span; drawCurve(); } };
+  let curve = null, points = [], span = null, curveAsked = 0, curveShown = 0, history = null, latestDay = null;
+  // Both choices are loaded already, so switching asks for nothing and works at any speed
+  $("atSpans").onclick = e => { if (e.target.dataset.span) { span = e.target.dataset.span; showCurve(); } };
   function drawLine(found, chosen) {
     points = found;
     $("atCurve").hidden = !points.length;
@@ -259,7 +260,14 @@
     const id = ++curveAsked, problems = [];
     const ask = url => api(url).catch(e => { problems.push(e.message); return null; });
     const [r, today] = await Promise.all([ask("/api/autotrader/performance"), ask("/api/autotrader/today")]);
-    if (id !== curveAsked) return;
+    if (id < curveShown) return;    // a newer answer is on the page already
+    curveShown = id;
+    history = r || history;         // after a failed download the last figures stay
+    latestDay = today || latestDay;
+    showCurve(problems);
+  }
+  function showCurve(problems = []) {
+    const r = history, today = latestDay;
     const days = r && r.points.length > 1 ? r.points : [];
     let chosen = span || (days.length > DAYS_ENOUGH ? "all" : "today");
     if (chosen === "all" && !days.length) chosen = "today";
@@ -505,7 +513,7 @@
     try {
       const r = await api("/api/autotrader/start-over", {start: Number($("atNewCash").value)});
       $("atOverMsg").textContent = `Started over. The copy from before is ${r.copy}.`;
-      account = null;
+      account = history = latestDay = null;
       await loadAll();
     } catch (e) {
       $("atOverMsg").textContent = e.message;
@@ -544,10 +552,15 @@
       if (now?.exists) { $("atState").dataset.state = "stopped"; $("atState").querySelector("b").textContent = "Not reachable"; $("atState").querySelector("span").textContent = ""; }
     }
   }
+  let accountAsked = 0, accountShown = 0;
   async function loadAccount() {
+    const id = ++accountAsked;
     accountAt = Date.now();
     try {
-      account = await api("/api/autotrader/account");
+      const r = await api("/api/autotrader/account");
+      if (id < accountShown) return;    // a newer answer is on the page already
+      accountShown = id;
+      account = r;
       drawAccount();
     } catch (e) {
       $("atMsg").textContent = `Couldn't value the account at ${clock()}: ${e.message}`;
