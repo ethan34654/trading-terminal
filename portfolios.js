@@ -26,7 +26,8 @@ function showPortfolio(id, tab) {
       #pfList td .plain{padding:4px 8px}
       #pfList td:last-child{white-space:nowrap}
       #pfList input{width:180px;padding:4px 8px}
-      #pfNew label{display:flex;align-items:center;gap:6px}
+      #pfNew label{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+      #pfNew input,#pfNew select{min-width:0;flex:0 1 auto}
       #pfNew input[name=start]{width:120px}
       #pfMsg{min-height:20px;margin-top:8px;color:var(--act)}
       #pfAsk{border-left:3px solid var(--act);padding:2px 0 2px 12px;margin:12px 0}
@@ -126,7 +127,7 @@ function showPortfolio(id, tab) {
   $("pfManage").onclick = () => {
     panel.hidden = !panel.hidden;
     $("pfManage").setAttribute("aria-expanded", !panel.hidden);
-    $("pfManage").textContent = panel.hidden ? "Manage portfolios" : "Close";
+    $("pfManage").textContent = panel.hidden ? "Manage portfolios" : "Done managing";
     if (!panel.hidden) { drawList(); load().catch(e => $("pfMsg").textContent = e.message); loadValues(); }
   };
   $("pfNew").onsubmit = e => {
