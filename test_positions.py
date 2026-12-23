@@ -312,7 +312,6 @@ class Options(World):
         self.buy(int(free // 100), "BBB")
         cash = self.check()["cash"]
         self.set("AAA", 250)
-        positions.fetched.clear()
         self.assertIn("back a call you sold", self.buy(100, side="sell", status=400)["detail"])
         self.go("2026-10-19", AAA=250)
         self.assertAlmostEqual(self.check()["cash"], cash + 10000)    # the strike, for 100 shares

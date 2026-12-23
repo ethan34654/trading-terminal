@@ -457,7 +457,7 @@ def portfolio():
     moved = [*now["dividends"], *({**d, "symbol": f"short:{d['symbol']}"} for d in book.dividends)]
     today = day_change(together(now), book.all_closes(), moved, total, [(counts_from(c["ts"]), c["amount"]) for c in now["changes"]])
     if today and not book.empty:
-        today["stocks"] = [{**part, **(book.label(part["symbol"]) if part["symbol"] not in closes else {})} for part in today["stocks"]]
+        today["stocks"] = book.moves(today["stocks"])
     return {"currency": mine.currency, "cash": cash, "free": now["free"], "total": total, "return": total - mine.start - added,    # added cash isn't profit
             "today": today, **practice.shown(now),
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),

@@ -434,7 +434,7 @@ class Practice:
                 else:
                     price = book.option_usd(key)[0]
                     insert_option(con, key, "buy", worst["qty"] / SHARES, price * rate, price, book.price(symbol) / rate, FORCED)
-                log.info("Bought back %s, because too little cash was left behind it", key if isinstance(key, str) else name(key))
+                log.info("Bought back %s, because too little cash was left behind it", symbol if isinstance(key, str) else name(key))
             con.execute("COMMIT")
 
     def sure_of(self, symbol, closes):

@@ -1,5 +1,5 @@
-// Options tab: option chain, strategy builder and Greeks calculator. Uses $, api, money, tone, addClear, current and
-// latestPortfolio from index.html.
+// Options tab: option chain, buying and selling options with paper money, strategy builder and Greeks calculator. Uses $, api, money, tone,
+// addClear, current and latestPortfolio from index.html, and paper from positions.js.
 (() => {
   const END = "#3987e5", BEFORE = "#d95926";    // the lines at and before expiration, checked for color blindness
   const NEAR = 12;                              // strikes shown on each side of today's price
@@ -35,6 +35,10 @@
     #ocTable thead th{z-index:1}
     #ocTable thead tr:nth-child(2) th{top:32px}
     #ocTable .today td{text-align:center;color:var(--act);border-bottom:1px solid var(--act);padding:3px}
+    #otBox,#osTrade{margin-top:14px;padding:4px 14px 12px;border:1px solid var(--act);border-radius:6px}
+    #otBox .row{align-items:center}
+    #otBox h3,#osTrade p{margin-top:8px}
+    #otContracts{width:110px}
     #osLegs{max-width:720px}
     #osLegs input,#osLegs select{width:130px}
     #osAhead{width:min(320px,70vw);padding:0}
@@ -65,8 +69,18 @@
         <label>Strikes<select id="ocShown"><option value="near">Near today's price</option><option value="all">All</option></select></label>
       </div>
       <div class="facts" id="ocFacts"></div>
-      <p class="dim">Click a price to open that option in the Greeks calculator. A lighter background means the option already has value if used now.</p>
+      <p class="dim">Click a price to buy or sell that option with paper money. A lighter background means the option already has value if used now.</p>
       <div class="scroll" id="ocBox" tabindex="0" role="region" aria-label="Option chain"><table id="ocTable"></table></div>
+      <div id="otBox" hidden>
+        <h3 id="otTitle"></h3>
+        <div class="row">
+          <div class="picks" role="group" aria-label="Buy or sell"><button type="button" data-side-of="buy">Buy</button><button type="button" data-side-of="sell">Sell</button></div>
+          <label for="otContracts">Contracts</label><input id="otContracts" type="number" min="1" max="1000" step="1" value="1">
+          <button type="button" class="link" id="otGreeks">Open it in the Greeks calculator</button>
+        </div>
+        <p id="otAbout"></p>
+        <div id="otTicket"></div>
+      </div>
       <p class="note dim" id="ocNote"></p>
     </div>`);
   const builder = add(`
@@ -85,6 +99,8 @@
         <p id="osHead"></p>
         <div class="facts" id="osFacts"></div>
         <ul id="osWarn"></ul>
+        <div class="row"><button type="button" id="osOpen">Trade this with paper money</button></div>
+        <div id="osTrade" hidden><p>This uses the prices of right now. It buys at the ask and sells at the bid, whatever prices you picked above.</p><div id="osTicket"></div></div>
         <h3>Profit or loss at each stock price</h3>
         <div class="key"><span><i style="background:${END}"></i>At expiration</span><span><i style="background:${BEFORE}"></i><span id="osWhen"></span></span></div>
         <div id="osChart"></div>
@@ -227,6 +243,7 @@
       "A dash means there is no number, or no volatility explains the price." + (c.unusual ? ` Left out: ${c.unusual} options changed by a split or merger.` : "");
     $("ocOut").hidden = false;
     drawChain();
+    if (picked && (picked.symbol !== c.symbol || picked.expiry !== c.expiry)) closeTicket();
     strikes = typed = null;
     $("osHint").hidden = true;
     $("osBody").hidden = false;
@@ -254,6 +271,7 @@
   function hideChain() {
     chain = null;
     asked++;
+    closeTicket();
     $("ocOut").hidden = $("osBody").hidden = $("osOut").hidden = true;
     $("osHint").hidden = false;
     $("osLegs").innerHTML = $("osMsg").textContent = "";
@@ -271,7 +289,43 @@
   $("ocTable").onclick = e => {
     const {kind, strike} = e.target.dataset;
     if (!kind) return;
-    const o = chain.rows.find(r => r.strike === Number(strike))[kind];
+    const same = picked && picked.kind === kind && picked.strike === Number(strike);
+    picked = {symbol: chain.symbol, expiry: chain.expiry, kind, strike: Number(strike), side: same ? picked.side : "buy"};
+    drawTicket();
+    $("otBox").scrollIntoView({behavior: "smooth", block: "nearest"});
+  };
+
+  // ---------------------------------------------------------------- buying or selling one option
+  let picked = null, ticketWait;    // the option that was clicked: {symbol, expiry, kind, strike, side}
+  const ticket = paper.ticket($("otTicket"));
+  function closeTicket() {
+    picked = null;
+    $("otBox").hidden = true;
+    ticket.clear();
+  }
+  function drawTicket() {
+    const {symbol, expiry, kind, strike, side} = picked, contracts = Number($("otContracts").value), strikeText = money(strike).replace(/\.00$/, "");
+    $("otBox").hidden = false;
+    $("otTitle").textContent = `${symbol} ${strikeText} ${kind}, ${day(expiry)}`;
+    $("otBox").querySelectorAll("[data-side-of]").forEach(b => b.setAttribute("aria-pressed", b.dataset.sideOf === side));
+    const right = `${kind === "call" ? "buy" : "sell"} 100 shares at ${strikeText}`;
+    $("otAbout").textContent = side === "buy"
+      ? `Each contract gives you the right to ${right}. It gains when the stock ${kind === "call" ? "rises" : "falls"}, and you can lose no more than you pay. On ${day(expiry)} it ends by itself, and what it is worth then is paid into your cash.`
+      : `You are paid now, and in return someone else has the right to ${right}. ` + (kind === "call"
+        ? `If the stock ends above the strike on ${day(expiry)}, your shares are sold at the strike. Without shares, you pay the difference in cash.`
+        : `If the stock ends below the strike on ${day(expiry)}, you buy the shares at the strike.`);
+    if (!Number.isInteger(contracts) || contracts < 1 || contracts > 1000) return ticket.clear("Contracts has to be a whole number from 1 to 1,000.");
+    ticket.show({path: "/api/options/trade", body: {symbol, expiry, legs: [{kind, strike, contracts: side === "buy" ? contracts : -contracts}]},
+      button: `${side === "buy" ? "Buy" : "Sell"} ${contracts} contract${contracts === 1 ? "" : "s"}`});
+  }
+  $("otBox").onclick = e => {
+    if (!e.target.dataset.sideOf) return;
+    picked.side = e.target.dataset.sideOf;
+    drawTicket();
+  };
+  $("otContracts").oninput = () => { clearTimeout(ticketWait); ticketWait = setTimeout(() => picked && drawTicket(), 250); };
+  $("otGreeks").onclick = () => {
+    const {kind, strike} = picked, o = chain.rows.find(r => r.strike === strike)[kind];
     const fill = {ogKind: kind, ogStock: chain.stock, ogStrike: strike, ogDays: chain.days.toFixed(2), ogVolatility: ((o.volatility || chain.volatility || 0.3) * 100).toFixed(1),
       ogRate: (Math.expm1(chain.rate) * 100).toFixed(2), ogDividend: (Math.expm1(chain.dividend) * 100).toFixed(2)};
     Object.entries(fill).forEach(([id, value]) => $(id).value = value);
@@ -326,8 +380,26 @@
       sample.map(([s, end, before]) => `<tr><td>${money(s)}</td><td>${change(s)}</td><td class="${tone(before)}">${signedMoney(before)}</td><td class="${tone(end)}">${signedMoney(end)}</td></tr>`).join("");
   }
 
+  // Trading the strategy, in a box that opens below its numbers and closes when they change
+  const strategyTicket = paper.ticket($("osTicket"));
+  function closeStrategy() {
+    $("osTrade").hidden = true;
+    $("osOpen").hidden = false;
+    strategyTicket.clear();
+  }
+  $("osOpen").onclick = () => {
+    const r = result, sold = (latestPortfolio?.options || []).filter(o => o.symbol === r.symbol && o.kind === "call" && o.contracts < 0).reduce((n, o) => n - o.contracts * 100, 0);
+    const held = Math.max(0, (latestPortfolio?.holdings.find(h => h.symbol === r.symbol)?.qty || 0) - (r.strategy === "covered_call" ? sold : 0));    // without the shares behind calls you sold before
+    const contracts = Number($("osContracts").value), shares = r.legs[0].kind === "stock" ? Math.max(0, Math.ceil(r.size - held)) : 0;
+    $("osTrade").hidden = false;
+    $("osOpen").hidden = true;
+    strategyTicket.show({path: "/api/options/trade", button: `Trade ${planned().name.toLowerCase()}`, body: {symbol: r.symbol, expiry: r.expiry, strategy: r.strategy, shares,
+      legs: r.legs.filter(l => l.kind !== "stock").map(l => ({kind: l.kind, strike: l.strike, contracts: Math.sign(l.count) * contracts}))}});
+  };
+
   function drawStrategy(r) {
     result = r;
+    closeStrategy();
     updateLegs(r);
     const owns = r.legs[0].kind === "stock", options = r.options_cost;
     $("osHead").textContent = owns
@@ -345,7 +417,7 @@
     const warnings = [...r.warnings];
     if (owns && latestPortfolio) {
       const held = latestPortfolio.holdings.find(h => h.symbol === r.symbol)?.qty || 0;
-      if (held) warnings.push(`Your paper account holds ${count(held)} ${r.symbol} shares, and this needs ${count(r.size)}. The numbers assume you buy them at the price above.`);
+      if (held) warnings.push(`Your paper account holds ${count(held)} ${r.symbol} shares, and this needs ${count(r.size)}. The numbers assume you buy them all at the price above. If you trade it, only the missing ones are bought.`);
     }
     $("osWarn").replaceChildren(...warnings.map(textContent => Object.assign(document.createElement("li"), {textContent})));
     const g = r.greeks;
@@ -357,7 +429,7 @@
       fact("Rho", signedMoney(g.rho), "If interest rates rise by 1 point")
     ].join("");
     $("osNote").textContent = `Option prices from ${moment(r.at)}, Yahoo Finance. The numbers at expiration follow from the prices alone. The orange line, the chance and the Greeks are Black-Scholes estimates. ` +
-      "Fees, taxes and dividends on shares are left out. Options on US stocks can be used early, so a sold option can be called in before its last day. This only calculates and places no trade.";
+      "Fees, taxes and dividends on shares are left out. Options on US stocks can be used early, so a sold option can be called in before its last day. With paper money here, that doesn't happen.";
     $("osOut").hidden = false;
     drawPayoff();
   }

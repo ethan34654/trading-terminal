@@ -238,6 +238,8 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   #moves:empty { display: none; }
   #moves h3 { margin: 0 0 6px; }
   #moves .move { display: grid; grid-template-columns: 56px minmax(40px, 1fr) minmax(84px, auto) 64px; gap: 0 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; }
+  #moves.wide .move { grid-template-columns: 104px minmax(40px, 1fr) minmax(84px, auto) 64px; }
+  #moves.wide .link { text-align: left; }
   #moves .move:last-child { border: 0; }
   #moves .link { justify-self: start; }
   #moves .bar { position: relative; height: 10px; }
@@ -564,7 +566,7 @@ function failure(text) {
 function drawChart(q) {
   currentCurrency = q.currency;
   $("chartEmpty").hidden = true;
-  document.querySelectorAll("[data-side]").forEach(b => b.disabled = false);
+  document.querySelectorAll("[data-side],#shortOpen").forEach(b => b.disabled = false);
   $("quote").textContent = `${q.symbol} ${money(q.price, q.currency)}`;
   $("updated").textContent = `Updated at ${clock()}`;
   candles.setData(q.candles);
@@ -778,7 +780,7 @@ function drawCurrencies(p) {
   const abroad = p.holdings.filter(h => h.currency !== p.currency);
   $("currencies").hidden = !abroad.length;
   if (!abroad.length) return;
-  const parts = new Map([[p.currency, {value: p.cash, gain: null, rate: null}]]);
+  const parts = new Map([[p.currency, {value: p.cash + p.others, gain: null, rate: null}]]);
   for (const h of p.holdings) {
     const part = parts.get(h.currency) || {value: 0, gain: 0, rate: h.rate};
     parts.set(h.currency, {...part, value: part.value + h.value, gain: h.currency === p.currency ? null : part.gain + h.rate_pnl});
@@ -800,9 +802,10 @@ function drawToday(t) {
 function drawMoves(t) {
   const stocks = t ? t.stocks : [], low = Math.min(0, ...stocks.map(s => s.amount)), high = Math.max(0, ...stocks.map(s => s.amount)), span = high - low || 1;
   const at = n => (n - low) / span * 100;
-  $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, amount, percent}) => {
+  $("moves").classList.toggle("wide", stocks.some(s => s.name));    // "AAPL options" needs more space than "AAPL"
+  $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, name = symbol, amount, percent}) => {
     const color = tone(Math.round(amount * 100));
-    return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${symbol}</button>
+    return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${name}</button>
       <div class="bar"><i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(amount) / span * 100}%"></i><b style="left:${at(0)}%"></b></div>
       <span class="${color}">${signed(amount)}</span><span>${percent === null ? "" : change(percent / 100, 2)}</span></div>`;
   }).join("");
@@ -822,8 +825,9 @@ async function refresh() {
     drawToday(p.today);
     const cents = n => Math.round(n * 100);
     const gain = `<span class="${tone(cents(p.return))}">${signed(p.return)}</span>`, cash = accountMoney(p.cash);
-    $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>Cash</small>${cash}</div>`;
-    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney(p.dividends.reduce((sum, d) => sum + d.amount, 0))]]
+    const tied = p.cash - p.free > 0.005, free = accountMoney(p.free);    // part of it can back short positions and sold options
+    $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>${tied ? "Free cash" : "Cash"}</small>${tied ? free : cash}</div>`;
+    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ...(tied ? [["Free cash", free]] : []), ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney([...p.dividends, ...p.owed].reduce((sum, d) => sum + d.amount, 0))]]
       .map(([name, value]) => `<div>${name}<b>${value}</b></div>`).join("");
     table($("holdings"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr>${stockCell(h.symbol)}<td>${monthLine(h.symbol)}</td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
@@ -985,6 +989,7 @@ schedule();
 <script src="/performance.js"></script>
 <script src="/risk.js"></script>
 <script src="/cash.js"></script>
+<script src="/positions.js"></script>
 <script src="/reinvest.js"></script>
 <script src="/corporate_actions.js"></script>
 <script src="/cashflow.js"></script>
@@ -1040,7 +1045,7 @@ schedule();
 // Links to the sections of the two tabs that have many, in groups. A small screen has them as one menu
 const GROUPS = {
   portfolio: {
-    "Your money": ["Holdings", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
+    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
     "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from"],
     "Risk": ["Portfolio risk", "Portfolio analytics", "Portfolio X-ray", "Monte Carlo simulator"],
     "Your mix": ["Suggested mix", "Rebalance"],

@@ -15,12 +15,12 @@ The portfolio switcher, a search box and your account total are at the top of th
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
-| **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
+| **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
 | **News** | News for your stocks and the market, and a financial calendar |
@@ -77,7 +77,8 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Financial calendar:** earnings, dividends and US and Canadian economic announcements by month.
 - **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
-- **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option.
+- **Short selling:** bet on a falling stock with paper money: borrow shares, sell them and buy them back later.
+- **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
@@ -113,7 +114,7 @@ On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
 Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To try something new, create another portfolio. To erase everything and start over with $100,000, stop the app and delete that file.
 
-The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it.
+The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it. The update that added short selling and options saves a copy in the same way, and then only adds empty lists next to the old ones.
 
 ## A closer look
 
@@ -484,7 +485,7 @@ The machine learning models train on up to eight years of prices and again after
 | **Extreme value theory** | How bad a very rare day could be |
 
 - **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
-- **Pairs trading** is for learning only, because the app can't short stocks.
+- **Pairs trading** needs a short position in one of the two stocks. You can try it with [paper money](#short-selling-and-trading-options).
 
 To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl` first. Prices are kept until the next trading day has finished.
 
@@ -494,9 +495,32 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 - **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
 - **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates.
 
-Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. It only calculates: the paper account can't hold options.
+Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. **Trade this with paper money** places the strategy as a paper trade.
 
 **The volatility surface explorer** uses up to 13 expiration dates between a week and two years. Pick one or two dates to see their smile. Yahoo has no past implied volatility, so "historical" is always how much the stock really moved. While the market is closed there are few bids and asks, so the surface is rougher.
+
+### Short selling and trading options
+
+All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs or brings in, how much of your cash it ties up and what happens to your free cash.
+
+**Short selling:** open a stock on the Trade tab and click **Short or buy back**. You borrow shares and sell them, and buy them back later. Any stock with a price can be shorted, unless you own it.
+
+- **Cash behind it:** what the sale brought in stays in your cash, together with half of what the shares are worth. You can't spend that part. It moves with the stock's price.
+- **When losses grow:** once your cash no longer covers what buying back costs plus 30%, the app buys the shares back by itself at the latest price, the largest position first. In between, it warns you and takes no new trades that need cash. It checks every 5 minutes while the market is open and the app is running, and at every start. If the price jumped more than 20%, it waits up to an hour in case it is a split.
+- **Dividends** on a shorted stock are owed, so they come out of your cash. Splits are followed by themselves.
+
+**Options:** click a price in the option chain, or build a strategy. You buy at the ask and sell at the bid. A last trade is only used if it is from the same day. Only US stocks have options here, with 100 shares a contract.
+
+- **An option you bought** can lose no more than it cost.
+- **An option you sold** ties up the most it can still cost on its last day, minus what options you bought for the same day would bring in then. A sold call is backed by shares you own. Without them, it follows the rules of a short position.
+- **On its last day** an option ends by itself, 30 minutes after the market closes or at the next start of the app, always at that day's closing price. Its value is paid in cash. A sold call takes the shares you own at the strike, and a sold put without a bought one buys the shares at the strike if you have the cash. Otherwise the difference is settled in cash.
+
+**Short positions and options** in the Portfolio tab lists what is open, with its profit or loss, and closes it.
+
+- **Included everywhere it counts:** your account value, return, the comparison with the S&P 500, profit by stock, cash, transaction log and export.
+- **Counted as cash,** as if you closed them now: portfolio risk, analytics, X-ray, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
+- **Left out:** the tax estimate and the trading journal.
+- **Not like real life:** there are no fees for borrowing or trading and no interest, shares can always be borrowed, options are never used early, and there are no limit or stop orders for shorts and options. Prices are delayed. On days without a saved option price, your charts use a Black-Scholes estimate.
 
 ### Economy
 
@@ -659,6 +683,8 @@ This project is for education only and is not investment advice.
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
+| `positions.py` | What short positions and options are worth, how much cash backs them, and how they follow splits and dividends |
+| `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
@@ -710,7 +736,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

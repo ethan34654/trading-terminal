@@ -35,7 +35,8 @@ SHARES = 100            # per contract
 BUFFER = 0.5            # of the shorted shares' value, from your own money, to open a position and to be out of trouble
 LEAST = 0.3             # with less than this, the app buys positions back
 RATE = 0.04             # a year. Prices are only carried from one known price to the next, so it hardly matters
-FRESH_SECONDS = 20 * 60    # an option price from the market this recent is used as it is
+FRESH_SECONDS = 20 * 60    # an option price from the market this recent is used as it is,
+FRESH_MOVE = 0.02          # unless the stock has moved more than this since
 SETTLE_MINUTES = 30     # after the close, so that the closing price is final
 MISSING_DAYS = 4        # how long to wait for the closing price of an option's last day before the one before it is used
 USUAL_VOLATILITY = 0.4  # when no known price implies one
@@ -280,10 +281,11 @@ class Book:
         if self.now >= ends(series.expiry):    # it waits for the closing price
             close = self.last_close(series)
             return intrinsic(series.kind, close, series.strike) if close is not None else known.price, True
-        if time() - fetched.get(series, 0) < FRESH_SECONDS:
-            return known.price, False
+        recent = time() - fetched.get(series, 0) < FRESH_SECONDS or known.quoted and (self.now - known.at).total_seconds() < FRESH_SECONDS
         if not rows:
-            return known.price, True
+            return known.price, not recent
+        if recent and abs(rows[-1][1] / known.stock - 1) < FRESH_MOVE:
+            return known.price, False
         return carried(series, known, rows[-1][1], self.now), True
 
     def last_close(self, series):
@@ -315,9 +317,19 @@ class Book:
             extra[key] = self.closes.get(key.removeprefix("short:"), []) if isinstance(key, str) else self.option_closes(key)
         return {**self.closes, **extra}
 
-    def label(self, key):
-        """{symbol, name} of a key, for the page."""
-        return {"symbol": key.removeprefix("short:"), "name": f"{key.removeprefix('short:')} short"} if isinstance(key, str) else {"symbol": key.symbol, "name": name(key)}
+    def moves(self, parts):
+        """look.day_change's stocks, with a name for each short position and one row for all options on a stock."""
+        found = {}
+        for part in parts:
+            key = part["symbol"]
+            if key in self.closes:
+                found[key] = part
+            elif isinstance(key, str):
+                found[key] = {**part, "symbol": key.removeprefix("short:"), "name": f"{key.removeprefix('short:')} short"}
+            else:
+                row = found.setdefault((key.symbol,), {"symbol": key.symbol, "name": f"{key.symbol} options", "amount": 0, "percent": None})
+                row["amount"] += part["amount"]
+        return sorted(found.values(), key=lambda p: (-p["amount"], p["symbol"]))
 
     def short_list(self):
         rows = []
