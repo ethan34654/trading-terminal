@@ -34,7 +34,7 @@ MULTIPLES = ("P/E", "Forward P/E", "EV/EBITDA", "Price to sales", "Price to book
 LENDS = "Much of its debt pays for loans to its customers, so this multiple doesn't mean much"
 
 router = APIRouter()
-peer_cache = {}    # industry -> (time, [(symbol, name), ...])
+peer_cache = {}    # industry or sector -> (time, [(symbol, name), ...])
 
 
 class NoValue(Exception):
@@ -208,15 +208,15 @@ def residual_income(data, roe=None, book_growth=None, years=None, discount=None)
 
 
 # ------------------------------------------------------------------ comparable companies
-def industry_peers(info):
-    """The largest other companies in Yahoo's industry, one share class each."""
-    key = info.get("industryKey")
+def largest_others(info, group="industry"):
+    """Up to 50 of the largest other companies in Yahoo's industry or sector, one share class each, largest first."""
+    key = info.get(f"{group}Key")
     if not key:
         return []
     hit = peer_cache.get(key)
     if not hit or time.time() - hit[0] > PEER_SECONDS:
         try:
-            top = yf.Industry(key).top_companies
+            top = (yf.Industry if group == "industry" else yf.Sector)(key).top_companies
             hit = time.time(), [(str(s), str(n)) for s, n in top["name"].items()]
         except Exception:
             return []
@@ -226,7 +226,12 @@ def industry_peers(info):
         if name not in seen and symbol != info.get("symbol") and TICKER.fullmatch(symbol):
             seen.add(name)
             found.append(symbol)
-    return found[:AUTO_PEERS]
+    return found
+
+
+def industry_peers(info):
+    """The companies the app picks as similar: the largest others in the same industry."""
+    return largest_others(info)[:AUTO_PEERS]
 
 
 def multiples(info, price):

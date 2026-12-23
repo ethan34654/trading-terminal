@@ -15,10 +15,10 @@ The portfolio switcher, a search box and your account total are at the top of th
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, orders, smart alerts, watchlist |
+| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, owners and SEC filings, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, company comparison, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
@@ -34,13 +34,14 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
+- **Risk and beta:** how much a stock moves with the market, how much of that comes from its debt (equity, asset and debt beta), and how that changed.
 - **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash withdrawn and dividends by month or year.
 - **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
-- **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, and recent trades.
+- **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, what moved your account today, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
@@ -58,6 +59,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Rebalancing:** set a target for each stock and see the trades that get you there.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, who owns the company, and its SEC filings.
+- **Industry and competitors:** click any ratio of a stock to see it next to its industry's median and its competitors.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
@@ -77,7 +79,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
-- **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add China, Germany, Japan, India, the UK and ten more.
+- **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
@@ -151,6 +153,18 @@ Name search covers US-listed stocks and ETFs. If you press Enter without picking
 
 Company figures are kept for an hour.
 
+### Risk and beta
+
+Below the details of the stock on the chart. A beta of 1 means a stock moves as much as the S&P 500, and 2 means twice as much.
+
+- **Equity beta** is the beta of the shares: Yahoo's, over 5 years of months, which the DCF uses too. Funds, and stocks that don't trade in US dollars, get one measured here, because Yahoo compares those with their own market.
+- **Asset beta** is the beta of the business as if it had no debt: equity beta ÷ (1 + (1 − tax) × debt ÷ market value). Debt and tax are the DCF's. Banks, insurers, brokers and companies with lending arms have none, because their debt is part of the business. Neither do companies that don't trade and report in US dollars.
+- **Debt beta** is a rough estimate, because bond prices aren't free. It takes the rating that usually goes with the company's interest coverage, and divides what such companies pay above Treasury bonds by the 5% extra return of stocks that the DCF uses. It is left out for companies worth less than $5 billion, or that can hardly pay their interest.
+- **The charts** show how much of the beta comes from debt, how large the debt is next to the market value, each month next to the S&P 500, and the beta over the 2 years before each week.
+- **Other ways to measure beta** are in a table, with the likely range. They never agree exactly.
+
+The ratings table in `stock_risk.py` is [Aswath Damodaran's](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html) from January 2026. He updates it once a year.
+
 ### Technical analysis
 
 The buttons above the price chart switch each tool on or off, and the app remembers your choice.
@@ -189,7 +203,7 @@ Amounts are before tax and come from Yahoo, so one can show up late or be correc
 
 **Reinvest my dividends** saves up each stock's new dividends until they cover a whole share, then buys it at the latest price. It checks every 15 minutes while the app is running, even if the page is closed. Until then the money stays in your cash. If you sell all of a stock, what it had saved up stays in cash.
 
-**Cash flow** adds up the cash you added, the cash you withdrew and your dividends by month or year.
+**Cash flow** adds up the cash you added, the cash you withdrew and your dividends by month or year. **Your cash over time** draws your balance at the end of each day.
 
 ### Tax estimate
 
@@ -216,7 +230,9 @@ The rates are for 2026, or the tax year that starts in 2026, and are used for ev
 
 ### Rebalancing
 
-Type a target percentage for each stock and click **Suggest trades**. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
+You pick the percentages here. **Suggested mix** is the other way around: the app picks them, looking for the split of your stocks that moves up and down the least.
+
+Type a target percentage for each stock and click **Suggest trades**. The table shows what you own now, and each change in shares, in money and as a percentage of the shares you own. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
 
 ### Trading journal
 
@@ -231,7 +247,7 @@ Notes are saved in `trades.db` on your computer, next to your trades.
 
 ### Returns against benchmarks
 
-Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
+Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. Each one is a line on the chart next to your account. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
@@ -289,6 +305,10 @@ Splits and special dividends change your holdings and cash by themselves. Free d
 - **Analyst estimates:** expected profit and sales, how the estimates moved over 90 days, price targets, ratings and past surprises. These are other people's estimates, kept apart from the app's own forecasts.
 - **Owners:** institutions, funds and insiders. Free data has only the latest quarter, so the app saves it for the stocks you trade, watch or look up, and builds the history from then on.
 - **SEC filings:** annual, quarterly and other reports, proxy statements and insider trades. Search the list, and save a filing to the News tab. Canadian companies also get a link to SEDAR+, which has no free data feed.
+- **Industry and competitors:** every ratio next to its industry and competitors. In the Trade tab, click a ratio, or **Compare with industry and competitors** for all of them.
+  - **The industry number** is the median of up to 30 of the largest other companies in the same industry on Yahoo. Each figure says how many of them have it, and fewer than 5 is too few.
+  - **An industry with fewer than 5 other companies**, such as Apple's, is replaced by the whole sector, and the page says so.
+  - **Competitors** start as the largest companies in the industry, the same ones as in the valuation calculators. Type your own tickers to replace them. Your browser remembers them for each company.
 
 ### DCF valuation
 
@@ -481,7 +501,7 @@ Results at expiration follow from the prices alone. Values before that, the chan
 ### Economy
 
 - **Sources** are the Federal Reserve, the Bank of Canada, FRED and Statistics Canada, plus Yahoo for currencies, commodities and the calendar. All are free, and every figure shows the date it is for.
-- **Other countries:** pick one under "Add a country" at the top of the tab. Up to four countries show at a time, the × next to a name removes one, and your browser remembers the choice. The figures come from the Bank for International Settlements (interest rates and inflation) and from the OECD and the World Bank through FRED (bond yields, jobs and growth). When the first one doesn't answer, FRED stands in with the overnight rate between banks and with inflation, for some countries only of whole years.
+- **Other countries:** pick one, or the European Union, under "Add an economy" at the top of the tab. Up to four countries show at a time, the × next to a name removes one, and your browser remembers the choice. The figures come from the Bank for International Settlements (interest rates and inflation) and from the OECD and the World Bank through FRED (bond yields, jobs and growth). The European Central Bank's rate comes through FRED, and the European Union's jobs and bond yields from Eurostat. When the first one doesn't answer, FRED stands in with the overnight rate between banks and with inflation, for some countries only of whole years.
 - **What other countries lack:** the page says "No free source" where there is none, such as unemployment in China, India and Brazil. China's growth is only there for whole years. The bond market part and the coming announcements stay with the US and Canada.
 - **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out.
 - **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
@@ -625,6 +645,7 @@ This project is for education only and is not investment advice.
 | `global_search.py`, `global_search.js` | The search box at the top of the page |
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
+| `stock_risk.py`, `stock_risk.js` | Risk and beta of the stock on the chart |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
@@ -655,7 +676,7 @@ This project is for education only and is not investment advice.
 | `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
-| `company_research/` | Statements, estimates, owners and filings, one `.py` and one `.js` file each. `shell.js` holds their section of the page |
+| `company_research/` | Statements, estimates, owners, filings and peers, one `.py` and one `.js` file each. `shell.js` holds their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
@@ -689,7 +710,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

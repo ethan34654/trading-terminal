@@ -67,6 +67,16 @@ class Transactions(Whole):
         self.assertTrue(r["matches"])
         self.assertEqual([e["kind"] for e in r["entries"]], ["sell", "dividend", "split", "cash", "buy"])
         self.assertEqual([e["balance"] for e in r["entries"]], [98753.5, 98653.5, 98650.0, 98625.0, 99625.0])
+        p = self.web.get("/api/portfolio").json()
+        self.assertEqual(p["cash_days"], [["2026-01-12", 99625], ["2026-01-20", 98625], ["2026-02-02", 98650], ["2026-02-10", 98653.5], ["2026-03-02", 98753.5]])
+        self.assertAlmostEqual(p["cash_days"][-1][1], p["cash"])
+
+    def test_rebalancing_says_what_you_own(self):
+        self.market["AAA"] = 50, [], []
+        self.trade("2026-01-12", "AAA", "buy", 100, 50)
+        r = self.web.post("/api/rebalance", json={"targets": {"AAA": 10}, "ignore": 0}).json()
+        self.assertEqual([(s["owned"], s["shares"]) for s in r["stocks"]], [(100, 100)])
+        self.assertEqual((r["cash"]["owned"], r["cash"]["amount"]), (95000, 90000))
 
     def test_orders_are_listed_when_placed_and_when_cancelled(self):
         self.market["AAA"] = 50, [], []

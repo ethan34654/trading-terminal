@@ -94,8 +94,8 @@ def rebalance_router(connect, clean, load, account):
             change = after[symbol] - qty
             stocks.append({"symbol": symbol, "price": prices[symbol], "target": targets.get(symbol),
                            "now": qty * prices[symbol] / total * 100, "after": after[symbol] * prices[symbol] / total * 100,
-                           "shares": change, "profit": -change * (prices[symbol] - avg) if change < 0 else 0})
+                           "owned": qty, "shares": change, "profit": -change * (prices[symbol] - avg) if change < 0 else 0})
         return {"stocks": stocks, "total": total, "ignore": item.ignore,
-                "cash": {"now": now["cash"] / total * 100, "after": cash / total * 100, "amount": cash, "target": max(100 - asked - kept, 0)}}
+                "cash": {"now": now["cash"] / total * 100, "after": cash / total * 100, "owned": now["cash"], "amount": cash, "target": max(100 - asked - kept, 0)}}
 
     return router

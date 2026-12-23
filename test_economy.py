@@ -107,36 +107,50 @@ class Countries(unittest.TestCase):
 
     def test_series_are_asked_for_together_when_they_come_out_equally_often(self):
         found = self.fetch("de")
-        self.assertEqual(sorted(map(len, self.asked)), [3, 4])
-        self.assertEqual(found, {figure: [["2026-01-01", 1.5]] for figure in (*others.ALL, "overnight", "price_level")})
+        self.assertEqual(sorted(map(len, self.asked)), [3, 3])
+        self.assertEqual(found, {figure: [["2026-01-01", 1.5]] for figure in (*others.ALL, "price_level")})
 
     def test_a_dropped_series_only_loses_itself(self):
-        self.assertEqual(set(self.fetch("de", ["LRHUTTTTDEM156S"])), {*others.ALL, "overnight", "price_level"} - {"unemployment"})
+        self.assertEqual(set(self.fetch("de", ["LRHUTTTTDEM156S"])), {*others.ALL, "price_level"} - {"unemployment"})
 
     def test_bis(self):
         text = "FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE\nM,GB,2026-10,3.6\nM,GB,2026-11,3.5\nD,XM,2026-11-02,2.25\nD,XM,2026-11-01,NaN\nM,CN,2026-11,\n"
         self.assertEqual(others.read_bis(text, economy.rows_of), {"GB": [["2026-10-01", 3.6], ["2026-11-01", 3.5]], "XM": [["2026-11-02", 2.25]]})
 
     def test_euro_countries_share_a_rate_and_not_their_inflation(self):
-        found = others.figures("fr", {"XM": [["2026-11-02", 2.25]]}, {"FR": [["2026-11-01", 1.1]], "XM": [["2026-11-01", 9]]}, {}, economy.yearly)
+        found = others.figures("fr", {"XM": [["2026-11-02", 2.25]]}, {"FR": [["2026-11-01", 1.1]], "XM": [["2026-11-01", 9]]}, {}, economy.yearly, economy.annualized)
         self.assertEqual({k: v["points"][0][1] for k, v in found.items()}, {"fr_policy": 2.25, "fr_cpi": 1.1})
 
     def test_fred_stands_in_when_the_bis_does_not_answer(self):
         fred = {"overnight": [["2026-11-01", 3.9]], "year_inflation": [["2025-01-01", 3.4]]}
-        found = others.figures("gb", {}, {}, fred, economy.yearly)
+        found = others.figures("gb", {}, {}, fred, economy.yearly, economy.annualized)
         self.assertEqual([(v["points"], v["every"]) for v in found.values()], [([["2026-11-01", 3.9]], "month"), ([["2025-10-01", 3.4]], "year")])
-        found = others.figures("gb", {"GB": [["2026-12-18", 4.0]]}, {"GB": [["2026-11-01", 3.6]]}, fred, economy.yearly)
+        found = others.figures("gb", {"GB": [["2026-12-18", 4.0]]}, {"GB": [["2026-11-01", 3.6]]}, fred, economy.yearly, economy.annualized)
         self.assertEqual([(v["points"], v["every"]) for v in found.values()], [([["2026-12-18", 4.0]], "day"), ([["2026-11-01", 3.6]], "month")])
+
+    def test_eurostat(self):
+        found = {"value": {"0": 6.1, "2": 6}, "dimension": {"time": {"category": {"index": {"2026-09": 0, "2026-10": 1, "2026-11": 2}}}}}
+        self.assertEqual(others.read_eurostat(found, economy.rows_of), [["2026-09-01", 6.1], ["2026-11-01", 6.0]])
+        found = {"value": {"0": 5}, "dimension": {"time": {"category": {"index": {"2026-Q3": 0}}}}}
+        self.assertEqual(others.read_eurostat(found, economy.rows_of), [["2026-07-01", 5.0]])
+
+    def test_the_european_union(self):
+        self.assertEqual(self.fetch("eu").keys(), {"price_level", "core_level", "gdp_level"})
+        fred = {"price_level": months("2025-01", [100] * 12 + [103]), "gdp_level": months("2025-01", [100, 100, 100, 100, 102], 3), "unemployment": [["2026-11-01", 6]]}
+        found = others.figures("eu", {"XM": [["2026-12-23", 2.75]]}, {}, fred, economy.yearly, economy.annualized)
+        self.assertEqual({k: v["points"][-1][1] for k, v in found.items()},
+                         {"eu_policy": 2.75, "eu_cpi": 3.0, "eu_unemployment": 6, "eu_gdp_year": 2.0, "eu_gdp": round((1.02 ** 4 - 1) * 100, 4)})
+        self.assertEqual({k: v.get("area") for k, v in found.items() if v.get("area")}, {"eu_policy": "euro area"})
 
     def test_growth_is_worked_out(self):
         fred = {"gdp": [["2026-04-01", 1.0]], "jobs": months("2025-01", [100, 100, 100, 100, 102], 3)}
-        found = others.figures("gb", {}, {}, fred, economy.yearly)
+        found = others.figures("gb", {}, {}, fred, economy.yearly, economy.annualized)
         self.assertEqual(found["gb_gdp"]["points"], [["2026-04-01", round((1.01 ** 4 - 1) * 100, 4)]])
         self.assertEqual(found["gb_jobs"]["points"], [["2026-01-01", 2.0]])
 
     def test_growth_of_a_whole_year_counts_people_too(self):
         fred = {"per_person": [["2024-01-01", 10], ["2025-01-01", 11]], "people": [["2024-01-01", 100], ["2025-01-01", 110]]}
-        self.assertEqual(others.figures("cn", {}, {}, fred, economy.yearly)["cn_gdp_year"], {"points": [["2025-10-01", 21.0]], "source": "World Bank, through FRED", "every": "year"})
+        self.assertEqual(others.figures("cn", {}, {}, fred, economy.yearly, economy.annualized)["cn_gdp_year"], {"points": [["2025-10-01", 21.0]], "source": "World Bank, through FRED", "every": "year"})
 
     def test_every_figure_has_a_source_or_is_said_to_lack_one(self):
         for code, (_, _, has) in others.COUNTRIES.items():
@@ -151,7 +165,11 @@ class Countries(unittest.TestCase):
                 self.assertEqual(page.countries()["series"], {})
                 refresh.assert_not_called()
                 self.assertEqual(page.countries("de,de")["failed"], ["FRED"])
-                self.assertEqual(set(refresh.call_args.args[0]), {"bis policy", "bis cpi", "country de"})
+                self.assertEqual(set(refresh.call_args.args[0]), {"ecb", "bis cpi", "country de"})
+                page.countries("eu")
+                self.assertEqual(set(refresh.call_args.args[0]), {"ecb", "eurostat", "country eu"})
+                page.countries("jp")
+                self.assertEqual(set(refresh.call_args.args[0]), {"bis policy", "bis cpi", "country jp"})
             with self.assertRaises(economy.HTTPException):
                 page.countries("de,xx")
 

@@ -2,10 +2,11 @@
 import sqlite3
 import unittest
 from datetime import date, datetime, timezone
+from unittest.mock import patch
 
 import pandas as pd
 
-from company_research import estimates, filings, ownership, sec, statements
+from company_research import estimates, filings, ownership, peers, sec, statements
 from company_research.common import growth
 
 Y25, Y24, Y23 = date(2025, 12, 31), date(2024, 12, 31), date(2023, 12, 31)
@@ -138,6 +139,40 @@ class Filings(unittest.TestCase):
         forms = [filings.filing(1, "a", "4", "2026-11-04", "2026-11-02"), filings.filing(1, "b", "4", "2026-11-04", "2026-11-01"), filings.filing(1, "c", "10-Q", "2026-11-04", "2026-11-02")]
         found = filings.with_trades(forms, {"2026-11-02": ["Jane Doe sold 5 shares"]})
         self.assertEqual([f.get("trades") for f in found], [["Jane Doe sold 5 shares"], [], None])
+
+
+
+class Peers(unittest.TestCase):
+    def test_median_range_and_place(self):
+        found = peers.summary(4, [1, 2, 3, None, 4, 100], 5)
+        self.assertEqual((found["median"], found["low"], found["high"], found["count"]), (3, 2, 4, 5))
+        self.assertEqual((found["below"], found["above"]), (3, 1))    # the equal one is neither
+
+    def test_too_few_companies_give_no_median(self):
+        found = peers.summary(None, [1, None, 2], 5)
+        self.assertEqual((found["median"], found["count"], found["below"]), (None, 2, None))
+
+    def test_sector_stands_in_for_a_thin_industry(self):
+        info = {"industry": "Consumer Electronics", "sector": "Technology"}
+        lists = {"industry": ["A", "B"], "sector": [f"S{i}" for i in range(40)]}
+        with patch.object(peers, "largest_others", side_effect=lambda _, group="industry": lists[group]):
+            kind, name, companies, listed = peers.benchmark(info)
+            self.assertEqual((kind, name, len(companies), listed), ("sector", "Technology", peers.LARGEST, 2))
+            lists["industry"] = list("ABCDE")
+            self.assertEqual(peers.benchmark(info), ("industry", "Consumer Electronics", list("ABCDE"), 5))
+
+    def test_report_with_your_own_competitors(self):
+        def company(symbol):
+            if symbol == "GONE":
+                return None
+            margin = {"ME": 0.3, "RIVAL": 0.1}.get(symbol, 0.2)
+            return {"quoteType": "ETF" if symbol == "FUND" else "EQUITY", "longName": symbol, "currency": "USD", "industry": "Tools", "currentPrice": 10, "profitMargins": margin}
+        with patch.object(peers, "company", company), patch.object(peers, "open_company", lambda s: (s, company(s))), patch.object(peers, "latest_price", lambda s: 10.0), \
+                patch.object(peers, "largest_others", return_value=list("ABCDE")), patch.object(peers.time, "sleep"):
+            found = peers.report("ME", "rival, me, gone, fund")
+        self.assertEqual([(c["symbol"], bool(c["problem"])) for c in found["competitors"]], [("RIVAL", False), ("GONE", True), ("FUND", True)])
+        margin = next(m for m in found["measures"] if m["name"] == "Profit margin")
+        self.assertEqual((margin["value"], margin["industry"]["median"], margin["industry"]["below"], margin["each"]), (0.3, 0.2, 5, {"RIVAL": 0.1}))
 
 
 if __name__ == "__main__":

@@ -74,30 +74,36 @@ def day_change(trades, closes, dividends, total, changes=()):
     trades: (date, symbol, side, qty, price, ...) in today's shares. closes: {symbol: [(date, close), ...]}, latest prices last.
     Both in the portfolio's currency. Shares you had before count from the previous close, and shares traded since then from
     the price they were traded at. Cash you added or removed isn't a gain or a loss.
+    stocks in the answer has each stock's part of the amount, with its dividends, and what percent that is of what its shares were worth.
     changes: [(date, amount), ...], added and removed cash. Removed cash still counts for the percent on its day, as in performance.compare.
     """
-    held, before = {}, {}
+    held, before, spent, parts = {}, {}, {}, []
     symbols = {t[1] for t in trades}
     days = [closes[s][-1][0] for s in symbols if closes.get(s)]
     if not days:
         return None
-    day, amount = max(days), 0
+    day = max(days)
     for when, symbol, side, qty, price, *_ in trades:
         signed = float(qty) if side == "buy" else -float(qty)
         held[symbol] = held.get(symbol, 0) + signed
         if when < day:
             before[symbol] = before.get(symbol, 0) + signed
         else:
-            amount -= signed * float(price)
+            spent.setdefault(symbol, [0, 0])[side == "sell"] += float(qty) * float(price)
     for symbol in symbols:
         now, had = held.get(symbol, 0), before.get(symbol, 0)
-        if abs(now) < 1e-9 and abs(had) < 1e-9:
+        bought, sold = spent.get(symbol, (0, 0))
+        if abs(now) < 1e-9 and abs(had) < 1e-9 and not bought:
             continue
         rows = closes.get(symbol) or []
         earlier = [c for d, c in rows if d < day]
         if (now and not rows) or (had and not earlier):
             return None
-        amount += (now * rows[-1][1] if now else 0) - (had * earlier[-1] if had else 0)
-    amount += sum(d["amount"] for d in dividends if d["date"] >= day)
+        paid = sum(d["amount"] for d in dividends if d["date"] >= day and d["symbol"] == symbol)
+        base = (had * earlier[-1] if had else 0) + bought
+        gain = (now * rows[-1][1] if now else 0) + sold + paid - base
+        parts.append({"symbol": symbol, "amount": gain, "percent": gain / base * 100 if base > 0 else None})
+    amount = sum(p["amount"] for p in parts)
     start = total - amount - sum(change for when, change in changes if change < 0 and when >= day)
-    return {"date": day, "amount": amount, "percent": amount / start * 100 if start > 0 else None}
+    return {"date": day, "amount": amount, "percent": amount / start * 100 if start > 0 else None,
+            "stocks": sorted(parts, key=lambda p: (-p["amount"], p["symbol"]))}

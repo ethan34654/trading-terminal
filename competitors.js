@@ -172,6 +172,13 @@
     if (remove) { picked = picked.filter(s => s !== remove); update(); }
     if (open) openChart(open);
   });
+  // For other sections that put companies next to each other here
+  window.compareCompanies = symbols => {
+    picked = symbols.slice(0, MOST);
+    goToTab("research");
+    bringUp(section, {behavior: "smooth"});
+    update();
+  };
   drawPicked();
   update();
 })();

@@ -12,12 +12,11 @@
       #optOut p{margin:8px 0;max-width:90ch}
       #optCheck{border-left:3px solid var(--act);padding:2px 0 2px 10px}
       #optOut h3{font-size:14px;margin:16px 0 4px}
-      #optTable small{display:block;color:var(--dim);font-weight:400;white-space:nowrap}#optTable b>small{display:inline;color:inherit}
-      @media (max-width:640px){#optTable :is(th,td){padding-inline:2px}#optTable th{font-size:12px}#optTable b>small{display:block}#optTable :is(th,td):nth-child(2){display:none}}    /* the volatility of each stock, so that the rest fits */
+      @media (max-width:640px){#optTable :is(th,td):nth-child(2){display:none}}    /* the volatility of each stock, so that the rest fits */
       #optNote{color:var(--dim);padding-left:18px;max-width:90ch}
     </style>
     <h2>Suggested mix</h2>
-    <p>Looks for a steadier way to split the money you have in stocks. It only suggests. It never trades, and it leaves your cash alone.</p>
+    <p>The app picks the percentages here: it looks for the split of your stocks that moves up and down the least. To set your own percentages, use Rebalance. It only suggests. It never trades, and it leaves your cash alone.</p>
     <form id="optForm" class="row">
       <label>Choose from<select id="optStocks"><option value="all">Stocks I own and watch</option><option value="owned">Only stocks I own</option></select></label>
       <button>Suggest a mix</button>
@@ -27,7 +26,7 @@
       <div id="optHead"></div>
       <p id="optCheck"></p>
       <h3>The mix</h3>
-      <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Suggested mix"><table id="optTable"></table></div>
+      <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Suggested mix"><table id="optTable" class="mix"></table></div>
       <h3>How each mix would have moved over the past year</h3>
       <table id="optMixes"></table>
       <ul id="optNote" class="note"></ul>
@@ -65,16 +64,9 @@
     const m = r.mixes;
     $("optHead").textContent = headline(m);
     $("optCheck").textContent = check(m, r.too_new, r.stocks.length);
-    // How many to buy or sell, and that as a part of the shares you own now
-    const step = s => {
-      if (!s.shares) return "<td>Keep</td>";
-      const part = !s.owned ? "New" : s.shares === -s.owned ? "−100%" : signedPct(s.shares / s.owned);
-      return `<td><b class="${tone(s.shares)}">${s.shares > 0 ? "Buy" : "Sell"} ${Math.abs(s.shares)}<small> ${part}</small></b><small>${money(Math.abs(s.shares) * s.price)}</small></td>`;
-    };
-    const own = s => s.owned ? `<td>${s.owned}<small>${money(s.owned * s.price)}</small></td>` : `<td class="dim">None</td>`;
     const used = r.stocks.filter(s => s.suggested || s.owned), unused = r.stocks.filter(s => !s.suggested && !s.owned);
     table($("optTable"), ["Stock", "Volatility", ...(r.invested ? ["Shares you own", "Now"] : []), "Suggested", ...(r.invested ? ["Change"] : [])], used.map(s =>
-      `<tr><td>${s.symbol}</td><td>${pct(s.volatility)}</td>${r.invested ? `${own(s)}<td>${pct(s.current)}</td>` : ""}<td><b>${pct(s.suggested)}</b></td>${r.invested ? step(s) : ""}</tr>`));
+      `<tr><td>${s.symbol}</td><td>${pct(s.volatility)}</td>${r.invested ? `${ownCell(s.owned, s.price)}<td>${pct(s.current)}</td>` : ""}<td><b>${pct(s.suggested)}</b></td>${r.invested ? tradeCell(s.shares, s.owned, s.price) : ""}</tr>`));
     const row = (name, x) => x ? [`<tr><td>${name}</td><td>${pct(x.volatility)}</td><td>${x.beta.toFixed(2)}</td><td>${pct(x.worst_drop)}</td></tr>`] : [];
     table($("optMixes"), ["", "Volatility", "Beta", "Biggest drop"], [
       ...row("Your mix today", m.current), ...row("Suggested mix", m.suggested),

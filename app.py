@@ -18,7 +18,7 @@ from analytics import analytics_router
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
-from cash import cash_changes, cash_router, counts_from, pay_dividends
+from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
 from company_research import company_research_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
@@ -59,6 +59,7 @@ from market_network import network_router
 from shared import add_script, answer_errors, clean, written
 from splits import restate
 from stock import details
+from stock_risk import router as stock_risk_router
 from suggest import Unavailable, suggest
 from tax import tax_router
 from technical import technical_router
@@ -314,6 +315,7 @@ def stock(symbol: str):
 
 
 app.include_router(look_router(clean, history))    # logos and small price lines
+app.include_router(stock_risk_router)    # equity, asset and debt beta of the stock on the chart
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 
 
@@ -423,6 +425,7 @@ def portfolio():
             "today": day_change(now["trades"], closes, now["dividends"], total, [(counts_from(c["ts"]), c["amount"]) for c in now["changes"]]),
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
+            "cash_days": cash_days(mine.start, now["trades"], now["dividends"], now["changes"]),
             "realized": now["realized"], "holdings": holdings, "trades": trades,
             "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 

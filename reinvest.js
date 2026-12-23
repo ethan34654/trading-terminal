@@ -10,7 +10,8 @@
       #drip h3{font-size:14px;margin:0 0 8px}
       #dripMsg{color:var(--act)}
       #dripNote{color:var(--dim);margin:8px 0;max-width:90ch}
-      #dripWaiting,#dripBought{max-width:640px;margin-top:8px}
+      #dripTables:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:8px 48px;align-items:start}
+      #dripWaiting,#dripBought{margin-top:8px}
     </style>
     <h3>Dividend reinvestment</h3>
     <label id="dripSwitch"><input type="checkbox" id="dripOn" disabled> Reinvest my dividends</label>

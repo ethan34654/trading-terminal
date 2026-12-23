@@ -136,7 +136,8 @@ def together(holdings):
     mix = x @ weights
     # The diversification ratio squared (Choueifaty): with equal amounts of n unrelated, equally jumpy stocks it is n
     separate = (weights @ x.std(axis=0, ddof=1) / mix.std(ddof=1)) ** 2
-    return {**result, "matrix": corr[:MOST_SHOWN, :MOST_SHOWN].tolist(), "separate": float(separate),
+    others = (corr.sum(axis=1) - 1) / (len(symbols) - 1)    # each stock's average with the rest
+    return {**result, "with_others": others[:MOST_SHOWN].tolist(), "matrix": corr[:MOST_SHOWN, :MOST_SHOWN].tolist(), "separate": float(separate),
             "average": float(np.mean([p["value"] for p in pairs])),
             "closest": sorted(pairs, key=lambda p: -p["value"])[:3],
             "market": float(np.corrcoef(mix, past[FUND])[0, 1] ** 2)}

@@ -28,6 +28,15 @@
       #corrTable th:first-child{text-align:right;position:sticky;left:0;background:var(--panel)}
       #corrTable td:first-child{text-align:center}
       #corrTable td{color:#fff}
+      #corrTable.wide{width:100%}
+      #corrTable .rest{padding-left:20px;text-align:left;color:var(--text)}
+      #corrTable.wide .rest{width:60%}
+      #corrTable .rest>div{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;text-align:right}
+      #corrTable th.rest{padding-left:74px;white-space:nowrap}
+      #corrTable .rest .bar{position:relative;height:10px}
+      #corrTable .rest .bar i{position:absolute;height:100%;background:var(--dim);border-radius:0 4px 4px 0}
+      #corrTable .rest .bar i.less{border-radius:4px 0 0 4px}
+      #corrTable .rest .bar b{position:absolute;top:-3px;width:1px;height:16px;background:var(--text)}
       #corrKey{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;color:var(--dim)}
       #corrKey i{width:120px;height:10px;background:linear-gradient(90deg in oklab,#2370cd,#383838,#b8383a)}
       #xrayMsg,#limitMsg,#corrMsg{color:var(--act)}
@@ -127,11 +136,14 @@
     $("corrHead").textContent = `Your ${r.count} stocks spread risk about as well as ${spread} unrelated ${spread === "1.0" ? "stock" : "stocks"} would.`;
     const [top] = r.closest;
     $("corrMore").textContent = `The average correlation between two of them is ${two(r.average)}. The closest pair is ${top.a} and ${top.b}, at ${two(top.value)}. ` +
-      `Moves of the S&P 500 explain about ${Math.round(r.market * 100)}% of the ups and downs of your stocks together, and diversifying within US stocks removes little of that part.`;
+      `Moves of the S&P 500 explain about ${Math.round(r.market * 100)}% of the ups and downs of your stocks together, and diversifying within US stocks removes little of that part. The last column is each stock's average with your others. The lower it is, the more that stock spreads your risk.`;
     const color = v => `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;
-    $("corrTable").innerHTML = `<tr><th><span class="unseen">Name</span></th>${r.symbols.map(s => `<th scope="col">${s}</th>`).join("")}</tr>` + r.matrix.map((row, i) =>
+    const wide = r.symbols.length <= 11, low = Math.min(0, ...r.with_others), span = Math.max(0, ...r.with_others) - low || 1;    // more stocks leave no room for bars
+    const bar = n => `<div class="bar"><i class="${n < 0 ? "less" : ""}" style="left:${(Math.min(n, 0) - low) / span * 100}%;width:${Math.abs(n) / span * 100}%"></i><b style="left:${-low / span * 100}%"></b></div>`;
+    $("corrTable").classList.toggle("wide", wide);
+    $("corrTable").innerHTML = `<tr><th><span class="unseen">Name</span></th>${r.symbols.map(s => `<th scope="col">${s}</th>`).join("")}<th scope="col" class="rest">Average with the others</th></tr>` + r.matrix.map((row, i) =>
       `<tr><th scope="row">${r.symbols[i]}</th>${row.map((v, j) => i === j ? `<td style="color:var(--dim)">–</td>`
-        : `<td style="background:${color(v)}" title="${r.symbols[i]} and ${r.symbols[j]}: ${two(v)}">${two(v)}</td>`).join("")}</tr>`).join("");
+        : `<td style="background:${color(v)}" title="${r.symbols[i]} and ${r.symbols[j]}: ${two(v)}">${two(v)}</td>`).join("")}<td class="rest"><div>${two(r.with_others[i])}${wide ? bar(r.with_others[i]) : ""}</div></td></tr>`).join("");
     $("corrNote").textContent = `From daily moves between ${day(r.from)} and ${day(r.to)}, with dividends. In a market crash, stocks usually move together more than this.` +
       (r.count > r.symbols.length ? ` The table shows your ${r.symbols.length} largest stocks, and the numbers above it use all ${r.count}.` : "");
   }

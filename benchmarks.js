@@ -1,13 +1,22 @@
 // The account next to indices and funds from the benchmark library. Uses $, api, table, tone and clock from index.html.
 (() => {
-  const ACCOUNT = "#c98500", FUND = "#3987e5";
+  const ACCOUNT = "#c98500";
+  // One look for each benchmark at once. Seven colors that everyone can tell apart don't exist, so the last three are dashed too.
+  // Each group is checked for color blindness together with your account's color or by itself
+  const LOOKS = [{color: "#338ced"}, {color: "#d31763"}, {color: "#3bb0b0"}, {color: "#9887ef", dashed: true}, {color: "#e76624", dashed: true}, {color: "#8ea3b5", css: "var(--dim)", dashed: true}];
   const benchmarks = document.createElement("section");
   benchmarks.innerHTML = `
     <style>
       #benchHead{font-size:18px;margin:0 0 8px}
-      #benchChart{height:220px;margin:8px 0}
+      #benchChart{height:320px;margin:8px 0}
       #benchNote,#benchTable .dim,#libraryTable .dim,#libraryNote{color:var(--dim)}
       #benchTable .dim,#libraryTable .dim{display:block}
+      .benchAt{white-space:nowrap}
+      .benchAt i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+      .benchAt i.dashed{height:0;border-top:3px dashed}
+      .read .benchAt+.benchAt{margin-left:14px}
+      .bubble .benchAt{display:flex;align-items:center;margin:2px 0!important}
+      .bubble .benchAt b{margin-left:auto;padding-left:16px;font-weight:600}
       #benchMsg{color:var(--act)}
       #benchNote{max-width:90ch;margin-top:8px}
       #benchPicks{margin-top:12px}
@@ -24,8 +33,7 @@
     <div id="benchBody" hidden>
       <p id="benchHead"></p>
       <table id="benchTable"></table>
-      <div id="benchKey" class="key"><span><i style="background:${ACCOUNT}"></i>Your account</span>
-        <span><i style="background:${FUND}"></i><select id="benchFund" aria-label="Fund to draw in the chart"></select></span></div>
+      <div id="benchKey" class="key"></div>
       <div id="benchChart"></div>
       <div id="benchDay" class="read"></div>
     </div>
@@ -47,32 +55,44 @@
   const list = (names, word) => names.length > 1 ? `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}` : names[0];
 
   // ---------------------------------------------------------------- funds
-  let chart, accountLine, fundLine, shown = null;
+  let chart, accountLine, fundLines, shown = null;
+  const looks = new Map();    // {name: its place in LOOKS}, so a benchmark keeps its color when you add or drop another
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   function makeChart() {
-    chart = newChart($("benchChart"), {label: "Your account and the fund you compare it with, as returns since your first trade", axis: n => `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
-    const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false});
-    fundLine = line(FUND);
-    accountLine = line(ACCOUNT);
+    chart = newChart($("benchChart"), {label: "Your account and the benchmarks you picked, as returns since your first trade", axis: n => `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
+    const line = (color, lineWidth, dashed) => chart.addLineSeries({color, lineWidth, lineStyle: dashed ? 2 : 0, priceLineVisible: false});
+    fundLines = LOOKS.map(({color, dashed}) => line(color, 2, dashed));
+    accountLine = line(ACCOUNT, 3);    // last, so it is on top
     chart.subscribeCrosshairMove(e => showDay(shown ? shown.times.indexOf(e.time) : -1));
   }
 
   function showDay(i) {
-    const fund = $("benchFund").value;
-    $("benchDay").textContent = i < 0 ? "Point at the chart to see a day's returns."
-      : `${day(shown.times[i])}: your account ${percent(shown.lines.account[i] - 1)}` + (fund ? `, ${fund} ${percent(shown.lines[fund][i] - 1)}` : "");
+    $("benchDay").innerHTML = i < 0 ? "Point at the chart to see a day's returns."
+      : `${day(shown.times[i])}: ` + Object.entries(shown.lines).sort((a, b) => b[1][i] - a[1][i]).map(([name, line]) => `<span class="benchAt">${named(name)} <b>${percent(line[i] - 1)}</b></span>`).join("");
+  }
+
+  function chooseLooks(funds) {
+    for (const name of looks.keys()) if (!funds.includes(name)) looks.delete(name);
+    for (const name of funds) if (!looks.has(name)) looks.set(name, LOOKS.findIndex((_, i) => ![...looks.values()].includes(i)));
+  }
+  // A name with the line it has in the chart
+  function named(name) {
+    const {color, css = color, dashed} = name === "account" ? {color: ACCOUNT} : LOOKS[looks.get(name)];
+    return `<i ${dashed ? `class="dashed" style="border-color:${css}"` : `style="background:${css}"`}></i>${name === "account" ? "Your account" : safe(name)}`;
   }
 
   function drawChart() {
     if (!chart) makeChart();
     const points = name => name ? shown.lines[name].map((v, i) => ({time: shown.times[i], value: (v - 1) * 100})) : [];
     accountLine.setData(points("account"));
-    fundLine.setData(points($("benchFund").value));
+    fundLines.forEach((line, i) => line.setData(points([...looks.keys()].find(name => looks.get(name) === i))));
+    // Four labels at most next to the axis, because more would cover each other. The table has every return
+    fundLines.forEach(line => line.applyOptions({lastValueVisible: looks.size <= 3}));
+    $("benchKey").innerHTML = Object.keys(shown.lines).map(name => `<span>${named(name)}</span>`).join("");
     chart.timeScale().fitContent();
     showDay(-1);
   }
-  $("benchFund").onchange = drawChart;
 
   function drawFunds(r) {
     drawPicks(r);
@@ -95,9 +115,7 @@
     };
     table($("benchTable"), ["", "Return", "You against it", "Biggest drop", ...(enough ? ["Volatility", "Sharpe", "Sortino", "Beta"] : [])],
       [row("account", "Your account", "Cash included"), ...funds.map(name => row(name, safe(name), safe(r.about[name])))]);
-    const picked = $("benchFund").value;
-    $("benchFund").innerHTML = funds.map(name => `<option>${safe(name)}</option>`).join("");
-    if (funds.includes(picked)) $("benchFund").value = picked;
+    chooseLooks(funds);
     drawChart();
     $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
       (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%${r.risk_free_day ? "" : ", a stand-in because today's Treasury yield wasn't available"}, and under a few years chance can move them a lot. Beta is against SPY. `

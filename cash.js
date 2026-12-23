@@ -4,7 +4,11 @@
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
-      #cashSum{max-width:460px;margin:14px 0 0}
+      #cashTop{display:flex;flex-wrap:wrap;gap:8px 48px;margin:14px 0 0}
+      #cashSum{flex:1 1 300px;width:auto;max-width:460px;align-self:flex-start}
+      #cashOver{flex:1 1 320px;min-width:0}
+      #cashOver h3{margin:6px 0 4px}
+      #cashChart{height:190px}
       #cashSum tr:last-child td{border-bottom:0;font-weight:600}
       #cashMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #cashBody h3{font-size:14px;margin:16px 0 4px}
@@ -15,7 +19,8 @@
     </style>
     <h2>Cash and dividends</h2>
     <div id="cashBody" hidden>
-      <table id="cashSum"></table>
+      <div id="cashTop"><table id="cashSum"></table>
+        <div id="cashOver" hidden><h3>Your cash over time</h3><div id="cashChart"></div><div id="cashDay" class="read"></div></div></div>
       <h3 id="cashListTitle">Dividends and cash changes</h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="cashListTitle"><table id="cashList"></table></div>
     </div>
@@ -36,6 +41,28 @@
   const perShare = n => accountMoney(n, 6);
   const total = list => list.reduce((sum, x) => sum + x.amount, 0);
 
+  // The cash at the end of every day since the day before it first changed. The chart spaces its points evenly, so days without a change count too
+  let chart, line, days = new Map();
+  function drawChart(p) {
+    $("cashOver").hidden = !p.cash_days.length;
+    if (!p.cash_days.length) return;
+    const changed = new Map(p.cash_days), today = new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"});
+    const at = new Date(p.cash_days[0][0] + "T00:00Z"), last = [today, p.cash_days.at(-1)[0]].sort()[1];
+    at.setUTCDate(at.getUTCDate() - 1);
+    let cash = p.start;
+    days = new Map();
+    for (let date; (date = at.toISOString().slice(0, 10)) <= last; at.setUTCDate(at.getUTCDate() + 1)) days.set(date, cash = changed.get(date) ?? cash);
+    if (!chart) {
+      chart = newChart($("cashChart"), {label: "Your cash at the end of each day", axis: n => money(n, 0), rightPriceScale: {entireTextOnly: true}});
+      line = chart.addLineSeries({color: "#c98500", lineWidth: 2, lineType: 1, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});    // 1: in steps
+      chart.subscribeCrosshairMove(e => showDay(e.time));
+    }
+    line.setData([...days].map(([time, value]) => ({time, value})));
+    chart.timeScale().fitContent();
+    showDay();
+  }
+  const showDay = date => $("cashDay").textContent = days.has(date) ? `${day(date)}: ${money(days.get(date))} in cash` : "Point at the chart to see a day's cash.";
+
   function draw() {
     const p = latestPortfolio;
     const added = p.cash_changes.filter(c => c.amount > 0), removed = p.cash_changes.filter(c => c.amount < 0);
@@ -51,6 +78,7 @@
       list.map(x => `<tr><td>${day(x.date)}</td><td>${x.what}</td><td>${signed(x.amount)}</td></tr>`),
       "Nothing yet. Dividends show up here once a stock you own pays one.");
     $("cashBody").hidden = false;
+    drawChart(p);    // after the box shows, because the chart fits its lines to it
   }
 
   $("cashForm").onsubmit = async e => {
