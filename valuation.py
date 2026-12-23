@@ -356,6 +356,15 @@ def run(data, model, **changes):
     return {"model": model, "missing": None, **result, "upside": None if value is None else value / data["price"] - 1}
 
 
+MARKET = ("fiftyTwoWeekLow", "fiftyTwoWeekHigh", "targetLowPrice", "targetHighPrice", "shortPercentOfFloat",
+          "shortRatio", "sharesShort", "sharesShortPriorMonth")
+
+
+@router.get("/football.js")
+def football():
+    return FileResponse(ROOT / "football.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/valuation.js")
 def script():
     return FileResponse(ROOT / "valuation.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
@@ -373,13 +382,15 @@ def every_model(symbol: str):
             return {"model": "dcf", "value": None, "missing": f"{e.detail}."}
         base = next(c for c in found["cases"] if c["case"] == "base")
         value = base["value"]
-        return {"model": "dcf", "value": value, "upside": None if value is None else value / data["price"] - 1,
+        values = [c["value"] for c in found["cases"] if c["value"] is not None]
+        return {"model": "dcf", "low": min(values, default=None), "high": max(values, default=None), "value": value, "upside": None if value is None else value / data["price"] - 1,
                 "missing": None if value is not None else "The discount rate isn't above the growth after year 5."}
 
     with ThreadPoolExecutor(5) as pool:
         first = pool.submit(simple_dcf)
         results = list(pool.map(lambda m: run(data, m), MODELS))
-    return {"symbol": data["symbol"], "name": data["name"], "price": data["price"], "models": [first.result(), *results]}
+    return {"symbol": data["symbol"], "name": data["name"], "price": data["price"], "models": [first.result(), *results],
+            "market": {k: data["info"].get(k) for k in MARKET}}
 
 
 Percent = Query(None, ge=-50, le=100)
