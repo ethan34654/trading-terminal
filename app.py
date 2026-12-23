@@ -28,6 +28,7 @@ from economy import Economy
 from forecast import forecast_router
 from holding_changes import create_table as create_changes, holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
+from intelligence import intelligence_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
@@ -475,6 +476,7 @@ app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(workspace_router(journal.connect, clean, download))    # research workspace and company pages
+app.include_router(intelligence_router(connect, portfolio))    # a company's scores
 
 
 @app.get("/news.js")
