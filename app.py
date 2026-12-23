@@ -36,6 +36,7 @@ from forecast import forecast_router
 from global_search import global_search_router
 from holding_changes import holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
+from look import day_change, look_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
@@ -321,6 +322,7 @@ def stock(symbol: str):
     return {**found, "currency": currencies.currency_of(symbol)}
 
 
+app.include_router(look_router(clean, history))    # logos and small price lines
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 
 
@@ -428,6 +430,7 @@ def portfolio():
         return float(sum(qty * price for _, _, s, qty, price, *_ in now["trades"] if s == side)) - swapped
 
     return {"currency": mine.currency, "cash": cash, "total": total, "return": total - mine.start - added,    # added cash isn't profit
+            "today": day_change(now["trades"], closes, now["dividends"], total),
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
             "realized": now["realized"], "holdings": holdings, "trades": trades,

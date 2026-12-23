@@ -39,7 +39,7 @@
       <h3>If the discount rate or growth is different</h3>
       <div id="dcfGridNote"></div>
       <table id="dcfGrid" aria-describedby="dcfGridNote"></table>
-      <div id="dcfNote"></div>
+      <div id="dcfNote" class="note"></div>
     </div>`;
   $("panel-research").append(section);
 

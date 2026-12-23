@@ -111,7 +111,7 @@ const analytics = (() => {
   function lineChart(box, read) {
     let chart, series = [], days = [];
     function make() {
-      chart = LightweightCharts.createChart(box, {
+      chart = newChart(box, {
         autoSize: true,
         handleScroll: false,    // always shows everything, so the page scrolls normally over it
         handleScale: false,

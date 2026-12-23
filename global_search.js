@@ -6,8 +6,9 @@
   box.id = "gs";
   box.innerHTML = `
     <style>
-      #gs{position:relative;flex:1 1 280px}
-      #gsBox{width:100%;padding:9px 12px}
+      #gs{position:relative;flex:1 1 130px;min-width:0}
+      #gsBox{width:100%}
+      #gs #gsList{left:auto;width:max(100%,min(420px,100vw - 40px))}
       #gsBox::placeholder{color:var(--dim)}
       #gsList{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);max-height:min(560px,70vh);overflow:auto;background:var(--panel);border:1px solid var(--dim);border-radius:6px;box-shadow:0 8px 24px #0008}
       #gsList[hidden]{display:none}
@@ -24,10 +25,9 @@
       .gsFound{outline:2px solid var(--act);outline-offset:4px}
     </style>
     <input id="gsBox" type="search" role="combobox" autocomplete="off" spellcheck="false" aria-label="Search everything" aria-autocomplete="list" aria-expanded="false" aria-controls="gsList"
-      placeholder="Search companies, sectors, metrics, sections and your notes (press /)">
+      placeholder="Search (press /)" title="Companies, sectors, metrics, sections of the app and your own notes">
     <div id="gsList" role="listbox" aria-label="Search results" hidden></div>`;
-  $("pfBar").append(box);    // next to the portfolio switcher, or below it on a small screen
-  $("total").closest("section").style.overflow = "visible";    // the results hang over the edge of this section
+  $("account").append(box);
   const input = $("gsBox"), list = $("gsList");
 
   // Other words for sections, because people don't search for their exact titles
@@ -57,7 +57,7 @@
       if (id !== revealing) return;
       const target = find();
       if (!target || !target.offsetParent) { if (Date.now() < until) setTimeout(look, 200); return; }
-      target.scrollIntoView({behavior: calm(), block: target.tagName === "SECTION" ? "start" : "center"});
+      bringUp(target, {behavior: calm(), block: target.tagName === "SECTION" ? "start" : "center"});
       target.classList.add("gsFound");
       setTimeout(() => target.classList.remove("gsFound"), 2500);
     })();
@@ -229,7 +229,6 @@
     const typing = e.target.closest?.("input,select,textarea,[contenteditable]");
     if (!(e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) && !(e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) return;
     e.preventDefault();
-    input.scrollIntoView({block: "center"});
     input.focus();
     input.select();
   });

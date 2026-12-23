@@ -24,7 +24,7 @@ const takeovers = (() => {
         <div class="wide"><table><tr><th>Multiple</th><th>Now</th><th>Usually between</th><th>Value per share</th></tr>${past.parts.map(p => `<tr><td>${p.name}</td><td>${times(p.own)}</td>
           <td>${times(p.multiples[0])} and ${times(p.multiples[2])}</td><td>${money(p.low)} to ${money(p.high)}</td></tr>`).join("")}</table></div></details>` : ""}
       <h3>Takeovers of similar companies</h3>
-      <p class="hint">Also called precedent transactions. No free source has reliable takeover multiples, so nothing is filled in for you. Company announcements and news about a deal often give them.</p>
+      <p class="note hint">Also called precedent transactions. No free source has reliable takeover multiples, so nothing is filled in for you. Company announcements and news about a deal often give them.</p>
       <div data-list></div>
       <form class="row"><label>Deal<input name="name" required maxlength="100" placeholder="Buyer, company, year"></label>
         <label>Multiple of<select name="measure"><option>EV/EBITDA</option><option>EV/Sales</option><option>P/E</option></select></label>

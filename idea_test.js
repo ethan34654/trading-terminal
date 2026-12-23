@@ -22,7 +22,7 @@
       #itPicks td,#itPicks th{text-align:left}
     </style>
     <h2>Would the stock idea rules have worked?</h2>
-    <p>Tests the <strong>price trend part</strong> of the stock idea score on past prices. The rest of the score, 70 of its 100 points, can't be tested, because free data doesn't show what a company's profits, cash flow and debt looked like on each past day.</p>
+    <p>Tests the <strong>price trend part</strong> of the stock idea score on past prices. <span class="note">The rest of the score, 70 of its 100 points, can't be tested, because free data doesn't show what a company's profits, cash flow and debt looked like on each past day.</span></p>
     <form id="itForm" class="row">
       <label>Past prices<select id="itYears"><option value="5">5 years</option><option value="10" selected>10 years</option></select></label>
       <button>Run the test</button>
@@ -42,7 +42,7 @@
       <h3>Year by year</h3>
       <table id="itByYear"></table>
       <h3>How the test works and what it leaves out</h3>
-      <ul id="itNote"></ul>
+      <ul id="itNote" class="note"></ul>
       <details><summary>Stocks the rules picked each month</summary>
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks the rules picked each month"><table id="itPicks"></table></div>
       </details>
@@ -62,7 +62,7 @@
 
   // Made on the first run, because the chart can't measure itself while the section is hidden.
   function makeChart() {
-    chart = LightweightCharts.createChart($("itChart"), {
+    chart = newChart($("itChart"), {
       autoSize: true,
       handleScroll: false,
       handleScale: false,

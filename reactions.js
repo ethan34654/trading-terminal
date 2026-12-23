@@ -43,7 +43,7 @@
         <h3 id="reListTitle">Every report</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="reListTitle"><table id="reReports"></table></div>
       </div>
-      <p id="reNote" class="dim"></p>
+      <p id="reNote" class="note dim"></p>
     </div>`;
   $("panel-research").append(section);
 
@@ -176,7 +176,7 @@
   button.onclick = () => {
     $("reSymbol").value = current;
     goToTab("research");
-    section.scrollIntoView({behavior: "smooth"});
+    bringUp(section, {behavior: "smooth"});
     $("re").requestSubmit();
   };
   $("stockTest").parentElement.append(button);

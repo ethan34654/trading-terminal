@@ -29,7 +29,7 @@
       <h3>How each mix would have moved over the past year</h3>
       <table id="optMixes"></table>
       <h3>What it assumes</h3>
-      <ul id="optNote"></ul>
+      <ul id="optNote" class="note"></ul>
     </div>`;
   $("riskBody").closest("section").after(section);
 

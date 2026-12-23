@@ -25,7 +25,7 @@
       <h3 id="cashListTitle">Dividends and cash changes</h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="cashListTitle"><table id="cashList"></table></div>
     </div>
-    <div id="cashNote">
+    <div id="cashNote" class="note">
       <p>Dividends are paid into your cash by themselves, before tax, on the ex-dividend date. Real companies pay days or weeks later, but free data often leaves out that date. You get a dividend if you owned the shares before that day, even if you have sold them since. Any that came up while the app was off are added the next time you open it.</p>
       <p>Cash you add or remove doesn't count as a profit or a loss.</p>
     </div>`;

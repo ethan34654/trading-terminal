@@ -27,12 +27,12 @@
       #ideasRest .scroll{margin-top:8px}
     </style>
     <h2>Stock ideas for your cash</h2>
-    <p id="ideasIntro">Ideas to test with paper money, not advice. They come from simple rules that haven't been shown to beat the market. Nothing is bought unless you press Buy.</p>
+    <p id="ideasIntro">Ideas to test with paper money, not advice. <span class="note">They come from simple rules that haven't been shown to beat the market. Nothing is bought unless you press Buy.</span></p>
     <div id="ideasMsg" role="status">Checking companies. The first time can take a minute…</div>
     <div id="ideasOut" hidden>
       <div id="ideasHead"></div>
       <div id="ideasList" class="scroll" tabindex="0" role="region" aria-label="Stock ideas"></div>
-      <div id="ideasNote"></div>
+      <div id="ideasNote" class="note"></div>
       <details id="ideasRules"><summary>How the rules work</summary><ul></ul></details>
       <details id="ideasRest"><summary>Stocks that were checked but not suggested</summary>
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks that were checked but not suggested"><table id="ideasOthers"></table></div>

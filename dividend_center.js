@@ -41,7 +41,7 @@
         <div id="dcStats" class="dcStats"></div>
         <p id="dcNext"></p>
         <div id="dcScoreBox"><h3>Can it keep paying?</h3><div id="dcScore"></div><div class="scroll" tabindex="0" role="region" aria-label="Checks behind the score"><table id="dcChecks"></table></div>
-          <p class="dim">A rule of thumb from past figures, with limits chosen for this app. A high score doesn't promise that the dividend continues.</p></div>
+          <p class="note dim">A rule of thumb from past figures, with limits chosen for this app. A high score doesn't promise that the dividend continues.</p></div>
         <h3>Dividends per share by year</h3>
         <div id="dcGrowth" class="dcStats"></div>
         <div id="dcChart"></div>
@@ -58,12 +58,12 @@
           <div id="dcPlanMsg" role="status"></div>
           <div id="dcPlanOut" hidden><div id="dcPlanStats" class="dcStats"></div>
             <div class="scroll" tabindex="0" role="region" aria-label="Projection by year"><table id="dcPlanRows"></table></div></div>
-          <p class="dim">This only works out your own assumptions. It isn't a forecast. It counts parts of shares and leaves out tax and fees.</p>
+          <p class="note dim">This only works out your own assumptions. It isn't a forecast. It counts parts of shares and leaves out tax and fees.</p>
         </div>
         <h3 id="dcListTitle">Every dividend</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="dcListTitle"><table id="dcList"></table></div>
       </div>
-      <p id="dcNote" class="dim"></p>
+      <p id="dcNote" class="note dim"></p>
     </div>`;
   $("panel-research").append(section);
 
@@ -230,7 +230,7 @@
   function openCenter(symbol) {
     $("dcSymbol").value = symbol;
     goToTab("research");
-    section.scrollIntoView({behavior: "smooth"});
+    bringUp(section, {behavior: "smooth"});
     $("dc").requestSubmit();
   }
   button.onclick = () => openCenter(current);

@@ -29,6 +29,7 @@ WIDE_STEPS = (-0.04, -0.02, 0, 0.02, 0.04)  # around growth or return on equity
 AUTO_PEERS = 6
 MAX_PEERS = 8
 MIN_PEERS = 2            # with a usable multiple, or that multiple isn't used
+MOST_APART = 10          # times the lowest multiple of the companies the app picked. Beyond that they have too little in common
 PEER_SECONDS = 24 * 3600
 LOWEST_GROWTH, HIGHEST_GROWTH = -0.50, 1.00     # searched by the reverse DCF
 MULTIPLES = ("P/E", "Forward P/E", "EV/EBITDA", "Price to sales", "Price to book")
@@ -286,6 +287,9 @@ def comparable(data, peers=None, premium=None, use=None):
         if len(theirs) < MIN_PEERS:
             method["missing"] = f"Fewer than {MIN_PEERS} of the other companies have it"
             continue
+        if automatic and max(theirs) > MOST_APART * min(theirs):
+            method["missing"] = "The other companies are too far apart on it, so their middle says nothing"
+            continue
         ratio = method["median"] * (1 + premium) / mine
         if name != "EV/EBITDA":
             method["value"] = price * ratio
@@ -307,7 +311,8 @@ def comparable(data, peers=None, premium=None, use=None):
             warnings.append("The multiples disagree a lot, so the middle value says little. Check whether these companies are really similar.")
     else:
         value = None
-        warnings.append("None of the ticked multiples can be used, so there is no value.")
+        warnings.append("The largest companies in its industry are too different from it or from each other. Type similar ones in Valuation calculators to compare it with."
+                        if automatic and use is None else "None of the ticked multiples can be used, so there is no value.")
     if automatic:
         warnings.append("These are the largest companies in the same industry on Yahoo. They can differ in size and growth, so replace any that don't fit.")
     return {"value": value, "inputs": {"premium": premium, "peers": ", ".join(peers)}, "warnings": warnings,
@@ -394,7 +399,7 @@ def field_range(result):
     """The low and high end of one method's bar in the football field, or why it has none. A share can't be worth less than nothing."""
     value = result["value"]
     if value is None:
-        return {"low": None, "high": None, "why": result["missing"] or "It gives no value."}
+        return {"low": None, "high": None, "why": result["missing"] or next(iter(result.get("warnings", ())), "It gives no value.")}
     if value <= 0:
         return {"low": None, "high": None, "why": "It comes out at zero or less, because the company's current profit is too low for its spending and debt. This method doesn't suit it now."}
     values = [c for row in result["grid"]["cells"] for c in row if c is not None] if "grid" in result else [result["low"], result["high"], value]

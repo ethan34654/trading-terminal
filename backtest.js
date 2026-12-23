@@ -47,7 +47,7 @@
       <div id="btChart"></div>
       <table id="btStats"></table>
       <h3>What this test assumes and leaves out</h3>
-      <ul id="btNote">
+      <ul id="btNote" class="note">
         <li>A signal uses the day's closing price, so the trade happens at the next day's opening price.</li>
         <li>Trading costs and taxes are left out. The rule trades more often than holding, so they would hurt it more.</li>
         <li>Cash earns no interest while the rule is out of the stock.</li>
@@ -91,7 +91,7 @@
 
   // Made on the first run, because the chart can't measure itself while the section is hidden.
   function makeChart() {
-    chart = LightweightCharts.createChart($("btChart"), {
+    chart = newChart($("btChart"), {
       autoSize: true,
       handleScroll: false,
       handleScale: false,

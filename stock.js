@@ -31,7 +31,7 @@
       </div>
       <div id="stockGroups"></div>
       <details id="stockAbout"><summary></summary><p></p></details>
-      <p id="stockNote"></p>
+      <p id="stockNote" class="note"></p>
     </div>`;
   const place = () => $("search").closest("section").after(section);
   place();
@@ -123,7 +123,7 @@
     input.value = current;
     input.dispatchEvent(new Event("input", {bubbles: true}));    // clears the last company's numbers
     goToTab("research");
-    form.closest("section").scrollIntoView({behavior: "smooth"});
+    bringUp(form.closest("section"), {behavior: "smooth"});
     form.requestSubmit();
   }
   $("stockDcf").onclick = () => openIn($("dcf"), $("dcfSymbol"));

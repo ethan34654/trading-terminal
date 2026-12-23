@@ -45,7 +45,7 @@
       <div id="xrayParts">${[["companies", "By company"], ["sectors", "By sector"], ["countries", "By country"], ["currencies", "By currency"]].map(([id, name]) =>
         `<div><h3>${name}</h3><div class="scroll" tabindex="0" role="region" aria-label="Account ${name.toLowerCase()}"><table data-part="${id}"></table></div></div>`).join("")}</div>
     </div>
-    <div id="xrayNote">Loading…</div>
+    <div id="xrayNote" class="note">Loading…</div>
     <div id="xrayMsg" role="status"></div>
     <div id="corr">
       <h3>How your stocks move together</h3>
@@ -54,7 +54,7 @@
         <p id="corrMore"></p>
         <div id="corrKey"><span>−1, opposite ways</span><i></i><span>1, always together. 0 means unrelated.</span></div>
         <div id="corrBox" tabindex="0" role="region" aria-label="Correlation of each pair of stocks"><table id="corrTable"></table></div>
-        <p id="corrNote"></p>
+        <p id="corrNote" class="note"></p>
       </div>
       <div id="corrMsg" role="status">Loading a year of prices…</div>
     </div>`;
@@ -64,8 +64,8 @@
   const banner = document.createElement("div");
   banner.hidden = true;
   banner.innerHTML = `<span id="xrayBanner" class="down"></span> <button class="link">See the X-ray</button>`;
-  banner.querySelector("button").onclick = () => { goToTab("portfolio"); section.scrollIntoView({behavior: "smooth"}); };
-  $("summary").after(banner);
+  banner.querySelector("button").onclick = () => { goToTab("portfolio"); bringUp(section, {behavior: "smooth"}); };
+  $("stale").after(banner);
 
   // Names come from Yahoo, so they can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -116,6 +116,7 @@
     if (r.closed_funds.length) notes.push(`Yahoo didn't say what ${list(r.closed_funds)} holds, so it counts as unknown for now.`);
     if (r.unknown.length) notes.push(`Yahoo gave no details for ${list(r.unknown)}. The app asks again after 15 minutes.`);
     $("xrayNote").textContent = r.companies.length ? notes.join(" ") : "You don't own any stocks, so your account is all cash.";
+    $("xrayNote").classList.toggle("note", r.companies.length > 0);
     $("xrayBody").hidden = false;
   }
 

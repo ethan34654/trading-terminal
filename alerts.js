@@ -202,7 +202,7 @@
   function see(portfolio) {
     if (portfolio) return showPortfolio(portfolio, "trade");
     goToTab("trade");
-    $("alertDoneBox").scrollIntoView({behavior: "smooth", block: "center"});
+    bringUp($("alertDoneBox"), {behavior: "smooth", block: "center"});
   }
   banner.onclick = e => { if (e.target.tagName === "BUTTON") see(Number(banner.dataset.portfolio)); };
 

@@ -31,7 +31,7 @@
     <div id="comingBox" hidden><h3 id="comingTitle">Coming up</h3><div id="coming" class="events" tabindex="0" role="region" aria-labelledby="comingTitle"></div></div>
     <div id="pastBox" hidden><h3 id="pastTitle">Past events and news</h3><div id="past" class="events" tabindex="0" role="region" aria-labelledby="pastTitle"></div></div>
     <button type="button" id="eventsMore" class="plain" style="margin-top:10px" hidden></button>
-    <div id="eventsNote"></div>`;
+    <div id="eventsNote" class="note"></div>`;
   section.id = "eventsBox";
   $("savedBox").before(section);
   $("eventKinds").innerHTML = Object.entries(KINDS).map(([key, name]) => `<label><input type="checkbox" value="${key}" checked> ${name}</label>`).join("");

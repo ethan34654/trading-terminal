@@ -32,7 +32,7 @@
       <div id="benchChart"></div>
       <div id="benchDay"></div>
     </div>
-    <div id="benchNote">Loading…</div>
+    <div id="benchNote" class="note">Loading…</div>
     <div id="benchPicks" class="row" hidden>
       <div id="benchPicked" class="row"></div>
       <select id="benchAdd" aria-label="Add a benchmark"></select>
@@ -57,7 +57,7 @@
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   function makeChart() {
-    chart = LightweightCharts.createChart($("benchChart"), {
+    chart = newChart($("benchChart"), {
       autoSize: true,
       handleScroll: false,    // always shows the whole history, so the page scrolls normally over it
       handleScale: false,

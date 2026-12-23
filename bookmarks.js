@@ -72,7 +72,7 @@ const savedItems = (() => {
     $("savedFind").value = "";
     filter();
     const box = [...$("savedList").children].find(el => el.item.key === key);
-    box.scrollIntoView({behavior: "smooth", block: "center"});
+    bringUp(box, {behavior: "smooth", block: "center"});
     box.querySelector("textarea").focus({preventScroll: true});
   }
 

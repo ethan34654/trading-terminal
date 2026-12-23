@@ -12,6 +12,7 @@ const performanceNow = (() => {
       #perfChart{height:260px;margin:12px 0 8px}
       #perfDay{min-height:20px}
       #perfDay,#perfNote{color:var(--dim)}
+      #perfEarly:empty{display:none}
       #perfMsg{color:var(--act)}
     </style>
     <h2>Your account and the S&amp;P 500</h2>
@@ -19,8 +20,9 @@ const performanceNow = (() => {
       <div id="perfStats"></div>
       <div id="perfChart"></div>
       <div id="perfDay"></div>
+      <p id="perfEarly"></p>
     </div>
-    <div id="perfNote">Loading…</div>
+    <div id="perfNote" class="note">Loading…</div>
     <div id="perfMsg" role="status"></div>`;
   $("holdings").closest("section").after(section);
 
@@ -37,7 +39,7 @@ const performanceNow = (() => {
 
   // Made on first use, because the chart needs a visible box to fit its lines to.
   function makeChart() {
-    chart = LightweightCharts.createChart($("perfChart"), {
+    chart = newChart($("perfChart"), {
       autoSize: true,
       handleScroll: false,    // always shows the whole history, so the page scrolls normally over it
       handleScale: false,
@@ -89,8 +91,9 @@ const performanceNow = (() => {
       : days < 20 ? `Only ${days} trading days so far, which is too few to judge your trades by. ` : "";
     const changes = !r.changes ? "" : ` Cash you added or removed goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, the most you have put in at one time.` +
       (points.some(p => p.sp500 < 0) ? " The S&P 500 line is below zero where you had taken out more than that side was worth." : "");
-    const missing = r.missing.length ? ` No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
-    $("perfNote").textContent = `${early}Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${shownPortfolio.currency === "USD" ? "" : ` The S&P 500 is counted in ${shownPortfolio.currency} too, at each day's exchange rate.`}${changes}${missing}`;
+    const missing = r.missing.length ? `No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
+    $("perfEarly").textContent = early + missing;
+    $("perfNote").textContent = `Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${shownPortfolio.currency === "USD" ? "" : ` The S&P 500 is counted in ${shownPortfolio.currency} too, at each day's exchange rate.`}${changes}`;
   }
 
   const again = retry(() => update());

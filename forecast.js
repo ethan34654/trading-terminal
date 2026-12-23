@@ -2,7 +2,7 @@
 // The models and tools come from the server, so a new file in forecast_models shows up here by itself.
 (() => {
   const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"];    // checked for color blindness in this order
-  const ACTUAL = "#e3ecf3", PLAIN = "#8ea3b5";
+  const ACTUAL = "var(--text)", PLAIN = "var(--dim)";
   const POLL_MS = 700;
   const section = document.createElement("section");
   section.innerHTML = `
@@ -34,7 +34,7 @@
       .fc h3{font-size:14px;margin:22px 0 4px}
       .fc svg{display:block;width:100%;overflow:visible}
       .fc svg text{fill:var(--dim);font-size:12px}
-      .fc svg .grid{stroke:#223446}
+      .fc svg .grid{stroke:var(--grid)}
       .fcRead{min-height:40px;color:var(--dim);margin-top:4px}
       .fcRead b{color:var(--text);font-weight:400}
       .fcKey{display:flex;flex-wrap:wrap;gap:6px 8px;margin:8px 0}
@@ -79,7 +79,7 @@
       <h3 id="fcPastTitle"></h3>
       <div id="fcPast"></div><div class="fcRead" id="fcPastRead"></div>
       <h3>How the test works</h3>
-      <ul id="fcNote"></ul>
+      <ul id="fcNote" class="note"></ul>
     </div>`;
   section.classList.add("fc");
   $("panel-forecast").append(section);

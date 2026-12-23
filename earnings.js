@@ -48,7 +48,7 @@
         <h3>Growth by fiscal year</h3>
         <table id="epsYears"></table>
       </div>
-      <div id="epsNote"></div>
+      <div id="epsNote" class="note"></div>
     </div>`;
   $("panel-research").append(section);
 
@@ -196,7 +196,7 @@
       input.value = current;
       input.dispatchEvent(new Event("input", {bubbles: true}));    // clears the last company's numbers
       goToTab("research");
-      form.closest("section").scrollIntoView({behavior: "smooth"});
+      bringUp(form.closest("section"), {behavior: "smooth"});
       form.requestSubmit();
     };
     $("stockTest").after(made);

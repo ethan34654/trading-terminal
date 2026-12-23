@@ -42,7 +42,7 @@
       <h3 id="rivalChartTitle"></h3>
       <div id="rivalKey"></div>
       <div id="rivalChart"></div>
-      <p class="dim" id="rivalNote"></p>
+      <p class="note dim" id="rivalNote"></p>
     </div>`;
   $("panel-research").append(section);
 
@@ -137,7 +137,7 @@
     const since = new Date(lines[0][1][0].time + "T00:00").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"});
     $("rivalChartTitle").textContent = `What $100 in each became since ${since}, with dividends`;
     if (!chart) {
-      chart = LightweightCharts.createChart($("rivalChart"), {
+      chart = newChart($("rivalChart"), {
         autoSize: true,
         handleScroll: false,    // always shows the whole period, so the page scrolls normally over it
         handleScale: false,

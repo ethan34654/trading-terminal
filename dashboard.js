@@ -33,13 +33,13 @@
   style.textContent = `
     #dashBar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
     #dashBar h2{margin:0}
-    #dashBar.on{position:sticky;top:var(--tabs);z-index:4;background:var(--panel);border:1px solid var(--act);border-radius:6px;padding:10px 14px}
+    #dashBar.on{position:sticky;top:var(--top);z-index:4;background:var(--panel);border:1px solid var(--act);border-radius:6px;padding:10px 14px}
     #dashHint{margin:0;color:var(--dim)}
     #dashHint[hidden]{display:none}
     #dashSays{color:var(--act)}
     #dashSays:empty{display:none}
     #dash{position:relative}
-    .dashItem{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;scroll-margin-top:calc(var(--tabs) + 130px)}
+    .dashItem{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;scroll-margin-top:calc(var(--top) + 130px)}
     .dashItem header{flex:none;display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 14px 2px}
     .dashItem h3{font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .dashItem h3 button{display:block;max-width:100%;padding:0;background:none;color:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis}
@@ -49,7 +49,7 @@
     .dashItem footer{flex:none;padding:4px 14px 8px;color:var(--dim);font-size:12px}
     .dashItem footer.bad{color:var(--act)}
     .dashItem :is(.dashMove,.dashRemove,.dashSize,form){display:none}
-    #dash.on .dashItem{border-color:#46607a}
+    #dash.on .dashItem{border-color:var(--edge)}
     #dash.on .dashItem header{cursor:grab;touch-action:none;user-select:none;background:var(--bg);padding-block:4px}
     #dash.on .dashBody{opacity:.55;margin-top:4px}
     #dash.on .dashItem :is(.dashMove,.dashRemove){display:block;background:none;color:var(--dim);padding:4px 8px;font-size:16px;line-height:1.2}
@@ -276,7 +276,7 @@
       remove.setAttribute("aria-label", `Remove ${name}`);
     }
     function renew() {    // a new box, so that nothing of another stock stays in it
-      const body = el("div", {className: "dashBody", inert: editing}, def ? "Loading…" : "This version of the app doesn't have this widget.");
+      const body = el("div", {className: "dashBody loadable", inert: editing}, def ? "Loading…" : "This version of the app doesn't have this widget.");
       if (def) body.dataset.waiting = "yes";
       if (item.body) item.body.replaceWith(body);
       else head.after(body);

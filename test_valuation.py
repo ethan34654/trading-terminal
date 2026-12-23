@@ -122,6 +122,17 @@ class Bars(unittest.TestCase):
         self.assertGreater(low, 0)
         self.assertEqual(ev(True)[0]["missing"], valuation.LENDS)
 
+    def test_companies_with_little_in_common_give_no_value(self):
+        def peer(symbol):
+            return {"symbol": symbol, "multiples": dict.fromkeys(valuation.MULTIPLES, 180.0 if symbol == "FAST" else 6.0)}
+        data = {"symbol": "MADE", "info": INFO, "price": 20.0}
+        with patch.object(valuation, "peer_row", side_effect=peer), patch.object(valuation, "industry_peers", return_value=["FAST", "SLOW"]), \
+                patch.object(valuation.dcf, "statements", return_value={"lends": False}):
+            picked, typed = valuation.run(data, "comparable"), valuation.run(data, "comparable", peers=["FAST", "SLOW"])
+        self.assertIsNone(picked["value"])
+        self.assertIn("too different", valuation.field_range(picked)["why"])
+        self.assertGreater(typed["value"], 0)    # your own choice counts
+
     def test_takeovers(self):
         info = {**INFO, "enterpriseValue": 5000e6}
         self.assertIsNone(field.deal_value(info, "EV/EBITDA", 6))

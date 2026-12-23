@@ -9,7 +9,7 @@
       #exportBox .dim{color:var(--dim);margin:8px 0 0;max-width:90ch}
     </style>
     <h2>Export</h2>
-    <p>Save the open portfolio, or your watchlist and saved articles, as a file for Excel, Google Sheets or Numbers. An Excel file has every list on its own sheet, and a CSV file has one list.</p>
+    <p>Save the open portfolio, or your watchlist and saved articles, as a file for Excel, Google Sheets or Numbers. <span class="note">An Excel file has every list on its own sheet, and a CSV file has one list.</span></p>
     <div class="row">
       <button type="button" data-book="portfolio">Portfolio to Excel</button>
       <button type="button" data-book="saved">Watchlist and articles to Excel</button>
@@ -19,7 +19,7 @@
       <button class="plain">Save as CSV</button>
     </form>
     <div id="exportMsg" role="status"></div>
-    <p class="dim">The files hold everything you wrote, such as trade notes, so check them before you share one. Prices come from Yahoo and can be delayed.</p>`;
+    <p class="note dim">The files hold everything you wrote, such as trade notes, so check them before you share one. Prices come from Yahoo and can be delayed.</p>`;
   $("panel-portfolio").append(section);
 
   const GROUPS = {portfolio: "Portfolio", saved: "Saved lists"};

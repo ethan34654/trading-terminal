@@ -13,8 +13,9 @@
         #efPlot canvas,#efPlot svg{position:absolute;inset:0;width:100%;height:100%}
         #efPlot text{fill:var(--dim);font-size:12px}
         #efPlot .name{fill:var(--text);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
-        #efPlot .grid{stroke:#223446}
+        #efPlot .grid{stroke:var(--grid)}
         #efKey .shades{display:inline-flex;margin-right:6px;vertical-align:middle}
+        :root[data-theme=light] #efKey .shades{flex-direction:row-reverse}
         #efKey .shades i{margin:0;width:10px}
         #efMix td:last-child{width:34%;min-width:130px}
         @media (max-width:480px){#efMix td:last-child{min-width:0}#efMix .extra{display:none}}
@@ -36,7 +37,7 @@
     html: `
       <p class="anHead" id="efHead"></p>
       <div id="efPlot"><canvas></canvas><svg role="img" aria-label="Risk and expected return of each mix. The table below has the numbers of the chosen mix."></svg></div>
-      <div class="anKey" id="efKey"><span><span class="shades">${SHADES.map(c => `<i style="background:${c}"></i>`).join("")}</span>5,000 random mixes, brighter for more return per risk</span><span><i style="background:${YOURS};height:3px;vertical-align:middle"></i>Efficient frontier</span></div>
+      <div class="anKey" id="efKey"><span><span class="shades">${SHADES.map(c => `<i style="background:${c}"></i>`).join("")}</span>5,000 random mixes. The ones that stand out most have more return per risk</span><span><i style="background:${YOURS};height:3px;vertical-align:middle"></i>Efficient frontier</span></div>
       <div class="anRead" id="efRead"></div>
       <h3>Choose a mix on the frontier</h3>
       <div class="row" id="efPick">
@@ -133,7 +134,7 @@
     const [low, high] = ratios.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity]);
     const shade = r => Math.min(SHADES.length - 1, Math.floor((r - low) / (high - low || 1) * SHADES.length));
     ratios.map((r, i) => [shade(r), i]).sort((a, b) => a[0] - b[0]).forEach(([s, i]) => {
-      pen.fillStyle = SHADES[s];
+      pen.fillStyle = SHADES[isLight() ? SHADES.length - 1 - s : s];    // the most return stands out on both
       pen.beginPath();
       pen.arc(x(cloud.volatility[i]), y(cloud.return[i]), 2, 0, 7);
       pen.fill();
@@ -209,6 +210,7 @@
     choose(atRisk(frontier[0].volatility + Math.max(0, Math.min(1, (mx - a) / (b - a || 1))) * (frontier.at(-1).volatility - frontier[0].volatility)));
   };
   new ResizeObserver(drawChart).observe($("efPlot"));
+  document.addEventListener("themechange", drawChart);
 
   // ---------------------------------------------------------------- the chosen mix
   // The frontier mix with a given risk, between the two points around it

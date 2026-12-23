@@ -21,7 +21,7 @@
       <p id="gainHead"></p>
       <div class="scroll" tabindex="0" role="region" aria-label="Profit of each stock"><table id="gainTable"></table></div>
     </div>
-    <div id="gainNote">Loading…</div>
+    <div id="gainNote" class="note">Loading…</div>
     <div id="gainMsg" role="status"></div>`;
   ($("benchNote") || $("perfBody")).closest("section").after(gains);
 

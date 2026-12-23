@@ -22,7 +22,7 @@
     </style>
     <div id="journal">
       <h2>Trading journal</h2>
-      <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. Trades from before the journal, and orders that filled by themselves, are here too.</p>
+      <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. <span class="note">Trades from before the journal, and orders that filled by themselves, are here too.</span></p>
       <div id="journalEdit"></div>
       <div id="journalMsg" role="status"></div>
       <div class="row listHead">
@@ -33,7 +33,7 @@
       </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Trades and their notes"><table id="journalList"></table></div>
       <h3>Which reasons worked</h3>
-      <p id="journalReasonsNote"></p>
+      <p id="journalReasonsNote" class="note"></p>
       <table id="journalReasons"></table>
     </div>`;
   $("panel-portfolio").append(section);

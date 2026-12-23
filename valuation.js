@@ -47,7 +47,7 @@
         <ul id="valWarn"></ul>
         <div id="valDetail"></div>
       </div>
-      <p id="valNote">Estimates for learning, not investment advice. The methods often disagree, and the gap between them shows how uncertain a value is.</p>
+      <p id="valNote" class="note">Estimates for learning, not investment advice. The methods often disagree, and the gap between them shows how uncertain a value is.</p>
     </div>`;
   $("panel-research").append(section);
 

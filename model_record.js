@@ -14,7 +14,7 @@
       #panel-quality h3{font-size:14px;margin:22px 0 4px}
       .mrChart{max-width:900px}
       .mrChart svg{display:block;width:100%}.mrChart text{fill:var(--dim);font-size:12px}.mrChart .name{fill:var(--text)}
-      .mrChart g:hover rect.hit{fill:#ffffff0d}
+      .mrChart g:hover rect.hit{fill:var(--hover)}
       .mrRead{min-height:20px;color:var(--dim)}
       .mrYears td:not(:first-child){text-align:center}.mrYears th:not(:first-child){text-align:center}
       #mrSaved details{border-top:1px solid var(--line);padding:10px 0}#mrSaved summary{width:auto}
@@ -39,12 +39,12 @@
       <h3 id="mrChartTitle"></h3><div id="mrChart" class="mrChart"></div><div class="mrRead" id="mrRead"></div>
       <div class="dqWide" tabindex="0" role="region" aria-label="Model scorecard"><table id="mrBoard"></table></div>
       <h3>Is a model getting better or worse?</h3>
-      <p class="dim">The same comparison for each year on its own. One year holds few tests, so look for a pattern and not at a single number.</p>
+      <p class="note dim">The same comparison for each year on its own. One year holds few tests, so look for a pattern and not at a single number.</p>
       <div class="dqWide" tabindex="0" role="region" aria-label="Scores by year"><table id="mrYearTable" class="mrYears"></table></div>
       <h3>How to read this</h3><ul id="mrNotes"></ul>
     </div>`;
   saved.innerHTML = `<h2>Saved forecasts</h2>
-    <p>Each run of the lab on a stock also saves its forecast from that day. Once the days have passed, the app checks it against what happened. No model could have seen the answer, so this is the fairest test, but it takes months to fill.</p>
+    <p>Each run of the lab on a stock also saves its forecast from that day. Once the days have passed, the app checks it against what happened. <span class="note">No model could have seen the answer, so this is the fairest test, but it takes months to fill.</span></p>
     <div class="dqMsg" id="mrSavedMsg" role="status"></div><div id="mrLive" hidden><div class="dqWide" tabindex="0" role="region" aria-label="Results of saved forecasts"><table id="mrLiveTable"></table></div></div><div id="mrSaved"></div>`;
   panel.append(score, saved);
 

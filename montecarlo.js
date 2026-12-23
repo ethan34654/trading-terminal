@@ -14,7 +14,7 @@
       #mcCharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 32px}
       #mcCharts svg{display:block;width:100%;height:auto;overflow:visible}
       #mcCharts text{fill:var(--dim);font-size:12px}
-      #mcCharts .grid{stroke:#223446}
+      #mcCharts .grid{stroke:var(--grid)}
       #mcCharts .goal{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}
       #mcCharts .goalText{fill:var(--text)}
       .mcRead{min-height:40px;color:var(--dim)}
@@ -41,7 +41,7 @@
       </div>
       <details><summary>The values year by year</summary><div class="scroll" tabindex="0" role="region" aria-label="Values year by year"><table id="mcYearly"></table></div></details>
       <h3>What it assumes</h3>
-      <ul id="mcNote"></ul>
+      <ul id="mcNote" class="note"></ul>
     </div>`;
   ($("optForm") || $("riskBody")).closest("section").after(section);
 

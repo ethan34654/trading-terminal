@@ -38,7 +38,7 @@
     <div id="rebOut" hidden>
       <h3 id="rebHead"></h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="rebHead"><table id="rebTable"></table></div>
-      <p id="rebNote"></p>
+      <p id="rebNote" class="note"></p>
     </div>`;
   ($("optForm") || $("holdings")).closest("section").after(section);
 
@@ -177,7 +177,7 @@
     targets = Object.fromEntries(Object.entries(e.detail).map(([s, percent]) => [s, String(percent)]));
     draw(true);
     $("rebMsg").textContent = "These targets are the mix you chose. Click Suggest trades to see the trades.";
-    section.scrollIntoView({behavior: "smooth"});
+    bringUp(section, {behavior: "smooth"});
   });
   load();
 })();

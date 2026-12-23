@@ -41,7 +41,7 @@
       <h3>Your sales</h3>
       <div class="scroll" tabindex="0" role="region" aria-label="Sales and their gains"><table id="taxSales"></table></div>
       <h3>How it is worked out</h3>
-      <ul id="taxNote"></ul>
+      <ul id="taxNote" class="note"></ul>
     </div>`;
   $("cashForm").closest("section").after(section);
 

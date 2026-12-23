@@ -15,7 +15,7 @@
       <div id="riskStats"></div>
       <p id="riskEarly"></p>
     </div>
-    <div id="riskNote">Loading…</div>
+    <div id="riskNote" class="note">Loading…</div>
     <div id="riskMsg" role="status"></div>`;
   $("perfBody").closest("section").after(section);
 

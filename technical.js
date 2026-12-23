@@ -97,7 +97,7 @@
         if (!p) continue;
         if (s.arrow) {    // the chart's own markers take so much room in a low chart that they turn its scale upside down
           const way = s.arrow === "up" ? 1 : -1, tip = p.y1 + way * 7;
-          ctx.fillStyle = s.color;
+          ctx.fillStyle = ink(s.color);
           ctx.beginPath();
           ctx.moveTo(p.x1, tip);
           ctx.lineTo(p.x1 - 4, tip + way * 7);
@@ -105,7 +105,7 @@
           ctx.fill();
           continue;
         }
-        ctx.strokeStyle = ctx.fillStyle = s.color;
+        ctx.strokeStyle = ctx.fillStyle = ink(s.color.slice(0, 7)) + s.color.slice(7);    // some end in how see-through they are
         ctx.lineWidth = s.width || 1;
         ctx.setLineDash(s.dash || []);
         ctx.beginPath();
@@ -119,9 +119,9 @@
         }
         if (s.label && (lastLabel === null || Math.abs(p.y1 - lastLabel) >= 13)) {    // no labels on top of each other
           const x = Math.max(p.x1, 0) + 4;
-          ctx.fillStyle = "#162433cc";    // keeps it readable over candles
+          ctx.fillStyle = ink("#162433cc");    // keeps it readable over candles
           ctx.fillRect(x - 2, p.y1 - 14, ctx.measureText(s.label).width + 4, 13);
-          ctx.fillStyle = PALE;
+          ctx.fillStyle = ink(PALE);
           ctx.fillText(s.label, x, p.y1 - 1);
           lastLabel = p.y1;
         }
@@ -151,7 +151,7 @@
   watchPointer($("chart"), chart);
   const panes = {};    // made on first use, because a chart can't measure itself while it is hidden
   function makePane(box, build) {
-    const pane = LightweightCharts.createChart(box.querySelector(".taPane"), {
+    const pane = newChart(box.querySelector(".taPane"), {
       autoSize: true,
       handleScroll: false, handleScale: false,    // they follow the price chart
       timeScale: {visible: false},
@@ -169,7 +169,7 @@
   const BUILD = {
     rsi: () => makePane($("taRsi"), pane => {
       const main = line(pane, VIOLET, {autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
-      for (const price of [70, 30]) main.createPriceLine({price, color: PALE, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ""});
+      for (const price of [70, 30]) main.createPriceLine({price, color: ink(PALE), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ""});
       return {main, marks: layer(pane, main)};
     }),
     macd: () => makePane($("taMacd"), pane => {
@@ -229,7 +229,7 @@
     }
     if (on("macd")) {
       const last = data && data.crossovers.filter(x => at.has(x.time)).at(-1);
-      const value = (color, name, n) => `<i style="background:${color}"></i>${name} <b>${fixed(n, digits())}</b>`;
+      const value = (color, name, n) => `<i style="background:${ink(color)}"></i>${name} <b>${fixed(n, digits())}</b>`;
       $("taMacd").querySelector(".taHead").innerHTML = `MACD, 12, 26 and 9 days:${d && d.signal !== null ? `${value(BLUE, "MACD", d.macd)}${value(AMBER, "signal", d.signal)}${when}` : ` ${missing}`}.` +
         (!data ? "" : last ? ` Latest crossover: <b>${last.way}</b> on ${date(last.time)}.` : " No crossovers in this range.");
     }
@@ -295,6 +295,7 @@
       : older ? `${older === 1 ? "1 line was" : `${older} lines were`} drawn on days before this range. Pick a longer range to see ${older === 1 ? "it" : "them"}.` : "";
   }
 
+  document.addEventListener("themechange", () => draw());
   function draw() {
     tools.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", on(b.dataset.tool)));
     for (const name of ["rsi", "macd"]) {
@@ -326,7 +327,7 @@
     }
     levelLines.forEach(l => candles.removePriceLine(l));
     const levels = on("levels") && data ? data.levels : [];
-    levelLines = levels.map(l => candles.createPriceLine({price: l.price, color: l.kind === "support" ? UP : DOWN, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.kind === "support" ? "S" : "R"}));
+    levelLines = levels.map(l => candles.createPriceLine({price: l.price, color: ink(l.kind === "support" ? UP : DOWN), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.kind === "support" ? "S" : "R"}));
 
     const waiting = problem || "loading…";
     const today = data && bars.length && days.get(bars.at(-1).time);

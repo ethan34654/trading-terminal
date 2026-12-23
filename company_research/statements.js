@@ -12,9 +12,9 @@
       <div class="bar" data-id="fsViewRow"><span class="dim">Show</span><div data-id="fsView"></div></div>
       <div data-id="fsBarsBox"><h3 class="first" data-id="fsTitle"></h3><div data-id="fsBars"></div></div>
       <div class="wide" tabindex="0" role="region" aria-label="Figures by period" style="margin-top:16px"><table data-id="fsTable"></table></div>
-      <p class="dim" data-id="fsNote"></p>
+      <p class="note dim" data-id="fsNote"></p>
       <div data-id="fsLong" hidden><h3>Longer history</h3><div class="bar"><div data-id="fsLongPick"></div><div data-id="fsLongSpan"></div></div><div class="bar"><span class="dim">Show</span><div data-id="fsLongView"></div></div><div data-id="fsLongBars"></div>
-        <p class="dim">Source: the company's own reports to the SEC, in USD. A quarter that a company only reported as part of a longer period is worked out from the difference. Net income here can include the part for preferred shares, so it can be slightly higher than above.</p></div>
+        <p class="note dim">Source: the company's own reports to the SEC, in USD. A quarter that a company only reported as part of a longer period is worked out from the difference. Net income here can include the part for preferred shares, so it can be slightly higher than above.</p></div>
       ${foot(r, `${r.currency ? `Amounts are in ${safe(r.currency)}. ` : ""}Figures can have gaps or mistakes, so check the company's own report before relying on one.`)}`;
     let which = "income", span = "years", view = "values", row = null;
 
