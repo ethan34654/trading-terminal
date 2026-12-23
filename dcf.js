@@ -7,7 +7,6 @@
       #dcf label{display:grid;gap:4px;color:var(--dim)}
       #dcf label input{color:var(--text);width:130px}
       #dcf{align-items:end}
-      #dcfReset{background:none;color:var(--text);border:1px solid var(--line)}
       #dcfMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #dcfCases{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
       #dcfCases>div{border:1px solid var(--line);padding:12px}
@@ -28,7 +27,7 @@
       <label>Discount rate %<input id="dcfDiscount" type="number" step="any" min="0.1" max="50" placeholder="Auto"></label>
       <label>Terminal growth %<input id="dcfTerminal" type="number" step="any" min="-5" max="10" placeholder="Auto"></label>
       <button>Calculate value</button>
-      <button type="button" id="dcfReset">Reset to auto</button>
+      <button type="button" id="dcfReset" class="plain">Reset to auto</button>
     </form>
     <div id="dcfMsg" role="status">${hint}</div>
     <div id="dcfOut" hidden>

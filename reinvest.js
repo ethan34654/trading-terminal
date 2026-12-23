@@ -5,7 +5,8 @@
     <style>
       #dripSwitch{display:flex;gap:8px;align-items:center;font-weight:600;width:fit-content;cursor:pointer}
       #dripSwitch input{width:18px;height:18px;margin:0;accent-color:var(--act)}
-      #drip h3{font-size:14px;margin:16px 0 8px}
+      #drip{margin:16px 0;padding:14px 0 2px;border:solid var(--line);border-width:1px 0}
+      #drip h3{font-size:14px;margin:0 0 8px}
       #dripMsg{color:var(--act)}
       #dripNote{color:var(--dim);margin:8px 0;max-width:90ch}
       #dripWaiting,#dripBought{max-width:640px;margin-top:8px}
