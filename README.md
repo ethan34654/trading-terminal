@@ -15,7 +15,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
-| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, orders, smart alerts, watchlist |
+| **Trade** | Price chart, technical analysis, Buy and Sell, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, owners, SEC filings, industry and competitors, debt health, company comparison, a chart of any company number over the years, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
@@ -28,7 +28,9 @@ The portfolio switcher, a search box and your account total are at the top of th
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
-- **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
+- **Price charts:** candles of 1 day, 1 hour or 1 minute, with a moving average of 20 candles.
+- **Compare stocks and indexes:** up to six of them as lines that start together at 0%, from 1 month to 40 years.
+- **Seasonality:** how a stock usually did in each month of the year, how many years are behind that, and whether it could be luck.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
 - **Look and layout:** the account value, today's change and the tabs stay in view. Click a section's title to fold it, and the app remembers it. The **i** next to a title explains its numbers. The sun or moon at the top fades between a dark and a light page.
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
@@ -62,7 +64,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Industry and competitors:** click any ratio of a stock to see it next to its industry's median and its competitors.
 - **DCF valuation:** an estimated value per share in bear, base and bull cases, with a sensitivity table.
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
-- **Chart company numbers:** any figure of up to 5 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
+- **Chart company numbers:** any figure of up to 6 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
 - **Debt health:** whether a company can pay its interest, what it owes, and a bankruptcy risk score with what it is made of.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
@@ -126,6 +128,7 @@ Click **Customize** to add, remove, drag and resize widgets. With a keyboard, us
 - **Widgets that show one stock**, such as a price chart, can be added more than once.
 - **On a phone** the widgets stand below each other. What you change there doesn't change the wide layout.
 - **A click on a widget's title** opens the full section.
+- **The price chart** follows the Trade tab: it shows the stock, range and candles you last opened there. To keep one on the same stock, click **Customize** and pick **One stock** in the widget.
 - **Where your money is** shows your stocks and cash as a pie chart. A stock has the same color there as in Portfolio.
 
 The layout is kept in `trades.db`.
@@ -167,6 +170,28 @@ Below the details of the stock on the chart. A beta of 1 means a stock moves as 
 
 The ratings table in `stock_risk.py` is [Aswath Damodaran's](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html) from January 2026. He updates it once a year.
 
+### Price chart
+
+Pick how long one candle is, then a range. Both change right away for the stock that is open.
+
+| One candle is | Ranges | How far back Yahoo goes |
+| --- | --- | --- |
+| **1 day** | 1 month to 5 years | As long as the stock has traded |
+| **1 hour** | 5 days to 2 years | 730 trading days, almost 3 years |
+| **1 minute** | 1, 5 or 7 trading days | About 8 trading days |
+
+Short candles show the time at the stock's own exchange and leave out dividends. Trading before and after market hours isn't included. The chart updates every 3 minutes, or when you click **Refresh chart**.
+
+### Compare stocks and indexes
+
+Below the stock's details in the Trade tab. Add stocks and funds by name or ticker, and indexes from the list. Your browser remembers them. Until you pick something, it shows the stock on the chart next to the S&P 500.
+
+If a stock is newer than the range you picked, every line starts on its first day. Dividends count for stocks and funds. Most indexes leave them out, and the page says which. Each line is in its own currency.
+
+### Seasonality
+
+The bars show the median return of each month, the thin lines the middle half of the years, and the numbers below them how many years ended higher. With fewer than 10 years, the bars are striped, because so few say little. A check called Friedman's test says how often luck alone would make the months differ this much.
+
 ### Technical analysis
 
 The buttons above the price chart switch each tool on or off, and the app remembers your choice.
@@ -177,6 +202,7 @@ The buttons above the price chart switch each tool on or off, and the app rememb
 - **MACD:** 12, 26 and 9 days. Arrows mark the days its line crossed the signal line.
 - **Fibonacci:** levels between the highest and lowest price of the range on the chart, or between two points you choose.
 - **Support and resistance:** up to three of the nearest prices on each side where the stock turned at least twice. It looks at the past year, or 5 years on the 5-year chart.
+- **On 1-hour and 1-minute candles** the same numbers count hours or minutes instead of days. Support and resistance still come from daily prices, and trendlines stay on the candles you drew them on.
 - **Trendlines:** click **Draw trendline**, then two points. The line continues to the right. Click a line to select and remove it. Lines are kept per stock in your browser, not in `trades.db`.
 
 A turning point needs five later days to confirm it, so a divergence or a new level always shows up at least five trading days late. It would not have been visible on the day itself. A crossover from today can still disappear before the market closes.
@@ -318,7 +344,7 @@ Splits and special dividends change your holdings and cash by themselves. Free d
 
 ### Chart company numbers
 
-Add up to 5 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
+Add up to 6 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
 
 - **Fiscal years** can end in different months. Each dot stands at the end of the company's own year, and the page says when they don't line up. The table puts a year next to the calendar year that most of it was in.
 - **How far back:** Yahoo has about 4 years and 5 quarters. Older numbers come from the company's reports to the SEC, only where the two agree on the periods they share. Otherwise the history is shorter.
@@ -661,6 +687,9 @@ This project is for education only and is not investment advice.
 | `search.py`, `search.js` | Search by company name, in every box that takes a ticker |
 | `stock.py`, `stock.js` | Stock details and ratios, and their section of the page |
 | `stock_risk.py`, `stock_risk.js` | Risk and beta of the stock on the chart |
+| `candles.py` | Hourly and 1-minute candles of the price chart |
+| `compare_chart.py`, `compare_chart.js` | Stocks and indexes as lines from the same start, and their section of the page |
+| `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
@@ -727,6 +756,7 @@ This project is for education only and is not investment advice.
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
 | `test_analytics.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

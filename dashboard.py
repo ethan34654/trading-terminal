@@ -36,6 +36,7 @@ class Widget(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
     type: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
     stock: str | None = Field(None, pattern=f"^{TICKER.pattern}$")
+    pinned: bool = False    # a widget that can follow the Trade tab keeps to its stock instead
     wide: Wide
     narrow: Narrow | None = None    # none until it is changed on a phone
 

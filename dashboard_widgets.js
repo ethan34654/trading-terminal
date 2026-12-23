@@ -154,9 +154,11 @@
   });
 
   add({
-    id: "chart", name: "Price chart", group: "Stocks", size: [6, 7], stock: true, open: symbol => openChart(symbol),
-    async draw(box, {stock, get}) {
-      const q = await get(`/api/quote/${encodeURIComponent(stock)}?period=1y`);
+    id: "chart", name: "Price chart", group: "Stocks", size: [6, 7], stock: true, follows: true, open: symbol => openChart(symbol),
+    clear(box) { if (box.dashCandles) dropChart(box.dashCandles.chart); },
+    async draw(box, {stock, follow, get}) {
+      const {period, interval} = follow || {period: "1y", interval: "1d"}, daily = interval === "1d";
+      const q = await get(`/api/quote/${encodeURIComponent(stock)}?period=${period}&interval=${interval}`);
       if (!box.dashCandles) {
         box.classList.add("dashChart");
         const text = el("p"), place = el("div");
@@ -165,10 +167,11 @@
         box.dashCandles = {chart, text, series: chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"})};
       }
       const {chart, text, series} = box.dashCandles, first = q.candles[0];
-      text.replaceChildren(el("strong", {}, money(q.price, q.currency)), " ", change(q.price / first.close - 1), ` since ${day(first.time)}, including dividends`);
+      text.replaceChildren(el("strong", {}, money(q.price, q.currency)), " ", change(q.price / first.close - 1), ` since ${candleTime(first.time)}${daily ? ", including dividends" : ""}`);
+      chart.applyOptions({timeScale: {timeVisible: !daily}});
       series.setData(q.candles);
       chart.timeScale().fitContent();
-      return PRICES;
+      return follow ? `${PRICES}. Shows what you last opened in Trade` : PRICES;
     }
   });
 

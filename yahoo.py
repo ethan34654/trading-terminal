@@ -32,8 +32,8 @@ locks = {}                   # symbol -> Lock, so that two requests share one do
 
 
 # ------------------------------------------------------------------ checking
-def sound(data, columns=PRICES, symbol=""):
-    """The days whose prices can be used, oldest first and each day once. data: a table from yfinance.
+def sound(data, columns=PRICES, symbol="", daily=True):
+    """The days whose prices can be used, oldest first and each day once. data: a table from yfinance. daily: False for shorter candles.
 
     Days without a price are normal and dropped quietly. A price of zero or below is a mistake in the data.
     """
@@ -43,7 +43,7 @@ def sound(data, columns=PRICES, symbol=""):
     if wrong.any():
         journal.warning("Left out %d impossible price(s) that Yahoo sent for %s, the last on %s", wrong.sum(), symbol or "a stock", f"{data.index[wrong][-1]:%Y-%m-%d}")
     data = data[~empty & ~wrong]
-    data = data[~data.index.strftime("%Y-%m-%d").duplicated(keep="last")]    # Yahoo can list today twice. The later one is newer
+    data = data[~(data.index.strftime("%Y-%m-%d") if daily else data.index).duplicated(keep="last")]    # Yahoo can list today twice. The later one is newer
     return data if data.index.is_monotonic_increasing else data.sort_index()
 
 

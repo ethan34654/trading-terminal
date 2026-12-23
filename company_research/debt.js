@@ -75,7 +75,7 @@
     part("dhPast").hidden = false;
     const draw = () => {
       const [name, , write, guides] = VIEWS[shown];
-      linesOverTime(part("dhChart"), part("dhRead"), [{name: r.symbol, color: "#338ced", points: r.history.map(h => ({end: h.end, value: h[shown], group: h.end}))}],
+      linesOverTime(part("dhChart"), part("dhRead"), [{name: r.symbol, look: LINE_LOOKS[0], points: r.history.map(h => ({end: h.end, value: h[shown], group: h.end}))}],
         {write, guides, label: `${name} of ${r.name} by fiscal year`, step: 366, clip: shown === "cover", idle: "By fiscal year. Point at the chart to see one."});
     };
     pick(part("dhWhich"), "What to show", known.map(key => [key, VIEWS[key][0]]), shown, key => { shown = key; draw(); });
