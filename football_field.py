@@ -56,16 +56,20 @@ def shares_on(day, known):
     return known[-1][1]
 
 
-def past_multiples(closes, totals, shares):
-    """The multiple of each week, from figures that were out by then. Weeks after a loss have none."""
+def weekly_multiples(closes, totals, shares):
+    """[(day, multiple), ...] by week, from figures that were out by then. Weeks after a loss have none."""
     ends = sorted(totals)
     out = [date.fromisoformat(e) + timedelta(days=REPORT_DAYS) for e in ends]
     found = []
     for day, close in closes:
         at = bisect.bisect_right(out, day) - 1
         if at >= 0 and totals[ends[at]] > 0:
-            found.append(close * shares_on(day, shares) / totals[ends[at]])
+            found.append((day, close * shares_on(day, shares) / totals[ends[at]]))
     return found
+
+
+def past_multiples(closes, totals, shares):
+    return [multiple for _, multiple in weekly_multiples(closes, totals, shares)]
 
 
 def fetch_past(symbol):
@@ -80,7 +84,12 @@ def fetch_past(symbol):
     return closes, sorted((d.date() - timedelta(days=182), float(n)) for d, n in counts.items())
 
 
-def historical_range(data):
+def is_current(totals):
+    return bool(totals) and (date.today() - date.fromisoformat(max(totals))).days <= OLDEST_REPORT
+
+
+def past_figures(data):
+    """(weekly closes, share counts by day, today's number of shares, {figure: its quarters from the SEC})"""
     symbol, info = data["symbol"], data["info"]
     cap, quoted = num(info.get("marketCap")), num(info.get("currentPrice")) or data["price"]
     past, _ = remember(("past multiples", symbol), lambda: fetch_past(symbol), PRICE_SECONDS)
@@ -98,13 +107,18 @@ def historical_range(data):
     reports = sec.long_history(symbol, cik)
     if not reports:
         raise NoValue("Its quarterly reports couldn't be found at the SEC. Most foreign companies don't file them, and Yahoo sometimes doesn't say where a company's are.")
-    quarterly = {f["name"]: f["points"] for f in reports["quarters"]}
+    return closes, shares, now, {f["name"]: f["points"] for f in reports["quarters"]}
+
+
+def historical_range(data):
+    info = data["info"]
+    closes, shares, now, quarterly = past_figures(data)
     parts, skipped = [], []
     for name, figure in PAST.items():
         if name == "Price to operating cash flow" and info.get("sector") == "Financial Services":
             continue    # deposits and loans swing it, so it says nothing
         totals = last_year(quarterly.get(figure, []))
-        if not totals or (date.today() - date.fromisoformat(max(totals))).days > OLDEST_REPORT:
+        if not is_current(totals):
             continue
         latest, usual = totals[max(totals)], past_multiples(closes, totals, shares)
         if latest <= 0 or len(usual) < FEWEST_WEEKS:
