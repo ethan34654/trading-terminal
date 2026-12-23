@@ -1,4 +1,4 @@
-// Tax estimate for Canada: capital gains and dividends by year, and what selling a stock now would add. Uses $, api, table and latestPortfolio from index.html.
+// Tax estimate for the country you live in: gains and dividends by year, and what selling a stock now would add. Uses $, api, table and latestPortfolio from index.html.
 (() => {
   const section = document.createElement("section");
   section.innerHTML = `
@@ -6,7 +6,8 @@
       #taxForm label,#taxSale label{display:grid;gap:4px;color:var(--dim)}
       #taxForm input,#taxForm select,#taxSale input,#taxSale select{color:var(--text)}
       #taxForm,#taxSale{align-items:end}
-      #taxIncome,#taxQty{width:130px}
+      #taxForm input,#taxQty{width:130px}
+      #taxFields{display:contents}
       #taxMsg,#taxSaleMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #taxStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 32px;margin:12px 0}
       #taxStats span,#taxNote{color:var(--dim)}
@@ -17,14 +18,14 @@
       #taxYears td,#taxYears th,#taxSales td,#taxSales th{white-space:nowrap}
       #taxSales .denied{color:var(--dim)}
     </style>
-    <h2>Tax estimate (Canada)</h2>
-    <p>What this account would owe if it were real and in a regular, taxable account. Amounts are in Canadian dollars. Nothing is taken out of your cash.</p>
+    <h2>Tax estimate</h2>
+    <p>What this account would owe if it were real and in a regular, taxable account. Nothing is taken out of your cash.</p>
     <form id="taxForm" class="row">
-      <label>Province or territory<select id="taxProvince"><option value="ON">Ontario</option></select></label>
-      <label>Your other income in a year, C$<input id="taxIncome" type="number" min="0" max="100000000" step="any" required></label>
-      <button>Update</button>
+      <label>Which country do you live in?<select id="taxCountry" required><option value="">Choose your country</option></select></label>
+      <div id="taxFields"></div>
+      <button id="taxGo" hidden>Estimate my tax</button>
     </form>
-    <div id="taxMsg" role="status">Loading…</div>
+    <div id="taxMsg" role="status"></div>
     <div id="taxBody" hidden>
       <div id="taxStats"></div>
       <h3>What if I sell now?</h3>
@@ -44,18 +45,43 @@
     </div>`;
   $("cashForm").closest("section").after(section);
 
-  const cad = n => (Math.abs(n) < 0.005 ? 0 : n).toLocaleString("en-CA", {style: "currency", currency: "CAD"}).replace("$", "C$");
+  let currency = "USD";
+  const cash = n => (Math.abs(n) < 0.005 ? 0 : n).toLocaleString(currency === "INR" ? "en-IN" : "en-US", {style: "currency", currency});
+  const symbolOf = code => (0).toLocaleString("en-US", {style: "currency", currency: code, maximumFractionDigits: 0}).replace("0", "").trim();
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const count = n => `${n.toLocaleString("en-US", {maximumFractionDigits: 4})} ${n === 1 ? "share" : "shares"}`;
   let request = 0, saleRequest = 0;    // so an older, slower reply can't replace a newer one
   let sold = "";                       // what the holdings list was made from
+  let countries = null;
 
-  // Kept in this browser only
-  const saved = JSON.parse(localStorage.getItem("tax") || "{}");
-  $("taxIncome").value = saved.income ?? 60000;
-  let province = saved.province || "ON";
+  // The country and its answers are kept in this browser only: {country, answers: {CA: {income, choice}, ...}}
+  const home = {answers: {}, ...JSON.parse(localStorage.getItem("taxHome") || "{}")};
+  let ready = false;    // whether the chosen country has all its answers
 
-  const query = () => `/api/tax?province=${province}&income=${encodeURIComponent($("taxIncome").value || 0)}`;
+  const query = () => `/api/tax?${new URLSearchParams({country: home.country, ...home.answers[home.country]})}`;
+
+  // The questions for the chosen country, filled with the answers from last time
+  function ask(code) {
+    const c = countries[code], old = home.answers[code] || {};
+    $("taxGo").hidden = !c;
+    $("taxFields").innerHTML = !c ? "" : [
+      c.choice ? `<label>${c.choice.question}<select name="choice">${Object.entries(c.choice.options).map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}</select></label>` : "",
+      c.asks_income ? `<label>Your other income in a year, ${symbolOf(c.currency)}<input name="income" type="number" min="0" max="1000000000" step="any" required placeholder="Before tax"></label>` : "",
+      ...c.extras.map(x => `<label>${x.question}<input name="${x.key}" type="number" min="0" max="100" step="any" required></label>`),
+    ].join("");
+    $("taxFields").querySelectorAll("[name]").forEach(el => {
+      const usual = el.name === "choice" ? c.choice.usual : c.extras.find(x => x.key === el.name)?.usual;
+      el.value = old[el.name] ?? usual ?? "";
+    });
+  }
+
+  function hide(text = "") {
+    request++;
+    ready = false;
+    clearSale();
+    $("taxBody").hidden = true;
+    $("taxMsg").textContent = text;
+  }
 
   function fillStocks() {
     const holdings = latestPortfolio?.holdings || [];
@@ -80,37 +106,38 @@
     $("taxSaleMsg").textContent = "";
   }
 
+  // How long the shares in a sale were held, for the countries where that changes the tax
+  const held = s => Math.abs(s.short) > 0.005 && Math.abs(s.long) > 0.005 ? `${cash(s.long)} long-term, ${cash(s.short)} short-term`
+    : Math.abs(s.long) > 0.005 ? "Long-term" : Math.abs(s.short) > 0.005 ? "Short-term" : "";
+
   function draw(r) {
-    $("taxProvince").innerHTML = Object.entries(r.provinces).map(([k, name]) => `<option value="${k}">${name}</option>`).join("");
-    $("taxProvince").value = province;
+    currency = r.currency;
     const y = r.years.find(y => y.year === r.this_year);
     const net = y.gains + y.losses;
     $("taxStats").innerHTML = [
-      [`Estimated tax for ${y.year}`, cad(y.tax), "on top of the tax on your other income"],
-      [net < 0 ? "Net capital loss" : "Net capital gain", cad(Math.abs(net)), `${y.sales} ${y.sales === 1 ? "sale" : "sales"}, tax ${cad(y.gains_tax)}`],
-      ["Dividends", cad(y.dividends), `tax ${cad(y.dividend_tax)}, of which the US keeps ${cad(y.withheld)}`],
-      ...(y.losses_left > 0.005 ? [["Losses to use in later years", cad(y.losses_left), "they lower future capital gains"]] : []),
+      [`Estimated tax for ${y.label}`, cash(y.tax), "on your gains and dividends"],
+      [net < 0 ? "Net capital loss" : "Net capital gain", cash(Math.abs(net)), `${y.sales} ${y.sales === 1 ? "sale" : "sales"}, tax ${cash(y.gains_tax)}`],
+      ["Dividends", cash(y.dividends), `tax ${cash(y.dividend_tax)}${y.withheld > 0.005 ? `, of which the US keeps ${cash(y.withheld)}` : ""}`],
+      ...(y.losses_left > 0.005 ? [["Losses to use in later years", cash(y.losses_left), "they lower future capital gains"]] : []),
     ].map(([name, value, more]) => `<div><span>${name}</span><b>${value}</b><span>${more}</span></div>`).join("");
-    table($("taxYears"), ["Tax year", "Gains", "Losses", "Taxable half", "Dividends", "Tax on gains", "Tax on dividends", "Total tax"], r.years.map(y =>
-      `<tr><td>${y.year}</td><td>${cad(y.gains)}</td><td>${cad(y.losses)}</td><td>${cad(y.taxable)}</td><td>${cad(y.dividends)}</td><td>${cad(y.gains_tax)}</td><td>${cad(y.dividend_tax)}</td><td><b>${cad(y.tax)}</b></td></tr>`));
+    table($("taxYears"), ["Tax year", "Gains", "Losses", "Taxable gains", "Dividends", "Tax on gains", "Tax on dividends", "Total tax"], r.years.map(y =>
+      `<tr><td>${y.label}</td><td>${cash(y.gains)}</td><td>${cash(y.losses)}</td><td>${cash(y.taxable)}</td><td>${cash(y.dividends)}</td><td>${cash(y.gains_tax)}</td><td>${cash(y.dividend_tax)}</td><td><b>${cash(y.tax)}</b></td></tr>`));
     table($("taxSales"), ["Date", "Stock", "Shares", "Sold for", "Cost", "Gain or loss"], r.sales.map(s =>
-      `<tr><td>${day(s.date)}${s.year !== Number(s.date.slice(0, 4)) ? ` <span class="denied">counts in ${s.year}</span>` : ""}</td><td>${s.symbol}</td><td>${s.qty.toLocaleString("en-US", {maximumFractionDigits: 4})}</td><td>${cad(s.proceeds)}</td><td>${cad(s.cost)}</td>
-        <td>${cad(s.gain)}${s.denied > 0.005 ? `<div class="denied">${cad(s.denied)} of loss doesn't count yet</div>` : ""}${s.watch_until ? `<div class="denied">Buying ${s.symbol} by ${day(s.watch_until)} could cancel this loss</div>` : ""}</td></tr>`),
+      `<tr><td>${day(s.date)}${r.years.length > 1 ? ` <span class="denied">counts in ${r.years.find(y => y.year === s.year).label}</span>` : ""}</td><td>${s.symbol}</td><td>${s.qty.toLocaleString("en-US", {maximumFractionDigits: 4})}</td><td>${cash(s.proceeds)}</td><td>${cash(s.cost)}</td>
+        <td>${cash(s.gain)}${r.terms ? `<div class="denied">${held(s)}</div>` : ""}${s.denied > 0.005 ? `<div class="denied">${cash(s.denied)} of loss doesn't count yet</div>` : ""}${s.watch_until ? `<div class="denied">${r.watch.replace("{symbol}", s.symbol).replace("{date}", day(s.watch_until))}</div>` : ""}</td></tr>`),
       "No sales yet. Only shares you have sold can have a taxable gain.");
     $("taxNote").innerHTML = [
-      `It uses federal and provincial rates for ${r.rates_year}${r.years.some(y => y.year !== r.rates_year) ? ", for every year shown" : ""}, and only the basic personal credit. Ontario's health premium and other credits, deductions and benefits are left out.`,
-      "Half of a capital gain is added to your income. Losses lower gains in the same year, and what is left carries forward.",
-      `Each purchase and sale is converted at that day's exchange rate, so a stock can have a gain in Canadian dollars even if its US price didn't move. The latest rate is ${r.rate.toFixed(4)} (${day(r.rate_date)}).`,
-      "If you sell at a loss and also buy the same stock from 30 days before to 30 days after, and still own shares at the end of that time, some or all of the loss doesn't count yet. It is added to the cost of the shares you keep.",
-      "All dividends are treated as foreign, which suits US companies: fully taxed, with 15% kept by the US and counted towards your Canadian tax. Canadian companies' dividends are usually taxed less than shown here.",
-      "A TFSA or RRSP works differently. Gains inside them aren't taxed each year. The app also ignores exchange gains on US dollars you hold as cash.",
-      "This is a learning tool, not tax advice.",
+      ...(r.other_years ? [`Every year shown uses the ${r.rates_label} rates, so other years are less exact.`] : []),
+      ...r.notes.slice(0, -1),
+      ...(r.currency === "USD" ? [] : [`Each trade and dividend is converted to ${r.currency} at that day's exchange rate, so a stock can have a gain even if its US price didn't move. The latest rate is ${r.rate.toFixed(4)} per US dollar (${day(r.rate_date)}). Gains on US dollars you hold as cash are left out.`]),
+      r.notes.at(-1),
     ].map(text => `<li>${text}</li>`).join("");
     $("taxBody").hidden = false;
     fillStocks();
   }
 
   async function load() {
+    if (!ready) return;
     const id = ++request;
     try {
       const r = await api(query());
@@ -122,12 +149,37 @@
     }
   }
 
+  // Asks for the country first. If it was answered before, goes straight to the estimate.
+  async function start() {
+    try {
+      countries ??= await api("/api/tax/countries");
+    } catch (e) {
+      return $("taxMsg").textContent = e.message;
+    }
+    if ($("taxCountry").options.length > 1) return;
+    $("taxCountry").insertAdjacentHTML("beforeend", Object.entries(countries).map(([k, c]) => `<option value="${k}">${c.name}</option>`).join(""));
+    if (!countries[home.country]) return;
+    $("taxCountry").value = home.country;
+    ask(home.country);
+    ready = $("taxForm").checkValidity();
+    if (ready) $("taxMsg").textContent = "Loading…";
+    load();
+  }
+
+  $("taxCountry").onchange = () => {
+    ask($("taxCountry").value);
+    hide();
+  };
+  addClear($("taxGo"), $("taxBody"), $("taxMsg"), () => hide());    // the answers stay
+  // An estimate for other answers would be easy to misread
+  $("taxFields").oninput = () => hide("Click Estimate my tax to use your new answers.");
   $("taxForm").onsubmit = e => {
     e.preventDefault();
-    province = $("taxProvince").value;
-    localStorage.setItem("tax", JSON.stringify({province, income: Number($("taxIncome").value)}));
-    $("taxMsg").textContent = "Updating…";
-    clearSale();
+    hide("Working it out…");
+    home.country = $("taxCountry").value;
+    home.answers[home.country] = Object.fromEntries([...$("taxFields").querySelectorAll("[name]")].map(el => [el.name, el.value]));
+    localStorage.setItem("taxHome", JSON.stringify(home));
+    ready = true;
     load();
   };
   addClear($("taxSale").querySelector("button"), $("taxSaleOut"), $("taxSaleMsg"), clearSale);
@@ -139,22 +191,22 @@
     const id = saleRequest;
     $("taxSaleMsg").textContent = "Working it out…";
     try {
-      const {sale: s, this_year} = await api(`${query()}&symbol=${encodeURIComponent($("taxSymbol").value)}&qty=${$("taxQty").value}`);
+      const {sale: s, this_label} = await api(`${query()}&symbol=${encodeURIComponent($("taxSymbol").value)}&qty=${$("taxQty").value}`);
       if (id !== saleRequest) return;
       $("taxSaleMsg").textContent = "";
       const raw = s.gain - s.denied;
       $("taxSaleOut").textContent = [
-        `Selling ${count(s.qty)} of ${s.symbol} now would bring in about ${cad(s.proceeds)}, for a ${raw < 0 ? "loss" : "gain"} of ${cad(Math.abs(raw))}.`,
-        s.denied > 0.005 ? `${cad(s.denied)} of that loss wouldn't count yet, because you bought ${s.symbol} in the past 30 days and would still own some.` : "",
-        s.extra_tax > 0.005 ? `It would add about ${cad(s.extra_tax)} to your ${this_year} tax.`
-          : s.extra_tax < -0.005 ? `It would lower your ${this_year} tax by about ${cad(-s.extra_tax)}.` : `It wouldn't change your ${this_year} tax.`,
-        s.gain < -0.005 ? `Buying ${s.symbol} again within 30 days could cancel the loss.` : "",
+        `Selling ${count(s.qty)} of ${s.symbol} now would bring in about ${cash(s.proceeds)}, for a ${raw < 0 ? "loss" : "gain"} of ${cash(Math.abs(raw))}.`,
+        s.denied > 0.005 ? `${cash(s.denied)} of that loss wouldn't count yet, because you bought ${s.symbol} in the past 30 days and would still own some.` : "",
+        s.extra_tax > 0.005 ? `It would add about ${cash(s.extra_tax)} to your ${this_label} tax.`
+          : s.extra_tax < -0.005 ? `It would lower your ${this_label} tax by about ${cash(-s.extra_tax)}.` : `It wouldn't change your ${this_label} tax.`,
+        s.watch_until ? `Buying ${s.symbol} again within 30 days could change that.` : "",
       ].filter(Boolean).join(" ");
       $("taxSaleOut").hidden = false;
     } catch (err) {
       if (id === saleRequest) $("taxSaleMsg").textContent = err.message;
     }
   };
-  document.addEventListener("portfolio", () => { fillStocks(); load(); });
-  load();
+  document.addEventListener("portfolio", () => { fillStocks(); countries ? load() : start(); });
+  start();
 })();

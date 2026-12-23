@@ -1,11 +1,11 @@
-"""Estimates the Canadian tax on the account's capital gains and dividends. It never takes tax out of the cash.
+"""Estimates the tax on the account's gains and dividends in the country you live in. It never takes tax out of the cash.
 
-Everything is converted to Canadian dollars at the exchange rate of its day, as the Canada Revenue Agency asks, so a
-gain can come from the exchange rate alone. A sale's cost is the average cost of all the shares held at that moment.
+Amounts are converted to that country's money at the exchange rate of their day, so a gain can come from the exchange
+rate alone. The rules are in tax_countries.py, and how each country works out a sale's cost is in tax_lots.py.
 """
 import time
 from contextlib import closing
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 
@@ -14,31 +14,30 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from performance import fetch_from, trading_date
-from tax_rates import PROVINCES, YEAR, income_tax
+from tax_countries import COUNTRIES, NOT_ADVICE
+from tax_lots import DAYS, shift
 
-INCLUDED = 0.5        # the part of a capital gain that is taxed
-WITHHELD = 0.15       # the US keeps this much of a dividend paid to a Canadian who filed form W-8BEN
-LOSS_DAYS = 30        # buying the stock this many days before or after selling at a loss can cancel the loss
 FX_SECONDS = 60 * 60
 
-rates_kept = {}       # start date -> (time, [(date, Canadian dollars per US dollar), ...])
+rates_kept = {}       # (currency, start date) -> (time, [(date, price of a US dollar), ...])
 loading = Lock()
 
 
-def exchange_rates(start):
+def exchange_rates(currency, start):
+    if currency == "USD":
+        return [(start, 1.0)]
     with loading:
-        when, rows = rates_kept.get(start, (0, None))
+        when, rows = rates_kept.get((currency, start), (0, None))
         if rows and time.time() - when < FX_SECONDS:
             return rows
         try:
-            closes = yf.Ticker("CAD=X").history(start=start)["Close"].dropna()
+            closes = yf.Ticker(f"{currency}=X").history(start=start)["Close"].dropna()
             rows = [(d.strftime("%Y-%m-%d"), float(c)) for d, c in closes.items()]
         except Exception:
             rows = []
         if not rows:
             raise HTTPException(502, "Exchange rates are unavailable right now. Try again shortly.")
-        rates_kept.clear()
-        rates_kept[start] = time.time(), rows
+        rates_kept[currency, start] = time.time(), rows
         return rows
 
 
@@ -47,71 +46,36 @@ def rate_on(rows, day):
     return next((rate for d, rate in reversed(rows) if d <= day), rows[0][1])
 
 
-def tax_year(day):
-    """A trade counts in the year it settles, one business day later. That moves the last trading day of a year to the next one."""
-    settled = date.fromisoformat(day) + timedelta(days=1)
-    while settled.weekday() > 4:
-        settled += timedelta(days=1)
-    return settled.year
+def outcome(country, person, trades, dividends, rates, today):
+    """Every sale, oldest first, and every tax year's gains, dividends and tax, newest first."""
+    def rate(day):
+        return rate_on(rates, day)
 
-
-def sales(trades, rates, today):
-    """Each sale with its gain in Canadian dollars, oldest first.
-
-    trades: (date, symbol, side, qty, price), oldest first and in today's shares, from splits.py
-
-    A loss is denied ("superficial") for shares that were bought from 30 days before the sale to 30 days after it, and
-    are still held at the end of that time. The denied part isn't lost: it is added to the cost of the shares you hold.
-    """
-    moves = {}
-    for day, symbol, side, qty, *_ in trades:
-        moves.setdefault(symbol, []).append((day, float(qty if side == "buy" else -qty)))
-    pools = {}    # each stock's shares and their total cost
-    found = []
-    for day, symbol, side, qty, price, *_ in trades:
-        qty, amount = float(qty), float(qty * price) * rate_on(rates, day)
-        held, cost = pools.get(symbol, (0, 0))
-        if side == "buy":
-            pools[symbol] = held + qty, cost + amount
-            continue
-        sold_cost = cost * qty / held
-        gain, denied = amount - sold_cost, 0
-        sold_on = date.fromisoformat(day)
-        first, last = ((sold_on + timedelta(days=d)).isoformat() for d in (-LOSS_DAYS, LOSS_DAYS))
-        if gain < 0:
-            bought = sum(q for d, q in moves[symbol] if q > 0 and first <= d <= last)
-            left = sum(q for d, q in moves[symbol] if d <= last)
-            denied = -gain * min(qty, bought, max(left, 0)) / qty
-        left = held - qty if held - qty > 1e-6 else 0
-        pools[symbol] = left, (cost - sold_cost if left else 0) + denied    # with no shares left, it goes to the next ones bought
-        found.append({"date": day, "year": tax_year(day), "symbol": symbol, "qty": qty, "proceeds": amount, "cost": sold_cost,
-                      "gain": gain + denied, "denied": denied, "watch_until": last if gain + denied < -0.005 and last >= today else None})
-    return found
-
-
-def years(sold, dividends, rates, income, province, this_year):
-    """Each tax year's gains, dividends and the extra tax on them, newest first. Net losses carry forward to later years."""
-    paid = [(int(d["date"][:4]), d["amount"] * rate_on(rates, d["date"])) for d in dividends]
-    names = [this_year, *(s["year"] for s in sold), *(y for y, _ in paid)]
-    result, carried = [], 0
+    sold = country.sales(trades, rate)
+    for s in sold:
+        s["year"] = country.trade_year(s["date"])
+        last = shift(s["date"], DAYS)
+        s["watch_until"] = last if country.watch and s["gain"] < -0.005 and last >= today else None
+    paid = [(country.year_of(d["date"]), d["amount"] * rate(d["date"])) for d in dividends]
+    names = [country.trade_year(today), *(s["year"] for s in sold), *(y for y, _ in paid)]
+    years, carried = [], {}
     for year in range(min(names), max(names) + 1):
         mine = [s for s in sold if s["year"] == year]
-        net = sum(s["gain"] for s in mine)
-        used = min(carried, max(net, 0))
-        taxable = (max(net, 0) - used) * INCLUDED
         got = sum(amount for y, amount in paid if y == year)
-        base = income_tax(income, province)
-        with_dividends = income_tax(income + got, province)
-        withheld = got * WITHHELD
-        gains_tax = income_tax(income + got + taxable, province) - with_dividends
-        # The tax the US kept is a credit against the Canadian tax on the same dividends, but isn't paid back beyond that
-        dividend_tax = max(with_dividends - base, withheld)
-        result.append({"year": year, "sales": len(mine), "gains": sum(max(s["gain"], 0) for s in mine),
-                       "losses": sum(min(s["gain"], 0) for s in mine), "denied": sum(s["denied"] for s in mine),
-                       "used_losses": used, "taxable": taxable, "gains_tax": gains_tax, "dividends": got, "withheld": withheld,
-                       "dividend_tax": dividend_tax, "tax": gains_tax + dividend_tax, "losses_left": carried - used + max(-net, 0)})
-        carried = result[-1]["losses_left"]
-    return result[::-1]
+        gains_tax, dividend_tax, taxable, carried = country.year(person, mine, got, carried)
+        withheld = got * (person.get("us_rate", country.withheld * 100) / 100)
+        years.append({"year": year, "label": country.label(year), "sales": len(mine), "gains": sum(max(s["gain"], 0) for s in mine),
+                      "losses": sum(min(s["gain"], 0) for s in mine), "taxable": taxable, "gains_tax": gains_tax, "dividends": got,
+                      "withheld": withheld, "dividend_tax": dividend_tax, "tax": gains_tax + dividend_tax,
+                      "losses_left": sum(carried.values())})
+    return sold, years[::-1]
+
+
+def describe(c):
+    """What the page needs to ask the person about this country."""
+    return {"name": c.name, "currency": c.currency, "asks_income": c.asks_income,
+            "choice": c.choice and {"question": c.choice[0], "options": c.choice[1], "usual": c.choice[2]},
+            "extras": [{"key": key, "question": question, "usual": usual} for key, question, usual in c.extras]}
 
 
 def tax_router(connect, clean, load, account):
@@ -122,27 +86,41 @@ def tax_router(connect, clean, load, account):
     def script():
         return FileResponse(Path(__file__).parent / "tax.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
+    @router.get("/api/tax/countries")
+    def countries():
+        return {code: describe(c) for code, c in COUNTRIES.items()}
+
     @router.get("/api/tax")
-    def estimate(income: float = 60000, province: str = "ON", symbol: str = "", qty: int = 0):
+    def estimate(country: str, income: float = 0, choice: str = "", state: float = 0, gains_rate: float = 0, dividends_rate: float = 0,
+                 us_rate: float = 30, symbol: str = "", qty: int = 0):
         """The tax so far. With a symbol and qty, also what selling those shares now would add."""
-        if province not in PROVINCES:
-            raise HTTPException(400, "Pick a province or territory from the list")
-        if not 0 <= income <= 100_000_000:
+        if country not in COUNTRIES:
+            raise HTTPException(400, "Pick a country from the list")
+        c = COUNTRIES[country]
+        if not 0 <= income <= 1_000_000_000:    # also refuses NaN
             raise HTTPException(400, "Other income must be zero or more")
+        person = {"income": income}
+        if c.choice:
+            if choice not in c.choice[1]:
+                raise HTTPException(400, f"{c.choice[0]}: pick one from the list")
+            person["choice"] = choice
+        typed = {"state": state, "gains_rate": gains_rate, "dividends_rate": dividends_rate, "us_rate": us_rate}
+        for key, question, _ in c.extras:
+            if not 0 <= typed[key] <= 100:
+                raise HTTPException(400, f"{question.removesuffix(', %')} must be between 0% and 100%")
+            person[key] = typed[key]
+
         today = trading_date(datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
         trades, data = load()
         with closing(connect()) as con:
             now = account(con, *data, trades=trades)
-        rates = exchange_rates(fetch_from(trades[0][0] if trades else today))
-        this_year = tax_year(today)
-
-        def outcome(all_trades):
-            sold = sales(all_trades, rates, today)
-            return sold, years(sold, now["dividends"], rates, income, province, this_year)
-
-        sold, by_year = outcome(now["trades"])
-        result = {"years": by_year, "sales": sold[::-1], "this_year": this_year, "rates_year": YEAR, "today": today,
-                  "rate": rates[-1][1], "rate_date": rates[-1][0], "provinces": {k: v[0] for k, v in PROVINCES.items()}, "sale": None}
+        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today))
+        this_year = c.trade_year(today)
+        sold, years = outcome(c, person, now["trades"], now["dividends"], rates, today)
+        result = {"years": years, "sales": sold[::-1], "this_year": this_year, "this_label": c.label(this_year), "rates_label": c.label(c.rates_year),
+                  "currency": c.currency, "terms": c.terms, "watch": c.watch,
+                  "other_years": any(y["year"] != c.rates_year for y in years), "rate": rates[-1][1], "rate_date": rates[-1][0],
+                  "notes": [*c.notes, NOT_ADVICE], "sale": None}
         if symbol:
             symbol = clean(symbol)
             held = now["positions"].get(symbol, (0, 0))[0]
@@ -150,10 +128,12 @@ def tax_router(connect, clean, load, account):
                 raise HTTPException(400, f"You own {held} shares of {symbol}. Enter a number from 1 to {held}." if held else f"You don't own {symbol}")
             if not data[0][symbol]:
                 raise HTTPException(404, f"No data for {symbol}")
-            after, by_year_after = outcome([*now["trades"], (today, symbol, "sell", qty, data[0][symbol][-1][1])])
-            before = next(y for y in by_year if y["year"] == this_year)
-            new = next(y for y in by_year_after if y["year"] == this_year)
-            result["sale"] = {**after[-1], "extra_tax": new["tax"] - before["tax"]}
+            new_sale = (today, symbol, "sell", qty, data[0][symbol][-1][1])
+            after, years_after = outcome(c, person, [*now["trades"], new_sale], now["dividends"], rates, today)
+
+            def total(rows):
+                return next(y for y in rows if y["year"] == this_year)["tax"]
+            result["sale"] = {**after[-1], "extra_tax": total(years_after) - total(years)}
         return result
 
     return router
