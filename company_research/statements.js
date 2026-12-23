@@ -1,0 +1,76 @@
+// Income statement, balance sheet, cash flow and ratios, as a tab of Company research (shell.js).
+(() => {
+  const {add, safe, day, pct, change, compact, none, pick, bars, foot} = companyResearch;
+  const month = iso => day(iso, {month: "short", year: "numeric"});
+
+  // More of these is good. A rising cost isn't, so the other rows stay without a color.
+  const GOOD = ["sales", "gross", "operating", "pretax", "profit", "eps", "start_profit", "operating_cash", "free_cash", "equity"];
+
+  add("statements", "Financial statements", (box, r) => {
+    box.innerHTML = `
+      <div class="bar"><div id="fsWhich"></div><div id="fsSpan"></div></div>
+      <div class="bar" id="fsViewRow"><span class="dim">Show</span><div id="fsView"></div></div>
+      <div id="fsBarsBox"><h3 class="first" id="fsTitle"></h3><div id="fsBars"></div></div>
+      <div class="wide" tabindex="0" role="region" aria-label="Figures by period" style="margin-top:16px"><table id="fsTable"></table></div>
+      <p class="dim" id="fsNote"></p>
+      <div id="fsLong" hidden><h3>Longer history, by fiscal year</h3><div id="fsLongPick"></div><div id="fsLongBars" style="margin-top:12px"></div>
+        <p class="dim">From the annual reports the company filed with the SEC. Net income here includes what belongs to all kinds of shares.</p></div>
+      ${foot(r, `${r.currency ? `Amounts are in ${safe(r.currency)}. ` : ""}Figures can have gaps or mistakes, so check the company's own report before relying on one.`)}`;
+    let which = "income", span = "years", view = "values", row = null;
+
+    const write = {
+      money: compact, count: compact, "per share": n => n == null ? none : (n < 0 ? "−" : "") + Math.abs(n).toFixed(2),
+      percent: n => pct(n), times: n => n == null ? none : `${n.toFixed(2)}×`,
+    };
+    const plain = html => html.replace(/<[^>]*>/g, "");
+
+    function draw() {
+      const data = r[span], ratios = which === "ratios", ends = data.ends;
+      $("fsViewRow").hidden = ratios;
+      const statement = data.statements.find(s => s.key === which);
+      const rows = ratios ? data.ratios : statement.rows;
+      // The bars follow the row that was clicked
+      const chosen = rows.find(x => x.name === row) || rows.find(x => x.key === "assets") || rows.find(x => x.key === "operating_cash") || rows[0];
+      $("fsBarsBox").hidden = !chosen;
+      if (!chosen) return $("fsTable").innerHTML = '<tr><td class="dim">Yahoo has no figures for this.</td></tr>';
+      const shown = ratios ? "values" : view === "quarter" && span === "years" ? "values" : view;
+      const cells = x => x[shown].map(n => shown === "values" ? write[x.kind](n) : shown === "part" ? pct(n) : GOOD.includes(x.key) ? change(n) : change(n).replace(/<span class="(up|down)">/, "<span>"));
+      const useful = shown === "part" ? rows.filter(x => x.part.some(n => n != null)) : rows;
+      $("fsTable").style.minWidth = `${210 + ends.length * 90}px`;
+      $("fsTable").innerHTML = `<tr><th>${span === "years" ? "Fiscal year ended" : "Quarter ended"}</th>${ends.map(e => `<th scope="col">${month(e)}</th>`).join("")}</tr>` +
+        useful.map(x => `<tr${x.total ? ' style="font-weight:600"' : ""}><td><button type="button" class="link" data-row="${safe(x.name)}" style="text-align:left;font-weight:inherit${x === chosen ? ";color:var(--act)" : ""}" title="Show it in the chart">${safe(x.name)}</button>${x.about ? `<small>${safe(x.about)}</small>` : ""}</td>${cells(x).map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+      $("fsTitle").textContent = `${chosen.name} by ${span === "years" ? "fiscal year" : "quarter"}`;
+      bars($("fsBars"), ends.map((e, i) => [month(e), chosen.values[i]]).reverse(), n => plain(write[chosen.kind](n)), $("fsTitle").textContent);
+      $("fsNote").textContent = "Click a row to see it in the chart. " + (
+        shown === "part" ? (which === "balance" ? "Each line is shown as part of total assets." : "Each line is shown as part of revenue in the same period.")
+        : shown === "year" ? "Change against the same period a year earlier. It shows n/a after a loss or when the earlier period is missing." + (span === "quarters" ? " Yahoo only has about 5 quarters, so older ones have nothing to compare with." : "")
+        : shown === "quarter" ? "Change against the quarter before. Many companies sell more in some seasons, so the change on a year earlier is often fairer."
+        : which === "cash" ? "Money going out is negative."
+        : ratios && span === "quarters" ? "Returns on equity and assets are only shown by year, because one quarter's profit is too short for them." : "");
+    }
+
+    function drawView() {
+      const options = [["values", "Amounts"], ["part", which === "balance" ? "Part of total assets" : "Part of revenue"], ["year", "Change on a year earlier"]];
+      if (span === "quarters") options.push(["quarter", "Change on the quarter before"]);
+      if (!options.some(o => o[0] === view)) view = "values";
+      pick($("fsView"), "What to show", options, view, key => { view = key; draw(); });
+    }
+    pick($("fsWhich"), "Statement", [...r.years.statements.map(s => [s.key, s.name]), ["ratios", "Ratios"]], which, key => { which = key; row = null; drawView(); draw(); });
+    pick($("fsSpan"), "Period", [["years", "By year"], ["quarters", "By quarter"]], span, key => { span = key; drawView(); draw(); });
+    $("fsTable").onclick = e => {
+      if (!e.target.dataset.row) return;
+      row = e.target.dataset.row;
+      draw();
+      [...$("fsTable").querySelectorAll("[data-row]")].find(b => b.dataset.row === row)?.focus({preventScroll: true});
+    };
+    drawView();
+    draw();
+
+    if (r.long) {
+      const showLong = name => bars($("fsLongBars"), r.long.find(l => l.name === name).points.map(([end, v]) => [end.slice(0, 4), v]), n => plain(compact(n)), name);
+      $("fsLong").hidden = false;
+      pick($("fsLongPick"), "Figure", r.long.map(l => [l.name, l.name]), r.long[0].name, showLong);
+      showLong(r.long[0].name);
+    }
+  });
+})();

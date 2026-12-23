@@ -17,6 +17,7 @@ from alerts import AlertBook
 from search import Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from cash import cash_changes, cash_router, counts_from, create_tables, pay_dividends
+from company_research import company_research_router
 from competitors import competitors_router
 from dcf import router as dcf_router
 from earnings import Earnings
@@ -342,6 +343,7 @@ def portfolio():
             "splits": [s for s in now["splits"] if s["symbol"] in positions or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
+app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
 app.include_router(Earnings(connect).router)    # past earnings against estimates
 app.include_router(AlertBook(connect, clean, download, portfolio).router)    # smart alerts
 app.include_router(forecast_router(clean, portfolio))    # forecasting lab
