@@ -603,7 +603,9 @@ In the tests of the forecasting lab no price model clearly beat "the price stays
 
 **When it holds still:** if prices are missing or more than 20 minutes old, it doesn't trade until they are back. If a price is more than 20% away from the last close, it waits for the first hour of the day in case the stock split.
 
-**Charts.** The progress line shows the latest trading day minute by minute, or every day since the first trade, next to the same money in the S&P 500. The day's line is worked out from the trades and Yahoo's prices, so closing the app leaves no gap in it. A pie chart shows how the money is spread over stocks and cash.
+**Adding cash.** You can add cash at any time. It isn't counted as a gain, so the returns and the daily loss leave it out, and the S&P 500 line gets the same amount at the same time.
+
+**Charts.** The progress line shows the gain or loss in dollars, minute by minute on the latest trading day or day by day since the first trade, next to the same money in the S&P 500. The day's line is worked out from the trades and Yahoo's prices, so closing the app leaves no gap in it. A pie chart shows how the money is spread over stocks and cash.
 
 **Test on past prices** runs a strategy over 2, 5 or 10 years with the same signals, limits and costs, next to the S&P 500 and to just holding its stocks. The walk-forward line uses, for each year, the settings that did best in the two years before it. These results are kept apart from what the AutoTrader really earned.
 

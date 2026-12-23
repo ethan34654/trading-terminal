@@ -17,12 +17,13 @@ from fastapi.testclient import TestClient
 
 import alerts
 import app
+import benchmarks
 import forecast
 import portfolios
 from autotrader import engine as engines
 from autotrader import history, risk, store
 from autotrader.strategies import KINDS, checked, rsi_table
-from autotrader.web import day_line
+from autotrader.web import day_line, market_line
 from backtest import average
 from performance import MARKET_TIME
 from test_portfolios import old_file
@@ -447,6 +448,66 @@ class Page(Live):
         del self.prices["AAA"]
         found = self.send("GET", "autotrader/today")
         self.assertEqual((found["points"], found["missing"]), ([], ["AAA"]))    # no made-up line
+
+    def test_added_cash_is_no_gain(self):
+        flat = frame(np.full(len(DAYS), 500.0))
+        self.frames.update({"^SP500TR": flat, "QQQ": flat})
+        self.prices.update({"^SP500TR": 500.0, "QQQ": 500.0})
+        for fix in (patch.object(benchmarks, "load_all", lambda names, start: {n: flat.Close for n in names}), patch.object(benchmarks, "treasury_yield", lambda: (0.04, None))):
+            fix.start()
+            self.addCleanup(fix.stop)
+        self.now = at("09:58")
+        self.begin(limits={"position": 50, "invested": 100, "sector": 100, "daily_loss": 5}, size=50)
+        manual = self.send("GET", "portfolio")
+        self.send("POST", "autotrader/cash", {"amount": 5000})    # before the first trade, it is part of the starting money
+        self.check(3)
+        self.assertEqual([o["status"] for o in self.orders()], ["filled"])
+        self.prices["AAA"] = 107.1
+        self.check()
+        before, line = self.send("GET", "autotrader/account"), self.send("GET", "autotrader/performance")
+        self.assertGreater(before["profit"], 200)
+        self.assertAlmostEqual(before["return"], before["profit"] / 30000)
+        self.now += 86400    # the next day, so that yesterday's gain was made without the new cash
+        self.frames = {s: frame([*f.Close, self.prices[s]], DAYS.append(pd.DatetimeIndex(["2026-03-11"]))) for s, f in self.frames.items()}
+        self.engine.kept = None
+        before = self.send("GET", "autotrader/account")
+        self.assertEqual(self.send("POST", "autotrader/cash", {"amount": 30000.004}), {"amount": 30000})
+        after, line = self.send("GET", "autotrader/account"), self.send("GET", "autotrader/performance")
+        self.assertAlmostEqual(after["total"], before["total"] + 30000)
+        self.assertAlmostEqual(after["cash"], before["cash"] + 30000)
+        for same in ("profit", "return"):
+            self.assertAlmostEqual(after[same], before[same])
+        self.assertAlmostEqual(after["today"]["amount"], 0)
+        self.assertEqual(after["use"]["daily_loss"], 0)
+        self.assertEqual((after["start"], after["added"]), (25000, 35000))
+        self.assertAlmostEqual(line["points"][-1]["sp500"], 60000)    # the made-up market stands still
+        self.assertAlmostEqual(line["rows"]["account"]["return"], after["return"])
+        self.assertAlmostEqual(line["points"][-1]["account"] - line["points"][-1]["put_in"], after["profit"])
+        points = self.send("GET", "autotrader/today")["points"]
+        self.assertEqual((points[0]["put_in"], points[-1]["put_in"]), (30000, 60000))    # so the gain in the chart doesn't jump
+        self.assertAlmostEqual(points[-1]["account"] - points[0]["account"], 30000)
+        self.assertAlmostEqual(points[-1]["sp500"] - points[0]["sp500"], 30000)
+        self.assertIn("You added $30,000.00 in cash.", self.log())
+        self.assertEqual(self.send("GET", "portfolio"), manual)
+
+    def test_bad_amounts_of_cash(self):
+        self.send("POST", "autotrader/cash", {"amount": 100}, status=404)    # no account yet
+        self.send("POST", "autotrader", {"start": 1000, "starters": False})
+        for bad in (0, -5, 0.001, 1e10, "x"):
+            self.send("POST", "autotrader/cash", {"amount": bad}, status=422)
+        self.assertEqual(self.send("GET", "autotrader/account")["total"], 1000)
+
+    def test_added_cash_and_the_daily_loss_limit(self):
+        self.begin(limits={"position": 50, "invested": 100, "sector": 100, "daily_loss": 2, "stop_loss": 0}, size=50)
+        self.check(3)
+        self.prices["AAA"] = 96.0    # 4% of the account
+        self.send("POST", "autotrader/cash", {"amount": 100})
+        self.check()
+        self.assertEqual(self.state(), "paused")
+
+    def test_the_market_gets_the_same_cash(self):
+        self.assertEqual(market_line([60, 120, 180], [10, 20, 40], 100, [(30, 7), (90, 40), (500, 8)]), [100, 240, 488])
+        self.assertEqual(day_line([60, 120, 180], {}, {}, 148, [], [(30, 7), (90, 40), (500, 8)]), [100, 140, 140])
 
     def test_no_line_from_before_the_account(self):
         self.now = at("17:00")
