@@ -86,7 +86,7 @@
       ["2y", "2-year government bond", "What investors ask to lend to the government for 2 years. It moves with where they expect the central bank's rate to go."],
       ["10y", "10-year government bond", "The safe return that mortgages, company loans and stock values are measured against."]]},
     {id: "inflation", title: "Inflation", when: month, show: v => pct(v), choices: [
-      ["cpi", "Consumer prices (CPI)", "How much more households pay than a year earlier. Both central banks aim for 2%, the Fed by a similar measure called PCE."],
+      ["cpi", "Consumer prices (CPI)", "How much more households pay than a year earlier. Both central banks aim for 2%, the Fed by a similar measure called PCE. US prices of October 2025 were never collected because of a government shutdown, so October 2026 has no figure."],
       ["core", "Consumer prices without food and energy", "Food and energy prices jump around, so this shows the underlying trend better."],
       ["ppi", "Producer prices (PPI)", "What producers get for their goods, compared with a year earlier. It can reach shops later. The US figure also covers services and Canada's covers only industrial goods, so compare each with its own past."]]},
     {id: "jobs", title: "Jobs", when: month, show: v => pct(v), choices: [
@@ -206,18 +206,18 @@
     const before = (key, back) => s[key]?.points.at(-1 - back);
     const cell = (key, form, when, back, word) => {
       const now = last(key), then = before(key, back);
-      return now ? `<td><b>${form(now[1])}</b><div>${when(now[0])}${then ? `, ${form(then[1])} ${word}` : ""}</div></td>` : "<td><span>No figure right now</span></td>";
+      return now ? `<td><b>${form(now[1])}</b><div>${when(now[0])}${then ? `, ${form(then[1])} ${word || `in ${when(then[0])}`}` : ""}</div></td>` : "<td><span>No figure right now</span></td>";
     };
     const range = us => us && last("us_policy") ? `<td><b>${last("us_policy_low") ? `${pct(last("us_policy_low")[1], 2)} to ` : ""}${pct(last("us_policy")[1], 2)}</b><div>${day(last("us_policy")[0])}${before("us_policy", 52) ? `, top was ${pct(before("us_policy", 52)[1], 2)} a year earlier` : ""}</div></td>` : us ? "<td><span>No figure right now</span></td>" : cell("ca_policy", exact, day, 52, "a year earlier");
     const row = (name, key, form, when, back, word) => `<tr><td>${name}</td>${["us", "ca"].map(c => cell(`${c}_${key}`, form, when, back, word)).join("")}</tr>`;
     $("economyGlance").innerHTML = "<tr><th></th><th>United States</th><th>Canada</th></tr>" +
       `<tr><td>Central bank rate</td>${range(true)}${range(false)}</tr>` +
-      row("Inflation, past year", "cpi", v => pct(v), month, 1, "the month before") +
-      row("Unemployment rate", "unemployment", v => pct(v), month, 1, "the month before") +
-      row("New jobs in the month", "new_jobs", people, month, 1, "the month before") +
-      row("Economic growth, yearly rate", "gdp", v => pct(v), quarter, 1, "the quarter before") +
+      row("Inflation, past year", "cpi", v => pct(v), month, 1) +
+      row("Unemployment rate", "unemployment", v => pct(v), month, 1) +
+      row("New jobs in the month", "new_jobs", people, month, 1) +
+      row("Economic growth, yearly rate", "gdp", v => pct(v), quarter, 1) +
       row("10-year government bond", "10y", exact, day, 52, "a year earlier") +
-      (last("us_gdp_now") ? `<tr><td>Growth estimate, ${quarter(last("us_gdp_now")[0])}</td><td><b>${pct(last("us_gdp_now")[1])}</b><div>GDPNow, a running estimate by the Atlanta Fed, not an official figure</div></td><td><span>No similar free source</span></td></tr>` : "");
+      (last("us_gdp_now") && last("us_gdp_now")[0] > (last("us_gdp")?.[0] || "") ? `<tr><td>Growth estimate, ${quarter(last("us_gdp_now")[0])}</td><td><b>${pct(last("us_gdp_now")[1])}</b><div>GDPNow, a running estimate by the Atlanta Fed, not an official figure</div></td><td><span>No similar free source</span></td></tr>` : "");
   }
 
   let latest = null, parts = null;

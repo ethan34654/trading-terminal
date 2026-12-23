@@ -34,7 +34,7 @@ YEARS = 11                   # one more than the page can show, because yearly c
 KEEP_SECONDS = 6 * 3600
 PRICE_SECONDS = 10 * 60
 RETRY_SECONDS = 15 * 60      # after a failed download, so an outage isn't hammered
-TIMEOUT = 30
+TIMEOUT = 20
 
 # All days since 1962, because the Fed keeps that file ready. For a shorter one it answers nothing until it has made it
 FED_URL = ("https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs="
@@ -106,7 +106,8 @@ def read_statcan(found):
 
 
 def ask(url, **options):
-    reply = requests.request(options.pop("method", "GET"), url, timeout=TIMEOUT, headers={"User-Agent": "Mozilla/5.0"}, **options)
+    # Doesn't pose as a browser, because FRED leaves scripts that do without an answer
+    reply = requests.request(options.pop("method", "GET"), url, timeout=TIMEOUT, **options)
     reply.raise_for_status()
     return reply
 
