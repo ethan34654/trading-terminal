@@ -13,10 +13,11 @@ html{scrollbar-gutter:stable}
 main{max-width:1100px;margin:auto;padding:16px}
 #tabs{position:sticky;top:0;z-index:5;display:flex;background:var(--bg);border-bottom:1px solid var(--line);margin:8px 0 16px}
 #tabs button{flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 16px;border-bottom:3px solid transparent}
-/* Where ten tabs don't fit next to each other they stand in two rows, so that none is out of sight */
-@media (max-width:920px){:root{--tabs:80px}#tabs{display:grid;grid-template-columns:repeat(5,auto)}#tabs button{height:40px;padding:0 2px}}
+/* Where eleven tabs don't fit next to each other they stand in two rows, so that none is out of sight */
+@media (max-width:1040px){:root{--tabs:80px}#tabs{display:grid;grid-template-columns:repeat(6,auto)}#tabs button{height:40px;padding:0 2px}}
 @media (max-width:480px){#tabs button{font-size:12px}}
-@media (max-width:350px){#tabs button{font-size:11px}}
+@media (max-width:400px){#tabs button{font-size:11px}}
+@media (max-width:350px){#tabs button{font-size:10px;padding:0}}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
@@ -102,6 +103,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <div id="stale" role="status"></div>
 </section>
 <div id="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="tab-dashboard" aria-controls="panel-dashboard">Dashboard</button>
   <button role="tab" id="tab-trade" aria-controls="panel-trade">Trade</button>
   <button role="tab" id="tab-portfolio" aria-controls="panel-portfolio">Portfolio</button>
   <button role="tab" id="tab-ideas" aria-controls="panel-ideas">Ideas</button>
@@ -115,6 +117,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 </div>
 <!-- The sections that aren't written out here are added by their own scripts -->
 <div id="panels">
+<div class="panel" role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard"></div>
 <div class="panel" role="tabpanel" id="panel-trade" aria-labelledby="tab-trade">
 <section>
   <form id="search" class="row">
@@ -202,6 +205,7 @@ $("tabs").onkeydown = e => {
   goToTab(tab.id.slice(4));
   tab.focus();
 };
+if (!location.hash) history.replaceState(null, "", "#dashboard");    // what the app opens with
 addEventListener("hashchange", () => openTab(location.hash.slice(1)));
 openTab(location.hash.slice(1));
 
@@ -554,6 +558,8 @@ schedule();
 <script src="/company_research/filings.js"></script>
 <script src="/workspace.js"></script>
 <script src="/company.js"></script>
+<script src="/dashboard_widgets.js"></script>
+<script src="/dashboard.js"></script>
 <script>
 // Links to the sections of the two tabs that have many
 for (const name of ["portfolio", "research"]) {
