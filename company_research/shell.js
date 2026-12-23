@@ -1,7 +1,6 @@
 // The Company research section: one ticker box and a tab for each part. statements.js, estimates.js, ownership.js and filings.js
 // add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
 const companyResearch = (() => {
-  const hint = "Financial statements, analyst estimates, owners and SEC filings of one company.";
   const section = document.createElement("section");
   section.id = "co";
   section.innerHTML = `
@@ -35,11 +34,12 @@ const companyResearch = (() => {
       .coFoot{margin-top:16px!important;color:var(--dim);font-size:12px}
     </style>
     <h2>Company research</h2>
+    <p>Financial statements, analyst estimates, owners and SEC filings of one company.</p>
     <form id="coForm" class="row">
-      <input id="coSymbol" data-ticker required placeholder="Company or ticker" aria-label="Company name or ticker to research">
+      <label>Company or ticker<input id="coSymbol" data-ticker required></label>
       <button>Show company</button>
     </form>
-    <div id="coMsg" role="status">${hint}</div>
+    <div id="coMsg" role="status"></div>
     <div id="coOut" hidden>
       <div id="coName"></div>
       <div class="coPick" id="coTabs" role="tablist" aria-label="Parts of company research"></div>
@@ -167,7 +167,7 @@ const companyResearch = (() => {
     symbol = null;
     parts.forEach(p => { p.symbol = null; p.box.replaceChildren(); });
     $("coOut").hidden = true;
-    $("coMsg").textContent = hint;
+    $("coMsg").textContent = "";
   }
 
   $("coForm").onsubmit = e => {
@@ -181,12 +181,6 @@ const companyResearch = (() => {
   };
   addClear($("coForm").querySelector("button"), $("coOut"), $("coMsg"), clear);
   $("coSymbol").oninput = clear;
-  $("coSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    if ($("coSymbol").value.trim().toUpperCase() === $("symbol").value.trim().toUpperCase()) return;
-    clear();
-    $("coSymbol").value = $("symbol").value;
-  });
 
   // Opens a company here from anywhere on the page, as companyResearch.open("AAPL", "filings")
   function openCompany(wanted, key = open) {

@@ -21,7 +21,7 @@
     <h2>Strategy backtest</h2>
     <p id="btRuleText"></p>
     <form id="backtest" class="row">
-      <label>Ticker<input id="btSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="btSymbol" required maxlength="10"></label>
       <label>Rule<select id="btRule">
         <option value="1 20">Price and its 20-day average</option>
         <option value="20 50">20-day and 50-day averages</option>
@@ -47,7 +47,7 @@
       <div id="btChart"></div>
       <table id="btStats"></table>
       <h3>What this test assumes and leaves out</h3>
-      <ul id="btNote">
+      <ul id="btNote" class="note">
         <li>A signal uses the day's closing price, so the trade happens at the next day's opening price.</li>
         <li>Trading costs and taxes are left out. The rule trades more often than holding, so they would hurt it more.</li>
         <li>Cash earns no interest while the rule is out of the stock.</li>
@@ -78,19 +78,20 @@
     $("btRuleText").textContent = `Buy when ${fast && slow ? crossing(fast, slow) : "the short average crosses above the long one"}, and sell when it falls back below. How would that have done against just holding the stock?`;
   }
 
-  const pct = n => (n * 100).toFixed(1) + "%";
+  const written = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  const pct = n => fixed(n * 100, 1) + "%";
   let chart, strategy, hold, last;
   let latest = 0;
 
-  function legend(day, a, b) {
-    $("btDay").textContent = day;
+  function legend(date, a, b) {
+    $("btDay").textContent = date ? written(date) : "";
     $("btStrategy").textContent = money(a);
     $("btHold").textContent = money(b);
   }
 
   // Made on the first run, because the chart can't measure itself while the section is hidden.
   function makeChart() {
-    chart = LightweightCharts.createChart($("btChart"), {
+    chart = newChart($("btChart"), {
       autoSize: true,
       handleScroll: false,
       handleScale: false,
@@ -113,7 +114,7 @@
     const s = r.strategy, h = r.hold;
     const gap = s.final - h.final;
     last = r.curve[r.curve.length - 1];
-    $("btHead").textContent = `${r.symbol}, ${r.curve[0].time} to ${last.time}: ` +
+    $("btHead").textContent = `${r.symbol}, ${written(r.curve[0].time)} to ${written(last.time)}: ` +
       (Math.abs(gap) < 0.005 ? "the rule and just holding ended level."
         : `the rule ended ${money(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} just holding.`);
     $("btOut").hidden = false;
@@ -179,9 +180,4 @@
     describe();
   };
   describe();
-  $("btSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("btSymbol").value = $("symbol").value;
-  });
 })();

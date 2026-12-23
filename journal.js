@@ -22,7 +22,7 @@
     </style>
     <div id="journal">
       <h2>Trading journal</h2>
-      <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. Trades from before the journal, and orders that filled by themselves, are here too.</p>
+      <p id="journalIntro">Write why you made each trade, then come back later to see how it turned out. <span class="note">Trades from before the journal, and orders that filled by themselves, are here too.</span></p>
       <div id="journalEdit"></div>
       <div id="journalMsg" role="status"></div>
       <div class="row listHead">
@@ -33,7 +33,7 @@
       </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Trades and their notes"><table id="journalList"></table></div>
       <h3>Which reasons worked</h3>
-      <p id="journalReasonsNote"></p>
+      <p id="journalReasonsNote" class="note"></p>
       <table id="journalReasons"></table>
     </div>`;
   $("panel-portfolio").append(section);
@@ -44,7 +44,7 @@
   const dates = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric"});
   const day = t => dates.format(time(t));
   const did = t => `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.price, t.currency)}`;
-  const percent = (profit, cost) => `${(profit / cost * 100).toFixed(1)}%`;
+  const percent = (profit, cost) => `${fixed(profit / cost * 100, 1)}%`;
 
   let trades = [], reasons = {buy: [], sell: []};
   let results = {};
@@ -112,7 +112,7 @@
     const r = results[t.id];
     if (!r) return `<span class="dim">…</span>`;
     if (r.error) return `<span class="dim">${r.error}</span>`;
-    return `<span class="${tone(r.profit)}">${accountMoney(r.profit)} (${percent(r.profit, r.cost)})</span><div class="dim">${r.state}</div>`;
+    return `<span class="${tone(r.profit)}">${signed(r.profit)} (${percent(r.profit, r.cost)})</span><div class="dim">${r.state}</div>`;
   }
 
   function draw() {
@@ -153,7 +153,7 @@
     if (known.some(r => !r)) return "…";
     if (known.some(r => r.error)) return "Some prices are missing";
     const profit = known.reduce((sum, r) => sum + r.profit, 0), cost = known.reduce((sum, r) => sum + r.cost, 0);
-    return `${known.filter(r => r.profit > 0).length} of ${known.length} made money, <span class="${tone(profit)}">${accountMoney(profit)} (${percent(profit, cost)}) in total</span>`;
+    return `${known.filter(r => r.profit > 0).length} of ${known.length} made money, <span class="${tone(profit)}">${signed(profit)} (${percent(profit, cost)}) in total</span>`;
   }
 
   async function loadTrades() {

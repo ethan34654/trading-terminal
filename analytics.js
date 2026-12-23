@@ -9,7 +9,7 @@ const analytics = (() => {
       #anTabs button{background:none;color:var(--dim);border:1px solid var(--line);font-weight:400}
       #anTabs button:hover{color:var(--text)}
       #anTabs button[aria-selected=true]{color:var(--text);border-color:var(--act);font-weight:600}
-      #analytics p{margin:0 0 12px;max-width:100ch}
+      #analytics p{margin:0 0 12px;max-width:90ch}
       #analytics h3{font-size:14px;margin:20px 0 6px}
       #analytics form,.anControls{align-items:end;margin-bottom:8px}
       #analytics .row label{display:grid;gap:4px;color:var(--dim)}
@@ -21,7 +21,7 @@ const analytics = (() => {
       .anStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 32px;margin:12px 0}
       .anStats span,.anDim{color:var(--dim)}
       .anStats b{display:block;font-size:20px;font-weight:600}
-      .anNote{color:var(--dim);padding-left:18px;max-width:100ch;margin:16px 0 0}
+      .anNote{color:var(--dim);padding-left:18px;max-width:90ch;margin:16px 0 0}
       .anKey{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--dim);margin:8px 0}
       .anKey i{display:inline-block;width:14px;height:8px;margin-right:6px}
       .anChart{height:240px;margin:8px 0}
@@ -40,7 +40,7 @@ const analytics = (() => {
 
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const flat = (n, digits) => Math.abs(n) < 0.5 / 10 ** digits ? 0 : n;    // no "-0.0"
-  const pct = (n, digits = 1) => `${flat(n * 100, digits).toFixed(digits)}%`;
+  const pct = (n, digits = 1) => `${fixed(flat(n * 100, digits), digits)}%`;
   const signed = (n, digits = 1) => `${flat(n * 100, digits) > 0 ? "+" : ""}${pct(n, digits)}`;
   const notes = lines => `<ul class="anNote">${lines.filter(Boolean).map(l => `<li>${l}</li>`).join("")}</ul>`;
   const leftOut = r => {
@@ -86,7 +86,7 @@ const analytics = (() => {
     box.id = `an-${view.key}`;
     box.setAttribute("role", "tabpanel");
     box.setAttribute("aria-labelledby", `anTab-${view.key}`);
-    box.innerHTML = `<p>${view.about}</p>${view.controls || ""}<div class="anMsg" role="status"></div><div class="anBody" hidden>${view.html}</div>`;
+    box.innerHTML = `<p class="anDim">${view.about}</p>${view.controls || ""}<div class="anMsg" role="status"></div><div class="anBody" hidden>${view.html}</div>`;
     const tab = Object.assign(document.createElement("button"), {type: "button", id: `anTab-${view.key}`, role: "tab", textContent: view.name});
     tab.setAttribute("aria-controls", box.id);
     tab.onclick = () => show(view.key);
@@ -111,13 +111,13 @@ const analytics = (() => {
   function lineChart(box, read) {
     let chart, series = [], days = [];
     function make() {
-      chart = LightweightCharts.createChart(box, {
+      chart = newChart(box, {
         autoSize: true,
         handleScroll: false,    // always shows everything, so the page scrolls normally over it
         handleScale: false,
         layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
         grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
-        localization: {priceFormatter: n => `${n.toFixed(0)}%`}
+        localization: {priceFormatter: n => `${fixed(n, 0)}%`}
       });
       chart.timeScale().subscribeSizeChange(() => chart.timeScale().fitContent());
       chart.subscribeCrosshairMove(e => read(days.indexOf(e.time)));

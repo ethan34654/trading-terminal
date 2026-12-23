@@ -44,11 +44,11 @@
     </details>
     <div id="hcMsg" role="status"></div>
     <div id="hcDone" hidden><table id="hcList"></table>
-      <p class="dim">What you paid moves along with the shares. The tax estimate treats a swap as a sale at your average cost, and counts the new shares as bought that day. Many countries have their own rules for this. The trading journal keeps following the original stock.</p></div>
+      <p class="note dim">What you paid moves along with the shares. The tax estimate treats a swap as a sale at your average cost, and counts the new shares as bought that day. Many countries have their own rules for this. The trading journal keeps following the original stock.</p></div>
     <h3>What happened to your stocks</h3>
     <form id="ca" class="row">
       <select id="caStocks" aria-label="Which stocks"><option value="held">Stocks you own</option><option value="watched">Your watchlist</option><option value="one">One stock</option></select>
-      <input id="caSymbol" maxlength="10" size="10" placeholder="Ticker" aria-label="Ticker" hidden>
+      <input id="caSymbol" data-ticker aria-label="Company or ticker" hidden>
       <button>Show actions</button>
       <select id="caKind" aria-label="Kind of action"><option value="main">All but buybacks</option><option value="">All kinds</option>${Object.entries(KINDS).map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}</select>
     </form>
@@ -57,8 +57,8 @@
       <div class="scroll" tabindex="0" role="region" aria-label="Corporate actions"><table id="caList"></table></div>
       <div id="caSharesBox"><h3>Share counts, buybacks and new shares</h3>
         <div class="scroll" tabindex="0" role="region" aria-label="Share counts"><table id="caShares"></table></div>
-        <p class="dim">Buybacks and new shares don't change how many shares you own. They change how big a part of the company each one is.</p></div>
-      <p id="caNote" class="dim"></p>
+        <p class="note dim">Buybacks and new shares don't change how many shares you own. They change how big a part of the company each one is.</p></div>
+      <p id="caNote" class="note dim"></p>
     </div>`;
   $("tradesTitle").closest("section").before(section);
 
@@ -199,7 +199,7 @@
     const one = $("caStocks").value === "one";
     $("caSymbol").hidden = !one;
     $("caSymbol").required = one;
-    if (one) $("caSymbol").value ||= $("symbol").value;
+    if (one) $("caSymbol").focus();
   };
   $("caSymbol").oninput = clear;
   addClear($("ca").querySelector("button"), $("caOut"), $("caMsg"), clear);

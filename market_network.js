@@ -2,7 +2,7 @@
 // Uses $, api, table, clock, openChart and latestPortfolio from index.html.
 (() => {
   const KINDS = {stock: ["Company", "#338ced"], bond: ["Bond fund", "#e76624"], commodity: ["Commodity fund", "#00a888"]};    // checked for color blindness
-  const OPPOSITE = "#f0776c", LINK = "#9db4c8";
+  const OPPOSITE = "var(--down)", LINK = "var(--dim)";
   const TOO_CLOSE = 30, STEPS = 420;    // pixels between two names, and rounds of arranging
   const KEY = "networkAdded";
   const section = document.createElement("section");
@@ -11,7 +11,7 @@
     <style>
       #network h3{font-size:14px;margin:24px 0 4px}
       #network .dim,#network p{color:var(--dim)}
-      #network p{margin:8px 0;max-width:100ch}
+      #network p{margin:8px 0;max-width:90ch}
       #netForm label,#netAdd label{display:grid;gap:4px;color:var(--dim)}
       #netForm,#netAdd{align-items:end;gap:10px 16px}
       #netForm select{color:var(--text)}
@@ -34,7 +34,7 @@
       #netGraph .node{cursor:pointer}
       #netGraph .node .hit{fill:transparent}
       #netGraph .node .dot{stroke:var(--bg);stroke-width:2px}
-      #netGraph .node.picked .dot{stroke:#fff}
+      #netGraph .node.picked .dot{stroke:var(--text)}
       #netGraph .faded{opacity:.2}
       #netGraph text.faded{opacity:.4}
       #netZoom{position:absolute;right:8px;top:8px;display:flex;gap:4px}
@@ -60,7 +60,7 @@
       @media (max-width:640px){#netBox{height:460px}}
     </style>
     <h2>Market correlation network</h2>
-    <p>Shows which large companies, bonds and commodities move together from day to day. Two that are linked usually rise and fall on the same days, so owning both spreads less risk than it seems.</p>
+    <p>Shows which large companies, bonds and commodities move together from day to day. <span class="note">Two that are linked usually rise and fall on the same days, so owning both spreads less risk than it seems.</span></p>
     <form id="netForm" class="row">
       <label>Time<select id="netPeriod"><option>Loading…</option></select></label>
       <label>Highlight<select id="netFocus"><option value="">Everything</option></select></label>
@@ -77,20 +77,20 @@
           <div id="netTip" hidden></div></div>
         <div id="netInfo" tabindex="0" role="region" aria-label="Closest links"></div>
       </div>
-      <p id="netNote"></p>
-      <form id="netAdd" class="row"><label>Add a stock or fund<input id="netSymbol" data-ticker required placeholder="Company or ticker"></label><button>Add</button>
+      <p id="netNote" class="note"></p>
+      <form id="netAdd" class="row"><label>Company or ticker to add<input id="netSymbol" data-ticker required></label><button>Add</button>
         <button type="button" id="netMine" class="plain">Add what I own</button><div id="netAdded"></div></form>
       <h3>Do sectors stick together?</h3>
       <div class="netWide"><table id="netSectors" style="min-width:560px"></table></div>
-      <p>The average over all pairs of the companies on the graph, for the time picked above.</p>
+      <p class="note">The average over all pairs of the companies on the graph, for the time picked above.</p>
       <div id="netUnder" hidden>
         <h3>What changes when the market is under stress</h3>
         <p id="netStressSays"></p>
         <div id="netScale"><span>−1, opposite ways</span><i></i><span>1, always together. 0 means unrelated.</span></div>
         <div class="netWide" tabindex="0" role="region" aria-label="Correlations in calm and stressed markets"><table id="netStress"></table></div>
-        <p id="netStressNote"></p>
+        <p id="netStressNote" class="note"></p>
         <div class="netPair"><div><h3>Pairs that got closer</h3><table id="netUp"></table></div><div><h3>Pairs that grew apart</h3><table id="netDown"></table></div></div>
-        <p>These are the pairs with the biggest change from calm days to stress days. They are picked from thousands, so chance plays a part in who is on top.</p>
+        <p class="note">These are the pairs with the biggest change from calm days to stress days. They are picked from thousands, so chance plays a part in who is on top.</p>
       </div>
     </div>`;
   $("panel-market").append(section);
@@ -100,7 +100,7 @@
   const two = v => v === null ? "n/a" : (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const drop = change => `${Math.round(change * 100)}%`.replace("-", "−");
-  const color = v => v === null ? "transparent" : `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;    // as in the X-ray
+  const color = v => v === null ? "#383838" : `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;    // as in the X-ray
   const list = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const svg = $("netGraph"), box = $("netBox");

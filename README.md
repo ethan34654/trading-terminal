@@ -30,7 +30,9 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
 - **Price charts:** daily candles with a 20-day moving average, from 1 month to 5 years.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
-- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL.
+- **Look and layout:** the account value, today's change and the tabs stay in view. Click a section's title to fold it, and the app remembers it. The **i** next to a title explains its numbers. The sun or moon at the top switches between a dark and a light page.
+- **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
+- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Cash and dividends:** add or remove cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
@@ -98,7 +100,7 @@ You need [Python](https://www.python.org/downloads/) 3.10 or newer and an intern
 3. Start the app:
 
    ```
-   python -m uvicorn app:app
+   python serve.py
    ```
 
 4. Open http://127.0.0.1:8000 in your browser. To stop the app, press **Ctrl+C** in the terminal.
@@ -300,18 +302,22 @@ The model projects five years of unlevered free cash flow, adds a Gordon growth 
 
 You can change all three. The sensitivity table shows the base value at discount rates and terminal growth rates up to one percentage point higher and lower.
 
-The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform). Unlike the Excel models there, it counts short-term investments as cash and uses the live Treasury yield. It covers non-bank companies that trade and report in USD.
+The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform). Unlike the Excel models there, it counts short-term investments as cash and uses the live Treasury yield.
+
+- **Shares** are counted as today's market value divided by the price when the annual report counts a different kind, such as Berkshire's class A shares or BP's London shares.
+- **The automatic discount rate** is never below 6%, because the value grows without limit as the rate nears terminal growth. You can still type a lower one.
+- **Some companies have no DCF**, and the page says why: banks, insurers, real estate trusts, companies whose debt pays for loans to their customers (such as Ford, GM, Caterpillar and Deere), and companies without operating income. The rest must trade and report in USD.
 
 ### Valuation calculators
 
 Compares five methods for one stock: the DCF above and the four below. Open one to change its numbers, and the value updates as you type. A method that doesn't suit the company says why.
 
 - **Dividend discount:** all future dividends in today's money. Growth starts from the past 3 years of regular dividends, between -5% and 12%.
-- **Residual income:** book value plus the profit above what shareholders ask for. By default that extra return fades away over 10 years. It works for banks, which the DCF doesn't cover.
+- **Residual income:** book value plus the profit above what shareholders ask for. By default that extra return fades away over 10 years. It works for banks and insurers, which the DCF doesn't cover.
 - **Comparable companies:** what the stock would cost at the middle P/E, forward P/E, EV/EBITDA, price to sales and price to book of similar companies. It starts with the largest ones in the same industry on Yahoo, and you can type your own.
 - **Reverse DCF:** the sales growth that today's price needs, next to the growth of the past 3 years.
 
-The dividend and residual income methods discount at the 10-year US Treasury yield plus beta times 5%. All of this covers companies that trade and report in USD.
+The dividend and residual income methods discount at the 10-year US Treasury yield plus beta times 5%, and at least 6%. All of this covers companies that trade and report in USD.
 
 ### Valuation football field and short interest
 
@@ -319,7 +325,8 @@ In the Research tab. Type a ticker to see the range of values from the DCF, comp
 
 - **Its own past multiples** are the middle half of the stock's price to earnings, sales and operating cash flow over up to five years, applied to its last four quarters. They need quarterly reports at the SEC, which most foreign companies don't file.
 - **Takeovers (precedent transactions)** have no reliable free source. Add the multiples you know, up to 20 per company, and they become a bar on the chart. They are kept in `trades.db`.
-- **A method without a value** is named below the chart with the reason.
+- **A method without a value** is named below the chart with the reason. That includes one that comes out at zero or less, because a share can't be worth less than nothing.
+- **A bar that says little**, because its ends are far apart or its weakest case is below zero, has a note below the chart.
 
 **Short interest** shows the share of the float sold short, the days to cover and what the shorted shares are worth.
 
@@ -670,7 +677,7 @@ This project is for education only and is not investment advice.
 | `test_forecast_portfolio.py` | Checks of the portfolio forecast |
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
-| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_research.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_options.py`, `test_portfolios.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |

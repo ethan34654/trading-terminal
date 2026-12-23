@@ -6,8 +6,7 @@
     <style>
       #ordersIntro,#ordersState,#ordersHint{color:var(--dim)}
       #ordersIntro{margin:0 0 10px;max-width:90ch}
-      #orderForm label{display:flex;align-items:center;gap:6px}
-      #orderForm input{width:110px}
+      #orderForm input[type=number]{width:110px}
       #ordersHint{margin:8px 0 0;min-height:20px}
       #ordersMsg{min-height:20px;margin:4px 0 8px;color:var(--act)}
       #ordersState.bad{color:var(--down)}
@@ -19,20 +18,20 @@
       #ordersMore:empty{display:none}
     </style>
     <h2>Orders</h2>
-    <p id="ordersIntro">Buy or sell by itself at a price you set, with paper money. <strong>This only works while the app is running</strong> and your computer is awake. This page can be closed. Prices come from Yahoo and can be delayed, so a fill can show up here some minutes after it happened. Prices are in the currency the stock trades in.</p>
+    <p id="ordersIntro">Buy or sell by itself at a price you set, with paper money. <strong>This only works while the app is running</strong> and your computer is awake. <span class="note">This page can be closed. Prices come from Yahoo and can be delayed, so a fill can show up here some minutes after it happened. Prices are in the currency the stock trades in.</span></p>
     <form id="orderForm" class="row">
-      <label>Stock <input id="orderSymbol" required maxlength="10"></label>
-      <select id="orderType" aria-label="Order type">
+      <label>Company or ticker<input id="orderSymbol" data-chart required></label>
+      <label>Order<select id="orderType">
         <option value="buy limit">Buy if it falls to (limit)</option>
         <option value="sell limit">Sell if it rises to (limit)</option>
         <option value="sell stop">Sell if it falls to (stop)</option>
         <option value="buy stop">Buy if it rises to (stop)</option>
         <option value="sell stop-limit">Sell if it falls to (stop-limit)</option>
         <option value="buy stop-limit">Buy if it rises to (stop-limit)</option>
-      </select>
-      <label><span id="orderPriceName">Price</span> <input id="orderPrice" type="number" min="0.01" step="0.01" required></label>
-      <label id="orderLimitBox" hidden>Limit <input id="orderLimit" type="number" min="0.01" step="0.01"></label>
-      <label>Shares <input id="orderQty" type="number" min="1" step="1" value="1" required></label>
+      </select></label>
+      <label><span id="orderPriceName">Price</span><input id="orderPrice" type="number" min="0.01" step="0.01" required></label>
+      <label id="orderLimitBox" hidden>Limit<input id="orderLimit" type="number" min="0.01" step="0.01"></label>
+      <label>Shares<input id="orderQty" type="number" min="1" step="1" value="1" required></label>
       <button>Place order</button>
     </form>
     <p id="ordersHint"></p>
@@ -131,13 +130,6 @@
   $("orderType").onchange = hint;
   hint();
 
-  // The stock follows the chart until you type one yourself
-  let typed = false;
-  $("orderSymbol").oninput = () => typed = $("orderSymbol").value !== "";
-  const follow = () => { if (!typed) $("orderSymbol").value = current || $("symbol").value; };
-  new MutationObserver(follow).observe($("quote"), {childList: true});
-  follow();
-
   $("orderForm").onsubmit = async e => {
     e.preventDefault();
     const button = $("orderForm").querySelector("button");
@@ -145,13 +137,12 @@
     button.disabled = true;
     $("ordersMsg").textContent = "Placing…";
     try {
-      const o = await api("/api/orders", {symbol: $("orderSymbol").value, side, kind, qty: Number($("orderQty").value), price: Number($("orderPrice").value),
+      const o = await api("/api/orders", {symbol: $("orderSymbol").value.trim() || current, side, kind, qty: Number($("orderQty").value), price: Number($("orderPrice").value),
         limit_price: kind === "stop-limit" ? Number($("orderLimit").value) : null});
       $("ordersMsg").textContent = `Order placed: ${name(o).toLowerCase()} ${price(o)}, ${o.qty} ${o.symbol}`;
       $("orderPrice").value = $("orderLimit").value = "";
       list = "waiting";
-      typed = false;
-      follow();
+      $("orderSymbol").value = "";
       update();
     } catch (e) {
       $("ordersMsg").textContent = e.message;

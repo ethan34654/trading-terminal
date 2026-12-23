@@ -17,7 +17,7 @@
     <h2>Rebalance</h2>
     <p>Choose how much of your account each stock should be. The app then lists the trades that get you there. It only suggests, and never trades.</p>
     <form id="rebAdd" class="row">
-      <input id="rebSymbol" required placeholder="Company or ticker" aria-label="Company name or ticker to add a target for">
+      <label>Company or ticker<input id="rebSymbol" required></label>
       <button class="plain">Add a stock</button>
       <button type="button" id="rebEqual" class="plain">Split equally</button>
       <button type="button" id="rebCurrent" class="plain">Use today's mix</button>
@@ -38,7 +38,7 @@
     <div id="rebOut" hidden>
       <h3 id="rebHead"></h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="rebHead"><table id="rebTable"></table></div>
-      <p id="rebNote"></p>
+      <p id="rebNote" class="note"></p>
     </div>`;
   ($("optForm") || $("holdings")).closest("section").after(section);
 
@@ -177,7 +177,7 @@
     targets = Object.fromEntries(Object.entries(e.detail).map(([s, percent]) => [s, String(percent)]));
     draw(true);
     $("rebMsg").textContent = "These targets are the mix you chose. Click Suggest trades to see the trades.";
-    section.scrollIntoView({behavior: "smooth"});
+    bringUp(section, {behavior: "smooth"});
   });
   load();
 })();

@@ -1,7 +1,6 @@
 // Dividend center of one stock: history, growth, payout, sustainability score, dates and expected income.
 // Uses $, api, money, tone, current, addClear and goToTab from index.html, and stock.js's buttons.
 (() => {
-  const hint = "Shows how a stock's dividend has grown, whether the company can afford it, and what it could pay you.";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -30,18 +29,19 @@
       #dcPayouts,#dcPlanRows{min-width:560px}
     </style>
     <h2>Dividend center</h2>
+    <p>Shows how a stock's dividend has grown, whether the company can afford it, and what it could pay you.</p>
     <form id="dc" class="row">
-      <label>Ticker<input id="dcSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="dcSymbol" data-ticker required placeholder="Company or ticker"></label>
       <button>Show dividends</button>
     </form>
-    <div id="dcMsg" role="status">${hint}</div>
+    <div id="dcMsg" role="status"></div>
     <div id="dcOut" hidden>
       <div id="dcHead"></div>
       <div id="dcBody">
         <div id="dcStats" class="dcStats"></div>
         <p id="dcNext"></p>
         <div id="dcScoreBox"><h3>Can it keep paying?</h3><div id="dcScore"></div><div class="scroll" tabindex="0" role="region" aria-label="Checks behind the score"><table id="dcChecks"></table></div>
-          <p class="dim">A rule of thumb from past figures, with limits chosen for this app. A high score doesn't promise that the dividend continues.</p></div>
+          <p class="note dim">A rule of thumb from past figures, with limits chosen for this app. A high score doesn't promise that the dividend continues.</p></div>
         <h3>Dividends per share by year</h3>
         <div id="dcGrowth" class="dcStats"></div>
         <div id="dcChart"></div>
@@ -58,12 +58,12 @@
           <div id="dcPlanMsg" role="status"></div>
           <div id="dcPlanOut" hidden><div id="dcPlanStats" class="dcStats"></div>
             <div class="scroll" tabindex="0" role="region" aria-label="Projection by year"><table id="dcPlanRows"></table></div></div>
-          <p class="dim">This only works out your own assumptions. It isn't a forecast. It counts parts of shares and leaves out tax and fees.</p>
+          <p class="note dim">This only works out your own assumptions. It isn't a forecast. It counts parts of shares and leaves out tax and fees.</p>
         </div>
         <h3 id="dcListTitle">Every dividend</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="dcListTitle"><table id="dcList"></table></div>
       </div>
-      <p id="dcNote" class="dim"></p>
+      <p id="dcNote" class="note dim"></p>
     </div>`;
   $("panel-research").append(section);
 
@@ -197,7 +197,7 @@
     planned++;
     shown = null;
     $("dcOut").hidden = true;
-    $("dcMsg").textContent = hint;
+    $("dcMsg").textContent = "";
   }
 
   $("dc").onsubmit = async e => {
@@ -225,17 +225,12 @@
 
   addClear($("dc").querySelector("button"), $("dcOut"), $("dcMsg"), clear);
   $("dcSymbol").oninput = clear;
-  $("dcSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("dcSymbol").value = $("symbol").value;
-  });
 
   const button = Object.assign(document.createElement("button"), {id: "stockDividends", textContent: "See its dividends", className: "plain"});
   function openCenter(symbol) {
     $("dcSymbol").value = symbol;
     goToTab("research");
-    section.scrollIntoView({behavior: "smooth"});
+    bringUp(section, {behavior: "smooth"});
     $("dc").requestSubmit();
   }
   button.onclick = () => openCenter(current);

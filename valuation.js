@@ -6,7 +6,8 @@
       #val label,#valInputs label{display:grid;gap:4px;color:var(--dim)}
       #val,#valInputs{align-items:end}
       #valInputs{margin:12px 0}
-      #valSymbol,#valInputs input{color:var(--text);width:130px}
+      #valSymbol,#valInputs input{color:var(--text)}
+      #valInputs input{width:130px}
       #valInputs input.wide{width:min(330px,80vw)}
       #valMsg,#valModelMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #valAll td:last-child,#valAll th:last-child{text-align:left;padding-left:20px;color:var(--dim)}
@@ -14,11 +15,11 @@
       #valAll td:not(:last-child){white-space:nowrap}
       #valAll tr.open{background:var(--bg)}
       #valAll tr.open td:first-child{box-shadow:inset 3px 0 var(--act);padding-left:12px}
-      #valOut h3{font-size:16px;margin:24px 0 4px}
+      #valOut h3{margin:24px 0 4px}
       #valOut h4{font-size:14px;margin:18px 0 4px}
       #valBig{font-size:24px;font-weight:600}
       #valOut .dim,#valNote{color:var(--dim)}
-      #valOut p{margin:4px 0;max-width:80ch}
+      #valOut p{margin:4px 0;max-width:90ch}
       #valWarn{color:var(--act);margin:8px 0;padding-left:18px}
       #valDetail table{margin:8px 0;min-width:560px}
       #valDetail .base{outline:2px solid var(--act);outline-offset:-2px;font-weight:600}
@@ -27,11 +28,12 @@
       #valDetail td.why{text-align:left;color:var(--dim)}
     </style>
     <h2>Valuation calculators</h2>
+    <p>Values a stock in five ways. Then open one to change its numbers.</p>
     <form id="val" class="row">
-      <label>Ticker<input id="valSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="valSymbol" required maxlength="10"></label>
       <button>Compare methods</button>
     </form>
-    <div id="valMsg" role="status">Values a stock in five ways. Then open one to change its numbers.</div>
+    <div id="valMsg" role="status"></div>
     <div id="valOut" hidden>
       <div id="valHead"></div>
       <table id="valAll"></table>
@@ -45,7 +47,7 @@
         <ul id="valWarn"></ul>
         <div id="valDetail"></div>
       </div>
-      <p id="valNote">Estimates for learning, not investment advice. The methods often disagree, and the gap between them shows how uncertain a value is.</p>
+      <p id="valNote" class="note">Estimates for learning, not investment advice. The methods often disagree, and the gap between them shows how uncertain a value is.</p>
     </div>`;
   $("panel-research").append(section);
 
@@ -97,7 +99,8 @@
       const name = auto.model === "dcf" ? model.name : `<button class="link" data-model="${auto.model}" aria-pressed="${auto.model === open}">${model.name}</button>`;
       const yours = changed(auto.model) ? ' <span class="dim">your numbers</span>' : "";
       const row = `<tr class="${auto.model === open ? "open" : ""}"><td>${name}${yours}</td>`;
-      if (r.missing) return `${row}<td>n/a</td><td></td><td>${safe(r.missing)}</td></tr>`;
+      const none = r.missing || (r.range && r.range.low == null && r.range.why);
+      if (none) return `${row}<td>n/a</td><td></td><td>${safe(none)}</td></tr>`;
       if (auto.model === "reverse") return `${row}<td colspan="2">${r.implied == null ? "No growth rate fits" : `Needs ${pct(r.implied)} growth`}</td><td>${model.suits}</td></tr>`;
       return `${row}<td>${r.value == null ? "n/a" : money(r.value)}</td><td>${against(r.upside)}</td><td>${model.suits}</td></tr>`;
     }).join("");
@@ -286,9 +289,4 @@
     recalculate();
   };
   document.addEventListener("autorefresh", update);
-  $("valSymbol").value = $("symbol").value;
-  $("search").addEventListener("submit", () => {
-    clear();
-    $("valSymbol").value = $("symbol").value;
-  });
 })();

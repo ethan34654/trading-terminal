@@ -14,20 +14,20 @@
       #panel-quality h3{font-size:14px;margin:22px 0 4px}
       .mrChart{max-width:900px}
       .mrChart svg{display:block;width:100%}.mrChart text{fill:var(--dim);font-size:12px}.mrChart .name{fill:var(--text)}
-      .mrChart g:hover rect.hit{fill:#ffffff0d}
+      .mrChart g:hover rect.hit{fill:var(--hover)}
       .mrRead{min-height:20px;color:var(--dim)}
       .mrYears td:not(:first-child){text-align:center}.mrYears th:not(:first-child){text-align:center}
       #mrSaved details{border-top:1px solid var(--line);padding:10px 0}#mrSaved summary{width:auto}
       #mrSaved summary small{display:block;padding-left:15px}
       #mrSaved .row{margin-top:8px}
-      #panel-quality ul{color:var(--dim);padding-left:18px;max-width:100ch}
+      #panel-quality ul{color:var(--dim);padding-left:18px;max-width:90ch}
     </style>
     <div class="row dqHead"><h2>Model scorecard</h2><div class="row">
       <select id="mrKind" aria-label="What the models forecast"><option value="price">Price</option><option value="volatility">Volatility</option></select>
       <select id="mrHorizon" aria-label="How far ahead"><option value="5">5 trading days ahead</option><option value="30" selected>30 trading days ahead</option><option value="90">90 trading days ahead</option></select></div></div>
-    <p>How good the models of the Forecast tab were on past prices, over all the stocks you tested them on. Every run of the forecasting lab on a stock adds to this.</p>
+    <p class="dim">How good the models of the Forecast tab were on past prices, over all the stocks you tested them on. Every run of the forecasting lab on a stock adds to this.</p>
     <form id="mrRun" class="row">
-      <label>Stocks to test<input id="mrStocks" required placeholder="AAPL, MSFT"></label>
+      <label>Stocks to test<input id="mrStocks" required placeholder="e.g. AAPL, KO, JPM"></label>
       <label>Models<select id="mrModels"><option value="all">All of them</option><option value="usual">Only the usual ones, quicker</option></select></label>
       <label>Test on the past<select id="mrYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
       <button>Test models</button><button type="button" id="mrStop" class="plain" hidden>Stop</button>
@@ -39,12 +39,12 @@
       <h3 id="mrChartTitle"></h3><div id="mrChart" class="mrChart"></div><div class="mrRead" id="mrRead"></div>
       <div class="dqWide" tabindex="0" role="region" aria-label="Model scorecard"><table id="mrBoard"></table></div>
       <h3>Is a model getting better or worse?</h3>
-      <p class="dim">The same comparison for each year on its own. One year holds few tests, so look for a pattern and not at a single number.</p>
+      <p class="note dim">The same comparison for each year on its own. One year holds few tests, so look for a pattern and not at a single number.</p>
       <div class="dqWide" tabindex="0" role="region" aria-label="Scores by year"><table id="mrYearTable" class="mrYears"></table></div>
       <h3>How to read this</h3><ul id="mrNotes"></ul>
     </div>`;
   saved.innerHTML = `<h2>Saved forecasts</h2>
-    <p>Each run of the lab on a stock also saves its forecast from that day. Once the days have passed, the app checks it against what happened. No model could have seen the answer, so this is the fairest test, but it takes months to fill.</p>
+    <p>Each run of the lab on a stock also saves its forecast from that day. Once the days have passed, the app checks it against what happened. <span class="note">No model could have seen the answer, so this is the fairest test, but it takes months to fill.</span></p>
     <div class="dqMsg" id="mrSavedMsg" role="status"></div><div id="mrLive" hidden><div class="dqWide" tabindex="0" role="region" aria-label="Results of saved forecasts"><table id="mrLiveTable"></table></div></div><div id="mrSaved"></div>`;
   panel.append(score, saved);
 
@@ -218,11 +218,11 @@
     }
   };
 
-  // Starts with your largest holdings, as long as nothing was typed
+  // The example in the empty box is your largest holdings
   const suggest = () => {
-    if ($("mrStocks").value || !latestPortfolio) return;
+    if (!latestPortfolio) return;
     const held = latestPortfolio.holdings.filter(h => h.currency === "USD").sort((a, b) => b.value - a.value).map(h => h.symbol);
-    $("mrStocks").value = [...new Set([...held, ...(held.length < 3 ? ["AAPL", "KO", "JPM"] : [])])].slice(0, 5).join(", ");
+    $("mrStocks").placeholder = "e.g. " + [...new Set([...held, ...(held.length < 3 ? ["AAPL", "KO", "JPM"] : [])])].slice(0, 5).join(", ");
   };
   const onOpen = () => { if (panel.classList.contains("open")) { suggest(); if (!job) load(); } };
   document.addEventListener("portfolio", suggest);

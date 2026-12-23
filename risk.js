@@ -15,14 +15,14 @@
       <div id="riskStats"></div>
       <p id="riskEarly"></p>
     </div>
-    <div id="riskNote">Loading…</div>
+    <div id="riskNote" class="note">Loading…</div>
     <div id="riskMsg" role="status"></div>`;
   $("perfBody").closest("section").after(section);
 
   // Sector names come from Yahoo, so they can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
-  const pct = (n, digits = 1) => n > 0 && n < 0.5 / 10 ** (digits + 2) ? `under ${(1 / 10 ** digits).toFixed(digits)}%` : `${(n * 100).toFixed(digits)}%`;
+  const pct = (n, digits = 1) => n > 0 && n < 0.5 / 10 ** (digits + 2) ? `under ${(1 / 10 ** digits).toFixed(digits)}%` : `${fixed(n * 100, digits)}%`;
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
   let latest = 0;    // so an older, slower reply can't replace a newer one
 

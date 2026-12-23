@@ -15,12 +15,13 @@ function showPortfolio(id, tab) {
   if (document.hasFocus()) keep();
 
   const box = document.createElement("div");
+  box.style.display = "contents";    // its bar is a part of the top bar
   box.innerHTML = `
     <style>
-      #pfBar{margin-bottom:10px}
-      #pfPick{flex:0 1 200px;min-width:120px}
-      @media (max-width:640px){#pfPick{flex:1 1 120px}}
-      #pfPanel{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+      #pfBar{flex-wrap:nowrap;flex:none}
+      #pfPick{width:150px;min-width:0;height:36px;overflow:hidden;white-space:nowrap}
+      @media (max-width:640px){#pfPick{width:104px}}
+      #pfPanel{position:absolute;z-index:7;left:0;right:0;top:calc(100% + 1px);max-height:calc(100dvh - var(--top) - 24px);overflow:auto;padding:14px;background:var(--panel);border:1px solid var(--dim);border-radius:0 0 6px 6px;box-shadow:0 8px 24px #0008}
       #pfPanel h3{font-size:14px;margin:18px 0 8px}
       #pfPanel .dim{color:var(--dim)}
       #pfPanel p{margin:8px 0 0;max-width:90ch}
@@ -55,9 +56,8 @@ function showPortfolio(id, tab) {
     <div id="pfMsg" role="status"></div>
     <p class="dim">Each portfolio has its own cash, trades, orders, alerts, dividends, targets and journal. Your watchlist, screens and saved articles are shared. Orders, alerts and dividend reinvestment keep working in every portfolio, also in the ones you aren't looking at.</p>
     <p class="dim">A portfolio's currency can't be changed later, because its whole history is counted in it. You can buy stocks in any currency either way.</p>`;
-  const top = $("total").closest("section");
-  top.prepend(box);
-  top.append(panel);
+  $("account").prepend(box);
+  $("top").append(panel);
 
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   let all = [], values = {}, renaming = null;
@@ -74,7 +74,7 @@ function showPortfolio(id, tab) {
     table($("pfList"), ["Name", "Currency", "Worth", "Total return", "Cash", ""], all.map(p => {
       const v = values[p.id], shown = p.id === shownPortfolio.id;
       const amounts = !v ? "<td>…</td><td></td><td></td>" : v.error ? `<td colspan="3" class="dim">${safe(v.error)}</td>`
-        : `<td>${inCurrency(v.total, p.currency)}</td><td class="${tone(v.return)}">${inCurrency(v.return, p.currency)}${v.put_in > 0 ? ` (${(v.return / v.put_in * 100).toFixed(2)}%)` : ""}</td><td>${inCurrency(v.cash, p.currency)}</td>`;
+        : `<td>${inCurrency(v.total, p.currency)}</td><td class="${tone(v.return)}">${inCurrency(v.return, p.currency)}${v.put_in > 0 ? ` (${fixed(v.return / v.put_in * 100, 2)}%)` : ""}</td><td>${inCurrency(v.cash, p.currency)}</td>`;
       if (p.id === renaming) return `<tr><td colspan="5"><input id="pfName" value="${safe(p.name)}" maxlength="40" aria-label="New name"></td>
         <td><button type="button" data-save="${p.id}">Save</button> <button type="button" class="plain" data-stop>Cancel</button></td></tr>`;
       return `<tr><td>${safe(p.name)}${shown ? ' <span class="dim">open now</span>' : ""}</td><td>${p.currency}</td>${amounts}

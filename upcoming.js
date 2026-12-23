@@ -6,6 +6,7 @@
     <style>
       .upNote,.upDim{color:var(--dim)}
       .upNote p{margin:8px 0 0}
+      .upNote p:has(>.note:only-child){margin:0}
       .upMsg{color:var(--act)}
       .upTag{white-space:nowrap}
       .upTag::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;border:2px solid var(--dim)}
@@ -22,7 +23,7 @@
     </style>
     <h2 id="earnTitle">Earnings calendar</h2>
     <div class="scroll" tabindex="0" role="region" aria-labelledby="earnTitle"><table id="earnTable"></table></div>
-    <div id="earnNote" class="upNote">Loading…</div>
+    <div id="earnNote" class="upNote loadable">Loading…</div>
     <div id="earnMsg" class="upMsg" role="status"></div>`;
   dividends.innerHTML = `
     <h2>Dividend forecast</h2>
@@ -34,7 +35,7 @@
       <h3>Expected dividends by date</h3>
       <div class="scroll" tabindex="0" role="region" aria-label="Expected dividends by date"><table id="divNext"></table></div>
     </div>
-    <div id="divNote" class="upNote">Loading…</div>
+    <div id="divNote" class="upNote loadable">Loading…</div>
     <div id="divMsg" class="upMsg" role="status"></div>`;
   $("tradesTitle").closest("section").before(earnings, dividends);
 
@@ -44,6 +45,7 @@
   const tag = (sure, text) => `<span class="upTag${sure ? " sure" : ""}">${text}</span>`;
   const link = symbol => `<button class="link" data-show="${symbol}" title="Show chart">${symbol}</button>`;
   const paragraphs = lines => lines.filter(Boolean).map(text => `<p>${text}</p>`).join("");
+  const note = text => `<span class="note">${text}</span>`;    // a long explanation, behind the button of look.js
   const often = {1: "once a year", 2: "twice a year", 4: "every 3 months", 12: "every month", 52: "every week"};
 
   function drawEarnings(r) {
@@ -58,7 +60,7 @@
         <td>${tag(e.confirmed, e.confirmed ? "Confirmed" : "Estimate")}</td><td>${e.eps === null ? "n/a" : money(e.eps, e.currency)}</td></tr>`),
       no_date.length + funds.length + failed.length ? "No upcoming dates found." : "Buy a stock or add one to your watchlist to see its next earnings date.");
     $("earnNote").innerHTML = paragraphs([
-      reports.length && "Dates and expected profit come from Yahoo. The expected profit per share is the average of analysts' guesses. A date marked Estimate isn't confirmed and can move by days or weeks, and even a confirmed date can change.",
+      reports.length && note("Dates and expected profit come from Yahoo. The expected profit per share is the average of analysts' guesses. A date marked Estimate isn't confirmed and can move by days or weeks, and even a confirmed date can change."),
       no_date.length && `Yahoo has no upcoming date for ${no_date.join(", ")}.`,
       funds.length && `${funds.join(", ")} ${funds.length === 1 ? "is a fund" : "are funds"}, and funds don't report earnings.`,
       failed.length && `Yahoo didn't give a calendar for ${failed.join(", ")}. The app asks again after 15 minutes.`,
@@ -118,8 +120,8 @@
         <td>${perShare(p.amount, p.currency)}</td><td>${p.qty}</td><td>${accountMoney(p.total)}</td></tr>`;
     }), "None of your stocks is expected to pay a dividend.");
     $("divNote").innerHTML = paragraphs([
-      "Every amount is an estimate, even where Yahoo lists the date. Companies can raise, cut or stop dividends at any time.",
-      "“Own it before” is the ex-dividend date: you need to own the stock before that day to get the payment. This app adds the money to your cash that day. In real life it usually arrives days or weeks later.",
+      note("Every amount is an estimate, even where Yahoo lists the date. Companies can raise, cut or stop dividends at any time."),
+      note("“Own it before” is the ex-dividend date: you need to own the stock before that day to get the payment. This app adds the money to your cash that day. In real life it usually arrives days or weeks later."),
       failed,
     ]);
   }

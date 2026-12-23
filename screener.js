@@ -27,7 +27,7 @@
       #tab-ideas[data-new]::after{content:attr(data-new);margin-left:6px;padding:1px 7px;border-radius:9px;background:var(--act);color:var(--bg);font-size:12px}
     </style>
     <h2>Stock screener</h2>
-    <p class="dim">Set your own filters to list the US stocks that pass them. Save a screen, and the app checks it by itself and tells you when a new stock passes. Passing your filters doesn't make a stock a good buy.</p>
+    <p class="dim">Set your own filters to list the US stocks that pass them. Save a screen, and the app checks it by itself and tells you when a new stock passes. <span class="note">Passing your filters doesn't make a stock a good buy.</span></p>
     <div id="screenAlertBox" hidden>
       <div class="row"><h3 id="screenAlertTitle">New matches</h3><button type="button" class="plain" id="screenSeen">Mark all as seen</button></div>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="screenAlertTitle"><table id="screenAlerts"></table></div>
@@ -53,7 +53,7 @@
     <div id="screenOut" hidden>
       <h3 id="screenHead"></h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="screenHead"><table id="screenResults"></table></div>
-      <p id="screenNote" class="dim" style="margin-top:8px"></p>
+      <p id="screenNote" class="note dim" style="margin-top:8px"></p>
       <details id="screenUnclearBox"><summary></summary>
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks that couldn't be judged"><table id="screenUnclear"></table></div>
       </details>
@@ -320,7 +320,7 @@
   banner.onclick = e => {
     if (e.target.tagName !== "BUTTON") return;
     goToTab("ideas");
-    $("screenAlertBox").scrollIntoView({behavior: "smooth"});
+    bringUp($("screenAlertBox"), {behavior: "smooth"});
   };
   $("screenSeen").onclick = async () => {
     try {

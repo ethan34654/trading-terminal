@@ -70,7 +70,7 @@
       <div id="fxNotes"></div>`,
     load: () => api("/api/factor-exposure"),
     draw(r) {
-      const {factors, explained, alpha, alpha_clear} = r.mix, two = n => `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
+      const {factors, explained, alpha, alpha_clear} = r.mix, two = n => `${n > 0 ? "+" : ""}${fixed(n, 2)}`;
       const like = factors.filter(f => f.name !== "Market" && f.clear && Math.abs(f.value) >= 0.1).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(f => LIKE[f.name][f.value > 0 ? 1 : 2]);
       $("fxHead").textContent = `Together, your stocks move like ${like.length ? [like.slice(0, -1).join(", "), like.at(-1)].filter(Boolean).join(" and ") : "the market as a whole"}. These factors explain ${pct(explained, 0)} of their daily moves.`;
       const low = Math.min(-0.2, ...factors.map(f => f.low)), high = Math.max(0.2, ...factors.map(f => f.high)), at = v => `${(v - low) / (high - low) * 100}%`;

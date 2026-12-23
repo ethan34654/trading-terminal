@@ -26,13 +26,13 @@
       <div class="dqMsg" id="dqMsg" role="status">Asking every source. This takes about 10 seconds…</div>
       <div class="dqTiles" id="dqTiles" hidden></div>
       <div class="dqWide" tabindex="0" role="region" aria-label="Data sources"><table id="dqSources" class="dqText"></table></div>
-      <p class="dim" id="dqNote"></p>
+      <p class="note dim" id="dqNote"></p>
     </section>
     <section>
       <h2>Your stocks' data</h2>
       <div class="dqMsg" id="dqStocksMsg" role="status">Checking five years of prices for each stock…</div>
       <div class="dqWide" tabindex="0" role="region" aria-label="Your stocks' data"><table id="dqStocks" class="dqText"></table></div>
-      <p class="dim">Covers the stocks you hold and watch. Missing days are only counted for US stocks, because other countries have their own holidays. Company figures count what the stock details on the Trade tab show. Sales are compared for companies that file yearly reports with the SEC.</p>
+      <p class="note dim">Covers the stocks you hold and watch. Missing days are only counted for US stocks, because other countries have their own holidays. Company figures count what the stock details on the Trade tab show. Sales are compared for companies that file yearly reports with the SEC.</p>
     </section>
     <section>
       <h2>Do two sources agree?</h2>

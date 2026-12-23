@@ -8,18 +8,18 @@
       #mcForm input{color:var(--text);width:150px}
       #mcMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #mcHead{font-size:18px;max-width:90ch}
-      #mcOut p{margin:8px 0;max-width:100ch}
+      #mcOut p{margin:8px 0;max-width:90ch}
       #mcOut h3{font-size:14px;margin:18px 0 4px}
       #mcCase{margin-top:14px}
       #mcCharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 32px}
       #mcCharts svg{display:block;width:100%;height:auto;overflow:visible}
       #mcCharts text{fill:var(--dim);font-size:12px}
-      #mcCharts .grid{stroke:#223446}
+      #mcCharts .grid{stroke:var(--grid)}
       #mcCharts .goal{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}
       #mcCharts .goalText{fill:var(--text)}
       .mcRead{min-height:40px;color:var(--dim)}
       #mcOut summary{cursor:pointer;margin-top:8px}
-      #mcNote{color:var(--dim);padding-left:18px;max-width:100ch}
+      #mcNote{color:var(--dim);padding-left:18px;max-width:90ch}
     </style>
     <h2>Monte Carlo simulator</h2>
     <p>Plays out 10,000 possible futures for your account, using how the stocks you hold have really moved, one by one and together.</p>
@@ -41,15 +41,15 @@
       </div>
       <details><summary>The values year by year</summary><div class="scroll" tabindex="0" role="region" aria-label="Values year by year"><table id="mcYearly"></table></div></details>
       <h3>What it assumes</h3>
-      <ul id="mcNote"></ul>
+      <ul id="mcNote" class="note"></ul>
     </div>`;
   ($("optForm") || $("riskBody")).closest("section").after(section);
 
   const COLOR = "#3987e5", W = 520, H = 260, LEFT = 58, RIGHT = 12, TOP = 22, BOTTOM = 26;
-  const short = n => (n < 0 ? "-" : "") + currencySign(shownPortfolio.currency) + new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: Math.abs(n) >= 1e6 ? 2 : Math.abs(n) >= 1e4 ? 0 : 1}).format(Math.abs(n));
+  const short = n => (n < 0 ? "−" : "") + currencySign(shownPortfolio.currency) + new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: Math.abs(n) >= 1e6 ? 2 : Math.abs(n) >= 1e4 ? 0 : 1}).format(Math.abs(n));
   const whole = n => accountMoney(n, 0);    // cents would look more exact than a simulation is
   const chance = n => n > 0 && n < 0.01 ? "under 1%" : n < 1 && n > 0.99 ? "over 99%" : `${Math.round(n * 100)}%`;
-  const pct = n => `${(n * 100).toFixed(1)}%`;
+  const pct = n => `${fixed(n * 100, 1)}%`;
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const NAMES = {past: "If the past average continues", ordinary: "If returns are ordinary"};
   let result = null;

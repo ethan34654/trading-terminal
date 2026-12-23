@@ -16,7 +16,7 @@
     .dashBody .words :is(th,td){text-align:left}
     .dashBars{display:grid;gap:10px}
     .dashBars span+span{float:right}
-    .dashBars i{display:block;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,var(--act) var(--part),var(--line) var(--part))}
+    .dashBars i{display:block;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(90deg,var(--fill) var(--part),var(--line) var(--part))}
     .dashNews{list-style:none;margin:0;padding:0}
     .dashNews li{padding:8px 0;border-bottom:1px solid var(--line)}
     .dashNews li:last-child{border:0}
@@ -29,9 +29,15 @@
   // Opens a tab at the section that holds the element
   const openAt = (tab, id) => () => {
     goToTab(tab);
-    if (id) $(id).closest("section").scrollIntoView({behavior: "smooth"});
+    if (id) bringUp($(id).closest("section"), {behavior: "smooth"});
   };
   const stock = symbol => el("button", {type: "button", className: "link", textContent: symbol, title: "Open this stock", onclick: () => openChart(symbol)});
+  const marked = symbol => {    // with its logo, for a list of stocks
+    const made = el("span", {className: "stock", innerHTML: logo(symbol)});
+    made.append(stock(symbol));
+    return made;
+  };
+  const month = symbol => el("span", {className: "monthLine", data: {line: symbol}});
   const colored = (n, text) => el("span", {className: tone(n)}, text);
   const stat = (name, value, detail) => el("div", {}, el("span", {}, name), el("b", {}, value), el("small", {}, detail));
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
@@ -43,16 +49,9 @@
   let accountAt = 0;
   document.addEventListener("portfolio", () => accountAt = Date.now());
   const nextAccount = () => new Promise((done, fail) => {
-    const look = () => {
-      const problem = !portfolioLoaded && $("total").textContent !== "Loading…" && $("total").textContent;
-      if (latestPortfolio) done(latestPortfolio);
-      else if (problem) fail(new Error(problem));
-      else return;
-      watch.disconnect();
-    };
-    const watch = new MutationObserver(look);
-    watch.observe($("total"), {childList: true});
+    const look = () => latestPortfolio ? done(latestPortfolio) : portfolioProblem && fail(new Error(portfolioProblem));
     document.addEventListener("portfolio", look, {once: true});
+    document.addEventListener("portfolioproblem", look, {once: true});
     look();
   });
   const accountInfo = () => ({source: PRICES, at: accountAt || Date.now()});
@@ -72,7 +71,7 @@
         box.classList.add("dashChart");
         const text = el("p"), place = el("div");
         box.replaceChildren(text, place);
-        const chart = LightweightCharts.createChart(place, {
+        const chart = newChart(place, {
           autoSize: true, handleScroll: false, handleScale: false,
           layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
           grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}},
@@ -97,8 +96,8 @@
     id: "holdings", name: "Holdings", group: "Portfolio", size: [6, 7], on: ["portfolio"], open: openAt("portfolio", "holdings"),
     async draw(box) {
       const p = await nextAccount();
-      list(box, ["Stock", "Shares", "Value", "Unrealized"], p.holdings.toSorted((a, b) => b.value - a.value).map(h =>
-        row(stock(h.symbol), h.qty, accountMoney(h.value), colored(h.pnl, accountMoney(h.pnl)))), "You don't own any stocks yet.");
+      list(box, ["Stock", "Past month", "Shares", "Value", "Unrealized"], p.holdings.toSorted((a, b) => b.value - a.value).map(h =>
+        row(marked(h.symbol), month(h.symbol), h.qty, accountMoney(h.value), colored(h.pnl, signed(h.pnl)))), "You don't own any stocks yet.");
       return accountInfo();
     }
   });
@@ -149,8 +148,8 @@
         if (message && message !== "Loading prices…") throw new Error(message);
         await new Promise(done => document.addEventListener("watchlistdrawn", done, {once: true}));
       }
-      list(box, ["Stock", "Price", "Change", "Change %"], watched.map(w => w.error ? el("tr", {}, el("td", {}, stock(w.symbol)), el("td", {colSpan: 3}, w.error))
-        : row(stock(w.symbol), money(w.price, w.currency), w.change === null ? "n/a" : colored(w.change, money(w.change, w.currency)), w.change === null ? "n/a" : colored(w.change, `${w.percent.toFixed(2)}%`))),
+      list(box, ["Stock", "Past month", "Price", "Change", "Change %"], watched.map(w => w.error ? el("tr", {}, el("td", {}, marked(w.symbol)), el("td", {colSpan: 4}, w.error))
+        : row(marked(w.symbol), month(w.symbol), money(w.price, w.currency), w.change === null ? "n/a" : colored(w.change, signed(w.change, w.currency)), w.change === null ? "n/a" : colored(w.change, `${w.percent > 0 ? "+" : ""}${fixed(w.percent, 2)}%`))),
         "Your watchlist is empty.");
       return {source: PRICES, at: watchedAt};
     }
@@ -164,7 +163,7 @@
         box.classList.add("dashChart");
         const text = el("p"), place = el("div");
         box.replaceChildren(text, place);
-        const chart = LightweightCharts.createChart(place, {
+        const chart = newChart(place, {
           autoSize: true, handleScroll: false, handleScale: false,
           layout: {background: {color: "#162433"}, textColor: "#8ea3b5"}, grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}}
         });
@@ -190,7 +189,7 @@
     }
   });
 
-  const percent = n => n === null ? "n/a" : colored(n, `${n > 0 ? "+" : ""}${(n * 100).toFixed(2)}%`);
+  const percent = n => n === null ? "n/a" : colored(n, `${n > 0 ? "+" : ""}${fixed(n * 100, 2)}%`);
   add({
     id: "market", name: "Market today", group: "Markets and news", size: [4, 6], open: openAt("market"),
     async draw(box, {get}) {

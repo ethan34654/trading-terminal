@@ -36,6 +36,7 @@ from forecast import forecast_router
 from global_search import global_search_router
 from holding_changes import holding_changes_router, received, saved_changes
 from idea_test import router as idea_test_router
+from look import day_change, look_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
@@ -106,6 +107,7 @@ def download(symbol, period=None, adjust=True, start=None):
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
         dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
         data = data.dropna(subset=["Open", "High", "Low", "Close"])
+        data = data[~data.index.strftime("%Y-%m-%d").duplicated(keep="last")]    # Yahoo can list today twice, which breaks charts
         unit = None if data.empty else ticker.history_metadata["currency"]
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
@@ -282,6 +284,12 @@ def quote(symbol: str, period: str = "1y"):
     return {"symbol": symbol, "price": candles[-1]["close"], "currency": currencies.currency_of(symbol), "candles": candles}
 
 
+@app.get("/lightweight-charts.js")
+def charts_script():
+    # Version 4.2.3 of TradingView's library. Kept here, because the page can't start without it
+    return FileResponse(ROOT / "lightweight-charts.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/elements.js")
 def elements_script():
     return FileResponse(ROOT / "elements.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
@@ -314,6 +322,7 @@ def stock(symbol: str):
     return {**found, "currency": currencies.currency_of(symbol)}
 
 
+app.include_router(look_router(clean, history))    # logos and small price lines
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 
 
@@ -421,6 +430,7 @@ def portfolio():
         return float(sum(qty * price for _, _, s, qty, price, *_ in now["trades"] if s == side)) - swapped
 
     return {"currency": mine.currency, "cash": cash, "total": total, "return": total - mine.start - added,    # added cash isn't profit
+            "today": day_change(now["trades"], closes, now["dividends"], total),
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
             "realized": now["realized"], "holdings": holdings, "trades": trades,

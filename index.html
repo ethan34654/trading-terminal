@@ -4,18 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paper trading terminal</title>
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+// Before anything is drawn, so that a light page doesn't start dark. look.js has the switch
+try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark"; } catch {}
+</script>
+<script src="/lightweight-charts.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a;--tabs:48px}
+:root{color-scheme:dark;--bg:#0f1a24;--panel:#162433;--line:#2a3d50;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a;--tabs:48px;
+  --grid:#223446;--edge:#46607a;--faint:#7389a0;--hover:#ffffff08;--mark:#1c3044;--fill:#e8b84a;--on:#0f1a24;--top:112px}    /* --top: what stays above a scrolled page, measured by look.js */
+/* The same colors for a light page, dark enough to read on white. The charts have theirs in LIGHT_CHART further down */
+:root[data-theme=light]{color-scheme:light;--bg:#f1f4f7;--panel:#ffffff;--line:#d5dee6;--text:#17242f;--dim:#55677a;--up:#0c7552;--down:#c0342a;--act:#8a5800;
+  --grid:#e4eaf0;--edge:#a9b8c6;--faint:#66788a;--hover:#0000000a;--mark:#e0edfa;--fill:#ecb440;--on:#17242f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 html{scrollbar-gutter:stable}
-main{max-width:1100px;margin:auto;padding:16px}
-#nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:8px 0 16px}
+main{max-width:1100px;margin:auto;padding:0 16px 16px}
+/* The top bar and the tabs stay in view */
+#top{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:16px}
+#account{display:flex;align-items:center;gap:8px 20px;padding:10px 0 6px}
+#worth{white-space:nowrap}
+#total{font-size:22px;font-weight:600;line-height:1.2;margin-right:8px}
+#today:empty{display:none}
+#account small,#totalName{display:block;color:var(--dim);font-size:12px}
+#summary{display:flex;gap:20px;white-space:nowrap}
+#theme{flex:none;order:9;width:36px;height:36px;padding:8px;margin-left:-8px}
+#theme svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:root[data-theme=light] #theme .sun,:root:not([data-theme=light]) #theme .moon{display:none}
+@media (max-width:1000px){#summary{display:none}}
+@media (max-width:640px){
+  /* Two rows. The first one, with the portfolios and the search box, scrolls away */
+  #account{flex-wrap:wrap;gap:8px}
+  #worth{order:2;flex:1;display:flex;align-items:baseline;flex-wrap:wrap}
+  #totalName{display:none}
+  #top{top:-46px}
+  #theme{margin:0}
+}
+@media (max-height:480px){#top{position:static}}
+#notices>*{margin:0 0 16px}
+#notices>:is([hidden],:empty){display:none}
+#nav{position:relative}
 #navOpen{display:none}
 #tabs{display:flex}
 #tabs div{display:flex}
-#tabs div+div::before{content:"";width:1px;height:20px;margin:auto 7px;background:#46607a}
+#tabs div+div::before{content:"";width:1px;height:20px;margin:auto 7px;background:var(--edge)}
 #tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 770px)/24,13px);border-bottom:3px solid transparent}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
@@ -28,25 +59,31 @@ main{max-width:1100px;margin:auto;padding:16px}
   #navOpen[aria-expanded=true]::after{margin-top:4px;rotate:225deg}
   #navOpen:hover:enabled{filter:none}
   #nav:has([data-new]) #navNow::after{content:"";display:inline-block;width:8px;height:8px;margin:0 0 2px 8px;border-radius:50%;background:var(--act)}
-  #tabs{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100dvh - var(--tabs) - 16px);overflow:auto;background:var(--panel);border:1px solid var(--dim);border-radius:0 0 6px 6px;box-shadow:0 8px 24px #0008}
+  #tabs{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100dvh - var(--top) - 16px);overflow:auto;background:var(--panel);border:1px solid var(--dim);border-radius:0 0 6px 6px;box-shadow:0 8px 24px #0008}
   #navOpen[aria-expanded=true]+#tabs{display:block}
   #tabs div{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px;padding:10px 12px 14px}
-  #tabs div+div{border-top:1px solid #46607a}
+  #tabs div+div{border-top:1px solid var(--edge)}
   #tabs div::before,#tabs div+div::before{content:attr(data-name);grid-column:1/-1;width:auto;height:auto;margin:0;background:none;color:var(--dim);font-size:12px;font-weight:600}
   #tabs button{height:44px;padding:0 6px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px}
   #tabs button[aria-selected=true]{border-color:var(--act);color:var(--act)}
 }
 #panels{position:relative}
-#panels,#panels section{scroll-margin-top:calc(var(--tabs) + 16px)}
+#panels,#panels section{scroll-margin-top:calc(var(--top) + 16px)}
 .panel{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 /* Not display:none, because a chart in there would shrink to nothing and lose its zoom, and lists would lose their place */
 .panel:not(.open){visibility:hidden;position:absolute;top:0;left:0;right:0;height:0;overflow:hidden}
 section{background:var(--panel);border:1px solid var(--line);padding:14px;overflow-x:auto}
 input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);padding:7px 10px}
-button{background:var(--act);color:var(--bg);border:0;cursor:pointer;font-weight:600}
+button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#total{font-size:34px}
-#chart{height:360px;margin:12px 0}
+#chart{position:relative;height:360px;margin:12px 0}
+#chartEmpty{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;text-align:center;background:var(--bg);border:1px dashed var(--edge);border-radius:6px}
+#chartEmpty[hidden]{display:none}
+#chartEmpty b{font-size:16px}#chartEmpty p{margin:0;color:var(--dim)}
+#chartEmpty .row{justify-content:center;max-width:640px;margin-top:4px}
+#qty{width:110px}
+#quote,#updated{line-height:36px}
+button[data-side=buy]{background:var(--up);color:var(--bg)}button[data-side=sell]{background:var(--down);color:var(--bg)}
 table{width:100%;border-collapse:collapse;text-align:right}
 th,td{padding:6px;border-bottom:1px solid var(--line)}
 th{color:var(--dim);font-weight:400}
@@ -66,6 +103,24 @@ h2{font-size:16px;margin:0 0 8px}
 #splits p{margin:8px 0 0}
 
 /* Shared looks. A new section gets these by itself */
+section h3,section h4{font-size:14px;margin:20px 0 6px}
+section p{margin:8px 0;max-width:90ch}
+::placeholder{color:var(--faint);opacity:1}
+input[type=range]{accent-color:var(--act);padding:0;background:none;border:0}
+/* In a form, the name of each box is above it */
+form.row{align-items:end}
+form.row label:has(>:is(input:not([type=checkbox],[type=radio]),select)){display:grid;gap:4px;color:var(--dim)}
+form.row label[hidden]{display:none}
+form.row label>:is(input,select){color:var(--text)}
+td .plain{padding:4px 8px}
+@media (max-width:640px){th,td{padding:6px 4px}}
+:where(table tr:has(>td)):hover{background:var(--hover)}    /* easier to follow a row of a wide table */
+/* Key figures look the same in every section: a box with a name, a large number and a line of explanation */
+main :is(#dcfCases,.fcFacts,.dqTiles,#rivalLeaders,.facts,.anStats,.dcStats,#epsStats,#reStats,.marketStats,#metricStats,#riskStats,#taxStats,#divStats,.coStats,[data-stats]){gap:12px!important;margin:12px 0}
+main :is(#dcfCases,.fcFacts,.dqTiles,#rivalLeaders,.facts,.anStats,.dcStats,#epsStats,#reStats,.marketStats,#metricStats,#riskStats,#taxStats,#divStats,.coStats,[data-stats])>div{padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--dim);font-size:13px}
+main [data-stats]>div>div{color:var(--text)}
+main :is(#dcfCases,.fcFacts,.dqTiles,#rivalLeaders,.facts,.anStats,.dcStats,#epsStats,#reStats,.marketStats,#metricStats,#riskStats,#taxStats,#divStats,.coStats)>div>b{display:block;margin:2px 0;font-size:20px;font-weight:600}
+main :is(#dcfCases,.fcFacts,.dqTiles,#rivalLeaders,.facts,.anStats,.dcStats,#epsStats,#reStats,.marketStats,#metricStats,#riskStats,#taxStats,#divStats,.coStats)>div>b:not(.up,.down){color:var(--text)}
 section{border-radius:6px}
 input,select,button,textarea{border-radius:4px}
 input[type=checkbox],input[type=radio]{accent-color:var(--act)}
@@ -73,7 +128,7 @@ button{padding:8px 11px}.plain{padding:7px 10px}input[type=date]{padding-block:6
 button:hover:enabled{filter:brightness(1.1)}
 .plain:hover:enabled{filter:none;border-color:var(--dim)}
 #tabs button{border-radius:0}
-:is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--act);outline-offset:1px}
+:is(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--act);outline-offset:1px}
 summary{width:fit-content;cursor:pointer}
 summary:hover{color:var(--act)}
 section h2+p:not([id]){color:var(--dim);margin:0 0 12px;max-width:90ch}
@@ -81,17 +136,54 @@ section [role=status]:empty{min-height:0!important;margin:0!important}    /* no 
 section div[role=status]:empty:has(+:not([hidden])){margin-bottom:12px!important}
 form.row{column-gap:12px}
 .hint{color:var(--dim)!important}    /* addClear sets this while a message line only says what the section does */
-#summary{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:6px}
 .jump>div{display:flex;flex-wrap:wrap;gap:6px 18px;padding:7px 0}
 .jump>div+div{border-top:1px solid var(--line)}
 .jump b{flex:0 0 120px;font-size:12px;line-height:20px;color:var(--act)}
 .jump button{background:none;color:var(--dim);padding:0;font-weight:400}
 .jump button:hover:enabled{filter:none;color:var(--text);text-decoration:underline}
+.jump .foldAll{margin:8px 0;color:var(--text);text-decoration:underline}
 .jump select{display:none;width:100%}
 @media (max-width:640px){.jump>div{display:none}.jump select{display:flex}}
-#summary small{display:block;color:var(--dim);font-size:12px}
 .local{display:block;color:var(--dim);font-size:12px}
 #currencies h3{font-size:14px;margin:18px 0 4px}#currencies p{margin:8px 0 0;max-width:90ch}
+
+/* Sections that fold. look.js puts the title of a section in a button. What is folded keeps its size inside, because a
+   chart that isn't drawn would lose its zoom */
+.head{display:flex;align-items:center;gap:8px}
+.fold{display:flex;align-items:center;gap:10px;padding:0;background:none;color:inherit;font:inherit;text-align:left;min-width:0}
+.fold:disabled{opacity:1}
+.fold:hover:enabled{filter:none;color:var(--act)}
+.fold::before{content:"";flex:none;width:7px;height:7px;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px}
+.folded .fold::before{rotate:-45deg;translate:0}
+#panels .folded{position:relative;height:50px;padding-block:0;overflow:clip}
+#panels .folded *{visibility:hidden!important}
+#panels>.open .folded :is(.head,.fold){visibility:visible!important}
+.folded .head{position:absolute;inset:0;margin:0!important}
+.folded+.folded{margin-top:-8px}
+.folded .fold{flex:1;height:100%;padding:0 14px;outline-offset:-3px!important}
+/* Long explanations wait behind the button next to the title. With nothing above them to explain, they show */
+.note:not(.loading){display:none}
+[hidden]+.note:not(:empty){display:block}
+.info{flex:none;width:20px;height:20px;padding:0;border-radius:50%;background:none;border:1px solid var(--edge);color:var(--dim);font:italic 600 13px/1 Georgia,serif}
+.info::before{content:"i"}
+.info:is(:hover:enabled,[aria-expanded=true]){filter:none;color:var(--act);border-color:var(--act)}
+.about{margin:4px 0 14px;padding:4px 14px;border-left:3px solid var(--edge);background:var(--bg);border-radius:0 6px 6px 0;color:var(--dim)}
+.about>div{margin:8px 0;max-width:90ch}
+.about ul{margin:8px 0;padding-left:18px;max-width:90ch}
+/* Gray bars where something is still loading */
+.loading{display:block;color:var(--dim)!important}
+.loading::after{content:"";display:block;height:104px;margin:12px 0 4px;opacity:.8;background:
+  linear-gradient(var(--line) 0 0) 0 0/100% 16px,linear-gradient(var(--line) 0 0) 0 29px/82% 16px,linear-gradient(var(--line) 0 0) 0 58px/93% 16px,linear-gradient(var(--line) 0 0) 0 87px/64% 16px;background-repeat:no-repeat}
+@media (prefers-reduced-motion:no-preference){.loading::after{animation:loading 1.4s ease-in-out infinite alternate}}
+@keyframes loading{to{opacity:.35}}
+/* A stock with its logo, or its first letters if there is none. Logos are made for a dark page, so they keep a dark tile */
+.stock{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
+.logo{position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px;overflow:hidden;border-radius:6px;background:var(--line);color:var(--dim);font-size:10px;font-weight:600}
+.logo img{position:absolute;inset:0;width:100%;height:100%;padding:3px;object-fit:contain;background:#1d2e3f;opacity:0}
+.logo img.there{opacity:1}
+.monthLine{display:inline-block;width:84px;height:24px;vertical-align:middle}
+.monthLine svg{display:block;width:100%;height:100%;overflow:visible}
+@media (max-width:640px){.monthLine{width:56px}.dashBody table:has(.monthLine) :is(th,td):nth-child(2){display:none}}
 
 /* Drop-down menus. Group names can't be clicked, so they look like headings: smaller, dimmer and on their own background.
    Browsers that can't restyle the open menu still use these colors, but not the lines and spacing further down. */
@@ -111,7 +203,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   optgroup{padding:6px 0 0;font-size:12px}
   optgroup option:first-of-type{margin-top:6px}
   optgroup option{font-size:14px}
-  optgroup+optgroup{border-top:1px solid #46607a}
+  optgroup+optgroup{border-top:1px solid var(--edge)}
 }
   [data-group="commodities"] > div:nth-child(2) { max-height: 320px; overflow-y: auto; }
   [data-group="commodities"] tr:first-child th { position: sticky; top: 0; background: var(--panel); }
@@ -123,11 +215,13 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 </head>
 <body>
 <main>
-<section>
-  <div id="total">Loading…</div>
+<header id="top">
+<div id="account">
+  <div id="worth"><span id="totalName">Account value</span><span id="total">Loading…</span><span id="today"></span></div>
   <div id="summary"></div>
-  <div id="stale" role="status"></div>
-</section>
+  <button type="button" id="theme" class="plain">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg></button>
+</div>
 <nav id="nav" aria-label="Main">
 <button type="button" id="navOpen" aria-expanded="false" aria-controls="tabs"><span id="navNow"></span></button>
 <div id="tabs" role="tablist" aria-label="Sections">
@@ -152,48 +246,53 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   </div>
 </div>
 </nav>
+</header>
+<div id="notices"><div id="stale" role="status"></div></div>
 <!-- The sections that aren't written out here are added by their own scripts -->
 <div id="panels">
 <div class="panel" role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard"></div>
 <div class="panel" role="tabpanel" id="panel-trade" aria-labelledby="tab-trade">
 <section>
   <form id="search" class="row">
-    <input id="symbol" value="MSFT" placeholder="Company or ticker" aria-label="Company name or ticker">
-    <select id="period" aria-label="Range">
+    <label>Company or ticker<input id="symbol" required autocomplete="off"></label>
+    <label>Range<select id="period">
       <option value="1mo">1 month</option><option value="6mo">6 months</option>
       <option value="1y" selected>1 year</option><option value="5y">5 years</option>
-    </select>
+    </select></label>
     <button>Show chart</button>
     <button type="button" id="chartRefresh" class="plain">Refresh chart</button>
     <strong id="quote"></strong>
     <span id="updated" role="status"></span>
   </form>
-  <div id="chart"></div>
+  <div id="chart"><div id="chartEmpty"></div></div>
   <div class="row">
-    <input id="qty" type="number" min="1" step="1" value="1" aria-label="Shares">
-    <button data-side="buy">Buy</button>
-    <button data-side="sell">Sell</button>
+    <label for="qty">Shares</label>
+    <input id="qty" type="number" min="1" step="1" value="1">
+    <button data-side="buy" disabled>Buy</button>
+    <button data-side="sell" disabled>Sell</button>
     <span id="msg" role="status"></span>
   </div>
 </section>
 <section>
   <h2>Watchlist</h2>
   <form id="watch" class="row">
-    <input id="watchSymbol" required placeholder="Company or ticker" aria-label="Company name or ticker to watch">
+    <label>Company or ticker<input id="watchSymbol" required></label>
     <button>Add to watchlist</button>
     <button type="button" id="watchRefresh" class="plain">Refresh prices</button>
   </form>
   <div id="watchMsg" role="status"></div>
-  <table id="watchlist"></table>
+  <table id="watchlist"><tr><td class="loading">Loading…</td></tr></table>
 </section>
 </div>
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
-<section><h2>Holdings</h2><table id="holdings"></table>
+<section><h2>Holdings</h2>
+  <div id="accountStats" class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+  <table id="holdings"><tr><td class="loading">Loading…</td></tr></table>
   <div id="pie" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin-top:16px"></div>
   <div id="currencies" hidden>
     <h3>By currency</h3>
     <table id="currencyTable"></table>
-    <p class="hint">Your cash is all in the portfolio's currency. Buying or selling a stock in another one converts the money at that moment's rate, without a fee. Real brokers often charge 1% to 2% for that.</p>
+    <p class="hint note">Your cash is all in the portfolio's currency. Buying or selling a stock in another one converts the money at that moment's rate, without a fee. Real brokers often charge 1% to 2% for that.</p>
   </div>
   <div id="splits"></div></section>
 <section>
@@ -203,7 +302,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
       <option value="100">Last 100</option><option value="500">Last 500</option><option value="Infinity">All time</option>
     </select>
   </div>
-  <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"></table></div>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"><tr><td class="loading">Loading…</td></tr></table></div>
 </section>
 </div>
 <div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
@@ -223,13 +322,15 @@ const shownPortfolio = /* PORTFOLIO */ null || {id: 1, name: "Main portfolio", c
 const formats = {};    // made once each, because long lists use them thousands of times
 function inCurrency(n, currency, digits) {
   const format = formats[`${currency} ${digits}`] ||= new Intl.NumberFormat("en-US", {style: "currency", currency, ...(digits !== undefined && {maximumFractionDigits: digits, minimumFractionDigits: Math.min(digits, currency === "JPY" ? 0 : 2)})});
-  return format.format(n);
+  return format.format(n).replace("-", "−");
 }
 // money is for prices, which are in US dollars unless you name another currency. accountMoney is for everything in your portfolio.
 const money = (n, currency = "USD") => inCurrency(n, currency);
 const accountMoney = (n, digits) => inCurrency(n, shownPortfolio.currency, digits);
 const currencySign = currency => inCurrency(0, currency, 0).replace("0", "").trim();
-const tone = n => n >= 0 ? "up" : "down";
+const tone = n => n > 0 ? "up" : n < 0 ? "down" : "";    // the color of a gain or a loss
+const fixed = (n, digits) => n.toFixed(digits).replace("-", "−");    // with the minus sign that money has
+const signed = (n, currency = shownPortfolio.currency) => (n >= 0.005 ? "+" : "") + money(Math.abs(n) < 0.005 ? 0 : n, currency);
 
 // The open tab is kept in the address (#news), so a reload stays on it and the browser's Back button works.
 const tabs = [...$("tabs").querySelectorAll("[role=tab]")];
@@ -243,7 +344,7 @@ function openTab(name) {
   });
   $("navNow").textContent = tab.textContent;
   // Start at the top of the new tab, without moving the page if the top is already in view
-  if ($("panels").getBoundingClientRect().top < $("nav").offsetHeight) $("panels").scrollIntoView();
+  if ($("panels").getBoundingClientRect().top < $("top").getBoundingClientRect().bottom) $("panels").scrollIntoView();
 }
 function goToTab(name) {
   openTab(name);
@@ -263,6 +364,7 @@ $("nav").addEventListener("keydown", e => {
 });
 $("tabs").onclick = e => {
   if (e.target.role !== "tab") return;
+  if (e.target.ariaSelected === "true") $("panels").scrollIntoView();    // back to the top of a long tab
   goToTab(e.target.id.slice(4));
   openMenu(false);
 };
@@ -279,7 +381,46 @@ if (!location.hash) history.replaceState(null, "", "#dashboard");    // what the
 addEventListener("hashchange", () => openTab(location.hash.slice(1)));
 openTab(location.hash.slice(1));
 
-const chart = LightweightCharts.createChart($("chart"), {
+// Scrolls to something in a section, and unfolds the section first
+function bringUp(el, options) {
+  el.closest(".folded")?.dispatchEvent(new Event("unfold"));
+  el.scrollIntoView(options);
+}
+
+// Charts take colors and not CSS names, so every chart is made here. Its colors are written for a dark page, and a light
+// one gets these instead. Colors that aren't listed work on both.
+const LIGHT_CHART = {"#162433": "#ffffff", "#8ea3b5": "#55677a", "#223446": "#e4eaf0", "#2a3d50": "#c6d1db", "#4cc9a0": "#0f8f66", "#f0776c": "#d0453a",
+  "#e8b84a": "#a86f00", "#e3ecf3": "#17242f", "#ffffff": "#17242f", "#a9bac8": "#55677a", "#162433cc": "#ffffffcc", "#c98f1e": "#a86f00", "#a585e8": "#7a55c7"};
+const isLight = () => document.documentElement.dataset.theme === "light";
+const ink = color => isLight() && LIGHT_CHART[color] || color;
+const inkAll = x => typeof x === "string" ? ink(x) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inkAll(v)])) : x;
+const chartParts = new Map();    // {chart: [[it or one of its lines, its options for a dark page], ...]}
+function newChart(box, options) {
+  options = {...options, timeScale: {borderColor: "#2a3d50", ...options.timeScale}, rightPriceScale: {borderColor: "#2a3d50", ...options.rightPriceScale}};
+  const chart = LightweightCharts.createChart(box, inkAll(options)), parts = [[chart, options]];
+  for (const add of ["addLineSeries", "addCandlestickSeries", "addHistogramSeries"]) {
+    const make = chart[add].bind(chart);
+    chart[add] = look => {
+      const series = make(inkAll(look));
+      parts.push([series, look]);
+      return series;
+    };
+  }
+  const drop = chart.removeSeries.bind(chart);
+  chart.removeSeries = series => {
+    parts.splice(parts.findIndex(p => p[0] === series), 1);
+    drop(series);
+  };
+  chartParts.set(chart, parts);
+  return chart;
+}
+const colorsOnly = x => Object.fromEntries(Object.entries(x).flatMap(([k, v]) => typeof v === "string" && v.startsWith("#") ? [[k, ink(v)]]
+  : v && Object.getPrototypeOf(v) === Object.prototype ? [[k, colorsOnly(v)]] : []));
+document.addEventListener("themechange", () => {
+  for (const parts of chartParts.values()) for (const [part, options] of parts) part.applyOptions(colorsOnly(options));
+});
+
+const chart = newChart($("chart"), {
   autoSize: true,
   // Scrolling over the chart zooms it. Keep the newest candle in view then, because the price labels follow the last visible one.
   timeScale: {rightBarStaysOnScroll: true},
@@ -292,17 +433,35 @@ const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"
 if (/^#trade\/[A-Z0-9.-]{1,10}$/.test(location.hash)) $("symbol").value = location.hash.slice(7);
 const REFRESH_MS = 3 * 60 * 1000;
 const clock = () => new Date().toLocaleTimeString();
-let current = null;
+let current = null;    // the stock on the chart. None until you open one
+const exampleTicker = () => `e.g. ${current || "AAPL"}`;    // dimmed, in empty ticker boxes
 let currentCurrency = "USD";    // what the stock on the chart trades in
 let shown = {symbol: $("symbol").value, period: $("period").value};   // what the chart refresh reloads
 let opening = 0;     // charts the user asked for that are still loading
 let portfolioLoaded = false;
 let latestPortfolio = null;
+let watched = [];
 let chartRequest = 0, portfolioRequest = 0;   // so an older, slower reply can't replace a newer one
+
+// Tries work again after a problem: 5 seconds later, then 10, 20, 40 and 80. After that the refresh every 3 minutes does.
+function retry(work) {
+  let tries = 0, timer;
+  return {
+    failed() {
+      clearTimeout(timer);
+      if (tries < 5) timer = setTimeout(work, 5000 * 2 ** tries++);
+    },
+    worked() {
+      clearTimeout(timer);
+      tries = 0;
+    }
+  };
+}
 
 async function api(url, body, method = body ? "POST" : "GET") {
   const headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
-  const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})});
+  const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})})
+    .catch(() => { throw new Error("The app isn't answering. Check that its window is still open, or start it again."); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 410) location.reload();    // this portfolio was removed in another window, so the first one opens
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
@@ -311,11 +470,22 @@ async function api(url, body, method = body ? "POST" : "GET") {
 
 function drawChart(q) {
   currentCurrency = q.currency;
+  $("chartEmpty").hidden = true;
+  document.querySelectorAll("[data-side]").forEach(b => b.disabled = false);
   $("quote").textContent = `${q.symbol} ${money(q.price, q.currency)}`;
   $("updated").textContent = `Updated at ${clock()}`;
   candles.setData(q.candles);
   sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
 }
+
+// Before the first stock is opened: what to do, and your own stocks as shortcuts
+function drawChartEmpty(message = "") {
+  if (current) return;
+  const own = [...new Set([...(latestPortfolio ? latestPortfolio.holdings : []), ...watched].map(s => s.symbol))].slice(0, 12);
+  $("chartEmpty").innerHTML = message ? `<p>${message}</p>` : `<b>No stock open yet</b><p>Type a company or ticker above and click Show chart.</p>` +
+    (own.length ? `<p>Or open one of yours:</p><div class="row">${own.map(s => `<button type="button" class="plain" data-show="${s}">${s}</button>`).join("")}</div>` : "");
+}
+$("chartEmpty").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 
 const getChart = ({symbol, period}) => api(`/api/quote/${encodeURIComponent(symbol)}?period=${period}`);
 
@@ -323,6 +493,7 @@ async function load() {
   const want = {symbol: $("symbol").value, period: $("period").value};
   const id = ++chartRequest;
   opening++;
+  drawChartEmpty("Loading the chart…");
   try {
     const q = await getChart(want);
     if (id !== chartRequest) return;
@@ -332,7 +503,9 @@ async function load() {
     chart.timeScale().fitContent();
     $("msg").textContent = "";
   } catch (e) {
-    if (id === chartRequest) $("msg").textContent = e.message;
+    if (id !== chartRequest) return;
+    $("msg").textContent = e.message;
+    drawChartEmpty();
   } finally {
     opening--;
   }
@@ -348,7 +521,7 @@ function openChart(symbol) {
 
 // Reloads the chart on screen. Leaves the zoom, the boxes and the last trade message alone.
 async function refreshChart() {
-  if (opening) return;
+  if (opening || !shown.symbol) return;
   const id = ++chartRequest;
   $("chartRefresh").disabled = true;
   try {
@@ -381,7 +554,7 @@ function addClear(after, out, message, clear) {
   button.setAttribute("aria-label", `Clear ${after.closest("section").querySelector("h2").textContent}`);
   const update = () => {
     button.hidden = out.hidden && message.textContent === idle;
-    message.classList.toggle("hint", message.textContent === idle);
+    message.classList.toggle("hint", message.textContent === idle || /^(Loading|Updated)/.test(message.textContent));
   };
   button.onclick = () => {
     clear();
@@ -432,13 +605,21 @@ function tradeList(list, head, rows) {
   if (row && row.isConnected) box.scrollTop = row.offsetTop - offset;
 }
 
+// A stock in a list, with its logo, and its price line of the past month. look.js fills both in
+const logo = symbol => `<span class="logo" aria-hidden="true">${symbol.slice(0, 2)}<img src="/api/logo/${symbol}" alt="" class="${logos.has(symbol) ? "there" : ""}"></span>`;
+const logos = new Set();    // the stocks that have one
+const stockCell = symbol => `<td><span class="stock">${logo(symbol)}<button class="link" data-show="${symbol}" title="Open this stock">${symbol}</button></span></td>`;
+const monthLine = symbol => `<span class="monthLine" data-line="${symbol}"></span>`;
+
 // An amount in the portfolio's currency, with what it was in the stock's own if that is another one
 const both = (own, local, currency) => accountMoney(own) + (currency === shownPortfolio.currency ? "" : `<small class="local">${money(local, currency)}</small>`);
 
+// Trades are saved in UTC and shown in your computer's time zone, as in the transaction log
+const tradeTime = utc => new Date(utc.slice(0, 19).replace(" ", "T") + "Z").toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
 let recentTrades = [];
 function drawTrades() {
-  tradeList($("trades"), ["Time (UTC)", "Stock", "Side", "Shares", "Price"],
-    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td>`]));
+  tradeList($("trades"), ["When", "Stock", "Side", "Shares", "Price"],
+    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${tradeTime(t[0])}</td><td><button type="button" class="link" data-show="${t[1]}" title="Open this stock">${t[1]}</button></td><td>${t[2][0].toUpperCase()}${t[2].slice(1)}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td>`]));
 }
 $("tradesShown").onchange = drawTrades;
 
@@ -508,19 +689,33 @@ function drawCurrencies(p) {
       <td class="${x.gain === null ? "" : tone(x.gain)}">${x.gain === null ? "" : accountMoney(x.gain)}</td></tr>`));
 }
 
+// What the account gained or lost on the latest trading day. On a day without trading, that was an earlier one
+function drawToday(t) {
+  const day = t && new Date(t.date + "T00:00"), now = new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"});
+  $("today").className = t ? tone(Math.round(t.amount * 100)) : "";
+  $("today").textContent = !t ? "" : `${signed(t.amount)}${t.percent === null ? "" : ` (${t.percent > 0.005 ? "+" : ""}${fixed(Math.abs(t.percent) < 0.005 ? 0 : t.percent, 2)}%)`} ${t.date === now ? "today" : `on ${day.toLocaleDateString("en-US", {weekday: "long"})}`}`;
+  $("today").title = "Change since the close of the trading day before, without cash you added or removed";
+}
+
+let portfolioProblem = "";
+const refreshAgain = retry(() => refresh());
 async function refresh() {
   const id = ++portfolioRequest;
   try {
     const p = await api("/api/portfolio");
     if (id !== portfolioRequest) return;
+    refreshAgain.worked();
     portfolioLoaded = true;
     $("stale").textContent = "";
     $("total").textContent = accountMoney(p.total);
-    $("summary").innerHTML = [["Total return", p.return, tone(p.return)], ["Cash", p.cash], ["Realized profit", p.realized], ["Dividends", p.dividends.reduce((sum, d) => sum + d.amount, 0)]]
-      .map(([name, value, color = ""]) => `<div><small>${name}</small><span class="${color}">${accountMoney(value)}</span></div>`).join("");
-    table($("holdings"), ["Stock", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
-      p.holdings.map(h => `<tr><td><button class="link" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button></td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
-        <td class="${tone(h.pnl)}">${accountMoney(h.pnl)}${h.currency === p.currency ? "" : `<small class="local">${accountMoney(h.rate_pnl)} from the exchange rate</small>`}</td></tr>`));
+    drawToday(p.today);
+    const gain = `<span class="${tone(p.return)}">${signed(p.return)}</span>`, cash = accountMoney(p.cash);
+    $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>Cash</small>${cash}</div>`;
+    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ["Realized profit", accountMoney(p.realized)], ["Dividends", accountMoney(p.dividends.reduce((sum, d) => sum + d.amount, 0))]]
+      .map(([name, value]) => `<div>${name}<b>${value}</b></div>`).join("");
+    table($("holdings"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
+      p.holdings.map(h => `<tr>${stockCell(h.symbol)}<td>${monthLine(h.symbol)}</td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
+        <td class="${tone(h.pnl)}">${signed(h.pnl)}${h.currency === p.currency ? "" : `<small class="local">${accountMoney(h.rate_pnl)} from the exchange rate</small>`}</td></tr>`));
     drawCurrencies(p);
     drawPie(p);
     $("splits").innerHTML = [...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
@@ -528,25 +723,31 @@ async function refresh() {
     recentTrades = p.trades;
     drawTrades();
     latestPortfolio = p;
+    drawChartEmpty();
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {
     if (id !== portfolioRequest) return;
-    if (portfolioLoaded) $("stale").textContent = `Couldn't update your portfolio at ${clock()}: ${e.message}`;
-    else $("total").textContent = e.message;
+    refreshAgain.failed();
+    $("stale").textContent = `Couldn't ${portfolioLoaded ? "update" : "load"} your portfolio at ${clock()}: ${e.message}`;
+    if (portfolioLoaded) return;
+    $("total").textContent = "Not available";
+    for (const id of ["holdings", "trades"]) table($(id), ["Stock"], [], "These show when the app can get prices again. It keeps trying.");
+    portfolioProblem = e.message;
+    document.dispatchEvent(new Event("portfolioproblem"));    // the dashboard listens for this
   }
 }
 
-let watched = [];
 let watchChanges = 0;
 
 function drawWatchlist() {
-  table($("watchlist"), ["Stock", "Price", "Change", "Change %", ""], watched.map(w => {
-    const stock = `<td><button class="link" data-show="${w.symbol}" title="Show chart">${w.symbol}</button></td>`;
+  drawChartEmpty();
+  table($("watchlist"), ["Stock", "Past month", "Price", "Change", "Change %", ""], watched.map(w => {
+    const stock = stockCell(w.symbol);
     const remove = `<td><button class="plain" data-remove="${w.symbol}" aria-label="Remove ${w.symbol}">Remove</button></td>`;
-    if (w.error) return `<tr>${stock}<td colspan="3">${w.error}</td>${remove}</tr>`;
+    if (w.error) return `<tr>${stock}<td colspan="4">${w.error}</td>${remove}</tr>`;
     const change = w.change === null ? "<td>n/a</td><td>n/a</td>"
-      : `<td class="${tone(w.change)}">${money(w.change, w.currency)}</td><td class="${tone(w.change)}">${w.percent.toFixed(2)}%</td>`;
-    return `<tr>${stock}<td>${money(w.price, w.currency)}</td>${change}${remove}</tr>`;
+      : `<td class="${tone(w.change)}">${signed(w.change, w.currency)}</td><td class="${tone(w.change)}">${w.percent > 0 ? "+" : ""}${fixed(w.percent, 2)}%</td>`;
+    return `<tr>${stock}<td>${monthLine(w.symbol)}</td><td>${money(w.price, w.currency)}</td>${change}${remove}</tr>`;
   }), "Nothing saved yet. Type a company or ticker above and click Add to watchlist.");
 }
 
@@ -572,6 +773,8 @@ const loadWatchlist = () => changeWatchlist("Loading prices…", async () => {
   return pricesUpdated();
 });
 
+// Only a message about something you did, or a problem, stands out
+new MutationObserver(() => $("watchMsg").classList.toggle("hint", /^(Loading|Prices updated)/.test($("watchMsg").textContent))).observe($("watchMsg"), {childList: true});
 const pricesUpdated = () => watched.length ? `Prices updated at ${clock()}. Change is since the previous close.` : "";
 
 // The automatic refresh leaves the buttons usable, and gives way if the list changes meanwhile.
@@ -599,7 +802,7 @@ $("watch").onsubmit = e => {
   });
 };
 $("watchRefresh").onclick = loadWatchlist;
-$("holdings").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+$("trades").onclick = $("holdings").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 $("watchlist").onclick = e => {
   const {show, remove} = e.target.dataset;
   if (show) openChart(show);
@@ -626,7 +829,8 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
 });
 let earlyLayout = api("/api/dashboard");    // dashboard.js uses it. Asked first, because the browser makes later requests wait for the slow ones
 earlyLayout.catch(() => {});
-load();
+if ($("symbol").value) load();    // the address named a stock
+else drawChartEmpty();
 refresh();
 loadWatchlist();
 
@@ -650,6 +854,7 @@ document.addEventListener("visibilitychange", () => {
 });
 schedule();
 </script>
+<script src="/look.js"></script>
 <script src="/elements.js"></script>
 <script src="/portfolios.js"></script>
 <script src="/search.js"></script>
@@ -736,7 +941,7 @@ for (const [name, groups] of Object.entries(GROUPS)) {
   menu.setAttribute("aria-label", "Go to a section of this tab");
   menu.append(new Option("Go to a section…", ""));
   menu.onchange = () => {
-    sections.get(menu.value)?.scrollIntoView();
+    if (menu.value) bringUp(sections.get(menu.value));
     menu.value = "";    // so that the same one can be picked again
   };
   for (const [group, titles] of [...Object.entries(groups), [named.length ? "More" : "", rest]]) {
@@ -744,13 +949,15 @@ for (const [name, groups] of Object.entries(GROUPS)) {
     if (!here.length) continue;
     const row = document.createElement("div"), options = document.createElement("optgroup");
     if (group) row.append(Object.assign(document.createElement("b"), {textContent: group}));
-    row.append(...here.map(title => Object.assign(document.createElement("button"), {type: "button", textContent: title, onclick: () => sections.get(title).scrollIntoView()})));
+    row.append(...here.map(title => Object.assign(document.createElement("button"), {type: "button", textContent: title, onclick: () => bringUp(sections.get(title))})));
     options.label = group || "Sections";
     options.append(...here.map(title => new Option(title, title)));
     links.append(row);
     menu.append(options);
   }
-  links.append(menu);
+  const all = foldAll(panel);
+  all.className = "foldAll";
+  links.append(menu, all);
   panel[name === "portfolio" ? "append" : "prepend"](links);
 }
 </script>

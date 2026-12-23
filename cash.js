@@ -15,8 +15,7 @@
     </style>
     <h2>Cash and dividends</h2>
     <form id="cashForm" class="row">
-      <label for="cashAmount">Amount in ${shownPortfolio.currency}</label>
-      <input id="cashAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="5000">
+      <label>Amount in ${shownPortfolio.currency}<input id="cashAmount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="e.g. 5000"></label>
       <button name="kind" value="add">Add cash</button>
       <button name="kind" value="remove" class="plain">Remove cash</button>
     </form>
@@ -26,7 +25,7 @@
       <h3 id="cashListTitle">Dividends and cash changes</h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="cashListTitle"><table id="cashList"></table></div>
     </div>
-    <div id="cashNote">
+    <div id="cashNote" class="note">
       <p>Dividends are paid into your cash by themselves, before tax, on the ex-dividend date. Real companies pay days or weeks later, but free data often leaves out that date. You get a dividend if you owned the shares before that day, even if you have sold them since. Any that came up while the app was off are added the next time you open it.</p>
       <p>Cash you add or remove doesn't count as a profit or a loss.</p>
     </div>`;

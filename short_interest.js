@@ -59,14 +59,14 @@ const shortInterest = (() => {
         ` Fewer shares were short in ${pct(r.rank, 0)} of the reports since ${day(r.rows[0].date, {month: "short", year: "numeric"})}.`} A short seller borrows shares, sells them and hopes to buy them back cheaper, so high numbers mean many investors expect the price to fall.</p>
       <h4>Signs of a short squeeze</h4><p data-verdict></p>
       <div class="wide"><table class="signs" data-signs></table></div>
-      <p class="hint">In a squeeze, a rising price forces short sellers to buy back shares, which pushes it up further. The limits are common rules of thumb. Most stocks that reach them never squeeze, so this isn't a prediction.</p>
+      <p class="note hint">In a squeeze, a rising price forces short sellers to buy back shares, which pushes it up further. The limits are common rules of thumb. Most stocks that reach them never squeeze, so this isn't a prediction.</p>
       <h4>Past reports</h4>
       ${r.full ? "" : "<p>FINRA, which has the full history, can't be reached right now. These are the two latest reports from Yahoo.</p>"}
       <div data-pick></div><div data-bars></div>
       <details><summary style="cursor:pointer">All ${r.rows.length} reports</summary><div class="scroll" tabindex="0" role="region" aria-label="All short interest reports"><table>
         <tr><th>Report for</th><th>Shares short</th><th>Change</th><th>Part of float</th><th>Days to cover</th><th>Price then</th></tr>
         ${r.rows.toReversed().map(x => `<tr><td>${day(x.date)}</td><td>${compact(x.short)}</td><td>${x.change == null ? "" : moved(x.change)}</td><td>${x.percent == null ? "n/a" : pct(x.percent, 2)}</td><td>${x.days == null ? "n/a" : x.days.toFixed(1)}</td><td>${x.price == null ? "n/a" : money(x.price, r.currency)}</td></tr>`).join("")}</table></div></details>
-      <p class="hint">Source: ${safe(r.source)}. Reports are made twice a month and come out about a week and a half later. Shares are adjusted for splits, and every part of the float uses today's float, because past ones aren't free.</p>`;
+      <p class="note hint">Source: ${safe(r.source)}. Reports are made twice a month and come out about a week and a half later. Shares are adjusted for splits, and every part of the float uses today's float, because past ones aren't free.</p>`;
     const at = name => box.querySelector(`[data-${name}]`);
 
     const drawBars = key => {

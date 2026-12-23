@@ -27,9 +27,9 @@
   section.className = "opt vs";
   section.innerHTML = `
     <h2>Volatility surface explorer</h2>
-    <p>Implied volatility is how much movement the price of an option expects. It differs from strike to strike and from date to date, and this shows the whole picture for one stock.</p>
+    <p>Implied volatility is how much movement the price of an option expects. <span class="note">It differs from strike to strike and from date to date, and this shows the whole picture for one stock.</span></p>
     <form id="vsForm" class="row">
-      <label>Stock<input id="vsSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="vsSymbol" data-ticker required></label>
       <button>Show surface</button>
     </form>
     <div id="vsMsg" class="msg" role="status"></div>
@@ -79,14 +79,14 @@
       </div>
       <p id="vsNoPast" hidden>There aren't enough past prices to compare with.</p>
       <details><summary>The numbers for each date</summary><div class="scroll" tabindex="0" role="region" aria-label="Volatility for each expiration date"><table id="vsNumbers"></table></div></details>
-      <p class="dim" id="vsNote"></p>
+      <p class="note dim" id="vsNote"></p>
     </div>`;
   $("panel-options").append(section);
 
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const shortDay = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "2-digit"});
   const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${(n * 100).toFixed(digits)}%`;
+  const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(n * 100, digits)}%`;
   const points = n => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${Math.abs(n * 100).toFixed(1)}`;
   const days = n => { const d = Math.ceil(n); return `${d} ${d === 1 ? "day" : "days"}`; };
   const place = p => Math.abs(p - 1) < 1e-6 ? "Today" : `${p > 1 ? "+" : "−"}${+Math.abs((p - 1) * 100).toFixed(1)}%`;
@@ -177,7 +177,7 @@
     const size = Math.min(W / 4.2, HEIGHT / 2.8), [sinA, cosA, sinB, cosB] = [Math.sin(turn), Math.cos(turn), Math.sin(tilt), Math.cos(tilt)];
     const at = (x, y, z) => { const a = x * cosA - y * sinA, b = x * sinA + y * cosA; return [W / 2 + a * size, HEIGHT / 2 + 4 - (b * sinB + z * cosB) * size, b * cosB - z * sinB]; };
     const line = (a, b, color) => { c.strokeStyle = color; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
-    const grid = "#2a3d50", dim = css.getPropertyValue("--dim").trim(), bottom = -0.55;
+    const grid = css.getPropertyValue("--line").trim(), dim = css.getPropertyValue("--dim").trim(), bottom = -0.55;
 
     // The walls at the back, the floor, and their labels at the front
     const backX = at(1, 0, 0)[2] > at(-1, 0, 0)[2] ? 1 : -1, backY = at(0, 1, 0)[2] > at(0, -1, 0)[2] ? 1 : -1;
@@ -243,6 +243,7 @@
 
   let held = null, frame = 0;
   const redraw = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => data && draw3d()); };
+  document.addEventListener("themechange", redraw);
   const rotate = (a, b) => { turn += a; tilt = Math.min(1.35, Math.max(0.1, tilt + b)); redraw(); };
   $("vsCanvas").onpointerdown = e => { held = [e.clientX, e.clientY]; e.target.setPointerCapture(e.pointerId); };
   $("vsCanvas").onpointermove = e => {
@@ -406,11 +407,6 @@
   });
   $("vsView").onchange = drawView;
   $("vsOne").onchange = $("vsTwo").onchange = drawSmile;
-  // It follows the stock of the option chain until it shows one itself
-  const follow = () => { if (!data) $("vsSymbol").value = $("ocSymbol").value; };
-  follow();
-  $("ocForm").addEventListener("submit", follow);
-  $("search").addEventListener("submit", follow);
 
   let width = 0;    // the charts are drawn to the width they have
   new ResizeObserver(() => {

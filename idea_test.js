@@ -8,13 +8,13 @@
       #itForm label{display:grid;gap:4px;color:var(--dim)}
       #itForm select{color:var(--text)}
       #itMsg{min-height:20px;margin:8px 0;color:var(--act)}
-      #itHead{font-size:18px;max-width:80ch}
+      #itHead{font-size:18px;max-width:90ch}
       #itOut p{margin:8px 0;max-width:90ch}
       #itWarn{border-left:3px solid var(--act);padding:2px 0 2px 10px}
       #itLegend{gap:16px;margin-top:12px;min-height:20px}
       #itOut i{display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:middle}
       #itChart{height:300px;margin:8px 0 12px}
-      #itNote{color:var(--dim);padding-left:18px;max-width:100ch}
+      #itNote{color:var(--dim);padding-left:18px;max-width:90ch}
       #itOut h3{font-size:14px;margin:16px 0 4px}
       #itOut details{margin-top:12px}
       #itOut summary{cursor:pointer}
@@ -22,7 +22,7 @@
       #itPicks td,#itPicks th{text-align:left}
     </style>
     <h2>Would the stock idea rules have worked?</h2>
-    <p>Tests the <strong>price trend part</strong> of the stock idea score on past prices. The rest of the score, 70 of its 100 points, can't be tested, because free data doesn't show what a company's profits, cash flow and debt looked like on each past day.</p>
+    <p>Tests the <strong>price trend part</strong> of the stock idea score on past prices. <span class="note">The rest of the score, 70 of its 100 points, can't be tested, because free data doesn't show what a company's profits, cash flow and debt looked like on each past day.</span></p>
     <form id="itForm" class="row">
       <label>Past prices<select id="itYears"><option value="5">5 years</option><option value="10" selected>10 years</option></select></label>
       <button>Run the test</button>
@@ -42,14 +42,14 @@
       <h3>Year by year</h3>
       <table id="itByYear"></table>
       <h3>How the test works and what it leaves out</h3>
-      <ul id="itNote"></ul>
+      <ul id="itNote" class="note"></ul>
       <details><summary>Stocks the rules picked each month</summary>
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks the rules picked each month"><table id="itPicks"></table></div>
       </details>
     </div>`;
-  $("ideas").closest("section").after(section);
+  $("ideasList").closest("section").after(section);
 
-  const pct = (n, digits = 1) => (n * 100).toFixed(digits) + "%";
+  const pct = (n, digits = 1) => fixed(n * 100, digits) + "%";
   const dollars = n => "$" + Math.round(n).toLocaleString("en-US");
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   let chart, series, last;
@@ -62,7 +62,7 @@
 
   // Made on the first run, because the chart can't measure itself while the section is hidden.
   function makeChart() {
-    chart = LightweightCharts.createChart($("itChart"), {
+    chart = newChart($("itChart"), {
       autoSize: true,
       handleScroll: false,
       handleScale: false,

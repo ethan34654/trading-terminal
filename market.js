@@ -49,14 +49,14 @@
       <div id="marketStats" class="marketStats"></div>
     </section>
     <div id="marketBody" class="panel open" hidden>
-      <section><h2>Sectors</h2><table id="sectorTable"></table><p id="sectorNote"></p></section>
+      <section><h2>Sectors</h2><table id="sectorTable"></table><p id="sectorNote" class="note"></p></section>
       <section id="mapBox">
         <div id="mapHead" class="row"><h2>Companies in a sector</h2>
           <div class="row"><select id="mapSector" aria-label="Sector"></select><select id="mapPeriod" aria-label="Length of time"></select></div></div>
         <div id="companyMap" role="group" aria-label="Heatmap of the sector's companies"></div>
         <div id="mapDay" class="dim">Loading…</div>
         <details id="mapList"><summary>Show as a list</summary><div class="scroll" style="margin-top:8px" tabindex="0" role="region" aria-label="Companies in the sector"><table id="mapTable"></table></div></details>
-        <p id="mapNote"></p>
+        <p id="mapNote" class="note"></p>
       </section>
       <section id="stocksBox">
         <h2>Rising and falling stocks</h2>
@@ -67,14 +67,14 @@
           <div><h3 id="highsTitle"></h3><div class="scroll" tabindex="0" role="region" aria-labelledby="highsTitle"><table id="highs"></table></div></div>
           <div><h3 id="lowsTitle"></h3><div class="scroll" tabindex="0" role="region" aria-labelledby="lowsTitle"><table id="lows"></table></div></div>
         </div>
-        <p id="stocksNote"></p>
+        <p id="stocksNote" class="note"></p>
       </section>
       <section id="vixBox"><h2>Volatility</h2><div id="vixStats" class="marketStats"></div>
-        <div id="vixChart"></div><div id="vixDay" class="dim"></div><p id="vixNote"></p></section>
+        <div id="vixChart"></div><div id="vixDay" class="dim"></div><p id="vixNote" class="note"></p></section>
     </div>`;
   $("marketBody").style.display = "none";    // .panel sets its own display, which beats the hidden attribute
 
-  const percent = (part, digits = 2) => part === null ? "n/a" : `${part > 0 ? "+" : ""}${(part * 100).toFixed(digits)}%`;
+  const percent = (part, digits = 2) => part === null ? "n/a" : `${part > 0 ? "+" : ""}${fixed(part * 100, digits)}%`;
   const share = part => part === null ? "n/a" : `${Math.round(part * 100)}%`;
   const day = (iso, options = {month: "short", day: "numeric", year: "numeric"}) => new Date(iso + "T00:00").toLocaleDateString("en-US", options);
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
@@ -232,14 +232,14 @@
     if (!v) return;
     const calm = v.vix_3m === null ? "" : v.vix < v.vix_3m ? "Below that of the next 3 months, which is usual" : "Above that of the next 3 months, a sign of stress";
     $("vixStats").innerHTML =
-      stat("VIX, expected over the next month", v.vix.toFixed(1), v.change === null ? "" : `${v.change > 0 ? "+" : ""}${v.change.toFixed(1)} since the day before`) +
+      stat("VIX, expected over the next month", v.vix.toFixed(1), v.change === null ? "" : `${v.change > 0 ? "+" : ""}${fixed(v.change, 1)} since the day before`) +
       stat("Compared with the past year", v.rank === null ? "n/a" : `Higher than ${share(v.rank)}`, "of the days") +
       (v.vix_3m === null ? "" : stat("Expected over the next 3 months", v.vix_3m.toFixed(1), calm)) +
       (v.actual === null ? "" : stat("S&P 500, past 20 trading days", v.actual.toFixed(1), "How much it really moved")) +
       (v.nasdaq === null ? "" : stat("VXN, the same for the Nasdaq 100", v.nasdaq.toFixed(1), "Expected over the next month"));
     vix = v.history;
     if (!chart) {
-      chart = LightweightCharts.createChart($("vixChart"), {
+      chart = newChart($("vixChart"), {
         autoSize: true, handleScroll: false, handleScale: false,    // so the page scrolls normally over it
         layout: {background: {color: "#162433"}, textColor: "#8ea3b5"},
         grid: {vertLines: {visible: false}, horzLines: {color: "#223446"}}
@@ -299,7 +299,7 @@
     if (show) openChart(show);
     if (sector) {
       $("mapSector").value = sector;
-      $("mapBox").scrollIntoView({behavior: "smooth"});
+      bringUp($("mapBox"), {behavior: "smooth"});
       loadMap();
     }
   };

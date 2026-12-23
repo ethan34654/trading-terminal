@@ -16,12 +16,12 @@
       #stockGroups small{display:block;font-size:12px;line-height:1.35}
       #stockAbout{margin:16px 0 0}
       #stockAbout summary{cursor:pointer}
-      #stockAbout p{margin:6px 0 0;max-width:75ch}
+      #stockAbout p{margin:6px 0 0;max-width:90ch}
       #stockNote{margin:14px 0 0}
       #stockMsg{color:var(--act)}
     </style>
     <h2 id="stockName">Stock details</h2>
-    <div id="stockMsg" role="status">Loading…</div>
+    <div id="stockMsg" role="status" class="hint">Open a stock above to see its ratios, its past year and what the company does.</div>
     <div id="stockBody" hidden>
       <div id="stockKind"></div>
       <div id="stockPrice"></div>
@@ -31,7 +31,7 @@
       </div>
       <div id="stockGroups"></div>
       <details id="stockAbout"><summary></summary><p></p></details>
-      <p id="stockNote"></p>
+      <p id="stockNote" class="note"></p>
     </div>`;
   const place = () => $("search").closest("section").after(section);
   place();
@@ -84,6 +84,7 @@
       $("stockBody").hidden = true;
       $("stockAbout").open = false;
       $("stockName").textContent = symbol;
+      $("stockMsg").classList.remove("hint");
       $("stockMsg").textContent = "Loading…";
     }
     try {
@@ -122,7 +123,7 @@
     input.value = current;
     input.dispatchEvent(new Event("input", {bubbles: true}));    // clears the last company's numbers
     goToTab("research");
-    form.closest("section").scrollIntoView({behavior: "smooth"});
+    bringUp(form.closest("section"), {behavior: "smooth"});
     form.requestSubmit();
   }
   $("stockDcf").onclick = () => openIn($("dcf"), $("dcfSymbol"));

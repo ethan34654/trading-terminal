@@ -1,4 +1,4 @@
-// The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, clock, current, goToTab and REFRESH_MS from
+// The dashboard: widgets that you add, drag, resize and rearrange. Uses $, api, retry, clock, current, goToTab and REFRESH_MS from
 // index.html and the helpers of elements.js. The widgets of the existing sections are in dashboard_widgets.js.
 //
 // Any script can offer a widget, before or after this one has loaded:
@@ -33,13 +33,13 @@
   style.textContent = `
     #dashBar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
     #dashBar h2{margin:0}
-    #dashBar.on{position:sticky;top:var(--tabs);z-index:4;background:var(--panel);border:1px solid var(--act);border-radius:6px;padding:10px 14px}
+    #dashBar.on{position:sticky;top:var(--top);z-index:4;background:var(--panel);border:1px solid var(--act);border-radius:6px;padding:10px 14px}
     #dashHint{margin:0;color:var(--dim)}
     #dashHint[hidden]{display:none}
     #dashSays{color:var(--act)}
     #dashSays:empty{display:none}
     #dash{position:relative}
-    .dashItem{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;scroll-margin-top:calc(var(--tabs) + 130px)}
+    .dashItem{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;scroll-margin-top:calc(var(--top) + 130px)}
     .dashItem header{flex:none;display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 14px 2px}
     .dashItem h3{font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .dashItem h3 button{display:block;max-width:100%;padding:0;background:none;color:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis}
@@ -49,7 +49,7 @@
     .dashItem footer{flex:none;padding:4px 14px 8px;color:var(--dim);font-size:12px}
     .dashItem footer.bad{color:var(--act)}
     .dashItem :is(.dashMove,.dashRemove,.dashSize,form){display:none}
-    #dash.on .dashItem{border-color:#46607a}
+    #dash.on .dashItem{border-color:var(--edge)}
     #dash.on .dashItem header{cursor:grab;touch-action:none;user-select:none;background:var(--bg);padding-block:4px}
     #dash.on .dashBody{opacity:.55;margin-top:4px}
     #dash.on .dashItem :is(.dashMove,.dashRemove){display:block;background:none;color:var(--dim);padding:4px 8px;font-size:16px;line-height:1.2}
@@ -151,15 +151,21 @@
 
   // ---------------------------------------------------------------- saving
   let saving = false, again = false;
+  let unsaved = null;    // after a problem: what to save once more, {standard}
+  const saveAgain = retry(() => { if (unsaved) save(unsaved.standard); });
   const written = () => items.map(({id, type, stock, wide, narrow}) => ({id, type, stock, wide, narrow}));
   async function save(standard = false) {
     if (saving) return again = true;
     saving = true;
     try {
-      await api("/api/dashboard", {widgets: standard === true ? null : written()}, "PUT");
+      await api("/api/dashboard", {widgets: standard ? null : written()}, "PUT");
       says.textContent = "";
+      unsaved = null;
+      saveAgain.worked();
     } catch (e) {
-      says.textContent = `The layout isn't saved: ${e.message}`;
+      says.textContent = `The layout isn't saved yet: ${e.message}`;
+      unsaved = {standard};
+      saveAgain.failed();
     }
     saving = false;
     if (again) {
@@ -183,6 +189,13 @@
     const def = find(item.type);
     if (!def) return;
     if (!isOpen()) return item.stale = true;
+    if (def.stock && !item.stock) {
+      delete item.body.dataset.waiting;
+      item.body.replaceChildren(el("p", {className: "dim"}, "No stock picked yet. Click Customize, then type a company or ticker in this widget."));
+      item.stale = false;
+      item.drawn = Date.now();
+      return;
+    }
     if (item.busy) return item.again = true;
     item.busy = true;
     item.stale = false;
@@ -194,10 +207,12 @@
       const then = new Date(at), today = then.toDateString() === new Date().toDateString();
       text = `${source ? `${source}. ` : ""}Updated ${today ? `at ${then.toLocaleTimeString()}` : then.toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}`;
       item.drawn = Date.now();
+      item.retry.worked();
     } catch (e) {
       text = `Couldn't update this at ${clock()}: ${e.message}`;
       bad = true;
-      item.drawn = 0;    // the next refresh tries again
+      item.drawn = 0;
+      item.retry.failed();
     }
     item.busy = false;
     if (body === item.body) {    // another stock may have been picked meanwhile
@@ -233,6 +248,7 @@
   // ---------------------------------------------------------------- one widget
   function build(item) {
     const def = find(item.type);
+    item.retry = retry(() => { if (items.includes(item) && !item.drawn) fill(item); });
     const move = el("button", {type: "button", className: "dashMove", textContent: "⠿", title: "Drag, or use the arrow keys"});
     const remove = el("button", {type: "button", className: "dashRemove", textContent: "×", title: "Remove", onclick: () => drop(item)});
     const size = el("button", {type: "button", className: "dashSize", title: "Drag, or use the arrow keys"});
@@ -240,7 +256,7 @@
     item.foot = el("footer");
     item.node = el("article", {className: "dashItem"}, head, item.foot, size);
     if (def?.stock) {
-      const input = el("input", {value: item.stock, required: true, placeholder: "Company or ticker", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
+      const input = el("input", {value: item.stock || "", required: true, placeholder: exampleTicker(), autocomplete: "off", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
       const pick = el("form", {onsubmit: e => {
         e.preventDefault();
         item.stock = input.value = input.value.trim().toUpperCase();
@@ -253,14 +269,14 @@
     }
     function entitle() {
       const name = nameOf(item);
-      title.replaceChildren(def?.open && !editing ? el("button", {type: "button", textContent: name, title: "Open the full section", onclick: () => def.open(item.stock)}) : name);
+      title.replaceChildren(def?.open && !editing && (item.stock || !def.stock) ? el("button", {type: "button", textContent: name, title: "Open the full section", onclick: () => def.open(item.stock)}) : name);
       item.node.setAttribute("aria-label", name);
       move.setAttribute("aria-label", `Move ${name}`);
       size.setAttribute("aria-label", `Resize ${name}`);
       remove.setAttribute("aria-label", `Remove ${name}`);
     }
     function renew() {    // a new box, so that nothing of another stock stays in it
-      const body = el("div", {className: "dashBody", inert: editing}, def ? "Loading…" : "This version of the app doesn't have this widget.");
+      const body = el("div", {className: "dashBody loadable", inert: editing}, def ? "Loading…" : "This version of the app doesn't have this widget.");
       if (def) body.dataset.waiting = "yes";
       if (item.body) item.body.replaceWith(body);
       else head.after(body);
@@ -367,14 +383,14 @@
     // The highest free place that is wide enough
     const boxes = items.map(i => i.wide);
     const spots = Array.from({length: COLUMNS - w + 1}, (_, x) => ({x, y: Math.max(0, ...boxes.filter(b => besides(b, {x, w})).map(b => b.y + b.h)), w, h}));
-    const item = {id: newId(), type, stock: def.stock ? current || "MSFT" : null, wide: spots.sort(inOrder)[0], narrow: null};
+    const item = {id: newId(), type, stock: null, wide: spots.sort(inOrder)[0], narrow: null};
     items.push(item);
     build(item);
     keep(boxesNow());
     fill(item);
     drawBar();
     item.node.scrollIntoView({behavior: "smooth", block: "nearest"});
-    item.node.querySelector(".dashMove").focus({preventScroll: true});
+    item.node.querySelector(def.stock ? "form input" : ".dashMove").focus({preventScroll: true});
     spoken.textContent = `Added ${def.name}`;
   }
 
@@ -446,6 +462,7 @@
     await save(true);
   }
 
+  const startAgain = retry(() => { if (!loaded) start(); });
   async function start() {
     const early = earlyLayout;
     earlyLayout = null;    // after a problem, the next try asks again
@@ -454,8 +471,10 @@
       loaded = true;
       says.textContent = "";
       show(widgets);
+      startAgain.worked();
     } catch (e) {
       says.textContent = `Couldn't load the dashboard at ${clock()}: ${e.message}`;
+      startAgain.failed();
     }
     drawBar();
   }
@@ -471,7 +490,11 @@
     drawBar();
   }).observe(grid);
 
-  document.addEventListener("autorefresh", () => loaded ? fillDue() : start());
+  document.addEventListener("autorefresh", () => {
+    if (!loaded) return start();
+    fillDue();
+    if (unsaved) save(unsaved.standard);
+  });
   document.addEventListener("visibilitychange", fillDue);
   new MutationObserver(fillDue).observe(panel, {attributes: true, attributeFilter: ["class"]});    // when the tab opens
   drawBar();

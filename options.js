@@ -10,7 +10,7 @@
     .opt label input,.opt label select{color:var(--text)}
     .opt .row{align-items:end}
     .opt h3{font-size:14px;margin:20px 0 6px}
-    .opt p{margin:8px 0;max-width:100ch}
+    .opt p{margin:8px 0;max-width:90ch}
     .opt .msg{min-height:20px;margin:8px 0;color:var(--act)}
     .opt .dim{color:var(--dim)}
     .opt .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:12px 0}
@@ -19,7 +19,7 @@
     .opt .facts span{color:var(--dim);font-size:13px}
     .opt svg{display:block;overflow:visible;touch-action:pan-y}
     .opt svg text{fill:var(--dim);font-size:12px}
-    .opt svg .grid{stroke:#223446}
+    .opt svg .grid{stroke:var(--grid)}
     .opt svg .now{stroke:var(--dim);stroke-dasharray:5 4}
     .opt svg text.strong{fill:var(--text)}
     .opt .read{min-height:40px;color:var(--dim);margin-top:4px}
@@ -33,7 +33,7 @@
     #ocTable th,#ocTable td{text-align:right}
     #ocTable .strike{text-align:center;background:var(--bg);font-weight:600;border:solid var(--line);border-width:0 1px 1px}
     #ocTable th.strike{color:var(--text)}
-    #ocTable .in{background:#1c3044}
+    #ocTable .in{background:var(--mark)}
     #ocTable .group{text-align:center;color:var(--text);font-weight:600}
     #ocTable thead th{z-index:1}
     #ocTable thead tr:nth-child(2) th{top:32px}
@@ -57,7 +57,7 @@
     <h2>Option chain</h2>
     <p>A call is the right to buy a stock at a set price, the strike. A put is the right to sell at it. One contract is for 100 shares.</p>
     <form id="ocForm" class="row">
-      <label>Stock<input id="ocSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="ocSymbol" data-ticker required></label>
       <button>Show options</button>
     </form>
     <div id="ocMsg" class="msg" role="status"></div>
@@ -70,11 +70,11 @@
       <div class="facts" id="ocFacts"></div>
       <p class="dim">Click a price to open that option in the Greeks calculator. A lighter background means the option already has value if used now.</p>
       <div class="scroll" id="ocBox" tabindex="0" role="region" aria-label="Option chain"><table id="ocTable"></table></div>
-      <p class="dim" id="ocNote"></p>
+      <p class="note dim" id="ocNote"></p>
     </div>`);
   const builder = add(`
     <h2>Strategy builder</h2>
-    <p id="osHint">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
+    <p id="osHint" class="dim">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
     <div id="osBody" hidden>
       <div class="row">
         <label>Strategy<select id="osPick"></select></label>
@@ -96,7 +96,7 @@
         <details><summary>The chart as a table</summary><div class="scroll" tabindex="0" role="region" aria-label="Profit at each stock price"><table id="osTable"></table></div></details>
         <h3>How the whole position reacts today</h3>
         <div class="facts" id="osGreeks"></div>
-        <p class="dim" id="osNote"></p>
+        <p class="note dim" id="osNote"></p>
       </div>
     </div>`);
   const calculator = add(`
@@ -118,12 +118,12 @@
       <div class="facts" id="ogFacts"></div>
       <div class="row"><label>Show in the charts<select id="ogMeasure"></select></label></div>
       <div id="ogCharts"></div>
-      <p class="dim">Prices and Greeks are per share, so multiply by 100 for a contract. They come from the Black-Scholes model, which assumes that volatility stays the same, prices never jump and the option is only used on its last day. Real prices differ.</p>
+      <p class="note dim">Prices and Greeks are per share, so multiply by 100 for a contract. They come from the Black-Scholes model, which assumes that volatility stays the same, prices never jump and the option is only used on its last day. Real prices differ.</p>
     </div>`);
 
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
-  const pct = (n, digits = 1) => n == null ? "n/a" : `${(n * 100).toFixed(digits)}%`;
+  const pct = (n, digits = 1) => n == null ? "n/a" : `${fixed(n * 100, digits)}%`;
   const count = n => n == null ? "–" : n.toLocaleString("en-US");
   const price = n => n == null ? "–" : n.toFixed(2);
   const signed = (n, digits) => n == null ? "n/a" : `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(digits)}`;
@@ -272,8 +272,6 @@
     hideChain();
     $("ocMsg").textContent = "";
   });
-  $("ocSymbol").value = current || $("symbol").value;
-  $("search").addEventListener("submit", () => { if (!chain) $("ocSymbol").value = $("symbol").value; });
 
   $("ocTable").onclick = e => {
     const {kind, strike} = e.target.dataset;
@@ -283,7 +281,7 @@
       ogRate: (Math.expm1(chain.rate) * 100).toFixed(2), ogDividend: (Math.expm1(chain.dividend) * 100).toFixed(2)};
     Object.entries(fill).forEach(([id, value]) => $(id).value = value);
     $("ogForm").requestSubmit();
-    calculator.scrollIntoView({behavior: "smooth"});
+    bringUp(calculator, {behavior: "smooth"});
   };
 
   // ---------------------------------------------------------------- strategy builder

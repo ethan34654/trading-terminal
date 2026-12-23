@@ -30,7 +30,7 @@
     <h2>Compare companies</h2>
     <p class="dim">Put 2 to 5 companies side by side. The leader of each row and category is highlighted. Companies in the same business compare best.</p>
     <form id="rivalForm" class="row">
-      <input id="rivalSymbol" required placeholder="Company or ticker" aria-label="Company name or ticker to compare">
+      <label>Company or ticker<input id="rivalSymbol" required></label>
       <button>Add company</button>
       <button type="button" class="plain" id="rivalClear">Clear</button>
     </form>
@@ -42,7 +42,7 @@
       <h3 id="rivalChartTitle"></h3>
       <div id="rivalKey"></div>
       <div id="rivalChart"></div>
-      <p class="dim" id="rivalNote"></p>
+      <p class="note dim" id="rivalNote"></p>
     </div>`;
   $("panel-research").append(section);
 
@@ -137,7 +137,7 @@
     const since = new Date(lines[0][1][0].time + "T00:00").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric"});
     $("rivalChartTitle").textContent = `What $100 in each became since ${since}, with dividends`;
     if (!chart) {
-      chart = LightweightCharts.createChart($("rivalChart"), {
+      chart = newChart($("rivalChart"), {
         autoSize: true,
         handleScroll: false,    // always shows the whole period, so the page scrolls normally over it
         handleScale: false,

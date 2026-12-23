@@ -18,6 +18,7 @@ MM = 1_000_000
 N_PROJ = 5
 RISK_FREE = 0.0475       # only used when the live 10-year US Treasury yield is unavailable
 EQUITY_PREMIUM = 0.05
+LOWEST_DISCOUNT = 0.06   # of an automatic discount rate. Closer to the growth after year 5, the value has no ceiling
 NWC = 0.02               # working capital as a share of each year's extra revenue
 TERM_CAPEX = 1.10        # final-year capex relative to D&A
 CACHE_SECONDS = 900
@@ -37,6 +38,9 @@ BALANCE = {
     "cash_and_investments": ["Cash Cash Equivalents And Short Term Investments"],
     "total_debt": ["Total Debt"],
     "shares": ["Ordinary Shares Number", "Share Issued"],
+    "equity": ["Common Stock Equity", "Stockholders Equity"],
+    "receivables": ["Receivables", "Accounts Receivable"],
+    "later_receivables": ["Non Current Accounts Receivable"],
 }
 CASHFLOW = {
     "capex": ["Capital Expenditure"],
@@ -67,7 +71,7 @@ def clamp(x, lo, hi):
 
 # ------------------------------------------------------------------ data
 def read_years(income, balance, cashflow):
-    """Last 5 fiscal years that have revenue, oldest first."""
+    """Last 5 fiscal years that have revenue, oldest first. A new year waits until its balance sheet is out too."""
     years = []
     for period in sorted(income.columns)[::-1]:
         year = {"period_end": pd.Timestamp(period).date().isoformat()}
@@ -78,10 +82,52 @@ def read_years(income, balance, cashflow):
                 year[key] = None if value is None else value / MM
         if year["revenue"]:
             years.append(year)
+    if len(years) > 1 and not years[0]["shares"] and years[1]["shares"]:
+        years = years[1:]
     return years[:5][::-1]
 
 
-def load(symbol):
+def shares_today(cap, quoted, reported):
+    """Millions of shares of the kind that is quoted, so that they fit the price.
+
+    An annual report can count other ones: Berkshire's counts class A shares, BP's the shares in London of which 6 make
+    one in New York, and one from before a stock split counts old shares. Then today's market value tells the number.
+    """
+    if not cap or not quoted:
+        return reported
+    now = cap / quoted / MM
+    return reported if reported and 0.8 < now / reported < 1.25 else now
+
+
+def lends(sector, last):
+    """Whether much of the company's debt pays for loans to its customers, as at Ford, Caterpillar and Deere."""
+    owed = (last["receivables"] or 0) + (last["later_receivables"] or 0)
+    debt = last["total_debt"] or 0
+    return sector in ("Consumer Cyclical", "Industrials") and owed > 0.3 * last["revenue"] and owed > 0.6 * debt and debt > 0.5 * last["revenue"]
+
+
+def unsuitable(data):
+    """Why a DCF can't value this kind of company, or None."""
+    industry, last = (data["industry"] or "").lower(), data["years"][-1]
+    if "bank" in industry:
+        return "A DCF doesn't work for banks, because their free cash flow isn't meaningful"
+    if "insurance" in industry and "brokers" not in industry:
+        return ("A DCF doesn't work for insurers, because much of the cash they hold is set aside for claims. "
+                "Residual income and comparable companies suit them better")
+    if "reit" in industry.replace("-", " ").replace("—", " ").split():
+        return ("A DCF doesn't work for real estate trusts, because they pay for new buildings with new debt and shares, "
+                "and count a yearly loss in value that buildings rarely have")
+    if data["lends"]:
+        return ("A DCF doesn't work for this company, because much of its debt pays for loans to its customers. "
+                "The DCF would subtract that debt without counting the loans, so the value would be far too low")
+    if last["operating_income"] is None:
+        return ("Yahoo has no operating income for it, which is usual for lenders and investment firms. "
+                "A DCF can't be worked out without it")
+    return None
+
+
+def statements(symbol):
+    """The company's annual figures, whether a DCF suits it or not."""
     hit = cache.get(symbol)
     if hit and time.time() - hit[0] < CACHE_SECONDS:
         return hit[1]
@@ -96,17 +142,25 @@ def load(symbol):
         raise HTTPException(404, f"No data for {symbol}")
     if info.get("currency") != "USD" or info.get("financialCurrency", "USD") != "USD":
         raise HTTPException(400, "Only companies that trade and report in USD are supported for now")
-    if "bank" in (info.get("industry") or "").lower():
-        raise HTTPException(400, "A DCF doesn't work for banks, because their free cash flow isn't meaningful")
-    if len(years) < 3:
-        raise HTTPException(400, f"{symbol} has {len(years)} years of revenue data, and a DCF needs at least 3")
-    if not years[-1]["shares"]:
-        raise HTTPException(400, f"Yahoo has no share count for {symbol}, so there is no value per share")
     data = {
-        "symbol": symbol, "name": info.get("longName") or symbol, "sector": info.get("sector"),
-        "price": price, "beta": num(info.get("beta")), "market_cap": num(info.get("marketCap")), "years": years,
+        "symbol": symbol, "name": info.get("longName") or symbol, "sector": info.get("sector"), "industry": info.get("industry"),
+        "price": price, "beta": num(info.get("beta")), "years": years,
+        "shares": shares_today(num(info.get("marketCap")), price, years[-1]["shares"]) if years else None,
+        "lends": bool(years) and lends(info.get("sector"), years[-1]),
     }
     cache[symbol] = (time.time(), data)
+    return data
+
+
+def load(symbol):
+    data = statements(symbol)
+    years = data["years"]
+    if years and (why := unsuitable(data)):
+        raise HTTPException(400, why)
+    if len(years) < 3:
+        raise HTTPException(400, f"{symbol} has {len(years)} years of revenue data, and a DCF needs at least 3")
+    if not data["shares"]:
+        raise HTTPException(400, f"Yahoo has no share count for {symbol}, so there is no value per share")
     return data
 
 
@@ -149,7 +203,9 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
     base = [growth] + [rnd(growth + (end - growth) * i / (N_PROJ - 1), 0.005) for i in range(1, N_PROJ)]
     terminal = 0.025 if terminal is None else terminal
 
-    margin = last["operating_income"] / revenue if last["operating_income"] else 0.20
+    margin = last["operating_income"] / revenue
+    # A year's change in the bear and bull cases. Half a point is little for Microsoft, but a third of what a drug wholesaler earns
+    step = min(0.005, 0.05 * abs(margin))
     pretax, net = last["pretax_income"], last["net_income"]
     tax = clamp(rnd(1 - net / pretax, 0.005), 0.12, 0.28) if net is not None and pretax else 0.21
     da = rnd(last["da"] / revenue, 0.005) if last["da"] else 0.04
@@ -162,7 +218,7 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
         debt_cost = clamp(rnd(abs(last["interest_expense"]) / debt, 0.005), 0.03, 0.08)
     beta = 1.0 if data["beta"] is None else data["beta"]
     equity_cost = risk_free + beta * EQUITY_PREMIUM
-    equity = data["price"] * last["shares"]
+    equity = data["price"] * data["shares"]
     wacc = (equity * equity_cost + debt * debt_cost * (1 - tax)) / (equity + debt)
 
     return {
@@ -172,12 +228,13 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
             "bull": [round(g + 0.02, 4) for g in base],
         },
         "margin": {
-            "bear": [rnd(margin - 0.005 * (i + 1), 0.001) for i in range(N_PROJ)],
+            "bear": [rnd(margin - step * (i + 1), 0.001) for i in range(N_PROJ)],
             "base": [rnd(margin, 0.001)] * N_PROJ,
-            "bull": [rnd(margin + 0.005 * (i + 1), 0.001) for i in range(N_PROJ)],
+            "bull": [rnd(margin + step * (i + 1), 0.001) for i in range(N_PROJ)],
         },
         "terminal": {"bear": terminal - 0.005, "base": terminal, "bull": terminal + 0.005},
-        "discount": wacc if discount is None else discount,
+        "discount": max(wacc, LOWEST_DISCOUNT) if discount is None else discount,
+        "raised_from": wacc if discount is None and wacc < LOWEST_DISCOUNT else None,
         "tax": tax, "da": da, "capex": capex, "beta": beta, "equity_cost": equity_cost, "debt_cost": debt_cost,
         "risk_free": risk_free,
     }
@@ -207,7 +264,7 @@ def value(data, a, case):
         fcf = cash_flow(revenue * (1 + g_end), revenue, a["margin"][case][-1], final_capex)
         pv_terminal = fcf / (rate - g_end) / (1 + rate) ** N_PROJ
         enterprise = pv + pv_terminal
-        out["value"] = (enterprise - (last["total_debt"] or 0) + cash) / last["shares"]
+        out["value"] = (enterprise - (last["total_debt"] or 0) + cash) / data["shares"]
         out["upside"] = out["value"] / data["price"] - 1
         out["terminal_share"] = pv_terminal / enterprise if enterprise > 0 else None
     return out
@@ -242,11 +299,12 @@ def warnings(data, a, cases, yield_date):
         found.append("Yahoo has no beta for this stock, so the discount rate assumes 1.0.")
     if data["sector"] == "Financial Services":
         found.append("This is a financial company. A DCF is usually a poor fit for lenders and insurers.")
-    if data["market_cap"]:
-        ratio = data["market_cap"] / MM / data["price"] / last["shares"]
-        if not 0.8 < ratio < 1.25:
-            found.append("The share count in the last annual report doesn't match today's market value, "
-                         "often because of a stock split. The value per share may be wrong.")
+    if a["raised_from"] is not None:
+        found.append(f"The stock's low beta and the company's debt would give a discount rate of {a['raised_from']:.1%}. The automatic rate is never below "
+                     f"{LOWEST_DISCOUNT:.0%}, because the value grows without limit as the rate nears the growth after year 5.")
+    if last["shares"] and data["shares"] != last["shares"]:
+        found.append(f"The last annual report counts {last['shares']:,.1f} million shares, but today's market value and price mean {data['shares']:,.1f} million. "
+                     "That happens with several share classes, foreign shares or a stock split. The value per share uses today's number.")
     if any(c["value"] is None for c in cases):
         found.append("The discount rate must be higher than terminal growth. Cases where it isn't show n/a.")
     if any(c["value"] is not None and c["value"] <= 0 for c in cases):

@@ -1,7 +1,8 @@
 {
   const box = document.createElement("section");
   box.innerHTML = `<h2>Valuation football field and short interest</h2>
-    <form class="row" style="align-items:flex-end"><label style="display:grid;gap:4px;color:var(--dim)">Ticker<input data-ticker style="color:var(--text)" placeholder="AAPL" required maxlength="12"></label><button>Show</button> <button type="button" class="plain" hidden>Clear</button></form><div></div>`;
+    <p>The value ranges of several methods on one chart next to today's price, and how much of the stock is sold short.</p>
+    <form class="row"><label>Company or ticker<input data-ticker required></label><button>Show</button> <button type="button" class="plain" hidden>Clear</button></form><div style="margin-top:8px"></div>`;
   $("panel-research").append(box);
   const out = box.querySelector("div");
   const clear = box.querySelector(".plain"), ticker = box.querySelector("input");
@@ -15,7 +16,7 @@
   };
   const LABELS = {dcf: "DCF", comparable: "Comparable companies", dividends: "Dividend discount", residual: "Residual income"};
 
-  const stat = (name, value, note) => `<div><small style="color:var(--dim)">${name}</small><div style="font-size:1.5em;font-weight:700">${value}</div><small>${note}</small></div>`;
+  const stat = (name, value, note) => `<div><small style="color:var(--dim)">${name}</small><div style="font-size:20px;font-weight:600">${value}</div><small>${note}</small></div>`;
   const STATS = '<div data-stats style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">';
 
   box.querySelector("form").onsubmit = async e => {
@@ -51,16 +52,16 @@
   };
 
   function drawField(field, r, extra) {
-    const m = r.market, rows = [], missing = [];
+    const m = r.market, rows = [], notes = [];    // [name, words, whether it has a bar]
     for (const x of r.models) {
       if (!LABELS[x.model]) continue;
-      const values = (x.grid ? x.grid.cells.flat() : [x.low, x.high, x.value]).filter(v => v != null);
-      if (values.length) rows.push([LABELS[x.model], Math.min(...values), Math.max(...values)]);
-      else missing.push([LABELS[x.model], x.missing || "It gives no value."]);
+      const {low, high, why} = x.range;
+      if (low != null) rows.push([LABELS[x.model], low, high]);
+      if (why) notes.push([LABELS[x.model], why, low != null]);
     }
     for (const [name, x] of [["Its own past multiples", extra.history], ["Takeovers you added", extra.takeovers]]) {
       if (x?.low != null) rows.push([name, x.low, x.high]);
-      else missing.push([name, x?.missing || extra.failed]);
+      else notes.push([name, x?.missing || extra.failed]);
     }
     rows.push(["52-week trading range", m.fiftyTwoWeekLow, m.fiftyTwoWeekHigh], ["Analyst targets", m.targetLowPrice, m.targetHighPrice]);
     const shown = rows.filter(([, low, high]) => low != null && high != null);
@@ -93,9 +94,9 @@
     field.querySelector("[data-names]").innerHTML = shown.map(([name]) => `<div style="height:${ROW}px;line-height:${ROW}px">${name}</div>`).join("");
     plot.innerHTML = `<svg width="${W}" height="${H + 30}" style="display:block" role="img" aria-label="${shown.map(([n, l, h]) => `${n}: ${usd(l)} to ${usd(h)}`).join(", ")}">${grid}${bars}${price}</svg>`;
     plot.scrollLeft = at(r.price) - view / 2;
-    if (missing.length) {
+    if (notes.length) {
       const note = Object.assign(document.createElement("div"), {className: "hint"});
-      note.append(...missing.map(([name, why]) => Object.assign(document.createElement("p"), {textContent: `${name} isn't on the chart: ${why}`})));
+      note.append(...notes.map(([name, why, shown]) => Object.assign(document.createElement("p"), {textContent: `${name}${shown ? "" : " (not on the chart)"}: ${why}`})));
       field.append(note);
     }
   }

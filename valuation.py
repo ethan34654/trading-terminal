@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 import dcf
-from dcf import EQUITY_PREMIUM, clamp, latest_price, rnd, treasury_yield
+from dcf import EQUITY_PREMIUM, LOWEST_DISCOUNT, clamp, latest_price, rnd, treasury_yield
 from stock import company, company_groups
 from suggest import num
 from upcoming import fetch_dividends, payments_a_year, remember, split_one_offs
@@ -29,9 +29,12 @@ WIDE_STEPS = (-0.04, -0.02, 0, 0.02, 0.04)  # around growth or return on equity
 AUTO_PEERS = 6
 MAX_PEERS = 8
 MIN_PEERS = 2            # with a usable multiple, or that multiple isn't used
+MOST_APART = 10          # times the lowest multiple of the companies the app picked. Beyond that they have too little in common
 PEER_SECONDS = 24 * 3600
 LOWEST_GROWTH, HIGHEST_GROWTH = -0.50, 1.00     # searched by the reverse DCF
 MULTIPLES = ("P/E", "Forward P/E", "EV/EBITDA", "Price to sales", "Price to book")
+
+LENDS = "Much of its debt pays for loans to its customers, so this multiple doesn't mean much"
 
 router = APIRouter()
 peer_cache = {}    # industry -> (time, [(symbol, name), ...])
@@ -70,7 +73,10 @@ def equity_cost(info, discount, warnings):
     if beta is None:
         beta = 1.0
         warnings.append("Yahoo has no beta for this stock, so the discount rate assumes 1.0.")
-    return risk_free + beta * EQUITY_PREMIUM
+    rate = risk_free + beta * EQUITY_PREMIUM
+    if rate < LOWEST_DISCOUNT:
+        warnings.append(f"The stock's low beta would give a discount rate of {rate:.1%}. The automatic rate is never below {LOWEST_DISCOUNT:.0%}, because the value grows without limit as it nears the growth rate.")
+    return max(rate, LOWEST_DISCOUNT)
 
 
 def grid(rows, columns, value):
@@ -162,9 +168,28 @@ def residual_value(book, roe, growth, years, discount):
     return value, value - start, rows
 
 
+def per_share(yahoos, total, info):
+    """Yahoo's figure per share, or the company's total over today's shares if the two are far apart.
+
+    Yahoo can give the one of another share class: a class A share of Berkshire is worth 1,500 class B shares.
+    """
+    cap, quoted = num(info.get("marketCap")), num(info.get("currentPrice"))
+    if not cap or not quoted or not total:
+        return yahoos
+    own = total / (cap / quoted)
+    # A different sign is newer news, not another share class. Classes and foreign shares differ by 2 times or more
+    return own if not yahoos or (yahoos * own > 0 and not 1 / 1.8 < yahoos / own < 1.8) else yahoos
+
+
 def residual_income(data, roe=None, book_growth=None, years=None, discount=None):
     info, warnings = data["info"], []
-    book, eps = num(info.get("bookValue")), num(info.get("trailingEps"))
+    try:
+        reported = dcf.statements(data["symbol"])["years"]
+    except HTTPException:
+        reported = []
+    equity = reported[-1]["equity"] if reported else None
+    book = per_share(num(info.get("bookValue")), equity and equity * dcf.MM, info)
+    eps = per_share(num(info.get("trailingEps")), num(info.get("netIncomeToCommon")), info)
     if book is None:
         raise NoValue("Yahoo has no book value for it.")
     if book <= 0:
@@ -246,6 +271,10 @@ def comparable(data, peers=None, premium=None, use=None):
     own = multiples(info, price)
     quoted, cap = num(info.get("currentPrice")) or price, num(info.get("marketCap"))
     enterprise = num(info.get("enterpriseValue"))
+    try:
+        lends = dcf.statements(data["symbol"])["lends"]
+    except HTTPException:
+        lends = False
     methods = []
     for name in MULTIPLES:
         mine, missing = own[name]
@@ -258,22 +287,32 @@ def comparable(data, peers=None, premium=None, use=None):
         if len(theirs) < MIN_PEERS:
             method["missing"] = f"Fewer than {MIN_PEERS} of the other companies have it"
             continue
+        if automatic and max(theirs) > MOST_APART * min(theirs):
+            method["missing"] = "The other companies are too far apart on it, so their middle says nothing"
+            continue
         ratio = method["median"] * (1 + premium) / mine
         if name != "EV/EBITDA":
             method["value"] = price * ratio
+        elif lends:
+            method["missing"] = LENDS
         elif not cap:
             method["missing"] = "Yahoo has no market value for it"
         else:
             # Lenders are paid first, so what isn't the shareholders' stays the same when the whole company's value changes
-            method["value"] = (enterprise * ratio - (enterprise - cap)) / cap * quoted
+            worth = (enterprise * ratio - (enterprise - cap)) / cap * quoted
+            if worth > 0:
+                method["value"] = worth
+            else:
+                method["missing"] = "At this multiple the whole company would be worth less than its debt"
     values = [m["value"] for m in methods if m["value"] is not None and m["used"]]
     if values:
         value = median(values)
-        if min(values) <= 0 or max(values) > 3 * min(values):
+        if max(values) > 3 * min(values):
             warnings.append("The multiples disagree a lot, so the middle value says little. Check whether these companies are really similar.")
     else:
         value = None
-        warnings.append("None of the ticked multiples can be used, so there is no value.")
+        warnings.append("The largest companies in its industry are too different from it or from each other. Type similar ones in Valuation calculators to compare it with."
+                        if automatic and use is None else "None of the ticked multiples can be used, so there is no value.")
     if automatic:
         warnings.append("These are the largest companies in the same industry on Yahoo. They can differ in size and growth, so replace any that don't fit.")
     return {"value": value, "inputs": {"premium": premium, "peers": ", ".join(peers)}, "warnings": warnings,
@@ -356,6 +395,22 @@ def run(data, model, **changes):
     return {"model": model, "missing": None, **result, "upside": None if value is None else value / data["price"] - 1}
 
 
+def field_range(result):
+    """The low and high end of one method's bar in the football field, or why it has none. A share can't be worth less than nothing."""
+    value = result["value"]
+    if value is None:
+        return {"low": None, "high": None, "why": result["missing"] or next(iter(result.get("warnings", ())), "It gives no value.")}
+    if value <= 0:
+        return {"low": None, "high": None, "why": "It comes out at zero or less, because the company's current profit is too low for its spending and debt. This method doesn't suit it now."}
+    values = [c for row in result["grid"]["cells"] for c in row if c is not None] if "grid" in result else [result["low"], result["high"], value]
+    low, high, why = min(values), max(values), None
+    if low < 0:
+        why = "Its weakest case comes out below zero, so the bar starts at $0. That makes this method a poor guide for this company."
+    elif high > 4 * low:
+        why = "The two ends are far apart, so this method is a poor guide for this company."
+    return {"low": max(low, 0), "high": high, "why": why}
+
+
 MARKET = ("fiftyTwoWeekLow", "fiftyTwoWeekHigh", "targetLowPrice", "targetHighPrice", "shortPercentOfFloat",
           "shortRatio", "sharesShort", "sharesShortPriorMonth")
 
@@ -389,7 +444,11 @@ def every_model(symbol: str):
     with ThreadPoolExecutor(5) as pool:
         first = pool.submit(simple_dcf)
         results = list(pool.map(lambda m: run(data, m), MODELS))
-    return {"symbol": data["symbol"], "name": data["name"], "price": data["price"], "models": [first.result(), *results],
+    results = [first.result(), *results]
+    for r in results:
+        if r["model"] != "reverse":
+            r["range"] = field_range(r)
+    return {"symbol": data["symbol"], "name": data["name"], "price": data["price"], "models": results,
             "market": {k: data["info"].get(k) for k in MARKET}}
 
 

@@ -2,7 +2,7 @@
 // The models and tools come from the server, so a new file in forecast_models shows up here by itself.
 (() => {
   const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"];    // checked for color blindness in this order
-  const ACTUAL = "#e3ecf3", PLAIN = "#8ea3b5";
+  const ACTUAL = "var(--text)", PLAIN = "var(--dim)";
   const POLL_MS = 700;
   const section = document.createElement("section");
   section.innerHTML = `
@@ -22,18 +22,19 @@
       #fcForm .group b{align-self:stretch;width:150px;padding:8px 12px;background:var(--bg);font-weight:600;font-size:12px;color:var(--dim)}
       @media (max-width:640px){#fcForm .group{padding:0 0 8px}#fcForm .group b{width:100%}#fcForm .group .pick{padding-left:12px}}
       #fcForm label[hidden]{display:none}
-      #fcHeld{border:1px solid var(--line);border-left:3px solid var(--act);padding:2px 14px;margin:12px 0;max-width:100ch}
+      #fcHeld{border:1px solid var(--line);border-left:3px solid var(--act);padding:2px 14px;margin:12px 0;max-width:90ch}
       #fcMsg,.fcMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #fcBar{height:4px;background:var(--line);margin:0 0 12px}
       #fcBar i{display:block;height:100%;background:var(--act);width:0}
-      .fc p{margin:8px 0;max-width:100ch}
+      .fc p{margin:8px 0;max-width:90ch}
       .fc .dim,.fc small{color:var(--dim)}
       .fc small{display:block;font-size:12px;font-weight:400}
+      .fcTool input[type=number]{width:130px}
       .fcHead{font-size:18px;max-width:90ch}
       .fc h3{font-size:14px;margin:22px 0 4px}
       .fc svg{display:block;width:100%;overflow:visible}
       .fc svg text{fill:var(--dim);font-size:12px}
-      .fc svg .grid{stroke:#223446}
+      .fc svg .grid{stroke:var(--grid)}
       .fcRead{min-height:40px;color:var(--dim);margin-top:4px}
       .fcRead b{color:var(--text);font-weight:400}
       .fcKey{display:flex;flex-wrap:wrap;gap:6px 8px;margin:8px 0}
@@ -45,7 +46,7 @@
       .fc .wide{overflow-x:auto}
       .fc .wide table{min-width:720px}
       .fc td,.fc th{vertical-align:top}
-      .fc ul{color:var(--dim);padding-left:18px;max-width:100ch}
+      .fc ul{color:var(--dim);padding-left:18px;max-width:90ch}
       .fcFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
       .fcFacts>div{border:1px solid var(--line);padding:10px 12px}
       .fcFacts b{display:block;font-size:18px;font-weight:600}
@@ -54,7 +55,7 @@
     <p class="dim">Run several forecasting models on one stock or on your whole portfolio, compare them on one chart, and see how right each one would have been on past prices.</p>
     <form id="fcForm" class="row">
       <label>What to forecast<select id="fcWhat"><option value="stock">One stock</option><option value="portfolio">My portfolio</option></select></label>
-      <label id="fcStock">Stock<input id="fcSymbol" required placeholder="Company or ticker"></label>
+      <label id="fcStock">Company or ticker<input id="fcSymbol" required></label>
       <label>Forecast<select id="fcKind"><option value="price">Price</option><option value="volatility">Volatility</option></select></label>
       <label>How far ahead<select id="fcHorizon"><option value="5">5 trading days</option><option value="30" selected>30 trading days</option><option value="90">90 trading days</option></select></label>
       <label>Test on the past<select id="fcYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
@@ -78,7 +79,7 @@
       <h3 id="fcPastTitle"></h3>
       <div id="fcPast"></div><div class="fcRead" id="fcPastRead"></div>
       <h3>How the test works</h3>
-      <ul id="fcNote"></ul>
+      <ul id="fcNote" class="note"></ul>
     </div>`;
   section.classList.add("fc");
   $("panel-forecast").append(section);
@@ -364,7 +365,6 @@
   $("fcSymbol").oninput = $("fcHorizon").onchange = $("fcYears").onchange = clear;
   $("fcKind").onchange = () => { clear(); if (offered) showModels(); };
   $("fcModels").onchange = () => { clear(); limit(); };
-  $("fcSymbol").value = $("symbol").value;
   const showWhat = () => {
     $("fcStock").hidden = $("fcSymbol").disabled = whole();
     $("fcKind").options[0].textContent = whole() ? "Value" : "Price";
@@ -390,7 +390,8 @@
     };
     const chosen = () => reports.find(r => r.key === pick.value);
     const field = b => b.type === "select" ? `<select name="${safe(b.name)}">${b.options.map(([value, label]) => `<option value="${safe(value)}" ${value === b.value ? "selected" : ""}>${safe(label)}</option>`).join("")}</select>`
-      : `<input name="${safe(b.name)}" required ${b.type === "number" ? `type="number" step="any" ${b.min === undefined ? "" : `min="${b.min}"`} ${b.max === undefined ? "" : `max="${b.max}"`}` : b.type === "ticker" ? `data-ticker placeholder="Company or ticker"` : `placeholder="AAPL, MSFT"`} value="${safe(b.value || (b.type === "ticker" ? $("symbol").value : ""))}">`;
+      : b.label === "Compare with" ? `<input name="${safe(b.name)}" ${b.type === "ticker" ? "data-ticker data-example" : ""} placeholder="${safe(b.value)} if left empty">`
+      : `<input name="${safe(b.name)}" required ${b.type === "number" ? `type="number" step="any" ${b.min === undefined ? "" : `min="${b.min}"`} ${b.max === undefined ? "" : `max="${b.max}"`} value="${safe(b.value)}"` : `placeholder="${b.value ? `e.g. ${safe(b.value)}` : exampleTicker()}" ${b.type !== "ticker" ? "" : b.value ? "data-ticker data-example" : "data-ticker"}`}>`;
     const show = () => {
       wipe();
       find("p").textContent = chosen().about;
@@ -406,13 +407,14 @@
       const id = ++request;
       message.textContent = "Working…";
       try {
-        const r = await api(`/api/forecast/reports/${pick.value}`, Object.fromEntries([...inputs.querySelectorAll("[name]")].map(b => [b.name, b.value])));
+        const r = await api(`/api/forecast/reports/${pick.value}`, Object.fromEntries([...inputs.querySelectorAll("[name]")].map(b => [b.name, b.value.trim() || chosen().inputs.find(i => i.name === b.name).value])));
         if (id !== request) return;
+        const minus = text => String(text).replace(/(^|[\s(])-(?=[\d$])/g, "$1−");    // as in the rest of the app
         const part = (tag, text) => text ? `<${tag}>${safe(text)}</${tag}>` : "";
         out.innerHTML = (r.headline ? `<div class="fcHead">${safe(r.headline)}</div>` : "") +
-          (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(value)}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
+          (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(minus(value))}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
           (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[s.color ?? i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="fcRead"></div>`).join("") +
-          (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(cell ?? "n/a")}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
+          (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(minus(cell ?? "n/a"))}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
           (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
         out.hidden = false;
         const plots = out.querySelectorAll(".plot");

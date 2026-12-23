@@ -5,13 +5,13 @@
     <style>
       #metrics{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
       #metrics h3{font-size:14px;margin:0 0 4px}
-      #metrics p{margin:0 0 12px;max-width:100ch}
+      #metrics p{margin:0 0 12px;max-width:90ch}
       #metricStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 32px;margin-bottom:14px}
       #metricStats span,#metricNote{color:var(--dim)}
       #metricStats b{display:block;font-size:20px;font-weight:600}
       #metrics details{margin-bottom:12px}
       #metrics summary{cursor:pointer}
-      #metricNote{padding-left:18px;margin:8px 0 0;max-width:100ch}
+      #metricNote{padding-left:18px;margin:8px 0 0;max-width:90ch}
       #metricMsg{color:var(--act)}
     </style>
     <div id="metrics">
@@ -28,7 +28,7 @@
     </div>`;
   $("riskBody").closest("section").append(box);
 
-  const pct = n => `${(n * 100).toFixed(1)}%`;
+  const pct = n => `${fixed(n * 100, 1)}%`;
   const two = n => n === null ? "n/a" : (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;

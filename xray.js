@@ -6,10 +6,10 @@
   section.innerHTML = `
     <style>
       #xray h3{font-size:14px;margin:0 0 4px}
-      #xray p{margin:8px 0;max-width:100ch}
+      #xray p{margin:8px 0;max-width:90ch}
       #xray .dim,#xrayNote,#corrNote{color:var(--dim)}
       #xrayWarn{list-style:none;padding:0;margin:0 0 12px}
-      #xrayWarn li{border-left:3px solid var(--down);padding:2px 0 2px 10px;margin:8px 0;max-width:100ch}
+      #xrayWarn li{border-left:3px solid var(--down);padding:2px 0 2px 10px;margin:8px 0;max-width:90ch}
       #xrayWarn li.fine{border-color:var(--up)}
       #xrayLimits{margin:12px 0}
       #xrayLimits input{width:76px}
@@ -31,6 +31,7 @@
       #corrKey{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;color:var(--dim)}
       #corrKey i{width:120px;height:10px;background:linear-gradient(90deg in oklab,#2370cd,#383838,#b8383a)}
       #xrayMsg,#limitMsg,#corrMsg{color:var(--act)}
+      #xrayLimits{align-items:center}
     </style>
     <h2>Portfolio X-ray</h2>
     <p>What your account really depends on. If a fund you own holds a company, that part of the fund counts towards the company.</p>
@@ -44,7 +45,7 @@
       <div id="xrayParts">${[["companies", "By company"], ["sectors", "By sector"], ["countries", "By country"], ["currencies", "By currency"]].map(([id, name]) =>
         `<div><h3>${name}</h3><div class="scroll" tabindex="0" role="region" aria-label="Account ${name.toLowerCase()}"><table data-part="${id}"></table></div></div>`).join("")}</div>
     </div>
-    <div id="xrayNote">Loading…</div>
+    <div id="xrayNote" class="note">Loading…</div>
     <div id="xrayMsg" role="status"></div>
     <div id="corr">
       <h3>How your stocks move together</h3>
@@ -53,7 +54,7 @@
         <p id="corrMore"></p>
         <div id="corrKey"><span>−1, opposite ways</span><i></i><span>1, always together. 0 means unrelated.</span></div>
         <div id="corrBox" tabindex="0" role="region" aria-label="Correlation of each pair of stocks"><table id="corrTable"></table></div>
-        <p id="corrNote"></p>
+        <p id="corrNote" class="note"></p>
       </div>
       <div id="corrMsg" role="status">Loading a year of prices…</div>
     </div>`;
@@ -63,13 +64,13 @@
   const banner = document.createElement("div");
   banner.hidden = true;
   banner.innerHTML = `<span id="xrayBanner" class="down"></span> <button class="link">See the X-ray</button>`;
-  banner.querySelector("button").onclick = () => { goToTab("portfolio"); section.scrollIntoView({behavior: "smooth"}); };
-  $("summary").after(banner);
+  banner.querySelector("button").onclick = () => { goToTab("portfolio"); bringUp(section, {behavior: "smooth"}); };
+  $("stale").after(banner);
 
   // Names come from Yahoo, so they can't be trusted as HTML
   const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const pct = n => n > 0 && n < 0.0005 ? "under 0.1%" : `${(n * 100).toFixed(1)}%`;
-  const two = n => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+  const pct = n => n > 0 && n < 0.0005 ? "under 0.1%" : `${fixed(n * 100, 1)}%`;
+  const two = n => fixed(Math.abs(n) < 0.005 ? 0 : n, 2);
   const day = iso => new Date(iso + "T00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
   const list = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   const GREY = ["Smaller companies in your funds", "Funds", "Unknown sector", "Unknown country", "Unknown currency"];
@@ -115,6 +116,7 @@
     if (r.closed_funds.length) notes.push(`Yahoo didn't say what ${list(r.closed_funds)} holds, so it counts as unknown for now.`);
     if (r.unknown.length) notes.push(`Yahoo gave no details for ${list(r.unknown)}. The app asks again after 15 minutes.`);
     $("xrayNote").textContent = r.companies.length ? notes.join(" ") : "You don't own any stocks, so your account is all cash.";
+    $("xrayNote").classList.toggle("note", r.companies.length > 0);
     $("xrayBody").hidden = false;
   }
 

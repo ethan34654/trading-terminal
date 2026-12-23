@@ -1,12 +1,15 @@
-"""Checks of the saved dashboard layout on an empty database. Run with: python -m unittest test_dashboard"""
+"""Checks of the saved dashboard layout on an empty database, and of the prices behind its charts. Run with: python -m unittest test_dashboard"""
 import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import pandas as pd
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import app as whole_app
 from dashboard import dashboard_router
 
 
@@ -54,6 +57,17 @@ class Dashboard(unittest.TestCase):
         for bad in ([widget(wide=(8, 0, 6, 7))], [widget(wide=(-1, 0, 6, 7))], [widget(), widget()], [widget(stock="<b>")], [widget(type="a b")]):
             self.assertEqual(self.save(bad), 422)
         self.assertEqual(self.saved(), [widget()])
+
+
+class Prices(unittest.TestCase):
+    def test_a_day_that_yahoo_lists_twice_is_there_once(self):
+        days = pd.DatetimeIndex(["2026-12-21 00:00", "2026-12-22 00:00", "2026-12-22 15:59"], tz="America/New_York")
+        prices = pd.DataFrame({name: [10.0, 11.0, 12.0] for name in ("Open", "High", "Low", "Close")}, index=days)
+        with patch.object(whole_app.yf, "Ticker") as ticker:
+            ticker.return_value.history.return_value = prices
+            ticker.return_value.history_metadata = {"currency": "USD"}
+            data = whole_app.download("MSFT")[0]
+        self.assertEqual(data.Close.tolist(), [10.0, 12.0])
 
 
 if __name__ == "__main__":

@@ -14,20 +14,22 @@
       #gainTable .bar b{position:absolute;top:-3px;height:14px;width:1px;background:var(--dim)}
       #gainTable .dim,#gainNote{color:var(--dim)}
       #gainMsg{color:var(--act)}
-      #gainNote{max-width:100ch;margin-top:8px}
+      #gainNote{max-width:90ch;margin-top:8px}
     </style>
     <h2>Where your profit came from</h2>
     <div id="gainBody" hidden>
       <p id="gainHead"></p>
       <div class="scroll" tabindex="0" role="region" aria-label="Profit of each stock"><table id="gainTable"></table></div>
     </div>
-    <div id="gainNote">Loading…</div>
+    <div id="gainNote" class="note">Loading…</div>
     <div id="gainMsg" role="status"></div>`;
   ($("benchNote") || $("perfBody")).closest("section").after(gains);
 
   const sign = n => n > 0 ? "+" : "";
-  const percent = n => `${sign(n)}${((Math.abs(n) < 0.00005 ? 0 : n) * 100).toFixed(2)}%`;
+  const percent = n => `${sign(n)}${fixed((Math.abs(n) < 0.00005 ? 0 : n) * 100, 2)}%`;
   const signed = n => sign(n) + money(n);
+
+  $("gainTable").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 
   let latestGains = 0;    // so an older, slower reply can't replace a newer one
 
@@ -48,7 +50,7 @@
     const bar = n => `<div class="bar"><i class="${tone(n)}" style="left:${n < 0 ? (n - low) / span * 100 : zero}%;width:${Math.abs(n) / span * 100}%"></i><b style="left:${zero}%"></b></div>`;
     const part = n => r.most_put_in > 0 ? percent(n / r.most_put_in) : "–";
     table($("gainTable"), ["Stock", "Profit", "From price", "From dividends", "Added to your return", "On what you paid"], rows.map(s =>
-      `<tr><td>${s.symbol}${s.held ? "" : ` <span class="dim">sold</span>`}${bar(s.profit)}</td><td class="${tone(s.profit)}">${signed(s.profit)}</td>` +
+      `<tr><td>${s.symbol.includes(" ") ? s.symbol : `<button type="button" class="link" data-show="${s.symbol}" title="Open this stock">${s.symbol}</button>`}${s.held ? "" : ` <span class="dim">sold</span>`}${bar(s.profit)}</td><td class="${tone(s.profit)}">${signed(s.profit)}</td>` +
       (s.bought ? `<td>${signed(s.profit - s.dividends)}</td><td>${money(s.dividends)}</td>` : "<td></td><td></td>") +
       `<td>${part(s.profit)}</td><td>${s.bought ? percent(s.profit / s.bought) : ""}</td></tr>`));
     $("gainNote").textContent = `Counts everything since your first trade, including stocks you have sold. "Added to your return" is each profit as part of ${money(r.most_put_in)}, the most you have put in at one time, so the column adds up to your total return of ${part(r.total)}.`;

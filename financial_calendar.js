@@ -51,7 +51,7 @@
     <table id="calGrid"></table>
     <h3 id="calDay"></h3>
     <ul class="cal-list" id="calList"></ul>
-    <p id="calNote">Earnings and dividends are for the stocks you hold or watch. Dates come from Yahoo and the central banks, and can change. A dividend's day is its ex-dividend date: you need to own the stock before then. Most dividends are estimates from what the company paid before. Economic announcements are listed about three weeks ahead, and shown in your computer's time zone.</p>`;
+    <p id="calNote" class="note">Earnings and dividends are for the stocks you hold or watch. Dates come from Yahoo and the central banks, and can change. A dividend's day is its ex-dividend date: you need to own the stock before then. Most dividends are estimates from what the company paid before. Economic announcements are listed about three weeks ahead, and shown in your computer's time zone.</p>`;
   document.head.append(style);
   $("newsBox").closest("section").after(section);
 
@@ -153,7 +153,7 @@
   // A small version for the dashboard, which does nothing where there is no dashboard
   (window.dashboardWidgets ??= []).push({
     id: "calendar", name: "Financial calendar", group: "Markets and news", size: [6, 7],
-    open: () => { goToTab("news"); section.scrollIntoView(); },
+    open: () => { goToTab("news"); bringUp(section); },
     async draw(box, {get}) {
       const r = await get("/api/financial-calendar"), today = iso(new Date());
       const coming = sorted(r.events).filter(e => e.day >= today).slice(0, COMING);

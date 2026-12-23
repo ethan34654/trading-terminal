@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import dcf
 from company_research import sec
 from company_research.filings import number_of
 from suggest import num
@@ -121,21 +122,25 @@ def historical_range(data):
 
 
 # ------------------------------------------------------------------ takeovers the user typed in
-def deal_value(info, measure, multiple):
-    """Value per share if a buyer paid this multiple for the company, or None if its figures don't allow it."""
+def deal_value(info, measure, multiple, lends=False):
+    """Value per share if a buyer paid this multiple for the company, or None if its figures don't allow it.
+
+    lends: whether its debt pays for loans to its customers, so that it says nothing about what shareholders would get.
+    """
     cap, quoted, enterprise, figure = (num(info.get(k)) for k in ("marketCap", "currentPrice", "enterpriseValue", DEAL_FIGURES[measure]))
     if not cap or not quoted or not figure or figure <= 0:
         return None
     if measure == "P/E":
         return multiple * figure / (cap / quoted)
-    if enterprise is None or info.get("sector") == "Financial Services":
+    if enterprise is None or lends or info.get("sector") == "Financial Services":
         return None
-    return (multiple * figure - (enterprise - cap)) / (cap / quoted)
+    value = (multiple * figure - (enterprise - cap)) / (cap / quoted)
+    return value if value > 0 else None
 
 
-def deal_range(info, deals):
+def deal_range(info, deals, lends=False):
     """deals: [{id, name, measure, multiple}, ...]"""
-    deals = [{**d, "value": deal_value(info, d["measure"], d["multiple"])} for d in deals]
+    deals = [{**d, "value": deal_value(info, d["measure"], d["multiple"], lends)} for d in deals]
     values = [d["value"] for d in deals if d["value"] is not None]
     result = {"low": None, "mid": None, "high": None, "deals": deals, "missing": None, "about": None}
     if values:
@@ -165,6 +170,13 @@ def football_field_router(connect_trades):
             rows = con.execute("SELECT id, name, measure, multiple FROM takeovers WHERE symbol = ? ORDER BY id", (symbol,)).fetchall()
         return [dict(zip(("id", "name", "measure", "multiple"), r)) for r in rows]
 
+    def deals_of(data):
+        try:
+            lends = dcf.statements(data["symbol"])["lends"]
+        except HTTPException:
+            lends = False
+        return deal_range(data["info"], saved(data["symbol"]), lends)
+
     @router.get("/takeovers.js")
     def script():
         return FileResponse(Path(__file__).parent / "takeovers.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
@@ -176,7 +188,7 @@ def football_field_router(connect_trades):
             past = {"missing": None, **historical_range(data)}
         except NoValue as e:
             past = {"low": None, "mid": None, "high": None, "missing": str(e)}
-        return {"symbol": data["symbol"], "history": past, "takeovers": deal_range(data["info"], saved(data["symbol"]))}
+        return {"symbol": data["symbol"], "history": past, "takeovers": deals_of(data)}
 
     @router.post("/api/football-field/{symbol}/deals")
     def add_deal(symbol: str, deal: Deal):
@@ -187,13 +199,13 @@ def football_field_router(connect_trades):
                 raise HTTPException(400, f"You can add up to {MAX_DEALS} takeovers for one company")
             con.execute("INSERT INTO takeovers (symbol, name, measure, multiple) VALUES (?, ?, ?, ?)", (data["symbol"], deal.name.strip(), deal.measure, deal.multiple))
             con.execute("COMMIT")
-        return deal_range(data["info"], saved(data["symbol"]))
+        return deals_of(data)
 
     @router.delete("/api/football-field/{symbol}/deals/{number}")
     def remove_deal(symbol: str, number: int):
         data = load(clean(symbol))
         with closing(connect()) as con:
             con.execute("DELETE FROM takeovers WHERE id = ? AND symbol = ?", (number, data["symbol"]))
-        return deal_range(data["info"], saved(data["symbol"]))
+        return deals_of(data)
 
     return router
