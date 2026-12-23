@@ -194,6 +194,8 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 .failed{color:var(--down)!important}.failed::before{content:"✕ "}
 .done{color:var(--up)!important}.done::before{content:"✓ "}
 .empty{padding:12px 6px;color:var(--dim)}.quiet{color:var(--dim)!important}
+/* The fade between dark and light. Short, because the page doesn't take clicks meanwhile */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.35s}
 /* Gray bars where something is still loading */
 .loading{display:block;color:var(--dim)!important}
 .loading::after{content:"";display:block;height:104px;margin:12px 0 4px;opacity:.8;background:

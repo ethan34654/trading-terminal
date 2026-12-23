@@ -20,10 +20,16 @@
   const nameTheme = () => theme.title = theme.ariaLabel = isLight() ? "Switch to dark" : "Switch to light";
   theme.onclick = () => {
     const next = isLight() ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    keep("theme", next);
-    nameTheme();
-    document.dispatchEvent(new Event("themechange"));    // the charts listen for this
+    const change = () => {
+      document.documentElement.dataset.theme = next;
+      keep("theme", next);
+      nameTheme();
+      document.dispatchEvent(new Event("themechange"));    // the charts listen for this
+    };
+    // The browser fades from a picture of the old page to the new one, so the charts change together with the rest.
+    // An older browser, or a computer that is set to less motion, switches at once
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) return change();
+    document.startViewTransition(change).ready.catch(() => {});    // the browser can skip the fade, and the page has changed all the same
   };
   nameTheme();
 
