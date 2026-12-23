@@ -18,7 +18,7 @@ Your account total stays at the top of the page, and everything else is in seven
 | **Portfolio** | Holdings, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and other funds, profit by stock, portfolio risk and X-ray, Monte Carlo simulator, recent trades |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Company comparison, DCF valuation, valuation calculators, earnings analysis and strategy backtest |
-| **Forecast** | Forecasting models tested on past prices, and a volatility and risk tool |
+| **Forecast** | Forecasting models tested on past prices, and tools for volatility, mean reversion, momentum and pairs |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility and market mood |
 | **News** | News for your stocks and the market |
 
@@ -326,10 +326,16 @@ In the Forecast tab. Pick a stock, price or volatility, 5, 30 or 90 trading days
 | **ARIMA, SARIMA** | The price, from its latest changes. SARIMA adds a weekly rhythm |
 | **Exponential smoothing (ETS)** | The price, from a level, trend or weekly rhythm in which the newest days count most |
 | **GARCH(1,1), EWMA** | Volatility, from how wild the latest days were |
+| **Mean reversion** | The price, from how fast it used to return to its two-year average (an Ornstein-Uhlenbeck process) |
+| **Momentum** | The price, from its trend over 1, 3, 6 and 12 months and how much of such trends carried on |
 
-**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow.
+**Forecast tools**, below the lab, shows a stock's volatility over time, whether wild days come in clusters, and how bad a bad day could be tomorrow. It also has:
 
-To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. Prices are kept until the next trading day has finished.
+- **Mean reversion of a stock:** how far the price is from its 20, 50 or 200-day average, whether anything pulls it back, and what happened after earlier gaps that large.
+- **Momentum ranking:** ranks 3 to 30 stocks by their returns over 1, 3, 6 and 12 months, next to the S&P 500, and tests whether buying the strongest every month beat holding the whole list.
+- **Pairs trading:** compares two stocks, or searches a list of up to 12, for a steady price relation (cointegration). It shows the gap between them now and a past test of trading such gaps. The app can't short stocks, so this is for learning only.
+
+To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `test_relative.py` checks mean reversion, momentum and pairs. Prices are kept until the next trading day has finished.
 
 ### Watchlist
 
