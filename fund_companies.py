@@ -137,10 +137,16 @@ def ishares_us(symbol):
     return page and (*read_ishares(get(f"{site}{page}/latest-holdings.csv").decode("utf-8", "replace")), "iShares")
 
 
-def ishares_canada(symbol):
-    site, name = "https://www.blackrock.com", symbol.removesuffix(CANADA)
+def ishares_page(name):
+    """Where the list of a Canadian iShares fund is, such as XIU. With &asOfDate=20251231 behind it, the one of a past day."""
+    site = "https://www.blackrock.com"
     page = ishares_funds(site, "/ca/investors/en/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/ca-one/product-screener-backend-config").get(name)
-    return page and (*read_ishares(get(f"{site}{page}/1464253357814.ajax?fileType=csv&fileName={quote(name)}_holdings&dataType=fund").decode("utf-8", "replace")), "iShares Canada")
+    return page and f"{site}{page}/1464253357814.ajax?fileType=csv&fileName={quote(name)}_holdings&dataType=fund"
+
+
+def ishares_canada(symbol):
+    page = ishares_page(symbol.removesuffix(CANADA))
+    return page and (*read_ishares(get(page).decode("utf-8", "replace")), "iShares Canada")
 
 
 # ------------------------------------------------------------------ Vanguard
