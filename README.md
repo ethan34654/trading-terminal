@@ -52,7 +52,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, what moved your account today, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
-- **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
+- **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
 - **Export:** your portfolio, or your watchlist and saved articles, as an Excel file, or one list as CSV.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
@@ -295,7 +295,11 @@ Type a target percentage for each stock and click **Suggest trades**. The table 
 At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Orders that filled by themselves and older trades can have notes too.
 
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
-- **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
+- **What your trades show** is below the list. It has how often your sales made money and how often they need to, a chart of their results and one of how long you held them.
+- **Habits that can cost money** checks for seven known mistakes: selling winners and keeping losers, selling too early, buying after a jump, buying more of a loser, buying right after a loss, much bigger bets, and buying a lot in one day. **Details** explains each one and lists the trades behind it.
+- **Which buys did well** compares your buys by reason, by how long you held them and by weekday.
+
+A few trades can show any pattern by luck. So the journal judges a group only after 10 trades in at least 5 different stocks, with as many to compare them with, and buys count once they are 30 days old. Results are compared with the S&P 500 over the same days. Trades of the same stock count as related, and a pattern has to be stronger the more of them are checked at once (Holm's method). Until then it says **Too early to say** or **Could be luck**. Reinvested dividends and shares from options aren't your choice, so they aren't judged.
 
 The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more. Recent trades also has what each trade came to, and how far the price has moved since for stocks you still hold.
 
@@ -854,6 +858,7 @@ This project is for education only and is not investment advice.
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `analytics.py`, `analytics.js` | Portfolio analytics: the section and what its views share |
 | `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
+| `journal_patterns.py`, `journal_patterns.js` | The journal's patterns: sales figures, habits, and buys by reason |
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
 | `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
