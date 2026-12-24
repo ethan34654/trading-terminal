@@ -8,6 +8,7 @@ from threading import Lock
 import numpy as np
 import pandas as pd
 
+from yahoo import bill_yield
 from .base import YEAR, Report
 
 MARKET, BILL, SAFE = "SPY", "^IRX", "^TNX"    # S&P 500 fund, 3-month and 10-year US Treasury yields
@@ -95,7 +96,7 @@ class Capm(Report):
         symbols, years, premium = values["symbols"], int(values["years"]), values["premium"] / 100
         market = load(MARKET).Close
         returns = returns_of(load, symbols, years, market.index)
-        bill = load(BILL).Close.reindex(returns.index, method="ffill").bfill() / 100 / YEAR
+        bill = bill_yield(load(BILL).Close.reindex(returns.index, method="ffill").bfill() / 100) / YEAR
         above = returns.sub(bill, axis=0)
         market_above = market.pct_change().reindex(returns.index) - bill
         safe = float(load(SAFE).Close.iloc[-1]) / 100

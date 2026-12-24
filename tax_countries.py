@@ -111,7 +111,7 @@ class UnitedStates(Country):
         "It uses federal rates and the standard deduction for 2026. Add your state's rate above to include it. Some states tax gains differently from other income.",
         f"{FIFO} Gains on shares held for more than a year get the lower long-term rates. Shorter ones are taxed like your other income.",
         "Losses lower gains first. Then up to $3,000 a year comes off your other income, and the rest carries forward.",
-        "If you sell at a loss and buy the same stock from 30 days before to 30 days after, the loss doesn't count yet (a wash sale). It is added to the cost of the new shares.",
+        "If you sell at a loss and buy the same stock from 30 days before to 30 days after, the loss doesn't count yet (a wash sale). It is added to the cost of the new shares. Selling only a part of one purchase isn't a wash sale.",
         "All dividends are treated as qualified, which gives them the long-term rates. That needs the shares to be held for about two months around the dividend.",
         "The extra 3.8% tax on investment income is included for high incomes. An IRA or 401(k) works differently.",
     )

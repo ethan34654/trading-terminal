@@ -78,7 +78,7 @@ class Debt(unittest.TestCase):
         data = company()
         found = self.capital(data)
         self.assertEqual(found["tax"], dcf.assumptions(data, 0.04)["tax"])
-        self.assertEqual(found["debt"], data["years"][-1]["total_debt"] * dcf.MM)
+        self.assertEqual(found["debt"], data["sheet"]["total_debt"] * dcf.MM)
         self.assertLess(found["asset"], 1.2)
 
     def test_debt_that_is_part_of_the_business_stays(self):

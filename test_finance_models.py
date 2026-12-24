@@ -15,8 +15,29 @@ class BlackScholes(unittest.TestCase):
     KNOWN = dict(stock=42, strike=40, years=0.5, rate=0.10, volatility=0.20)
 
     def test_a_textbook_price(self):
-        self.assertAlmostEqual(options.option_price("call", **self.KNOWN), 4.76, 2)
-        self.assertAlmostEqual(options.option_price("put", **self.KNOWN), 0.81, 2)
+        self.assertAlmostEqual(options.option_price("call", **self.KNOWN), 4.76, 2)    # without dividends, using it early adds nothing
+        self.assertAlmostEqual(options.option_price("put", **self.KNOWN, early=False), 0.81, 2)
+
+    def test_using_it_early_matches_a_plain_tree(self):
+        """Cox, Ross and Rubinstein's tree with many steps, the average of an even and an odd number of them."""
+        def plain(sign, stock, strike, years, rate, volatility, dividend, steps):
+            dt = years / steps
+            up = np.exp(volatility * dt ** 0.5)
+            part = (np.exp((rate - dividend) * dt) - 1 / up) / (up - 1 / up)
+            prices = stock * up ** np.arange(-steps, steps + 1, 2.0)
+            worth = np.maximum(sign * (prices - strike), 0)
+            for _ in range(steps):
+                prices = prices[1:] / up
+                worth = np.maximum(np.exp(-rate * dt) * (part * worth[1:] + (1 - part) * worth[:-1]), sign * (prices - strike))
+            return worth[0]
+        for kind, strike, years, volatility, dividend in (("put", 100, 1, 0.25, 0), ("put", 120, 30 / 365, 0.25, 0), ("put", 85, 0.5, 0.6, 0.02), ("call", 90, 1, 0.3, 0.05), ("call", 110, 2, 0.2, 0.03)):
+            known = 1 if kind == "call" else -1, 100, strike, years, 0.05, volatility, dividend
+            self.assertAlmostEqual(options.option_price(kind, *known[1:]), (plain(*known, 1500) + plain(*known, 1501)) / 2, delta=0.003)
+
+    def test_never_below_what_using_it_now_gives(self):
+        prices = options.option_price("put", np.linspace(40, 160, 25), 100, 0.4, 0.05, 0.3)
+        self.assertTrue((prices >= np.maximum(100 - np.linspace(40, 160, 25), 0)).all())
+        self.assertAlmostEqual(options.option_price("put", 60, 100, 0.4, 0.05, 0.3), 40)
 
     def test_greeks_match_small_changes(self):
         for kind in ("call", "put"):
@@ -25,11 +46,12 @@ class BlackScholes(unittest.TestCase):
 
             def change(name, step):
                 return (options.option_price(kind, **{**known, name: known[name] + step}) - options.option_price(kind, **{**known, name: known[name] - step})) / 2
-            self.assertAlmostEqual(found["delta"], change("stock", 0.01) / 0.01, 5)
-            self.assertAlmostEqual(found["vega"], change("volatility", 1e-4) / 1e-2, 5)
-            self.assertAlmostEqual(found["theta"], -change("years", 1e-4) / 1e-4 / 365, 5)
+            self.assertAlmostEqual(found["delta"], change("stock", 0.3) / 0.3, delta=0.001)
+            self.assertAlmostEqual(found["vega"], change("volatility", 1e-3) / 1e-1, 3)
+            self.assertAlmostEqual(found["theta"], -change("years", 1e-3) / 1e-3 / 365, 4)
+            self.assertAlmostEqual(found["rho"], change("rate", 1e-3) / 1e-1, 3)
             up, down = (options.greeks(kind, **{**known, "stock": 42 + s})["delta"] for s in (0.01, -0.01))
-            self.assertAlmostEqual(found["gamma"], (up - down) / 0.02, 5)
+            self.assertAlmostEqual(found["gamma"], (up - down) / 0.02, 2)
 
     def test_implied_volatility_finds_the_way_back(self):
         for kind in ("call", "put"):
@@ -37,6 +59,7 @@ class BlackScholes(unittest.TestCase):
             self.assertAlmostEqual(options.implied_volatility(kind, price, 100, 110, 0.3, 0.04, 0.01), 0.37, 6)
         self.assertIsNone(options.implied_volatility("call", 5, 100, 80, 0.3, 0.04))    # below what using it now would give
         self.assertIsNone(options.implied_volatility("call", 101, 100, 80, 0.3, 0.04))
+        self.assertIsNone(options.implied_volatility("put", 20, 100, 120, 0.1, 0.04))    # exactly what using it now gives
 
 
 class Factors(unittest.TestCase):

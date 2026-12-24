@@ -81,7 +81,8 @@
       : "Cash leaves out short-term investments, so this undervalues companies that hold them.";
     const treasury = r.yield_date ? `The automatic discount rate starts from the 10-year US Treasury yield, ${pct(a.risk_free, 2)} on ${day(r.yield_date)}. ` : "";
     $("dcfNote").textContent = `Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` + treasury +
-      `Based on the fiscal year ended ${day(r.fiscal_year_end)}. ${investments} ` +
+      `The forecast starts from the fiscal year ended ${day(r.fiscal_year_end)}. Cash and debt are from ${day(r.sheet_day)}, only the cash made after that day counts, and the value is as of ${day(r.today)}. ${investments} ` +
+      (r.basis.others > 0 ? `${money(r.basis.others, "USD")} million belongs to other owners, such as partners in its subsidiaries, and is left out. ` : "") +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;
   }

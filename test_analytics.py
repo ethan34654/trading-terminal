@@ -23,6 +23,9 @@ def random_market(seed, n):
     return dice.uniform(0.02, 0.25, n), spread.T @ spread / 3 + np.eye(n) * 0.005
 
 
+SAFE = {"risk_free": 0.04, "risk_free_day": "2026-01-02", "risk_free_name": "yield of 3-month US Treasury bills", "risk_free_source": "Yahoo Finance"}
+
+
 class Frontier(unittest.TestCase):
     def test_two_stocks_by_hand(self):
         means, cov = np.array([0.05, 0.15]), np.diag([0.01, 0.04])
@@ -62,7 +65,7 @@ class Frontier(unittest.TestCase):
         holdings = [{"symbol": "A", "value": 300.0}, {"symbol": "Z", "value": 200.0}]
 
         def run(table, ask=ask, holdings=holdings):
-            with patch.object(frontier, "past_returns", lambda s: (table, {}, None)), patch.object(frontier, "treasury_yield", lambda: (0.04, "2026-01-02")):
+            with patch.object(frontier, "past_returns", lambda s: (table, {}, None)), patch.object(frontier.short_rate, "over", lambda days, currency: SAFE):
                 return frontier.explore(ask, holdings, 1000.0, str)
         found = run(returns)
         self.assertEqual(found["current"]["weights"], [1, 0, 0])
@@ -255,6 +258,25 @@ class Stress(unittest.TestCase):
         double = (1 + 2 * market.pct_change().fillna(0)).cumprod()
         self.assertAlmostEqual(stress.beta_of(double, market)[0], 2)
         self.assertEqual(stress.beta_of(double[:20], market), (1.0, False))
+
+
+    def test_everything_is_counted_in_the_portfolios_currency(self):
+        """A US stock that fell with the S&P 500 while the US dollar rose by a quarter: a Canadian lost less, and an American with a Canadian stock lost more."""
+        days = pd.DatetimeIndex(["2008-01-02", "2009-03-09"])
+        rates = {"USD": pd.Series([1.0, 1.0], days), "CAD": pd.Series([1.0, 1.25], days)}
+        falls = pd.Series([100, 50.0], days)
+        with patch.object(stress, "dollar_rates", rates.get), patch.dict(stress.currencies.listed, {"US": "USD", "CA.TO": "CAD"}):
+            self.assertAlmostEqual(stress.in_currency("US", falls, "CAD").iloc[-1], 62.5)
+            self.assertAlmostEqual(stress.in_currency("CA.TO", falls, "USD").iloc[-1], 40)
+            self.assertIs(stress.in_currency("CA.TO", falls, "CAD"), falls)
+            self.assertEqual(len(stress.in_currency("US", pd.Series([90, 100.0], pd.DatetimeIndex(["2000-01-03", "2008-01-02"])), "CAD")), 1)    # no rate that early
+
+    def test_the_market_is_back_when_the_index_is(self):
+        days = pd.DatetimeIndex(["2020-02-19", "2020-03-23", "2020-08-18"])
+        index, own = pd.Series([100, 70, 101.0], days), pd.Series([100, 77, 95.0], days)
+        crash = stress.replay([{"symbol": "A", "value": 1.0}], 1, {"A": own}, own, {"A": (1, True)}, index)[0]
+        self.assertAlmostEqual(crash["market"], -0.23)
+        self.assertEqual(crash["back"], "2020-08-18")
 
 
 class Drawdown(unittest.TestCase):

@@ -23,8 +23,8 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from dcf import treasury_yield
 import currencies
+import short_rate
 from forecast_models import discover
 from forecast_models.base import RANGE, YEAR, Past
 from forecast_portfolio import as_one_stock, describe, pick
@@ -37,7 +37,6 @@ TEST_YEARS = (2, 5, 10)
 MOST_MODELS = 5          # as many as the chart has colors for
 MIN_TESTS = 20           # with fewer, a difference between two models says more about luck
 CLEAR_T = 2.0            # t statistic from which a difference counts as clear, about 95% certain
-RATE = "^TNX"            # 10-year US Treasury yield, the app's safe rate
 MARKET = "SPY"           # its days are the trading days of a portfolio
 PORTFOLIO = "Your portfolio"
 KEEP_RUNS = 10
@@ -232,13 +231,9 @@ def score(kind, forecasts, days, horizon, prices, safe):
     return result
 
 
-def safe_rates(days):
-    """The safe return of each day, from the Treasury yield at that time."""
-    try:
-        yields = load(RATE).Close.reindex(days, method="ffill").bfill() / 100
-    except Problem:
-        yields = pd.Series(treasury_yield()[0], index=days)
-    return yields.to_numpy() / YEAR
+def safe_rates(days, currency):
+    """The safe return of each day, from the 3-month rate at that time."""
+    return short_rate.on_days(days, currency)[0] / YEAR
 
 
 def compare(symbol, kind, horizon, years, keys, prices, extra, safe, progress=lambda done, total, name: None):
@@ -338,7 +333,7 @@ def work(run, ask, account=None):
                 except Problem:
                     pass    # only the models that need it fail
             found = compare(name, ask.kind, ask.horizon, ask.years, set(ask.models), prices,
-                            on_same_days(extra, prices.index), safe_rates(prices.index), progress)
+                            on_same_days(extra, prices.index), safe_rates(prices.index, account["currency"] if account else currencies.currency_of(ask.symbol)), progress)
             result = clean_numbers({**found, "portfolio": held})
             if not account:
                 for tell in finished:

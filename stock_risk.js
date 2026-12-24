@@ -192,7 +192,7 @@
 
     $("srNotes").innerHTML = [
       "<b>Beta</b> compares moves with the S&amp;P 500. Above 1 means bigger moves, below 1 smaller ones, and below 0 the other way. It only covers risk that comes from the market, not a company's own bad news, and past betas change.",
-      ...(c.asset == null ? [] : [`<b>Asset beta</b> = equity beta ÷ (1 + (1 − tax) × debt ÷ market value), with ${big(c.debt)} of debt from the year to ${day(c.year_end)}, ${big(c.equity)} of market value and ${pct(c.tax)} tax. Debt and tax are the DCF's. It is useful for comparing companies with different amounts of debt.`]),
+      ...(c.asset == null ? [] : [`<b>Asset beta</b> = equity beta ÷ (1 + (1 − tax) × debt ÷ market value), with ${big(c.debt)} of debt on ${day(c.debt_day)}, ${big(c.equity)} of market value and ${pct(c.tax)} tax. Debt and tax are the DCF's. It is useful for comparing companies with different amounts of debt.`]),
       ...(d.value == null ? [] : [`<b>Debt beta</b> can't be measured without bond prices, which aren't free. This estimate divides the ${pct(d.extra, 2)} a year that large companies with a similar rating pay above US Treasury bonds by a ${pct(d.extra / d.value, 0)} extra return of stocks. The table of ratings is Aswath Damodaran's from January 2026. The rating is a guess from one ratio, not an agency's, and part of the interest pays for expected losses, so the real beta can be quite different.`]),
       "Prices and company figures come from Yahoo Finance. Measured betas include dividends and use each stock's own currency. The different ways never agree exactly."
     ].map(t => `<p>${t}</p>`).join("");

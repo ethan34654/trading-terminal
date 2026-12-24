@@ -44,7 +44,7 @@ class Account(unittest.TestCase):
 
     def test_sharpe_and_beta(self):
         row = {"volatility": 0.2, "beta": 0.8, "average": 0.13, "sharpe": 0.45, "sortino": 0.6}
-        answer = {"from": "2025-12-23", "to": "2026-12-23", "risk_free": 0.04, "risk_free_day": "2026-12-23", "total": 5100.0, "left_out": {"NEW": "it has too few prices"},
+        answer = {"from": "2025-12-23", "to": "2026-12-23", "risk_free": 0.04, "risk_free_day": "2026-12-23", "risk_free_name": "yield of 3-month US Treasury bills", "risk_free_source": "Yahoo Finance", "total": 5100.0, "left_out": {"NEW": "it has too few prices"},
                   "market": {**row, "volatility": 0.16}, "stocks": [{"symbol": "MADE", **row}], "together": row, "account": {"volatility": 0.05, "beta": 0.2}}
         trail = risk.metrics(answer)
         x = inputs(find(trail, "Sharpe ratio of your stocks"))
@@ -76,7 +76,7 @@ class Dcf(unittest.TestCase):
         r = self.answer()
         for case in r["cases"]:
             x = inputs(find(r["trail"], f"{case['case'].capitalize()} case"))
-            self.assertAlmostEqual((sum(v for n, v in x.items() if "in today's money" in n) + x["Cash"] - x["Debt"]) / x["Shares"], case["value"])
+            self.assertAlmostEqual((sum(v for n, v in x.items() if "in today's money" in n) + x["Cash"] - x["Debt"] - x["Part of other owners"]) / x["Shares"], case["value"])
             # The years after year 5 are what is left over, so they are worked out once more by themselves
             self.assertAlmostEqual(x["All years after year 5, in today's money"] / sum(v for n, v in x.items() if "in today's money" in n), case["terminal_share"])
 

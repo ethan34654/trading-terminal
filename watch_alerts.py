@@ -96,6 +96,8 @@ def judge_value(alert, stock):
         raise Unclear("The latest price is far from the one in the company figures, so this waits until they fit")
     dollars, name = lambda n: money(n, alert["currency"]), "analysts' average target" if option == "analysts" else "DCF value"
     if kind == "value_change":
+        if option == "dcf" and alert["start"].get("method") != dcf.METHOD:    # the app values differently now, which isn't news about the company
+            alert["start"].update(method=dcf.METHOD, value=value)
         before = alert["start"].setdefault("value", value)
         change = (value / before - 1) * 100
         alert["level"] = abs(change)

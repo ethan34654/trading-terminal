@@ -267,7 +267,7 @@ def chain(r):
     at = r["at"][:16].replace("T", " ") + " UTC"
     base, model = {"source": YAHOO, "as_of": at}, {"source": f"Prices from {YAHOO}", "as_of": at, "kind": ESTIMATE}
     inputs = [("Stock price", r["stock"], "USD", PRICE, YAHOO, at), ("Days left", r["days"], "number", CALCULATED, "Calendar days", None), ("Safe rate", r["rate"], "percent", PRICE, f"US Treasury yield, {YAHOO}", None), ("Dividend yield", r["dividend"], "percent", PUBLISHED, YAHOO, None)]
-    implied = "The yearly volatility at which the Black-Scholes formula gives the option's price"
+    implied = "The yearly volatility at which a binomial tree, which counts that the option can be used on any day, gives its price"
     return [figure("Option price", "Bid and ask are the best offers, and Last is the latest trade", kind=PRICE, missing="Without a bid and an ask, the last trade stands in.", **base, **late(r)), figure("Implied volatility", implied, inputs, ["From the options closest to today's price."], **model),
             figure("Expected move", "Stock price × implied volatility × √(days left ÷ 365)", [*inputs[:2], ("Implied volatility", r["volatility"], "percent", ESTIMATE, "From option prices", at)], ["The stock ends inside about 2 times out of 3, if option prices are right."], **model),
             *[figure(n, "", kind=PRICE, **base) for n in ("Volume", "Open interest", "Bid", "Ask", "Last")]]
@@ -277,19 +277,19 @@ def strategy(r):
     at = r["at"][:16].replace("T", " ") + " UTC"
     size = r["contracts"] * r["size"]
     legs = [(f"{'Buy' if x['count'] > 0 else 'Sell'} {abs(x['count'])} {x['kind']}{'' if x['strike'] is None else ' ' + format(x['strike'], 'g')}", x["price"], "USD", CHOICE if x["typed"] else PRICE, "Your price" if x["typed"] else YAHOO, at) for x in r["legs"]]
-    base, model = {"source": f"Prices from {YAHOO}", "as_of": at}, {"source": "Black-Scholes formula", "as_of": at, "kind": ESTIMATE}
+    base, model = {"source": f"Prices from {YAHOO}", "as_of": at}, {"source": "Binomial tree that counts early use", "as_of": at, "kind": ESTIMATE}
     inputs = [*legs, ("Shares", size, "number", CALCULATED, "Contracts × 100", None), ("Stock price", r["stock"], "USD", PRICE, YAHOO, at)]
     swing = ("Implied volatility", r["volatility"], "percent", ESTIMATE, "From option prices", at)
     return [figure("Maximum profit", "The most that all parts together can gain at expiration − what they cost", inputs, **base), figure("Maximum loss", "The most that all parts together can lose at expiration", inputs, **base), figure("Breaks even at", "The stock price at which the gain at expiration is zero", inputs, **base),
             figure("Chance of a profit", "The chance that the stock ends where the strategy gains, if it moves like the option prices say", [*inputs, swing, ("Days left", r["days"], "number", CALCULATED, "", None)], mark=ESTIMATED, why="An estimate from option prices. It isn't a forecast.", **model),
             figure("Money it ties up", "What it costs, or the most it can lose", inputs, **base), *[figure(n, how, [*inputs, swing], **model) for n, how in (("Delta", "Change in value if the stock rises $1"), ("Gamma", "Change in delta if the stock rises $1"), ("Theta", "Change in value for each day that passes"), ("Vega", "Change in value if implied volatility rises 1 point"), ("Rho", "Change in value if interest rates rise 1 point"))],
             figure("Price a share", "The middle of bid and ask, or your own", kind=PRICE, **base, **late(r)), figure("Total", "Price × shares", **base), figure("At expiration", "What each part is worth at that stock price − what it cost", inputs, **base), figure("Change", "Stock price ÷ today's − 1"),
-            figure("In", "Black-Scholes value on that day − what it cost", [*inputs, swing], **model)]
+            figure("In", "Estimated value on that day − what it cost", [*inputs, swing], **model)]
 
 
 def surface(r):
     at = r["at"][:16].replace("T", " ") + " UTC"
     model = {"source": f"Option prices from {YAHOO}", "as_of": at, "kind": ESTIMATE, "missing": "A date with fewer than 5 usable strikes is left out."}
-    implied = "The yearly volatility at which the Black-Scholes formula gives the options' prices"
+    implied = "The yearly volatility at which a binomial tree, which counts that options can be used on any day, gives their prices"
     return [figure("Implied volatility", implied, [("Stock price", r["stock"], "USD", PRICE, YAHOO, at)], **model), figure("Real volatility", "Standard deviation of the stock's daily changes × √252", source=CLOSES), figure("Term structure", "Implied volatility of the longest date compared with 30 days", **model), figure("Skew", "Calls with delta 0.25 − puts with delta 0.25, in points of volatility", **model),
             *[figure(n, implied, **model) for n in ("At today's price", "Puts, delta 0.25", "Calls, delta 0.25")], figure("Calls minus puts", "Calls with delta 0.25 − puts with delta 0.25", **model), figure("Expected move", "Implied volatility × √(days ÷ 365)", **model), figure("Volatility, past month", "Standard deviation of daily changes × √252", source=CLOSES)]

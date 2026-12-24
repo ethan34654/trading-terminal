@@ -11,7 +11,7 @@ import valuation
 from stock import company_groups
 
 YEAR = {"period_end": "2025-12-31", "revenue": 1000.0, "operating_income": 200.0, "pretax_income": 200.0, "net_income": 160.0, "interest_expense": 5.0,
-        "cash": 50.0, "cash_and_investments": 50.0, "total_debt": 100.0, "shares": 100.0, "equity": 500.0, "receivables": 100.0, "later_receivables": None,
+        "cash": 50.0, "cash_and_investments": 50.0, "total_debt": 100.0, "minority": None, "preferred": None, "shares": 100.0, "equity": 500.0, "receivables": 100.0, "later_receivables": None,
         "capex": -50.0, "da": 40.0}
 INFO = {"quoteType": "EQUITY", "symbol": "MADE", "currency": "USD", "marketCap": 2000e6, "currentPrice": 20.0, "enterpriseValue": 2050e6, "beta": 1.0,
         "bookValue": 5.0, "trailingEps": 1.6, "forwardEps": 1.8, "netIncomeToCommon": 160e6, "totalRevenue": 1000e6, "ebitda": 240e6, "totalDebt": 100e6, "debtToEquity": 20.0}
@@ -19,7 +19,7 @@ INFO = {"quoteType": "EQUITY", "symbol": "MADE", "currency": "USD", "marketCap":
 
 def company(industry="Software", sector="Technology", shares=100.0, beta=1.0, **last):
     years = [{**YEAR, "revenue": r} for r in (850.0, 900.0, 950.0)] + [{**YEAR, **last}]
-    return {"symbol": "MADE", "name": "Made Up", "sector": sector, "industry": industry, "price": 20.0, "beta": beta, "years": years,
+    return {"symbol": "MADE", "name": "Made Up", "sector": sector, "industry": industry, "price": 20.0, "beta": beta, "years": years, "sheet": dcf.latest_sheet(years[-1], pd.DataFrame()),
             "shares": shares, "lends": dcf.lends(sector, years[-1])}
 
 
@@ -74,6 +74,44 @@ class Suits(unittest.TestCase):
     def test_load_refuses(self):
         with patch.object(dcf, "statements", return_value=company(industry="Insurance - Life")), self.assertRaises(HTTPException):
             dcf.load("MADE")
+
+
+class Today(unittest.TestCase):
+    """The value is as of today, from the newest balance sheet, and without what others own."""
+    def quarters(self, **more):
+        rows = {"Cash Cash Equivalents And Short Term Investments": 60e6, "Cash And Cash Equivalents": 60e6, "Total Debt": 90e6, **more}
+        return pd.DataFrame({pd.Timestamp("2026-06-30"): rows, pd.Timestamp("2025-12-31"): {**rows, "Total Debt": 1e6}})
+
+    def value(self, sheet, day):
+        data = {**company(), "sheet": sheet}
+        a = {**dcf.assumptions(data, 0.04), "discount": 0.09}
+        with patch.object(dcf, "today", lambda: day):
+            return dcf.value(data, a, "base")
+
+    def test_newest_sheet(self):
+        found = dcf.latest_sheet({**YEAR, "minority": 7.0}, self.quarters())
+        self.assertEqual((found["day"], found["cash_and_investments"], found["total_debt"], found["minority"]), ("2026-06-30", 60, 90, 7))
+        self.assertEqual(dcf.latest_sheet(YEAR, self.quarters(**{"Total Debt": float("nan")}))["day"], "2025-12-31")    # an incomplete quarter
+        self.assertEqual(dcf.latest_sheet({**YEAR, "period_end": "2026-06-30"}, self.quarters())["total_debt"], 100)
+
+    def test_waiting_makes_the_company_worth_more(self):
+        sheet = dcf.latest_sheet(YEAR, pd.DataFrame())
+        then, later = (self.value(sheet, day)["value"] * 100 + 50 for day in ("2025-12-31", "2026-12-31"))
+        self.assertAlmostEqual(later / then, 1.09 ** (365 / 365.25), 6)
+
+    def test_only_cash_made_after_the_sheet_counts(self):
+        old, new = dcf.latest_sheet(YEAR, pd.DataFrame()), dcf.latest_sheet(YEAR, self.quarters())
+        a, b = self.value(old, "2026-10-01"), self.value(new, "2026-10-01")
+        missed = 1 - b["rows"][0]["part"]
+        self.assertAlmostEqual(missed, 181 / 365.25)
+        self.assertEqual([r["part"] for r in b["rows"][1:]], [1] * 4)
+        first = a["rows"][0]["fcf"] / 1.09 ** a["rows"][0]["wait"]
+        self.assertAlmostEqual((a["value"] - b["value"]) * 100, missed * first + (50 - 100) - (60 - 90))
+
+    def test_other_owners(self):
+        sheet = dcf.latest_sheet(YEAR, pd.DataFrame())
+        mine, shared = (self.value({**sheet, **more}, "2026-10-01")["value"] for more in ({}, {"minority": 30.0, "preferred": 20.0}))
+        self.assertAlmostEqual(mine - shared, 0.5)
 
 
 class Rates(unittest.TestCase):

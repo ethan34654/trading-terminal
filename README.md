@@ -315,7 +315,7 @@ Notes are saved in `trades.db` on your computer, next to your trades.
 
 Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. Each one is a line on the chart next to your account. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
-Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
+Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today. The safe rate in the Sharpe and Sortino ratios is the average 3-month government rate over the same time, in your portfolio's currency, such as that of US Treasury bills. Free data has none for the Singapore and Hong Kong dollar, so the US one stands in.
 
 **Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
 
@@ -370,7 +370,7 @@ Your largest companies and sectors are in Portfolio X-ray, which also counts wha
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or withdraw doesn't count as a rise or a drop.
 
-**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the 10-year US Treasury yield. A stock needs a year of prices to be included.
+**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the average 3-month government rate of that year, in your portfolio's currency. A stock needs a year of prices to be included.
 
 ### Suggested mix
 
@@ -394,7 +394,7 @@ One section of the Portfolio tab with nine views. All of them use past prices, a
 - **Risk by holding:** each stock's and sector's part of your ups and downs and of your worst days, and what selling a stock would do to the whole.
 - **Factor exposure:** how your stocks lean towards the market, size, value, quality, investment and momentum, how much of your risk each one is, and what changes in interest rates, oil, the dollar and credit usually did to them.
 - **Liquidity:** how long selling would take and what it could cost, on ordinary days, in a quiet market and in a crisis, also for an account up to 10,000 times larger. The cost is an estimate from volume and volatility. The gap between buying and selling prices isn't in free data, so it is left out.
-- **Stress test:** what past crashes would have done to today's holdings, or a fall you make up. A stock that wasn't trading in a crash gets the market's fall times its beta, marked as an estimate.
+- **Stress test:** what past crashes would have done to today's holdings, or a fall you make up. A stock that wasn't trading in a crash gets the market's fall times its beta, marked as an estimate. Everything is counted in your portfolio's currency at the exchange rates of those days, because the US dollar often rises in a crash.
 - **Drawdowns and rolling returns:** falls from a high, and returns over 30 days, 90 days and a year.
 - **Tax-loss harvesting:** your holdings at a loss and what selling them would do to this year's tax. It uses your answers from the tax estimate.
 
@@ -455,7 +455,9 @@ The model projects five years of unlevered free cash flow, adds a Gordon growth 
 - **The discount rate** uses the latest 10-year US Treasury yield, the stock's beta and the company's debt.
 - **Terminal growth** starts at 2.5%.
 
-You can change all three. The sensitivity table shows the base value at discount rates and terminal growth rates up to one percentage point higher and lower.
+The value is as of today. The forecast starts at the end of the last fiscal year, but only the cash made after the newest balance sheet counts, because the rest is already in it. Cash and debt come from that sheet too. Minority interest and preferred shares are subtracted, because they belong to others.
+
+You can change all three rates. The sensitivity table shows the base value at discount rates and terminal growth rates up to one percentage point higher and lower.
 
 The method is ported from my [equity valuation platform](https://github.com/ethan34654/equity-valuation-platform). Unlike the Excel models there, it counts short-term investments as cash and uses the live Treasury yield.
 
@@ -467,7 +469,7 @@ The method is ported from my [equity valuation platform](https://github.com/etha
 
 Compares five methods for one stock: the DCF above and the four below. Open one to change its numbers, and the value updates as you type. A method that doesn't suit the company says why.
 
-- **Dividend discount:** all future dividends in today's money. Growth starts from the past 3 years of regular dividends, between -5% and 12%.
+- **Dividend discount:** all future dividends in today's money. The first year has the current dividend, and growth from the second year starts from the past 3 years of regular dividends, between -5% and 12%.
 - **Residual income:** book value plus the profit above what shareholders ask for. By default that extra return fades away over 10 years. It works for banks and insurers, which the DCF doesn't cover.
 - **Comparable companies:** what the stock would cost at the middle P/E, forward P/E, EV/EBITDA, price to sales and price to book of similar companies. It starts with the largest ones in the same industry on Yahoo, and you can type your own.
 - **Reverse DCF:** the sales growth that today's price needs, next to the growth of the past 3 years.
@@ -631,7 +633,7 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 - **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
 - **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates, and which volatility its real price implies.
 
-Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. **Trade this with paper money** places the strategy as a paper trade.
+Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are estimates. They come from a binomial tree, because options on US stocks can be used on any day, which makes puts worth more than the Black-Scholes formula says. **Trade this with paper money** places the strategy as a paper trade.
 
 **The volatility surface explorer** uses up to 13 expiration dates between a week and two years. Pick one or two dates to see their smile. Yahoo has no past implied volatility, so "historical" is always how much the stock really moved. While the market is closed there are few bids and asks, so the surface is rougher.
 
@@ -656,7 +658,7 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 - **Included everywhere it counts:** your account value, return, the comparison with the S&P 500, profit by stock, cash, transaction log and export.
 - **Counted as cash,** as if you closed them now: portfolio risk, analytics, X-ray, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
 - **Left out:** the tax estimate and the trading journal.
-- **Not like real life:** there are no fees for borrowing or trading and no interest, shares can always be borrowed, options are never used early, and there are no limit or stop orders for shorts and options. Prices are delayed. On days without a saved option price, your charts use a Black-Scholes estimate.
+- **Not like real life:** there are no fees for borrowing or trading and no interest, shares can always be borrowed, options are never used early, and there are no limit or stop orders for shorts and options. Prices are delayed. On days without a saved option price, your charts use an estimate from the same kind of model as the options page.
 
 ### Economy
 
@@ -909,6 +911,7 @@ This project is for education only and is not investment advice.
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `risk.py`, `risk.js` | The parts of the account by stock and sector, for the reports, and its biggest drop, with the Portfolio risk section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
+| `short_rate.py` | The safe rate in the Sharpe and Sortino ratios: what 3-month government rates paid while something was measured, by currency |
 | `metrics.py`, `metrics.js` | Volatility, beta, Sharpe ratio and Sortino ratio of today's holdings, inside the portfolio risk section |
 | `portfolios.py`, `portfolios.js` | Separate portfolios, the change of an older `trades.db`, and the switcher. Read the top of `portfolios.py` before you write to `trades.db` |
 | `currencies.py` | Exchange rates, and which currency each stock trades in |

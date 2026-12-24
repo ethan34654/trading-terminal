@@ -2,7 +2,8 @@
 
 The prices are those of the option chain in options.py. The chain works out each volatility with the stock's yearly dividend, which
 leaves a small step between puts and calls. Here the calls and puts of a date first say which stock price they expect (put-call
-parity), so the two sides meet.
+parity), so the two sides meet. Parity only holds for options that can't be used early, so what that adds to a price is taken out
+of both first.
 
 Yahoo has no past implied volatility, so "historical" is always how much the stock really moved.
 """
@@ -15,7 +16,7 @@ from fastapi import APIRouter, HTTPException
 
 from forecast import load
 from forecast_models.base import YEAR
-from forecast_models.options import greeks, implied_volatility
+from forecast_models.options import extra_for_early, greeks, implied_volatilities, sign_of
 from options import MARKET_TIME, YEAR_DAYS, get_chain, get_expiries, seconds_left
 from shared import add_script
 from trails import markets as how, traced
@@ -30,6 +31,7 @@ STEPS = 12               # columns on each side of today's price
 HOLE = 0.15              # strikes further apart than this part of the price aren't connected
 WINDOWS = (10, 21, 42, 63, 126, 252)    # trading days
 PAST_YEARS = 3
+EARLY_ROUNDS = 4         # after these, the expected price stays the same to the cent
 MONTH = 30
 
 
@@ -45,7 +47,17 @@ def expected_price(chain):
     near = sorted(both, key=lambda r: abs(r["strike"] - chain["stock"]))[:5]
     if len(near) < 3:
         return None
-    found = float(np.median([r["strike"] + math.exp(chain["rate"] * chain["years"]) * (r["call"]["price"] - r["put"]["price"]) for r in near]))
+    stock, years, rate, dividend = chain["stock"], chain["years"], chain["rate"], chain["dividend"]
+    kinds, strikes = np.repeat(["call", "put"], len(near)), np.tile([r["strike"] for r in near], 2)
+    prices, early = np.array([r[k]["price"] for k in ("call", "put") for r in near]), 0
+    for _ in range(EARLY_ROUNDS):    # the dividend decides what using it early adds, and the other way around
+        call, put = np.split(prices - early, 2)
+        found = float(np.median(strikes[:len(near)] + math.exp(rate * years) * (call - put)))
+        if found <= 0:
+            return None
+        dividend = rate - math.log(found / stock) / years
+        volatility = implied_volatilities(kinds, prices, stock, strikes, years, rate, dividend)
+        early = np.nan_to_num(extra_for_early(sign_of(kinds), stock, strikes, years, rate, np.nan_to_num(volatility, nan=0.3), dividend))
     return found if abs(found / chain["stock"] - 1) < 0.05 + 0.1 * chain["years"] else None    # further off, some prices are out of date
 
 
@@ -66,19 +78,17 @@ def read_smile(chain):
     dividend = chain["dividend"] if middle is None else rate - math.log(middle / stock) / years
     middle = middle or stock * math.exp((rate - dividend) * years)
     day = datetime.fromisoformat(chain["at"]).astimezone(MARKET_TIME).date()
-    points = []
-    for row in chain["rows"]:
-        # The side that has no value of its own yet. It trades more, and using it early doesn't matter for its price
-        kind = "call" if row["strike"] >= middle else "put"
-        option = row[kind]
-        if not usable(option, day):
-            continue
-        volatility = implied_volatility(kind, option["price"], stock, row["strike"], years, rate, dividend)
-        if volatility is None:
-            continue
-        delta = greeks(kind, stock, row["strike"], years, rate, volatility, dividend)["delta"]
-        if abs(delta) >= LEAST_DELTA:
-            points.append({"strike": row["strike"], "at": row["strike"] / stock, "volatility": volatility, "kind": kind, "delta": delta, "quoted": option["quoted"]})
+    # The side that has no value of its own yet. It trades more, and using it early adds little to its price
+    sides = [(row["strike"], "call" if row["strike"] >= middle else "put", row) for row in chain["rows"]]
+    sides = [(strike, kind, row[kind]) for strike, kind, row in sides if usable(row[kind], day)]
+    if len(sides) < LEAST_POINTS:
+        return None
+    strikes, kinds, options = zip(*sides)
+    strikes = np.array(strikes)
+    volatilities = implied_volatilities(kinds, [o["price"] for o in options], stock, strikes, years, rate, dividend)
+    deltas = greeks(kinds, stock, strikes, years, rate, np.nan_to_num(volatilities, nan=1), dividend)["delta"]
+    points = [{"strike": float(strike), "at": float(strike / stock), "volatility": float(volatility), "kind": kind, "delta": float(delta), "quoted": option["quoted"]}
+              for strike, kind, option, volatility, delta in zip(strikes, kinds, options, volatilities, deltas) if not math.isnan(volatility) and abs(delta) >= LEAST_DELTA]
     quoted = [p for p in points if p["quoted"]]
     points = quoted if len(quoted) >= LEAST_POINTS else points    # last trades only where nobody quotes, as on some evenings
     if len(points) < LEAST_POINTS or not points[0]["strike"] < middle < points[-1]["strike"]:

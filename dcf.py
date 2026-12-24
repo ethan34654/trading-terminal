@@ -3,13 +3,19 @@
 The method is ported from src/build_dcf_model.py in the equity-valuation-platform project:
 unlevered free cash flow for 5 years plus a Gordon growth terminal value, discounted at WACC.
 Statement figures are in $ millions and shares are in millions.
+
+The value is as of today. The forecast starts at the end of the last fiscal year, but the cash made between then and the
+latest balance sheet is already in that sheet, or went to the shareholders. So only the cash flows after it count, and each
+is discounted for the time that is left until the end of its year.
 """
 import time
+from datetime import datetime
 
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
 
+from performance import MARKET_TIME
 from shared import add_script, clean, num
 from trails import company as how, traced
 from yahoo import with_todays_close
@@ -20,6 +26,7 @@ RISK_FREE = 0.0475       # only used when the live 10-year US Treasury yield is 
 EQUITY_PREMIUM = 0.05
 LOWEST_DISCOUNT = 0.06   # of an automatic discount rate. Closer to the growth after year 5, the value has no ceiling
 NWC = 0.02               # working capital as a share of each year's extra revenue
+METHOD = 2               # goes up when the way of valuing changes, so that alerts don't take that for news about the company
 TERM_CAPEX = 1.10        # final-year capex relative to D&A
 CACHE_SECONDS = 900
 GRID_STEP = 0.005        # between neighbouring rates in the sensitivity table
@@ -39,9 +46,12 @@ BALANCE = {
     "total_debt": ["Total Debt"],
     "shares": ["Ordinary Shares Number", "Share Issued"],
     "equity": ["Common Stock Equity", "Stockholders Equity"],
+    "minority": ["Minority Interest"],    # what others own of the company's subsidiaries
+    "preferred": ["Preferred Stock Equity", "Preferred Stock"],
     "receivables": ["Receivables", "Accounts Receivable"],
     "later_receivables": ["Non Current Accounts Receivable"],
 }
+SHEET = ("cash", "cash_and_investments", "total_debt", "minority", "preferred")    # what the DCF takes from the newest balance sheet
 CASHFLOW = {
     "capex": ["Capital Expenditure"],
     "da": ["Depreciation And Amortization", "Depreciation Amortization Depletion"],
@@ -62,6 +72,12 @@ def clamp(x, lo, hi):
 
 
 # ------------------------------------------------------------------ data
+def in_millions(df, period, labels):
+    found = [num(df.at[label, period]) for label in labels if label in df.index and period in df.columns]
+    value = next((v for v in found if v is not None), None)
+    return None if value is None else value / MM
+
+
 def read_years(income, balance, cashflow):
     """Last 5 fiscal years that have revenue, oldest first. A new year waits until its balance sheet is out too."""
     years = []
@@ -69,14 +85,29 @@ def read_years(income, balance, cashflow):
         year = {"period_end": pd.Timestamp(period).date().isoformat()}
         for df, fields in ((income, INCOME), (balance, BALANCE), (cashflow, CASHFLOW)):
             for key, labels in fields.items():
-                found = [num(df.at[l, period]) for l in labels if l in df.index and period in df.columns]
-                value = next((v for v in found if v is not None), None)
-                year[key] = None if value is None else value / MM
+                year[key] = in_millions(df, period, labels)
         if year["revenue"]:
             years.append(year)
     if len(years) > 1 and not years[0]["shares"] and years[1]["shares"]:
         years = years[1:]
     return years[:5][::-1]
+
+
+def latest_sheet(year, quarters):
+    """What the company has and owes, from the newest balance sheet. year: the last fiscal year. quarters: yfinance's table.
+
+    A quarter that lacks the cash or the debt that the annual report has is skipped.
+    """
+    for period in sorted(quarters.columns)[::-1]:
+        day = pd.Timestamp(period).date().isoformat()
+        if day <= year["period_end"]:
+            break
+        found = {key: in_millions(quarters, period, BALANCE[key]) for key in SHEET}
+        if all(found[key] is not None or year[key] is None for key in ("cash", "cash_and_investments", "total_debt")):
+            for key in ("minority", "preferred"):    # nobody has to list them in a quarter
+                found[key] = year[key] if found[key] is None else found[key]
+            return {"day": day, **found}
+    return {"day": year["period_end"], **{key: year[key] for key in SHEET}}
 
 
 def shares_today(cap, quoted, reported):
@@ -146,6 +177,7 @@ def reported(symbol):
         ticker = yf.Ticker(symbol)
         info = ticker.info or {}
         years = read_years(ticker.income_stmt, ticker.balance_sheet, ticker.cashflow)
+        sheet = latest_sheet(years[-1], ticker.quarterly_balance_sheet) if years else None
     except Exception:
         raise HTTPException(502, "Company data unavailable, try again shortly")
     price = num(info.get("currentPrice")) or num(info.get("regularMarketPrice"))
@@ -154,7 +186,7 @@ def reported(symbol):
     data = {
         "in_usd": info.get("currency") == "USD" and info.get("financialCurrency", "USD") == "USD",
         "symbol": symbol, "name": info.get("longName") or symbol, "sector": info.get("sector"), "industry": info.get("industry"),
-        "price": price, "beta": num(info.get("beta")), "years": years,
+        "price": price, "beta": num(info.get("beta")), "years": years, "sheet": sheet,
         "shares": shares_today(num(info.get("marketCap")), price, years[-1]["shares"]) if years else None,
         "lends": bool(years) and lends(info.get("sector"), years[-1]),
     }
@@ -208,6 +240,14 @@ def treasury_yield():
 
 
 # ------------------------------------------------------------------ model
+def today():
+    return datetime.now(MARKET_TIME).date().isoformat()
+
+
+def years_between(start, end):
+    return (pd.Timestamp(end) - pd.Timestamp(start)).days / 365.25
+
+
 def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
     """Starting assumptions from the company's own history, with the user's numbers on top."""
     years = data["years"]
@@ -230,13 +270,12 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
     spend = [abs(y["capex"]) / y["revenue"] for y in years[-2:] if y["capex"] is not None]
     capex = rnd(sum(spend) / len(spend), 0.005) if spend else 0.05
 
-    debt = last["total_debt"] or 0
     debt_cost = 0.05
-    if last["interest_expense"] and debt:
-        debt_cost = clamp(rnd(abs(last["interest_expense"]) / debt, 0.005), 0.03, 0.08)
+    if last["interest_expense"] and last["total_debt"]:
+        debt_cost = clamp(rnd(abs(last["interest_expense"]) / last["total_debt"], 0.005), 0.03, 0.08)
     beta = 1.0 if data["beta"] is None else data["beta"]
     equity_cost = risk_free + beta * EQUITY_PREMIUM
-    equity = data["price"] * data["shares"]
+    equity, debt = data["price"] * data["shares"], data["sheet"]["total_debt"] or 0
     wacc = (equity * equity_cost + debt * debt_cost * (1 - tax)) / (equity + debt)
 
     return {
@@ -258,11 +297,23 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
     }
 
 
+def cash_of(sheet):
+    return sheet["cash_and_investments"] or sheet["cash"] or 0
+
+
+def others_part(sheet):
+    """What belongs to other owners: minority interest in subsidiaries, and preferred shares. Both at their value in the books."""
+    return max(sheet["minority"] or 0, 0) + max(sheet["preferred"] or 0, 0)
+
+
 def value(data, a, case):
-    """Discount one case. Value per share is None when growth forever reaches the discount rate."""
-    last = data["years"][-1]
+    """Discount one case to today. Value per share is None when growth forever reaches the discount rate.
+
+    Each row has the part of the year's cash flow that comes after the balance sheet, and the years from today to its end.
+    """
+    last, sheet = data["years"][-1], data["sheet"]
     rate, g_end = a["discount"], a["terminal"][case]
-    cash = last["cash_and_investments"] or last["cash"] or 0
+    reported, passed = years_between(last["period_end"], sheet["day"]), years_between(last["period_end"], today())
     final_capex = a["da"] * TERM_CAPEX
 
     def cash_flow(revenue, previous, margin, capex):
@@ -273,16 +324,17 @@ def value(data, a, case):
         previous, revenue = revenue, revenue * (1 + a["growth"][case][i])
         capex = a["capex"] + (final_capex - a["capex"]) * (i + 1) / N_PROJ
         fcf = cash_flow(revenue, previous, a["margin"][case][i], capex)
-        pv += fcf / (1 + rate) ** (i + 1)
+        part, wait = clamp(i + 1 - reported, 0, 1), i + 1 - passed
+        pv += fcf * part / (1 + rate) ** wait
         rows.append({"year": int(last["period_end"][:4]) + i + 1, "growth": a["growth"][case][i],
-                     "margin": a["margin"][case][i], "revenue": revenue, "fcf": fcf})
+                     "margin": a["margin"][case][i], "revenue": revenue, "fcf": fcf, "part": part, "wait": wait})
 
     out = {"case": case, "terminal": g_end, "rows": rows, "value": None, "upside": None, "terminal_share": None}
     if rate > g_end:
         fcf = cash_flow(revenue * (1 + g_end), revenue, a["margin"][case][-1], final_capex)
-        pv_terminal = fcf / (rate - g_end) / (1 + rate) ** N_PROJ
+        pv_terminal = fcf / (rate - g_end) / (1 + rate) ** (N_PROJ - passed)
         enterprise = pv + pv_terminal
-        out["value"] = (enterprise - (last["total_debt"] or 0) + cash) / data["shares"]
+        out["value"] = (enterprise - (sheet["total_debt"] or 0) + cash_of(sheet) - others_part(sheet)) / data["shares"]
         out["upside"] = out["value"] / data["price"] - 1
         out["terminal_share"] = pv_terminal / enterprise if enterprise > 0 else None
     return out
@@ -353,15 +405,15 @@ def dcf(
     risk_free, yield_date = treasury_yield()
     a = assumptions(data, risk_free, *(None if x is None else x / 100 for x in (growth, discount, terminal)))
     cases = [value(data, a, case) for case in ("bear", "base", "bull")]
-    last = data["years"][-1]
+    last, sheet = data["years"][-1], data["sheet"]
     return {
-        "symbol": symbol, "name": data["name"], "price": data["price"], "fiscal_year_end": last["period_end"],
+        "symbol": symbol, "name": data["name"], "price": data["price"], "fiscal_year_end": last["period_end"], "sheet_day": sheet["day"], "today": today(),
         "inputs": {"growth": a["growth"]["base"][0], "discount": a["discount"], "terminal": a["terminal"]["base"]},
         "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost", "risk_free")},
         # The rest of what the values were worked out from, in millions. trails.company shows it
-        "basis": {"revenue": last["revenue"], "debt": last["total_debt"] or 0, "cash": last["cash_and_investments"] or last["cash"] or 0, "shares": data["shares"], "wacc": a["wacc"],
+        "basis": {"revenue": last["revenue"], "debt": sheet["total_debt"] or 0, "cash": cash_of(sheet), "others": others_part(sheet), "shares": data["shares"], "wacc": a["wacc"],
                   "typed": discount is not None, "premium": EQUITY_PREMIUM, "lowest": LOWEST_DISCOUNT, "stand_in": RISK_FREE, "capex_ratio": TERM_CAPEX},
         "yield_date": yield_date,
-        "includes_investments": bool(last["cash_and_investments"]),
+        "includes_investments": bool(sheet["cash_and_investments"]),
         "cases": cases, "sensitivity": sensitivity(data, a), "warnings": warnings(data, a, cases, yield_date),
     }

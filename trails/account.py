@@ -1,5 +1,5 @@
 """Your account: what it is worth, what it made, and what taxes and dividends could come."""
-from trails import APP, CALCULATED, CHOICE, DELAYED, ESTIMATED, ESTIMATE, MISSING, PRICE, PUBLISHED, YAHOO, YOURS, detail, figure
+from trails import APP, CALCULATED, CHOICE, DELAYED, ESTIMATED, ESTIMATE, MISSING, PRICE, PUBLISHED, YAHOO, YOURS, detail, figure, short_term
 
 AVERAGE = "What you paid for the shares you still have, divided by them. Selling doesn't change it, and splits do."
 CLOSES = f"{YAHOO}, adjusted for splits and dividends"
@@ -64,7 +64,7 @@ def portfolio(p):
                missing="A dividend that Yahoo doesn't list isn't paid into your cash."),
         figure("Today's change", "Account value now − at the close of the trading day before, without cash you added or removed",
                [(name_of(s), s["amount"], "money", CALCULATED, "Its part of the change", today["date"]) for s in today["stocks"][:12]] if today else [], as_of=today and today["date"]),
-        figure("Profit or loss so far", "Value now − what you paid for each option, and what you got for each short sale − buying it back now", source=f"{YOURS}, prices from {YAHOO}", notes=["An option without a price is estimated with the Black-Scholes formula and marked."]),
+        figure("Profit or loss so far", "Value now − what you paid for each option, and what you got for each short sale − buying it back now", source=f"{YOURS}, prices from {YAHOO}", notes=["An option without a price is estimated with a binomial tree and marked."]),
         figure("Closing it all", "What closing your short positions and options would bring in or cost at the latest prices", source=YAHOO), figure("Cash that backs it", "Cash set aside for buying back short shares and for sold options", source=YOURS),
         figure("Net", "Added − withdrawn + dividends", source=YOURS), figure("Added", "Cash you added", source=YOURS), figure("Withdrawn", "Cash you took out", source=YOURS),
         figure("Shares", "Bought − sold, with splits, mergers and spin-offs", source=YOURS), figure("Avg cost", AVERAGE, source=YOURS, rows=rows(lambda h: detail([("Shares", h["qty"], "number", CALCULATED, YOURS, None),
@@ -130,7 +130,7 @@ def benchmarks(r):
     if not r.get("rows"):
         return []
     end, start = r["times"][-1], r["times"][0]
-    safe = ("Safe rate", r["risk_free"], "percent", PRICE, "10-year US Treasury yield, " + YAHOO if r["risk_free_day"] else "Stand-in, because today's yield wasn't available", r["risk_free_day"])
+    safe = ("Safe rate", r["risk_free"], "percent", *short_term(r))
     days = ("Daily returns", r["days"], "number", CALCULATED, f"{start} to {end}", end)
     short = f"It needs at least {r['min_days']} days."
     lines = "Your own line is the account without cash you added or removed. The funds' lines are " + CLOSES + "."

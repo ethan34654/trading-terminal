@@ -76,6 +76,14 @@ class Value(Kept):
             self.assertEqual([watch_alerts.estimate("AAA", "dcf", []) for _ in range(2)], [(80, 100)] * 2)
         self.assertEqual(asked, ["AAA"])
 
+    def test_a_new_way_of_valuing_is_not_news(self):
+        alert = {"symbol": "AAA", "kind": "value_change", "target": 10, "option": "dcf", "currency": "USD", "start": {"value": 50}}
+        with patch.object(watch_alerts, "estimate", lambda *x: (100, 100)):
+            self.assertFalse(watch_alerts.judge_value(alert, Priced(100))[0])
+        self.assertEqual(alert["start"]["value"], 100)
+        with patch.object(watch_alerts, "estimate", lambda *x: (120, 100)):
+            self.assertTrue(watch_alerts.judge_value(alert, Priced(100))[0])
+
     def test_a_split_changes_the_estimate_to_compare_with(self):
         alert = {"kind": "value_change", "target": 10, "basis": 0, "start": {"high": 100, "low": 100, "value": 200}}
         stock = Priced(50)

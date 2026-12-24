@@ -53,6 +53,13 @@ def left_out(names):
     return {"mark": MISSING, "why": "Left out: " + "; ".join(f"{s}, because {why}" for s, why in names.items())} if names else {}
 
 
+def short_term(answer):
+    """(source, last day) of the safe rate from short_rate.over, as the end of an input."""
+    if not answer["risk_free_day"]:
+        return "Stand-in, because the interest rates weren't available", None
+    return f"Average {answer['risk_free_name']} over the same days, {answer['risk_free_source']}", answer["risk_free_day"]
+
+
 def explained(answer, describe):
     """The answer with its trail. A mistake in a description must never cost anyone the numbers, so it is only logged."""
     if not isinstance(answer, dict):
