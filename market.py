@@ -23,7 +23,7 @@ from performance import MARKET_TIME
 from rotation import rotation
 from screener import MAX_PAGES, PAGE, fetch_page, last_session_end
 from shared import add_script
-from yahoo import get_json, sound
+from yahoo import fill_latest, get_json, sound
 
 KEEP_SECONDS = 10 * 60      # while the market is open, and before trying again after a failure
 SECTOR_FUNDS = {
@@ -85,7 +85,8 @@ def read_stock(q, sector):
 
 def fetch_prices(symbol):
     """Two years of daily closes as {date: close}, and the same with dividends added back."""
-    data = yf.Ticker(symbol).history(period="2y", auto_adjust=False)
+    ticker = yf.Ticker(symbol)
+    data = fill_latest(ticker.history(period="2y", auto_adjust=False), ticker, symbol)
     data = data if data.empty else sound(data, ["Close"], symbol)
     if data.empty:
         raise ValueError(f"No prices for {symbol}")
@@ -100,6 +101,12 @@ def fetch_closes(symbols, span="2y"):
     day = lambda t: datetime.fromtimestamp(t, MARKET_TIME).date().isoformat()
     closes = {s: {day(t): c for t, c in zip(f.get("timestamp") or [], f.get("close") or []) if c} for s, f in found.items() if f}
     return {s: c for s, c in closes.items() if c}
+
+
+def with_latest(closes, stock):
+    """Closes up to the price in Yahoo's stock list. In the evening after a trading day, the closes can lack that day for a while."""
+    earlier = {d: c for d, c in closes.items() if d < stock["date"]}
+    return {**earlier, stock["date"]: stock["price"]}
 
 
 # ------------------------------------------------------------------ stocks
@@ -287,7 +294,7 @@ class Market:
                     failed = True
             rows = []
             for s in companies:
-                past = changes(closes[s["symbol"]]) if s["symbol"] in closes else {}
+                past = changes(with_latest(closes[s["symbol"]], s)) if s["symbol"] in closes else {}
                 rows.append({**{k: s[k] for k in ("symbol", "name", "cap", "price")},
                              **{k: past.get(k) for k in ("week", "month", "quarter", "ytd", "year")},
                              # From the same list as the biggest moves, so that both show the same number
