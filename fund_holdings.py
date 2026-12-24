@@ -38,6 +38,7 @@ class Holding:
     kind: str = "stock"     # stock, bond, fund, cash or other
     id: str = ""            # tells one bond from another of the same company
     local: str = ""         # the ticker on its own exchange, which can be known when that exchange isn't
+    currency: str = ""      # what it is priced in, such as EUR, or nothing if the source doesn't say
 
 
 @dataclass(frozen=True)

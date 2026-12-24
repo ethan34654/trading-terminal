@@ -31,6 +31,10 @@ EXCHANGES = {"toronto": CANADA, "nasdaq omx nordic": ".ST", "nyse euronext - eur
              "bolsa de madrid": ".MC", "copenhagen": ".CO", "helsinki": ".HE", "oslo": ".OL", "singapore": ".SI", "wiener": ".VI", "new zealand": ".NZ", "tel aviv": ".TA",
              "taiwan": ".TW", "korea": ".KS", "national stock exchange of india": ".NS", "nasdaq": "", "new york": "", "nyse": "", "cboe bzx": ""}
 CURRENCIES = {"USD": "", "CAD": CANADA, "JPY": ".T", "GBP": ".L", "AUD": ".AX", "CHF": ".SW", "HKD": ".HK", "SEK": ".ST", "DKK": ".CO", "NOK": ".OL", "SGD": ".SI", "NZD": ".NZ", "ILS": ".TA", "TWD": ".TW", "INR": ".NS"}
+# Two first letters of a security's number -> what it is priced in. For Vanguard, which doesn't say
+PRICED_IN = {"US": "USD", "CA": "CAD", "JP": "JPY", "GB": "GBP", "CH": "CHF", "AU": "AUD", "HK": "HKD", "TW": "TWD", "KR": "KRW", "IN": "INR", "CN": "CNY", "SE": "SEK", "DK": "DKK", "NO": "NOK",
+             "SG": "SGD", "NZ": "NZD", "IL": "ILS", "BR": "BRL", "MX": "MXN", "ZA": "ZAR", "SA": "SAR", "AE": "AED", "TH": "THB", "MY": "MYR", "ID": "IDR", "PL": "PLN", "TR": "TRY",
+             "PH": "PHP", "CL": "CLP", "QA": "QAR", "KW": "KWD", "HU": "HUF", "CZ": "CZK", **dict.fromkeys(("DE", "FR", "NL", "IT", "ES", "FI", "BE", "IE", "AT", "PT", "LU", "GR"), "EUR")}
 COUNTRIES = {"JP": ".T", "GB": ".L", "DE": ".DE", "FR": ".PA", "CH": ".SW", "AU": ".AX", "HK": ".HK", "TW": ".TW", "IN": ".NS", "IT": ".MI", "ES": ".MC", "SE": ".ST", "DK": ".CO", "NO": ".OL", "FI": ".HE"}
 OWN_WAY = {"BRKB": "BRK-B", "BFB": "BF-B", "BFA": "BF-A", "LENB": "LEN-B", "HEIA": "HEI-A"}    # without a sign between the share class
 CASH = re.compile(r"\bcash\b|\bcurrency\b| dollar$", re.IGNORECASE)
@@ -79,13 +83,14 @@ def bond_id(cusip, isin):
     return cusip or (isin[2:11] if isin[:2] in ("US", "CA") else isin)
 
 
-def row(name, value, symbol="", kind="stock", id="", local=""):
+def row(name, value, symbol="", kind="stock", id="", local="", currency=""):
     name = " ".join(unescape(name or "").split())
     if MONEY_FUND.search(name) or (kind == "stock" and not symbol and CASH.search(name)):
         kind = "cash"
     elif kind == "stock" and FUND.search(name):
         kind = "fund"
-    return {"name": name or symbol, "part": value, "symbol": symbol, "kind": kind, "id": id, "local": (local or "").strip().upper()}
+    return {"name": name or symbol, "part": value, "symbol": symbol, "kind": kind, "id": id, "local": (local or "").strip().upper(),
+            "currency": currency if re.fullmatch("[A-Z]{3}", currency or "") else ""}
 
 
 def shares_of(rows):
@@ -122,10 +127,10 @@ def read_ishares(text):
                 break    # the small print below the table
             continue
         if "equity" in kind or kind in ("reit", "etf"):
-            rows.append(row(r["Name"], value, ticker(r.get("Ticker"), exchange_ending(r.get("Exchange"))), local=r.get("Ticker")))
+            rows.append(row(r["Name"], value, ticker(r.get("Ticker"), exchange_ending(r.get("Exchange"))), local=r.get("Ticker"), currency=r.get("Market Currency")))
         elif "fixed income" in kind or "bond" in kind:
             title = " ".join(x for x in (r["Name"], r.get("Coupon (%)") and f"{r['Coupon (%)']}%", r.get("Maturity")) if x and x != "-")
-            rows.append(row(r["Name"], value, kind="bond", id=bond_id(r.get("CUSIP"), r.get("ISIN")) or title) | {"name": title})
+            rows.append(row(r["Name"], value, kind="bond", id=bond_id(r.get("CUSIP"), r.get("ISIN")) or title, currency=r.get("Market Currency")) | {"name": title})
         else:
             rows.append(row(r["Name"], value, kind="cash" if any(w in kind for w in ("cash", "money", "fx", "forward")) else "other"))
     return shares_of(rows), date
@@ -155,10 +160,11 @@ def read_vanguard(stocks, bonds):
     rows = []
     american = sum((r.get("isin") or "").startswith("US") for r in stocks) > len(stocks) / 2
     for r in stocks:
-        rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, vanguard_ticker(r, american), local=r.get("ticker")))
-    for r in bonds:
+        rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, vanguard_ticker(r, american), local=r.get("ticker"),
+                        currency="USD" if american else PRICED_IN.get((r.get("isin") or "")[:2])))
+    for r in bonds:    # its bond funds hold dollar bonds, or hedge the other ones into dollars
         title = " ".join(x for x in (r.get("longName"), r.get("couponRate") and f"{number(r['couponRate']):g}%", r.get("maturityDate")) if x)
-        rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, kind="bond", id=bond_id(r.get("cusip"), r.get("isin")) or title) | {"name": title})
+        rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, kind="bond", id=bond_id(r.get("cusip"), r.get("isin")) or title, currency="USD") | {"name": title})
     return shares_of(rows)
 
 
@@ -210,9 +216,9 @@ def read_state_street(data):
                 break
             continue
         if "Coupon" in head:
-            rows.append(row(at("Name"), part, kind="bond", id=bond_id("", at("Identifier"))))
+            rows.append(row(at("Name"), part, kind="bond", id=bond_id("", at("Identifier")), currency=at("Local Currency")))
         else:
-            rows.append(row(at("Name"), part, ticker(at("Ticker"), CURRENCIES.get(at("Local Currency"))), "cash" if at("Ticker") == "-" else "stock", local=at("Ticker")))
+            rows.append(row(at("Name"), part, ticker(at("Ticker"), CURRENCIES.get(at("Local Currency"))), "cash" if at("Ticker") == "-" else "stock", local=at("Ticker"), currency=at("Local Currency")))
     return [{**r, "part": r["part"] / 100} for r in rows if r["part"] > 0], date
 
 
@@ -228,9 +234,9 @@ def read_invesco(found):
         if not part or part <= 0:
             continue
         if any(w in kind for w in ("stock", "depositary", "receipt", "reit", "real estate", "equity", "ordinary", "partnership", "fund", "etf")):
-            rows.append(row(r.get("issuerName"), part / 100, ticker(r.get("ticker"), CURRENCIES.get(r.get("currency"))), local=r.get("ticker")))
+            rows.append(row(r.get("issuerName"), part / 100, ticker(r.get("ticker"), CURRENCIES.get(r.get("currency"))), local=r.get("ticker"), currency=r.get("currency")))
         elif any(w in kind for w in ("bond", "note", "loan", "debt", "treasury", "mortgage")):
-            rows.append(row(r.get("issuerName"), part / 100, kind="bond", id=bond_id(r.get("cusip"), "")))
+            rows.append(row(r.get("issuerName"), part / 100, kind="bond", id=bond_id(r.get("cusip"), ""), currency=r.get("currency")))
         else:
             rows.append(row(r.get("issuerName"), part / 100, kind="cash" if any(w in kind for w in ("cash", "currency", "money")) else "other"))
     return rows, found.get("effectiveDate")
