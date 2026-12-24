@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 
 import portfolios
 import report
+from look_through import UNLISTED
 from report_excel import write_report
 from report_slides import write_slides
 
@@ -44,8 +45,9 @@ def full():
         "why": {"name": "S&P 500", "yours": 0.2, "index": 0.1, "effects": {"sectors": 0.03, "picks": 0.09, "cash": -0.02, "rest": 0.0}, "from": DAYS[0], "to": DAYS[-1],
                 "sectors": [{"name": "Technology", "weight": 0.7, "index_weight": 0.3, "return": 0.2, "index_return": 0.1, "from_sector": 0.01, "from_picks": 0.02}], "periods": [{"name": "Feb 2026", "yours": 0.1, "index": 0.05}]},
         "profit": {"stocks": [{"symbol": "AAA", "bought": 500.0, "sold": 0, "value": 700.0, "dividends": 0, "profit": 200.0, "held": True}, {"symbol": "BBB", "bought": 310.0, "sold": 0, "value": 300.0, "dividends": 0, "profit": -10.0, "held": True}]},
-        "inside": {"companies": [{"name": report.OTHER, "title": None, "value": 100.0, "from": {"BBB": 100.0}}, {"name": "AAA", "title": "Aaa & Co", "value": 900.0, "from": {"AAA": 700.0, "BBB": 200.0}}],
-                   **{k: [{"name": "Technology", "title": None, "value": 1000.0, "from": {"AAA": 700.0, "BBB": 300.0}}] for k in ("sectors", "countries", "currencies")}, "warnings": [], "funds": ["BBB"]},
+        "inside": {"companies": [{"name": "AAA", "title": "Aaa & Co", "value": 800.0, "from": {"AAA": 700.0, "BBB": 100.0}}], "smaller": {"count": 2, "value": 50.0, "direct": 0},
+                   "not_companies": [{"name": UNLISTED, "value": 150.0, "from": {"BBB": 150.0}}], "gray": [UNLISTED],
+                   **{k: [{"name": "Technology", "value": 1000.0, "from": {"AAA": 700.0, "BBB": 300.0}}] for k in ("sectors", "countries")}, "warnings": [], "funds": ["BBB"]},
         "journal": {"trades": [{"id": 1, "ts": f"{DAYS[1]} 16:00:00", "symbol": "AAA", "side": "buy", "reason": "Looks cheap", "note": "=1+1 " + "long " * 500}, {"id": 2, "ts": f"{DAYS[1]} 16:00:00", "symbol": "SOLD", "side": "buy", "reason": "Other", "note": ""}]},
         "outcomes": {"1": {"profit": 200.0, "cost": 500.0}},
         "tape": {"items": [{"name": "S&P 500", "digits": 2, "price": 7000.0, "date": DAYS[-1], "yield": False, "change": 0.01}, {"name": "US 10Y", "digits": 2, "price": 4.0, "date": DAYS[-1], "yield": True, "change": -0.02}], "open": False},

@@ -18,7 +18,6 @@ import currencies
 import portfolios
 from currencies import money
 from shared import written
-from xray import OTHER
 
 log = logging.getLogger("uvicorn.error")
 
@@ -300,12 +299,13 @@ def allocation_tables(report):
         return []
     cash = report.account["cash"] + report.account["others"]
     tables = []
-    for title, key, note in (("By sector", "sectors", "Counts the sectors inside your funds."), ("By company, inside funds too", "companies", "From the largest holdings that Yahoo lists for each fund."),
-                             ("By country", "countries", "Where each company is based. Yahoo doesn't say it for funds."), ("By reporting currency", "currencies", "The currency each company reports in.")):
-        named = [r for r in inside[key] if r["name"] != OTHER]
-        rows = [[r["name"], r["title"] or "", r["value"], r["value"] / total, ", ".join(r["from"])] for r in named[:MOST_COMPANIES]]
-        rest = sum(r["value"] for r in inside[key]) - sum(r["value"] for r in named[:MOST_COMPANIES])
-        rows += [["Smaller companies in your funds", "", rest, rest / total, ""]] if rest > 0.005 else []
+    for title, key, note in (("By sector", "sectors", "Counts the sectors inside your funds."), ("By company, inside funds too", "companies", "From the lists that funds publish. A company counts once, however many funds hold it."),
+                             ("By country", "countries", "Where each company is based, inside your funds too.")):
+        rows = [[r["name"], r.get("title") or "", r["value"], r["value"] / total, ", ".join(r["from"])] for r in inside[key][:MOST_COMPANIES]]
+        rest = sum(r["value"] for r in inside[key][MOST_COMPANIES:]) + (inside["smaller"]["value"] if key == "companies" else 0)
+        rows += [["Smaller companies" if key == "companies" else "Others", "", rest, rest / total, ""]] if rest > 0.005 else []
+        if key == "companies":
+            rows += [[r["name"], "", r["value"], r["value"] / total, ", ".join(r["from"])] for r in inside["not_companies"]]
         rows.append(["Cash", "", cash, cash / total, ""])
         columns = [(key[:-3].capitalize() + "y" if key != "sectors" else "Sector", "text"), ("Name", "wide"), ("Value", "money"), ("Part of account", "percent"), ("Held through", "wide")]
         if key != "companies":

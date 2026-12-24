@@ -396,8 +396,8 @@ def inside(deck, report):
     found, total = report.get("inside"), report.account["total"]
     if not found or total <= 0:
         return
-    sectors = [r for r in found["sectors"] if r["value"] > 0][:10]
-    companies = [r for r in found["companies"] if r["name"] != content.OTHER and r["value"] > 0][:10]
+    sectors = [r for r in found["sectors"] if r["value"] > 0 and r["name"] not in found["gray"]][:10]
+    companies = [r for r in found["companies"] if r["value"] > 0][:10]
     if not sectors or not companies:
         return
     funds = found["funds"]
@@ -407,7 +407,7 @@ def inside(deck, report):
         deck.title_of(slide, x, TOP, half, f"{title}, part of the account")
         deck.chart(slide, x, TOP + 0.3, half, BOTTOM - TOP - 0.3, "bar", [name(r) for r in rows], [("Part of account", [r["value"] / total for r in rows], COLORS[0])], "0.0%", f"{title} as parts of the account")
     if funds:
-        deck.caption(slide, "Yahoo Finance lists only the largest holdings of each fund, so smaller companies inside funds aren't shown.")
+        deck.caption(slide, "From the lists that funds publish. Bonds and cash inside funds, and what no free list names, aren't shown.")
 
 
 def risk(deck, report):

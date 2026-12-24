@@ -27,6 +27,7 @@ import economy
 import private_investments
 import xray
 from figures import SINCE, URL, Figures, series
+from look_through import sector_inside
 from market import SPARK_STOCKS, changes, fetch_closes
 from screener import MAX_PAGES, PAGE, fetch_page
 from shared import add_script, clean, num
@@ -297,18 +298,6 @@ def housing():
 
 
 # ------------------------------------------------------------------ your own real estate
-def inside_fund(symbol):
-    """{"part": of the fund that is real estate, "companies": [{"symbol", "name", "part"}], ...}, or None if nobody says what it holds."""
-    try:
-        from look_through import sector_inside
-    except ImportError:    # without the part of the app that opens funds, Yahoo's sectors and ten largest holdings have to do
-        facts = xray.facts_for(symbol)
-        if not facts or not facts["sectors"]:
-            return None
-        return {"part": facts["sectors"].get(SECTOR, 0), "companies": facts["companies"], "source": "Yahoo Finance", "date": None}
-    return sector_inside(symbol, SECTOR)
-
-
 def look_at(holding):
     """What of one holding is real estate: {"symbol", "value", "part", "fund", "kinds": {kind: part of the holding}}, or None if nobody knows."""
     symbol, facts = holding["symbol"], xray.facts_for(holding["symbol"])
@@ -321,7 +310,7 @@ def look_at(holding):
             kind = kind_of((company(symbol) or {}).get("industry")) or COMPANIES
             row.update(part=1, kinds={kind: 1})
         return row
-    found = inside_fund(symbol)
+    found = sector_inside(symbol, SECTOR)
     if found is None:
         return None
     known, kinds = reit_list() if found["part"] else {}, {}

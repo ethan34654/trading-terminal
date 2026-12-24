@@ -94,7 +94,7 @@ class YourRealEstate(unittest.TestCase):
         facts = {"O": {"name": "Realty", "fund": False, "sector": "Real Estate"}, "AAPL": {"name": "Apple", "fund": False, "sector": "Technology"},
                  "SPY": {"name": "SPDR", "fund": True, "sector": None}, "HIDDEN": None}
         inside = {"part": 0.1, "known": 1, "companies": [{"symbol": "PLD", "name": "Prologis", "part": 0.04}], "source": "a list", "date": "2026-12-22"}
-        with mock.patch.object(re.xray, "facts_for", facts.get), mock.patch.object(re, "inside_fund", return_value=inside), \
+        with mock.patch.object(re.xray, "facts_for", facts.get), mock.patch.object(re, "sector_inside", return_value=inside), \
                 mock.patch.object(re, "company", return_value={"industry": "REIT - Retail"}), mock.patch.object(re, "reit_list", return_value={"PLD": {"name": "Prologis", "kind": "Warehouses and storage"}}):
             return re.mine({"currency": "USD", "total": 10_000, "holdings": [{"symbol": s, "value": v} for s, v in holdings.items()]}, list(own))
 
