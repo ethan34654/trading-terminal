@@ -691,13 +691,15 @@ function retry(work) {
   };
 }
 
+let apiRequests = 0;
 async function api(url, body, method = body ? "POST" : "GET") {
-  const headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
+  const asked = ++apiRequests, headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
   const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})})
     .catch(() => { throw failure("The app isn't answering. Check that its window is still open, or start it again."); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 410) location.reload();    // this portfolio was removed in another window, so the first one opens
   if (!res.ok) throw failure(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
+  document.dispatchEvent(new CustomEvent("answer", {detail: {url, data, asked}}));    // sources.js reads where the numbers are from
   return data;
 }
 const sentence = text => /[.!?…]$/.test(text) ? text : `${text}.`;    // so that another one can follow
@@ -1195,6 +1197,7 @@ schedule();
 </script>
 <script src="/look.js"></script>
 <script src="/elements.js"></script>
+<script src="/sources.js"></script>
 <script src="/portfolios.js"></script>
 <script src="/search.js"></script>
 <script src="/stock.js"></script>
