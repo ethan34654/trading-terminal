@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in twelve tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fourteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
@@ -23,6 +23,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
+| **Bonds** | Yield curves, credit spreads, about 15,000 single bonds, a bond calculator, and what rates would do to your own bonds |
 | **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
 | **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
 | **News** | News for your stocks and the market, and a financial calendar |
@@ -90,6 +91,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
+- **Bonds:** government yield curves, what companies pay on top, the price, yield and duration of about 15,000 bonds, and what rate changes would do to yours.
 - **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
 - **Commodities:** 23 of them, from oil, gas and coal to gold, nickel, wheat and coffee, with past returns, volatility, what each delivery month costs, and correlations.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
@@ -876,7 +878,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
