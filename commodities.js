@@ -1,0 +1,272 @@
+// The Commodities tab: prices, one commodity with its futures contracts, returns by year, volatility and correlations.
+// Uses $, api, table, change, pct, signedPct, day, newChart and more from index.html. Nothing is downloaded until the tab is opened.
+(() => {
+  const BLUE = "#338ced", ORANGE = "#e76624";    // checked for color blindness on both backgrounds
+  const GROUPS = ["Energy", "Metals", "Crops", "Livestock"];
+  const panel = $("panel-commodities");
+  panel.innerHTML = `
+    <style>
+      #panel-commodities [hidden]{display:none}
+      #panel-commodities .dim{color:var(--dim)}
+      #panel-commodities .scroll{max-height:none}
+      #comPrices{min-width:760px}#comPrices td small{display:block;color:var(--dim)}
+      #panel-commodities .group td{color:var(--act);font-size:12px;font-weight:600;padding-top:14px;text-align:left}
+      #comPrices tr.shown td:first-child{box-shadow:inset 3px 0 var(--act);padding-left:10px}
+      .comRange{position:relative;display:inline-block;width:110px;height:4px;border-radius:2px;background:var(--edge);vertical-align:middle}
+      .comRange i{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:${BLUE};border:2px solid var(--panel)}
+      .comChart{height:260px}#comSwing{height:180px}
+      .comPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:8px 32px;margin-top:8px}.comPair>div{min-width:0}
+      #comFacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+      #comTop{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+      #comCurve svg{display:block;width:100%}#comCurve text{fill:var(--dim);font-size:12px}
+      .comHeat{border-collapse:separate;border-spacing:2px;font-size:12px}
+      .comHeat td,.comHeat th{border:0}.comHeat td:not(:first-child){text-align:center;border-radius:3px;padding:5px 3px}.comHeat th:not(:first-child){text-align:center}
+      .comHeat td:first-child,.comHeat th:first-child{position:sticky;left:0;background:var(--panel);white-space:nowrap;z-index:1}
+      #comYears{min-width:860px}#comTogether{min-width:1000px}
+      #comTogether th:not(:first-child){vertical-align:bottom;padding:2px 0}#comTogether th span{writing-mode:vertical-rl;rotate:180deg;white-space:nowrap}
+      #comTogether td:not(:first-child){padding:5px 0;min-width:32px}
+      .comBars{display:grid;grid-template-columns:auto minmax(60px,1fr);gap:6px 12px;align-items:center}
+      .comBars h3{grid-column:1/-1;margin:10px 0 0;font-size:12px;color:var(--act)}
+      .comBars div{display:flex;align-items:center;gap:8px}.comBars i{height:14px;min-width:2px;border-radius:0 4px 4px 0;background:${BLUE}}
+    </style>
+    <section><div class="row listHead"><h2>Commodity prices</h2><button type="button" id="comRefresh" class="plain">Refresh</button></div>
+      <div id="comMsg" role="status">Loading. The first time of a day takes some seconds…</div>
+      <div id="comTop" class="facts"></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Commodity prices"><table id="comPrices"></table></div>
+      <div class="note"><p>Most prices are those of the nearest futures contract: an agreement to buy or sell at a set price in a coming month. They come from Yahoo and are from the last finished trading day.</p>
+        <p><b>Coal and nickel are monthly.</b> No free source has a daily price for them that is still updated. They are the average of a whole month for Australian coal, the usual yardstick for Asia, and for nickel. The International Monetary Fund publishes them through FRED, a few weeks after the month ends. Their changes compare months, so "1 month" is the newest month against the one before.</p>
+        <p>These are changes in price, not what an investor would have earned. Someone who holds futures has to swap each contract for a later one that costs more or less, and funds that do this can end up far away from the price itself.</p></div></section>
+    <section id="comOne"><h2>One commodity up close</h2>
+      <form class="row"><label>Commodity<select id="comPick"></select></label><label>Charts show<select id="comSpan"><option value="1">1 year</option><option value="3">3 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label></form>
+      <div id="comFacts" class="facts"></div>
+      <h3 id="comPriceTitle">Price</h3><div id="comPrice" class="comChart"></div><div class="read" id="comPriceRead"></div>
+      <div class="note"><p>How much it swung is the volatility over the three months before each day, as a percentage a year. Higher means wilder. The step when one contract takes over from the last counts too, which matters most for natural gas and livestock.</p>
+        <p>The futures chart shows what each delivery month costs today. When later months cost less (traders call it backwardation), buyers are paying extra to have it now, which often means it is scarce. When they cost more (contango), there is usually enough, and the difference pays for storage. It isn't a forecast. Heating fuels cost more for winter and gasoline for summer, so the comparison is with the same season a year later.</p>
+        <p>Contracts that nobody traded in the past month are left out. This app can't trade futures.</p></div>
+      <p id="comMonthly" class="dim" hidden>This one has a single average price for each month, so there is no day-to-day volatility. There is no free source for its futures contracts either.</p>
+      <div id="comDaily"><h3>How much it swung</h3><div id="comSwing"></div><div class="read" id="comSwingRead"></div>
+        <h3>Futures prices by delivery month</h3><div id="comCurveMsg" role="status"></div>
+        <div id="comCurveBody"><p id="comCurveSays"></p><div class="key"><span><i style="background:${BLUE}"></i><span id="comNow"></span></span><span><i class="dashed" style="border-color:var(--dim)"></i><span id="comThen"></span></span></div>
+          <div id="comCurve"></div><div class="read" id="comCurveRead"></div>
+          <details><summary>The contracts</summary><p id="comSize" class="dim"></p><div class="scroll" tabindex="0" role="region" aria-label="Futures contracts"><table id="comContracts"></table></div></details></div></div>
+      </section>
+    <section><h2>Commodity returns by year</h2><p>How much each price rose or fell in each calendar year.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Returns by year"><table id="comYears" class="comHeat"></table></div>
+      <div class="note"><p>From the last price of one year to the last of the next. For coal and nickel, from the average of one December to that of the next. Gaps are years before Yahoo has usable prices.</p></div></section>
+    <section><h2>How much commodity prices swing</h2>
+      <div class="picks" role="group" aria-label="What to measure" id="comSwingBy"><button type="button" data-by="swing">Day to day, past year</button><button type="button" data-by="month_swing">Month to month, 5 years, with coal and nickel</button></div>
+      <p id="comSwingSays" class="dim"></p><div id="comBars"></div>
+      <div class="note"><p>Day to day is volatility: how far the daily changes of the past year spread, as a percentage a year. For comparison, the S&amp;P 500 is usually between 10% and 20%.</p><p>Month to month is the middle size of the change in the average price from one month to the next, up or down, over the past five years. It is measured in the same way for all, so coal and nickel can be compared too.</p></div></section>
+    <section><h2>Commodities that move together</h2>
+      <div class="picks" role="group" aria-label="Which changes to compare" id="comPairsBy"><button type="button" data-by="days">Daily changes, past year</button><button type="button" data-by="months">Monthly changes, 5 years, with coal and nickel</button></div>
+      <p id="comPairsSays" class="dim"></p>
+      <div class="key"><span><i class="block" style="background:${BLUE}"></i>Same direction</span><span><i class="block" style="background:${ORANGE}"></i>Opposite directions</span><span>A stronger color is a closer link</span></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Correlations"><table id="comTogether" class="comHeat"></table></div>
+      <div class="note"><p>1 means that two always moved in step, 0 that there was no link and −1 that they always moved in opposite directions. The S&amp;P 500 and the US dollar, against six other currencies, are there for comparison.</p><p>A link in the past doesn't say why, and it can change. Monthly numbers rest on only 60 months, so one below about 0.25 either way could be chance.</p></div></section>`;
+
+  // ---------------------------------------------------------------- writing numbers
+  const price = (c, v) => c.sign ? c.sign + v.toLocaleString("en-US", {minimumFractionDigits: c.digits, maximumFractionDigits: c.digits}) : `${v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})}¢`;
+  const month = iso => day(iso, {month: "short", year: "numeric"});
+  const dated = c => c.monthly ? `${month(c.date)} average` : day(c.date, {month: "short", day: "numeric"});
+  const paint = (color, strength) => `background:color-mix(in srgb,${color} ${Math.round(Math.min(1, strength) * 60)}%,transparent)`;
+  const groups = rows => GROUPS.map(name => [name, rows.filter(r => r.group === name)]).filter(g => g[1].length);
+
+  // ---------------------------------------------------------------- what is chosen, remembered in this browser
+  let data = null, details = {}, chosen = {id: "CL", swing: "swing", pairs: "days"};
+  try { chosen = {...chosen, ...JSON.parse(localStorage.getItem("commodities"))}; } catch { /* nothing usable was saved */ }
+  if (!["swing", "month_swing"].includes(chosen.swing)) chosen.swing = "swing";
+  if (!["days", "months"].includes(chosen.pairs)) chosen.pairs = "days";
+  const keep = () => { try { localStorage.setItem("commodities", JSON.stringify(chosen)); } catch { /* lasts until the page is closed */ } };
+  const one = () => data.rows.find(r => r.id === chosen.id) || data.rows[0];
+
+  // ---------------------------------------------------------------- the table of prices
+  function drawPrices() {
+    const best = data.rows.filter(r => r.moves.ytd !== null).sort((a, b) => b.moves.ytd - a.moves.ytd), wild = data.rows.filter(r => r.swing !== null).sort((a, b) => b.swing - a.swing)[0];
+    $("comTop").innerHTML = [...(best.length > 1 ? [["Biggest rise this year", best[0], change(best[0].moves.ytd)], ["Biggest fall this year", best.at(-1), change(best.at(-1).moves.ytd)]] : []),
+      ...(wild ? [["Wildest day to day", wild, pct(wild.swing, 0)]] : [])].map(([name, c, value]) => `<div>${name}<b>${value}</b>${c.name}</div>`).join("");
+    const range = c => c.high > c.low ? `<span class="comRange" title="Past year: ${price(c, c.low)} to ${price(c, c.high)}"><i style="left:${((c.price - c.low) / (c.high - c.low) * 100).toFixed(1)}%"></i></span>` : "";
+    table($("comPrices"), ["Commodity", "Price", "1 month", "This year", "1 year", "5 years, per year", "Low to high, past year"], groups(data.rows).flatMap(([name, rows]) => [
+      `<tr class="group"><td colspan="7">${name}</td></tr>`,
+      ...rows.map(c => `<tr class="${c === one() ? "shown" : ""}"><td><button type="button" class="link" data-id="${c.id}" title="See it up close">${c.name}</button><small>${c.sign === "€" ? "Euros" : c.sign ? "US dollars" : "US"} ${c.unit}</small></td>
+        <td>${price(c, c.price)}<small class="${c.old ? "down" : ""}">${dated(c)}${c.old ? ", old" : ""}</small></td>
+        ${["month", "ytd", "year", "five"].map(k => `<td>${change(c.moves[k])}</td>`).join("")}<td>${range(c)}</td></tr>`)]));
+  }
+  $("comPrices").onclick = e => {
+    if (!e.target.dataset.id) return;
+    pick(e.target.dataset.id);
+    bringUp($("comOne"), {behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  };
+
+  // ---------------------------------------------------------------- one commodity
+  const charts = {};
+  const timeOf = t => typeof t === "string" ? t : t ? `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}` : null;
+  function line(id, rows, label, write, says) {
+    const made = charts[id] ||= (() => {
+      const chart = newChart($(id), {label}), series = chart.addLineSeries({color: BLUE, lineWidth: 2, priceLineVisible: false});
+      const made = {chart, series};
+      chart.subscribeCrosshairMove(e => $(`${id}Read`).textContent = made.says(made.rows.find(([d]) => d === timeOf(e.time))));
+      return made;
+    })();
+    const from = new Date();
+    from.setFullYear(from.getFullYear() - $("comSpan").value);
+    made.rows = rows.filter(([d]) => d >= from.toISOString().slice(0, 10));
+    made.says = says;
+    made.series.applyOptions({priceFormat: {type: "custom", minMove: 0.0001, formatter: write}});
+    made.series.setData(made.rows.map(([time, value]) => ({time, value})));
+    made.chart.timeScale().fitContent();
+    $(`${id}Read`).textContent = says(null);
+  }
+
+  function drawOne() {
+    const c = one(), found = details[c.id];
+    $("comPick").value = c.id;
+    const facts = [[c.monthly ? "Average price" : "Price", price(c, c.price), `${dated(c)}, ${c.sign ? "" : "US cents "}${c.unit.replace("cents ", "")}`], ["Past year", change(c.moves.year), `${price(c, c.low)} to ${price(c, c.high)}`],
+      ["Past 10 years, per year", change(c.moves.ten), c.moves.ten === null ? "No prices that far back" : "Price only"],
+      ...(c.swing === null ? [] : [["Volatility, past year", pct(c.swing, 0), "From daily changes, a year"]]), ...(c.month_swing === null ? [] : [["Usual month", `±${pct(c.month_swing)}`, "Middle change of the average price, 5 years"]])];
+    $("comFacts").innerHTML = facts.map(([name, value, about]) => `<div>${name}<b>${value}</b>${about}</div>`).join("");
+    $("comPriceTitle").textContent = c.monthly ? "Average price of each month" : "Price";
+    line("comPrice", c.points, "Price of the chosen commodity over time", v => price(c, v), row => row ? `${c.monthly ? month(row[0]) : day(row[0])}: ${price(c, row[1])}` : c.monthly ? "One point for each month." : "One point for each week.");
+    $("comDaily").hidden = c.monthly;
+    $("comMonthly").hidden = !c.monthly;
+    if (c.monthly) return;
+    if (found) line("comSwing", found.swings, "Volatility of the chosen commodity over time", v => pct(v, 0), row => row ? `${day(row[0])}: ${pct(row[1], 0)} a year` : "Volatility over the three months before each day.");
+    drawCurve(c, found);
+  }
+
+  function drawCurve(c, found) {
+    const curve = found?.curve;
+    $("comCurveBody").hidden = !curve;
+    $("comCurveMsg").textContent = !found ? "Loading the contracts…" : found.error ? `Couldn't load the contracts: ${found.error}` : curve ? "" : "Yahoo sent no contracts for this one. Try again in 15 minutes.";
+    if (!curve) return;
+    const rows = curve.rows, s = curve.slope;
+    $("comNow").textContent = day(curve.day);
+    $("comThen").textContent = "A month earlier";
+    $("comCurveSays").textContent = (s ? Math.abs(s.change) < 0.01 ? `Delivery in ${month(s.to)} costs about the same as in ${month(s.from)}.`
+      : `Delivery in ${month(s.to)} costs ${pct(Math.abs(s.change))} ${s.change < 0 ? "less" : "more"} than in ${month(s.from)}. ${s.change < 0 ? "Buyers are paying extra to have it sooner (backwardation)." : "Later delivery costs extra, as it usually does when there is enough (contango)."}` : "") +
+      (rows.length < found.few ? ` Yahoo only has ${rows.length} ${rows.length === 1 ? "contract" : "contracts"} of this one.` : "");
+    $("comSize").textContent = `Traded on ${found.contract.exchange}. One contract is ${found.contract.size}, and its code starts with ${found.contract.symbol}.`;
+    const all = Math.max(...rows.map(r => r.traded));
+    table($("comContracts"), ["Delivery", "Price", "Against the nearest", "Over the past month", "Contracts traded, past month"], rows.map(r => `<tr><td>${month(r.month)}</td><td>${price(c, r.price)}</td><td>${r === rows[0] ? "" : signedPct(r.price / rows[0].price - 1)}</td>
+      <td>${change(r.before === null ? null : r.price / r.before - 1)}</td><td>${r.traded.toLocaleString("en-US")}${r.traded === all ? " (most)" : ""}</td></tr>`));
+    plotCurve();
+  }
+
+  function plotCurve() {
+    const c = data && one(), curve = c && !c.monthly && details[c.id]?.curve, box = $("comCurve"), wide = box.clientWidth;
+    if (!curve || !wide) return;
+    const rows = curve.rows, tall = 240, left = 64, right = 16, top = 12, bottom = 28;
+    const at = r => Number(r.month.slice(0, 4)) * 12 + Number(r.month.slice(5, 7)), first = at(rows[0]), span = at(rows.at(-1)) - first || 1;
+    const values = rows.flatMap(r => r.before === null ? [r.price] : [r.price, r.before]), room = (Math.max(...values) - Math.min(...values)) * 0.08 || values[0] * 0.02;
+    const low = Math.min(...values) - room, high = Math.max(...values) + room;
+    const x = r => left + (at(r) - first) / span * (wide - left - right), y = v => top + (high - v) / (high - low) * (tall - top - bottom);
+    const size = 10 ** Math.floor(Math.log10((high - low) / 4)), step = [1, 2, 5, 10].map(n => n * size).find(n => (high - low) / n <= 5) || size * 10;
+    const ticks = [];
+    for (let n = Math.ceil(low / step); n * step <= high; n++) ticks.push(n * step);
+    const path = part => rows.filter(r => r[part] !== null).map((r, i) => `${i ? "L" : "M"}${x(r).toFixed(1)} ${y(r[part]).toFixed(1)}`).join("");
+    let last = -99;
+    const names = rows.filter(r => { const fits = x(r) - last > (last === x(rows[0]) ? 100 : 74) && x(r) < wide - 30; if (fits) last = x(r); return fits; });
+    box.innerHTML = `<svg viewBox="0 0 ${wide} ${tall}" height="${tall}" role="img" aria-label="Futures prices of ${c.name} by delivery month. The numbers are in the table below.">
+      ${ticks.map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${price({...c, digits: step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)))}, v)}</text>`).join("")}
+      ${names.map(r => `<text x="${x(r)}" y="${tall - 6}" text-anchor="${r === rows[0] ? "start" : "middle"}">${month(r.month)}</text>`).join("")}
+      <path d="${path("before")}" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="4 4"/><path d="${path("price")}" fill="none" stroke="${BLUE}" stroke-width="2"/>
+      ${rows.map(r => `<circle cx="${x(r)}" cy="${y(r.price)}" r="4" fill="${BLUE}" stroke="var(--panel)" stroke-width="2"/>`).join("")}<line id="comCross" y1="${top}" y2="${tall - bottom}" stroke="var(--dim)" visibility="hidden"/></svg>`;
+    const idle = "Point at a month for its price.", cross = $("comCross");
+    $("comCurveRead").textContent = idle;
+    box.onpointermove = box.onpointerdown = e => {
+      const px = e.clientX - box.getBoundingClientRect().left, r = rows.reduce((a, b) => Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a);
+      cross.setAttribute("x1", x(r));
+      cross.setAttribute("x2", x(r));
+      cross.setAttribute("visibility", "visible");
+      $("comCurveRead").textContent = `${month(r.month)}: ${price(c, r.price)}${r.before === null ? "" : `, a month earlier ${price(c, r.before)}`}`;
+    };
+    box.onpointerleave = () => { cross.setAttribute("visibility", "hidden"); $("comCurveRead").textContent = idle; };
+  }
+  let width = 0;
+  new ResizeObserver(() => {
+    if ($("comCurve").clientWidth === width) return;
+    width = $("comCurve").clientWidth;
+    plotCurve();
+  }).observe($("comCurve"));
+
+  async function loadOne() {
+    const {id, monthly} = one();
+    if (monthly || details[id]?.curve) return;
+    delete details[id];
+    try { details[id] = await api(`/api/commodities/${id}`); } catch (e) { details[id] = {swings: [], curve: null, error: e.message}; }
+    if (one().id === id) drawOne();
+  }
+  function pick(id) {
+    chosen.id = id;
+    keep();
+    for (const row of $("comPrices").rows) row.classList.toggle("shown", row.querySelector("[data-id]")?.dataset.id === id);
+    if (details[id]?.error) delete details[id];
+    drawOne();
+    loadOne();
+  }
+  $("comPick").onchange = () => pick($("comPick").value);
+  $("comSpan").onchange = () => { if (data) drawOne(); };
+  $("comPick").form.onsubmit = e => e.preventDefault();
+
+  // ---------------------------------------------------------------- all of them
+  function drawYears() {
+    const now = data.years.at(-1);
+    $("comYears").innerHTML = `<tr><th><span class="unseen">Commodity</span></th>${data.years.map(y => `<th>${y}${y === now ? " so far" : ""}</th>`).join("")}</tr>` + data.rows.map(c => `<tr><td>${c.name}</td>${data.years.map(y => {
+      const v = c.years[y];
+      return v === undefined ? "<td></td>" : `<td style="${paint(`var(--${v < 0 ? "down" : "up"})`, Math.abs(v) / 0.6)}">${signedPct(v, 0)}</td>`;
+    }).join("")}</tr>`).join("");
+  }
+
+  const press = (box, by) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.by === by));
+  function drawSwings() {
+    const by = chosen.swing, rows = data.rows.filter(r => r[by] !== null), most = Math.max(...rows.map(r => r[by]));
+    press($("comSwingBy"), by);
+    $("comSwingSays").textContent = by === "swing" ? "Volatility a year, from daily changes. Coal and nickel aren't here, because they only have monthly prices." : "The middle size of the change from one month's average price to the next.";
+    $("comBars").innerHTML = `<div class="comBars">${groups(rows).map(([name, own]) => `<h3>${name}</h3>${own.sort((a, b) => b[by] - a[by]).map(r => `<span>${r.name}</span><div><i style="width:calc((100% - 56px) * ${(r[by] / most).toFixed(4)})"></i>${pct(r[by], by === "swing" ? 0 : 1)}</div>`).join("")}`).join("")}</div>`;
+  }
+  $("comSwingBy").onclick = e => { if (data && e.target.dataset.by) chosen.swing = e.target.dataset.by, keep(), drawSwings(); };
+
+  function drawPairs() {
+    const r = data[chosen.pairs], name = id => data.names[id] || data.rows.find(c => c.id === id)?.name || id;
+    const short = id => name(id).replace("Natural gas, US (Henry Hub)", "Gas, US").replace("Natural gas, Europe (TTF)", "Gas, Europe").replace(", Australia", "");
+    press($("comPairsBy"), chosen.pairs);
+    $("comTogether").innerHTML = "";
+    if (!r) return $("comPairsSays").textContent = "There aren't enough prices for this right now. Try again in 15 minutes.";
+    $("comPairsSays").textContent = chosen.pairs === "days" ? `${r.count} trading days up to ${day(r.to)}. Coal and nickel aren't here, because they only have monthly prices.` : `Changes in the average price of ${r.count} months, ${month(r.from)} to ${month(r.to)}.`;
+    $("comTogether").innerHTML = `<tr><th><span class="unseen">Commodity</span></th>${r.ids.map(id => `<th scope="col"><span>${safe(short(id))}</span></th>`).join("")}</tr>` + r.matrix.map((row, i) => `<tr><td>${safe(short(r.ids[i]))}</td>${row.map((v, j) => i === j ? "<td></td>"
+      : v === null ? "<td>n/a</td>" : `<td style="${paint(v < 0 ? ORANGE : BLUE, Math.abs(v))}" title="${safe(short(r.ids[i]))} and ${safe(short(r.ids[j]))}: ${fixed(v, 2)}">${fixed(Math.round(v * 100) / 100 || 0, 2).replace("0.", ".")}</td>`).join("")}</tr>`).join("");
+  }
+  $("comPairsBy").onclick = e => { if (data && e.target.dataset.by) chosen.pairs = e.target.dataset.by, keep(), drawPairs(); };
+
+  // ---------------------------------------------------------------- loading
+  const FRESH_MS = 30 * 60 * 1000;    // the app keeps the prices of finished days, so asking more often brings nothing new
+  let started = 0, busy = false;
+  async function load() {
+    if (busy) return;
+    busy = $("comRefresh").disabled = true;
+    try {
+      data = await api("/api/commodities");
+      started = Date.now();
+      details = {};
+      $("comPick").replaceChildren(...groups(data.rows).map(([name, rows]) => {
+        const group = Object.assign(document.createElement("optgroup"), {label: name});
+        group.append(...rows.map(c => new Option(c.name + (c.monthly ? " (monthly)" : ""), c.id)));
+        return group;
+      }));
+      drawPrices();
+      drawOne();
+      drawYears();
+      drawSwings();
+      drawPairs();
+      $("comMsg").textContent = "Click a name to see it up close. Prices are from the last finished day, and coal and nickel are averages of a whole month." + (data.missing.length ? ` No answer for ${data.missing.join(", ")}, so ${data.missing.length > 1 ? "they are" : "it is"} left out for now.` : "");
+      loadOne();
+    } catch (e) {
+      $("comMsg").textContent = `Couldn't load commodities at ${clock()}: ${e.message}`;
+    }
+    busy = $("comRefresh").disabled = false;
+  }
+  $("comRefresh").onclick = load;
+  const onOpen = () => { if (panel.classList.contains("open") && Date.now() - started > FRESH_MS) load(); };
+  addEventListener("hashchange", onOpen);
+  document.addEventListener("autorefresh", onOpen);
+  onOpen();
+})();
