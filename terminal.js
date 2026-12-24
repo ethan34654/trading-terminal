@@ -38,7 +38,7 @@
 
   // ---------------------------------------------------------------- keyboard: G and then a letter opens a tab
   const KEYS = {d: "dashboard", t: "trade", p: "portfolio", i: "ideas", r: "research", f: "forecast", o: "options", m: "market", e: "economy", b: "bonds",
-    c: "currencies", k: "commodities", n: "news", q: "quality"};
+    c: "currencies", k: "commodities", a: "alternatives", n: "news", q: "quality"};
   for (const [key, name] of Object.entries(KEYS)) $(`tab-${name}`).title = `G then ${key.toUpperCase()}`;
   const help = $("keys");
   const keyRow = (keys, what) => `<li><span>${keys.map(k => `<kbd>${k}</kbd>`).join(" ")}</span>${what}</li>`;

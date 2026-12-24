@@ -102,7 +102,8 @@ NO_DCF = {
     "insurer": ("A DCF doesn't work for insurers, because much of the cash they hold is set aside for claims. "
                 "Residual income and comparable companies suit them better"),
     "property": ("A DCF doesn't work for real estate trusts, because they pay for new buildings with new debt and shares, "
-                 "and count a yearly loss in value that buildings rarely have"),
+                 "and count a yearly loss in value that buildings rarely have. "
+                 "The Alternatives tab values them by their funds from operations instead"),
     "lender": ("A DCF doesn't work for this company, because much of its debt pays for loans to its customers. "
                "The DCF would subtract that debt without counting the loans, so the value would be far too low"),
     "no operating income": ("Yahoo has no operating income for it, which is usual for lenders and investment firms. "
