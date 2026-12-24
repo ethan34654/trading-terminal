@@ -7,6 +7,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from itertools import zip_longest
 
 import yfinance as yf
 from fastapi import APIRouter
@@ -64,7 +65,7 @@ def fetch_more():
     for name, wanted in MORE.items():
         items = [item(s, *about, quotes[s]["regularMarketPrice"], quotes[s]["regularMarketPreviousClose"], traded_on(quotes[s]))
                  for s, about in wanted.items() if s in quotes]
-        groups.append({"name": name, "items": sorted(items, key=lambda i: -i["change"]) if name == SECTORS else items})
+        groups.append({"name": name, "items": sorted(items, key=lambda i: -abs(i["change"])) if name == SECTORS else items})
     if not any(g["items"] for g in groups):
         raise ValueError("no prices")
     return groups
@@ -84,7 +85,9 @@ def fetch_movers():
                                      "date": traded_on(q), "yield": False, "change": move / 100}
     if not rows:
         raise ValueError("no prices")
-    return {"name": "Big moves", "items": sorted(rows.values(), key=lambda i: -i["change"])}
+    # A rise and a fall in turn, the biggest first, because a narrow window only shows the first ones
+    rises, falls = [sorted((r for r in rows.values() if (r["change"] > 0) == up), key=lambda r: -abs(r["change"])) for up in (True, False)]
+    return {"name": "Big moves", "items": [r for pair in zip_longest(rises, falls) for r in pair if r]}
 
 
 def fetch(symbol):

@@ -53,7 +53,7 @@ class Tape(unittest.TestCase):
         reply = {"quoteResponse": {"result": [quote("XLK", 101.0), quote("XLE", 103.0), quote("^TYX", 100.5), {"symbol": "^FTSE"}]}}
         with patch.object(tape.YfData, "get_raw_json", return_value=reply), patch.object(tape, "fetch_movers", side_effect=ValueError):
             groups = {g["name"]: g["items"] for g in self.client.get("/api/tape/more").json()["groups"]}
-        self.assertEqual([i["name"] for i in groups["US sectors"]], ["Energy", "Technology"])    # the biggest rise first
+        self.assertEqual([i["name"] for i in groups["US sectors"]], ["Energy", "Technology"])    # the biggest move first
         self.assertAlmostEqual(groups["Also"][0]["change"], 0.5)    # percentage points
         self.assertNotIn("World", groups)
 
@@ -63,7 +63,7 @@ class Tape(unittest.TestCase):
             {"symbol": s, "regularMarketChangePercent": c, "regularMarketPrice": 10.0, "regularMarketTime": START} for s, c in rows[sortAsc]]}
         with patch.object(tape.yf, "screen", screen):
             found = tape.fetch_movers()["items"]
-        self.assertEqual([(i["name"], i["change"]) for i in found], [("AAA", 0.05), ("BBB", 0.01), ("CCC", -0.02)])
+        self.assertEqual([(i["name"], i["change"]) for i in found], [("AAA", 0.05), ("CCC", -0.02), ("BBB", 0.01)])    # in turn
 
     def test_open_and_closed(self):
         hours = [START, END]
