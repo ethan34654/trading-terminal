@@ -51,11 +51,14 @@ from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from practice import Practice, why_not
+from private_investments import private_investments_router
 from metrics import metrics_router
 from model_record import ModelRecord
 from montecarlo import montecarlo_router
 from optimize import optimize_router
 from reactions import reactions_router
+from report import finder
+from real_estate import real_estate_router
 from rebalance import rebalance_router
 from reinvest import Reinvest
 from results import results_router
@@ -496,7 +499,7 @@ app.include_router(funds_router())    # what funds hold and cost, and their over
 app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
 app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
-app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
+app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk(), lambda: economy.calendar()).router)    # smart alerts
 app.include_router(forecast_router(clean, shares_only))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(volatility_surface_router(clean))    # implied volatility by strike and date
@@ -575,7 +578,7 @@ app.include_router(benchmarks_router(connect, performance))    # your return nex
 app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
 app.include_router(montecarlo_router(shares_only))
-app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account))    # portfolio analytics
+app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account, history))    # portfolio analytics
 
 
 @app.get("/api/watchlist")
@@ -616,6 +619,8 @@ economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(currency_market_router(economy, shares_only))    # exchange rates, forward rates and what your portfolio depends on
 app.include_router(commodities_router)    # energy, metals, crops and livestock
+app.include_router(real_estate_router(connect, portfolio))    # REITs, the housing market and your part in real estate
+app.include_router(private_investments_router(connect, portfolio))    # listed private equity, and private holdings you enter
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
@@ -626,7 +631,7 @@ app.include_router(bonds_router(connect, portfolio))    # yield curves, credit s
 app.include_router(your_stocks_router(connect, portfolio, history))    # figures of your own stocks next to the empty search boxes
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
-app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
+app.include_router(export_router(connect, load_traded, account, portfolio, finder(app)))    # reports, and Excel and CSV files
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been

@@ -35,9 +35,7 @@
       #optGrid :is(.on){box-shadow:inset 0 -2px var(--act)}
       #optMixes td.best{color:var(--up);font-weight:600}
       #optMixes tr.on td:first-child{box-shadow:inset 3px 0 var(--act);padding-left:10px}
-      #optBasis{margin:14px 0 0}
-      #optBasis td{text-align:left;vertical-align:top}#optBasis th{text-align:left}
-      @media (max-width:640px){#optTable :is(th,td):is(:nth-child(2),.extra,:has(>.extra)),#optMixes :is(.extra,th:has(>.extra)){display:none}}    /* so that the rest fits */
+      @media (max-width:640px){#optParts td:first-child{white-space:normal}#optTable :is(th,td):is(:nth-child(2),.extra,:has(>.extra)),#optMixes :is(.extra,th:has(>.extra)){display:none}}    /* so that the rest fits */
     </style>
     <h2>Suggested mix</h2>
     <p>The app picks the percentages here, by five methods and within the limits you set. To set your own percentages, use Rebalance. It only suggests, and never trades.</p>
@@ -96,12 +94,12 @@
         </div>
         <div><h3>What it holds</h3><table id="optParts"></table></div>
       </div>
-      <div id="optMarketBox"><h3>From the market's returns to yours</h3><div class="scroll" tabindex="0" role="region" aria-label="Returns behind Black-Litterman"><table id="optMarket"></table></div></div>
+      <div id="optMarketBox"><h3>From the market's returns to yours</h3><div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Returns behind Black-Litterman"><table id="optMarket"></table></div></div>
       <h3>All methods side by side</h3>
       <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Every stock's part in each method"><table id="optGrid"></table></div>
       <h3>How each mix would have moved over the past year</h3>
       <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Each mix over the past year"><table id="optMixes"></table></div>
-      <details id="optBasis"><summary>Inputs and formulas</summary><div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="Inputs and formulas"><table id="optInputs"></table></div></details>
+      <div id="optHow"></div>
       <ul id="optNote" class="note"></ul>
     </div>`;
   $("riskBody").closest("section").after(section);
@@ -274,21 +272,7 @@
     table($("optMixes"), ["Mix", ...COLUMNS.map(([name, , , , extra]) => extra ? `<span class="extra">${name}</span>` : name)], [
       ...(now ? [line("Your mix today", plain(now))] : []), ...r.mixes.map(m => line(m.name, m, true)), line(`Equal split of all ${r.stocks.length} stocks`, plain(r.equal))]);
 
-    const own = r.groups.filter(g => limits.some(l => l.name === g.name)), x = r.inputs, source = (what, value, from) => `<tr><td>${what}</td><td>${value}</td><td>${from}</td></tr>`;
-    table($("optInputs"), ["Input", "Value", "Where it comes from"], [
-      source("Prices", `${x.days} trading days, ${day(r.from)} to ${day(r.to)}`, "Yahoo Finance, daily closes with dividends, in this portfolio's currency"),
-      source("Covariances Σ and volatilities σ", `Pulled ${pct(x.pull)} towards an average`, "Calculated from the prices (Ledoit-Wolf), times 252 trading days"),
-      source("Limits", `At most ${pct(r.limit, 0)} in one stock${number("optSector") === null ? "" : `, and ${number("optSector")}% in any sector`}${own.length ? `. ${own.map(g => `${safe(g.name)} ${range({least: Math.round(g.least * 1000) / 10, most: Math.round(g.most * 1000) / 10})}`).join(", ")}` : ""}`, "Your choices, or the usual limit"),
-      source("Sectors and types", "What each stock is, or what a fund holds", "Yahoo Finance"),
-      source("Safe rate", pct(x.safe, 2), x.safe_day ? `10-year US Treasury yield on ${day(x.safe_day)}` : "A stand-in, because today's Treasury yield wasn't available"),
-      source("Mean-variance: risk accepted", pct(x.risk), {asked: "Your choice", yours: "The volatility of your mix today, from Σ", equal: "The volatility of an equal split, from Σ"}[x.risk_is]),
-      source("Mean-variance: expected returns μ", x.returns === "fair" ? `Safe rate + beta × ${pct(x.premium)}` : "Average daily return × 252", x.returns === "fair" ? "CAPM, an estimate. Beta is against SPY over the same year" : "Past prices. It says little about the future"),
-      ...(r.market ? [source("Black-Litterman: market weights", "Market value of each company, or the assets of a fund", "Yahoo Finance. For the fair check, moved back a year with the price"),
-        source("Black-Litterman: price of risk δ", fixed(x.aversion, 2), `${pct(x.premium)} market premium ÷ the variance of SPY over the same year`),
-        source("Black-Litterman: how sure", Object.entries(x.confidence).map(([k, n]) => `${{low: "a little", medium: "fairly", high: "very"}[k]} ${pct(n, 0)}`).join(", "), "How far a single expectation moves the market's return towards yours")] : []),
-      ...r.mixes.map(m => source(m.name, m.formula, m.aim)),
-      ...(x.check_from ? [source("Fair check", `Chosen from ${day(x.check_from)} to ${day(x.check_to)}`, `Measured from ${day(r.from)} to ${day(r.to)}`)] : [])
-    ]);
+    $("optHow").innerHTML = analytics.method(mix.method);    // from analytics.js, which has loaded by now
 
     $("optNote").innerHTML = [
       "Lowest risk, Risk parity and Maximum diversification ignore returns, because past ones say little about future ones. Steadier stocks can also earn less. Mean-variance and Black-Litterman use expected returns, which are estimates.",

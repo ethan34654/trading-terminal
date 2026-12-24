@@ -44,10 +44,11 @@ main{max-width:1720px;margin:auto;padding:0 16px 16px}
 @media (max-height:480px){#top{position:static}}
 /* The market bar, above everything */
 #tape{display:flex;align-items:center;gap:16px;height:28px;border-bottom:1px solid var(--line);color:var(--dim);font-size:12px;white-space:nowrap}
-#tape .quotes{display:flex;flex-wrap:wrap;gap:0 18px;flex:1;height:28px;line-height:28px;overflow:hidden}    /* what doesn't fit is on the next line, out of sight */
+#tape .quotes{display:flex;flex-wrap:wrap;gap:0 16px;flex:1;height:28px;line-height:28px;overflow:hidden}    /* what doesn't fit is on the next line, out of sight */
 #tape button{padding:0;background:none;color:var(--text);font-weight:400}
 #tape button:hover:enabled{filter:none}#tape button:hover b{color:var(--act)}
 #tape b{color:var(--dim);font-weight:600}
+#tape #tapePause{width:18px;margin-inline:-10px;color:var(--dim);font-size:9px}
 #marketState:not(:empty)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--faint)}
 #marketState.open{color:var(--up)}#marketState.open::before{background:var(--up)}
 @media (max-width:760px){#tape{display:none}}
@@ -109,7 +110,7 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 #extendedLine b{color:var(--text);font-weight:600}
 #watchlist .local{white-space:nowrap}
 #watchSection{container-type:inline-size}
-#panel-trade .half input[id$=ymbol]{width:170px}
+#panel-trade :is(#orderForm,#alertForm) input[id$=ymbol]{width:170px}
 @container (max-width:460px){
   #watchlist th{white-space:nowrap}
   #watchlist :is(th,td):nth-child(4){display:none}    /* the change in dollars, next to the one in percent */
@@ -125,7 +126,6 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
   #panel-trade>*{grid-column:1/-1}
   #panel-trade>section:first-child{grid-column:span 9}
   #panel-trade>#watchSection{grid-column:span 3}
-  #panel-trade>.half{grid-column:span 6}
   #panel-trade>.folded{margin-top:0}
   #watchSection:not(.folded){contain:size;overflow-y:auto}    /* as tall as the chart, and a longer list scrolls */
 }
@@ -343,6 +343,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <header id="top">
 <div id="tape">
   <div class="quotes" role="group" aria-label="Markets"></div>
+  <button type="button" id="tapePause"></button>
   <span id="marketState"></span><span id="nyTime"></span>
   <button type="button" id="keysOpen" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
 </div>
@@ -372,6 +373,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
     <button role="tab" id="tab-bonds" aria-controls="panel-bonds">Bonds</button>
     <button role="tab" id="tab-currencies" aria-controls="panel-currencies">Currencies</button>
     <button role="tab" id="tab-commodities" aria-controls="panel-commodities">Commodities</button>
+    <button role="tab" id="tab-alternatives" aria-controls="panel-alternatives">Alternatives</button>
     <button role="tab" id="tab-news" aria-controls="panel-news">News</button>
   </div>
   <div role="presentation" data-name="Checks">
@@ -451,6 +453,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <div class="panel" role="tabpanel" id="panel-bonds" aria-labelledby="tab-bonds"></div>
 <div class="panel" role="tabpanel" id="panel-currencies" aria-labelledby="tab-currencies"></div>
 <div class="panel" role="tabpanel" id="panel-commodities" aria-labelledby="tab-commodities"></div>
+<div class="panel" role="tabpanel" id="panel-alternatives" aria-labelledby="tab-alternatives"></div>
 <div class="panel" role="tabpanel" id="panel-news" aria-labelledby="tab-news"></div>
 <div class="panel" role="tabpanel" id="panel-quality" aria-labelledby="tab-quality"></div>
 </div>
@@ -1202,6 +1205,7 @@ schedule();
 <script src="/orders.js"></script>
 <script src="/alerts.js"></script>
 <script src="/journal.js"></script>
+<script src="/journal_patterns.js"></script>
 <script src="/suggest.js"></script>
 <script src="/screener.js"></script>
 <script src="/competitors.js"></script>
@@ -1223,7 +1227,9 @@ schedule();
 <script src="/rebalance.js"></script>
 <script src="/analytics.js"></script>
 <script src="/frontier.js"></script>
+<script src="/value_at_risk.js"></script>
 <script src="/portfolio_risk.js"></script>
+<script src="/liquidity.js"></script>
 <script src="/stress.js"></script>
 <script src="/drawdown.js"></script>
 <script src="/harvest.js"></script>
@@ -1250,6 +1256,8 @@ schedule();
 <script src="/my_bonds.js"></script>
 <script src="/currency_market.js"></script>
 <script src="/commodities.js"></script>
+<script src="/real_estate.js"></script>
+<script src="/private_investments.js"></script>
 <script src="/bookmarks.js"></script>
 <script src="/news.js"></script>
 <script src="/events.js"></script>
@@ -1277,7 +1285,7 @@ schedule();
 // Links to the sections of the two tabs that have many, in groups. A small screen has them as one menu
 const GROUPS = {
   portfolio: {
-    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
+    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Reports and export"],
     "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from", "Why you beat or trailed an index"],
     "Risk": ["Portfolio risk", "Portfolio analytics", "Portfolio X-ray", "Monte Carlo simulator"],
     "Your mix": ["Suggested mix", "Rebalance"],
@@ -1317,6 +1325,7 @@ for (const [name, groups] of Object.entries(GROUPS)) {
 }
 </script>
 <script src="/extended_hours.js"></script>
+<script src="/quick.js"></script>
 <script src="/terminal.js"></script>
 </body>
 </html>

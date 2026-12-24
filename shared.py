@@ -42,6 +42,16 @@ def records(frame):
     return [] if frame is None or frame.empty else frame.reset_index().to_dict("records")
 
 
+def method(name, formula, inputs, notes=()):
+    """How a figure was worked out, in the form that analytics.method shows and anything else can read.
+
+    inputs: (name, value, unit, kind, source, as of). unit: percent, money, number or text. kind: "market price", "published
+    data", "calculated" or "your choice". as of: the last day of the data, or None.
+    """
+    return {"name": name, "formula": formula, "notes": list(notes),
+            "inputs": [dict(zip(("name", "value", "unit", "kind", "source", "as_of"), row)) for row in inputs]}
+
+
 def written(day):
     return f"{day:%b} {day.day}, {day.year}"    # %-d doesn't work on Windows
 

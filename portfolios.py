@@ -396,6 +396,9 @@ def portfolios_router(connect, path, whole):
                 con.execute(f"DELETE FROM main.{table} WHERE portfolio = ?", (number,))
             if "bond_list" in table_names(con):    # bonds.py makes it when you first open its tab
                 con.execute("DELETE FROM main.bond_list WHERE portfolio = ?", (number,))
+            if "private_investments" in table_names(con):    # private_investments.py, in the same way
+                con.execute("DELETE FROM main.private_flows WHERE investment IN (SELECT id FROM main.private_investments WHERE portfolio = ?)", (number,))
+                con.execute("DELETE FROM main.private_investments WHERE portfolio = ?", (number,))
             con.execute("DELETE FROM portfolios WHERE id = ?", (number,))
             con.execute("COMMIT")
         return {"id": number, "copy": copy.name}

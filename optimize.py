@@ -20,17 +20,20 @@ import portfolios
 from backtest import START, worst_drop
 from dcf import EQUITY_PREMIUM, treasury_yield
 from frontier import expected
-from funds import profile_of
+from fund_companies import SECTORS
+from fund_holdings import SAME_COMPANY
 from metrics import FUND, YEAR, beta, daily_returns, latest_price, volatility
 from mixes import (CONFIDENCE, LEAST, METHODS, Group, Impossible, Rules, best_tradeoff, blend, covariance, covariance_and_pull, diversification,
                    highest_return, lowest_risk, market_returns, most_diversified, risk_of, risk_parity, risk_parts, steadiest, without_crumbs)
-from shared import add_script, num
-from stock import FUNDS, company, incomplete
-from xray import SAME_COMPANY, SECTORS
+from shared import add_script, method, num, written
+from stock import company
+from xray import facts_for
 
 MIN_STOCKS = 3
 MOST, MOST_WITH_FEW = 0.25, 0.40    # of the money in stocks in one stock. With few stocks, 25% leaves no choice
 FEW = 6                             # fewer stocks than this is few
+YAHOO = "Yahoo Finance"
+SURE = {"low": "a little", "medium": "fairly", "high": "very"}
 KINDS = ("Stocks", "Bonds", "Commodities", "Crypto", "Cash", "Other")    # of investment. Funds are split into what they hold
 WHOLE_FUND = {"commodit": "Commodities", "digital assets": "Crypto"}     # part of Yahoo's category -> kind, where Yahoo's list only says "Other"
 
@@ -70,34 +73,30 @@ def limit(n):
 # ------------------------------------------------------------------ what the stocks are
 def look_up(symbol, currency):
     """{name, sectors and kinds: how much of it is in each, worth: its market value, or a fund's assets, in that currency}. Empty parts if Yahoo doesn't say."""
-    info = company(symbol)
-    if info is None or incomplete(info):
-        return {"name": symbol, "sectors": {}, "kinds": {}, "worth": None, "fund": False}
-    fund = info["quoteType"] in FUNDS
-    worth = num(info.get("totalAssets") if fund else info.get("marketCap"))
+    info, facts = company(symbol), facts_for(symbol)
+    if info is None or facts is None:
+        return {"name": symbol, "sectors": {}, "kinds": {}, "worth": None}
+    worth = num(info.get("totalAssets") if facts["fund"] else info.get("marketCap"))
     if worth:
         unit = info.get("currency") or "USD"
         try:
             worth *= currencies.rate(currencies.SMALL_UNITS.get(unit, (unit, 1))[0], currency)
         except Exception:
             worth = None
-    found = {"name": info.get("longName") or info.get("shortName") or symbol, "worth": worth or None, "fund": fund}
-    if not fund:
-        kind = "Crypto" if info["quoteType"] == "CRYPTOCURRENCY" else "Stocks" if info["quoteType"] == "EQUITY" else "Other"
-        return {**found, "sectors": {info["sector"]: 1.0} if info.get("sector") else {}, "kinds": {kind: 1.0}}
+    found = {"name": facts["name"], "sectors": {}, "worth": worth or None}
+    if not facts["fund"]:
+        kind = {"EQUITY": "Stocks", "CRYPTOCURRENCY": "Crypto"}.get(info["quoteType"], "Other")
+        return {**found, "sectors": {facts["sector"]: 1.0} if facts["sector"] else {}, "kinds": {kind: 1.0}}
     category = (info.get("category") or "").lower()
-    whole = next((kind for word, kind in WHOLE_FUND.items() if word in category), None)
+    whole = "Other" if facts["bets"] else next((kind for word, kind in WHOLE_FUND.items() if word in category), None)
     if whole:
-        return {**found, "sectors": {}, "kinds": {whole: 1.0}}
-    profile = profile_of(symbol)
+        return {**found, "kinds": {whole: 1.0}}
     kinds = {}
-    for row in profile.get("assets", []):
-        kind = row["name"] if row["name"] in KINDS else "Other"
-        kinds[kind] = kinds.get(kind, 0) + max(row["part"], 0)
+    for name, part in facts["assets"].items():
+        kind = name if name in KINDS else "Other"
+        kinds[kind] = kinds.get(kind, 0) + max(part, 0)
     size = max(sum(kinds.values()), 1)    # rounding can take the parts just over 100%
-    kinds = {kind: part / size for kind, part in kinds.items()}
-    # Yahoo's sector parts are of the fund's stocks only
-    return {**found, "sectors": {row["name"]: row["part"] * kinds.get("Stocks", 0) for row in profile.get("sectors", [])}, "kinds": kinds}
+    return {**found, "sectors": facts["sectors"], "kinds": {kind: part / size for kind, part in kinds.items()}}
 
 
 def rules_for(ask, symbols, facts):
@@ -275,17 +274,48 @@ def optimize(ask, account, watched):
         implied = market_returns(cov, x["market"], x["aversion"])
         blended = blend(implied, cov, views)
 
+    first, last = past.index[0].strftime("%Y-%m-%d"), past.index[-1].strftime("%Y-%m-%d")
+
+    def how(key):
+        """Everything that went into one mix."""
+        name, _, formula = METHODS[key]
+        rows = [("Daily returns", len(past), "number", "market price", f"{YAHOO}, closes adjusted for splits and dividends, since {written(past.index[0])}", last),
+                ("Trading days in a year", YEAR, "number", "calculated", "Fixed in the app", None),
+                ("Covariances pulled towards an average by", x["pull"], "percent", "calculated", "Ledoit and Wolf's formula, from the returns above", last),
+                ("Most in one stock", float(limit(n) if ask.most is None else ask.most / 100), "percent", "calculated" if ask.most is None else "your choice", "The usual limit" if ask.most is None else "Your limits", None)]
+        for g in rules.groups:
+            if g.name in [y.name for y in ask.limits]:
+                rows.append((f"{g.name}, least to most", f"{g.least:.0%} to {g.most:.0%}", "text", "your choice", f"Your limits, on what {YAHOO} says each stock is or a fund holds", None))
+        if ask.sector is not None:
+            rows.append(("Most in any other sector", ask.sector / 100, "percent", "your choice", f"Your limits, on the sectors from {YAHOO}", None))
+        notes = ["Weights add up to 100% and none is below 0. The fair check runs the same method on the year before and measures it on the past year."]
+        treasury = ("Safe rate", safe, "percent", "published data", "10-year US Treasury yield" if safe_day else "A stand-in, because today's yield wasn't available", safe_day)
+        premium = ("Extra return of the market", EQUITY_PREMIUM, "percent", "calculated", "Fixed in the app, as in the DCF", None)
+        if key == "return":
+            rows.append(("Risk accepted", x["risk"], "percent", "your choice" if ask.risk else "calculated", "Your choice" if ask.risk else "Volatility of your mix today" if owned else "Volatility of an equal split", None if ask.risk else last))
+            if ask.returns == "fair":
+                rows += [treasury, premium, ("Beta of each stock", "Against SPY over the same days", "text", "calculated", "From the returns above", last)]
+                notes.append("Expected return = safe rate + beta × extra return of the market (CAPM).")
+            else:
+                notes.append("Expected return = average daily return × 252. It says little about the future.")
+        if key == "views":
+            rows += [("Market value of each stock", "A fund counts with its assets", "text", "published data", YAHOO, None), treasury, premium,
+                     ("Price of risk δ", x["aversion"], "number", "calculated", "Extra return of the market ÷ variance of SPY over the same days", last)]
+            rows += [(f"You expect {v.symbol} to {f'beat {v.beats} by' if v.beats else 'return'}", v.percent / 100, "percent", "your choice", f"Counts for {CONFIDENCE[v.confidence]:.0%}, because you are {SURE[v.confidence]} sure", None) for v in ask.views]
+            notes.append("Return the market implies = δ × covariance with the mix of all these stocks by market value. An expectation moves it by the part that it counts for.")
+        return method(name, f"{formula}. w: weights, Σ: yearly covariances, σ: volatilities, μ: expected returns.", rows, notes)
+
     def mix(key, weights):
-        name, aim, formula = METHODS[key]
+        name, aim, _ = METHODS[key]
         means = x["means"] if key == "return" else blended + safe if key == "views" else None
         parts = risk_parts(weights, cov)
-        return {"key": key, "name": name, "aim": aim, "formula": formula, **about(weights), "expected": None if means is None else float(weights @ means),
+        return {"key": key, "name": name, "aim": aim, "method": how(key), **about(weights), "expected": None if means is None else float(weights @ means),
                 "expected_now": None if means is None or now is None else float(now @ means), "check": measure(earlier[key]) if key in earlier else None,
                 "weights": weights.tolist(), "risk": parts.tolist(),
                 "shares": [round(w * invested / prices[s]) - (held[s]["qty"] if s in held else 0) for s, w in zip(symbols, weights)] if invested else None}
 
     return {
-        "from": past.index[0].strftime("%Y-%m-%d"), "to": past.index[-1].strftime("%Y-%m-%d"), "invested": invested, "owned": owned,
+        "from": first, "to": last, "invested": invested, "owned": owned,
         "share": invested / total if total > 0 else 0, "cash": {"now": free / total if total > 0 else 0, "after": (free + owned - invested) / total if total > 0 else 0},
         "limit": float(limit(n) if ask.most is None else ask.most / 100), "least": LEAST, "left_out": left_out, "too_new": too_new,
         "stocks": [{"symbol": s, "name": facts[s]["name"], "current": None if now is None else float(now[i]), "volatility": volatility(past[s]), "owned": held[s]["qty"] if s in held else 0,
@@ -296,10 +326,6 @@ def optimize(ask, account, watched):
                                                 for i, s in enumerate(symbols)],
         "no_sector": [s for s in symbols if not facts[s]["sectors"] and not set(facts[s]["kinds"]) & {"Bonds", "Commodities", "Crypto"}],
         "unused": sorted({*unused_limits, *unused_views}),
-        # Everything else that went into the calculation, so that it can be shown and repeated
-        "inputs": {"days": len(past), "check_from": before.index[0].strftime("%Y-%m-%d") if earlier else None, "check_to": before.index[-1].strftime("%Y-%m-%d") if earlier else None,
-                   "pull": x["pull"], "safe": safe, "safe_day": safe_day, "premium": EQUITY_PREMIUM, "aversion": x["aversion"], "risk": x["risk"], "risk_is": "asked" if ask.risk else "yours" if owned else "equal",
-                   "returns": ask.returns, "expected": x["means"].tolist(), "confidence": CONFIDENCE},
     }
 
 

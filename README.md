@@ -10,13 +10,13 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-A market bar, the portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fourteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+A market bar, the portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fifteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, reports and export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
@@ -26,13 +26,15 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Bonds** | Yield curves, credit spreads, about 15,000 single bonds, a bond calculator, and what rates would do to your own bonds |
 | **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
 | **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
+| **Alternatives** | US real estate funds (REITs), house prices and mortgage rates, listed private equity, the private investments you enter yourself, and how much of your money is in real estate |
 | **News** | News for your stocks and the market, and a financial calendar |
 | **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
-- **Market bar:** the S&P 500, Nasdaq, TSX, VIX, 10-year yield, USD/CAD, oil and gold at the very top, and whether the US market is open. Click one to open its tab.
+- **Market bar:** the S&P 500, Nasdaq, TSX, VIX, 10-year yield, USD/CAD, oil and gold at the very top, and whether the US market is open. Click one to open its tab. Now and then it shows your own stocks, the biggest moves of large US companies, sectors, or other markets for a moment. The button next to it stops that.
 - **Keyboard shortcuts:** press **G** and then a letter to open a tab, such as **G T** for Trade. Press **?** for the whole list.
+- **Small conveniences:** click a column's name to sort your holdings or the watchlist. Trade can fill in the most shares you can buy or all you own, and has buttons for the stocks you opened last. Removing a stock from the watchlist can be undone.
 - **Price charts:** candles of 1 day, 1 hour or 1 minute, with a moving average of 20 candles.
 - **Before and after market hours:** what a US stock costs outside market hours, next to its price, in the watchlist and shaded on the 1-minute chart, so you see its reaction to earnings the same evening.
 - **Compare stocks and indexes:** up to six of them as lines that start together at 0%, from 1 month to 40 years.
@@ -52,17 +54,17 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, what moved your account today, and recent trades.
 - **Limit, stop and stop-limit orders:** paper orders that buy or sell by themselves at a price you set, while the app is running, with lists of waiting, filled and cancelled orders.
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
-- **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
+- **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
-- **Export:** your portfolio, or your watchlist and saved articles, as an Excel file, or one list as CSV.
+- **Reports and export:** a report about your portfolio as an Excel file or PowerPoint slides, with charts, risk, attribution, your theses and valuations. Lists can be saved as CSV.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
 - **Performance attribution:** how much of the difference between you and the S&P 500, S&P/TSX 60 or Nasdaq 100 came from sectors, stock picks, cash and currencies, by month, sector and stock.
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
-- **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
+- **Portfolio analytics:** the efficient frontier, value at risk and expected shortfall, which stocks add the most risk, factor exposure, how easily your stocks could be sold, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
-- **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
+- **Portfolio X-ray:** what you really own by company, sector and country, looking inside every fund: hidden concentration, how much your funds overlap, what they cost and which companies moved them, with warnings when too much is in one place.
 - **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
 - **Suggested mix:** five methods (lowest risk, risk parity, maximum diversification, mean-variance and Black-Litterman) that split your money between the stocks you own and watch, within limits you set, with a check on prices they haven't seen.
 - **Rebalancing:** set a target for each stock and see the trades that get you there.
@@ -97,6 +99,10 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Bonds:** government yield curves, what companies pay on top, the price, yield and duration of about 15,000 bonds, and what rate changes would do to yours.
 - **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
 - **Commodities:** 23 of them, from oil, gas and coal to gold, nickel, wheat and coffee, with past returns, volatility, what each delivery month costs, and correlations.
+- **REITs:** over 100 US real estate funds by kind of property, with price to FFO, property yield, debt and dividends, and any one of them up close.
+- **Homes and commercial property:** house prices in the US and Canada, mortgage rates, empty rentals and late loans, over 20 years.
+- **Private investments:** private equity firms and funds that trade on an exchange, and your own list of what has no market price, with its return a year and how the same money would have done in the S&P 500.
+- **Your real estate:** what you have in REITs, inside your funds and in your own property, by kind.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **World indexes:** 23 stock indexes of the Americas, Europe and Asia Pacific in one view, with which markets are open now.
 - **Sector rotation:** a chart of which sectors are gaining or losing strength against the S&P 500, over 3 months or a year.
@@ -295,7 +301,11 @@ Type a target percentage for each stock and click **Suggest trades**. The table 
 At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks why you made it. The trade is already saved by then, so you can ignore the box and add the note later. Orders that filled by themselves and older trades can have notes too.
 
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
-- **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
+- **What your trades show** is below the list. It has how often your sales made money and how often they need to, a chart of their results and one of how long you held them.
+- **Habits that can cost money** checks for seven known mistakes: selling winners and keeping losers, selling too early, buying after a jump, buying more of a loser, buying right after a loss, much bigger bets, and buying a lot in one day. **Details** explains each one and lists the trades behind it.
+- **Which buys did well** compares your buys by reason, by how long you held them and by weekday.
+
+A few trades can show any pattern by luck. So the journal judges a group only after 10 trades in at least 5 different stocks, with as many to compare them with, and buys count once they are 30 days old. Results are compared with the S&P 500 over the same days. Trades of the same stock count as related, and a pattern has to be stronger the more of them are checked at once (Holm's method). Until then it says **Too early to say** or **Could be luck**. Reinvested dividends and shares from options aren't your choice, so they aren't judged.
 
 The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more. Recent trades also has what each trade came to, and how far the price has moved since for stocks you still hold.
 
@@ -334,8 +344,15 @@ In the Research tab, or click **What it holds and overlap** on the page of any f
 
 ### Portfolio X-ray
 
-- **Funds:** if you own QQQ, the part of it in Apple counts as Apple. Yahoo lists only a fund's largest holdings, usually ten, so the rest is one row. It gives a fund's sectors, but not its countries or currencies. Funds that use borrowed money or bet against the market are counted as if they were ordinary ones.
-- **Country and currency** are where a company has its head office and what it reports its results in. Many companies also earn money elsewhere.
+- **By company:** if you own QQQ, the part of it in Apple counts as Apple, next to what you hold directly. Funds inside funds are opened too, and two share classes or listings of a company count as one. The lists are the same ones that the fund pages use.
+- **What free lists leave out** stays visible as its own part and is never spread over the rest. Funds of iShares, Vanguard in the US, State Street and Invesco are known in full. Of others, such as BMO's, Yahoo names about ten holdings.
+- **By sector** uses Yahoo's sector weights of each fund. **By country** is where a company has its head office. For companies in funds that comes from the lists of iShares. Many companies also earn money elsewhere.
+- **Hidden concentration** names companies that you own in several places at once, and funds that are mostly the same.
+- **Spreads your money like 17 equal ones** is 1 divided by the sum of the squared parts of every company, a common measure of concentration.
+- **What your funds cost** adds up their yearly fees. **How much your funds overlap** compares your eight largest funds with each other. Click a number for the companies in both.
+- **What moved your funds** takes the 50 largest companies in them and works out what today's amount of each gained over the period, as if you and the fund had held the same shares all along. What they don't explain is its own row: smaller holdings, trades inside the fund, fees and hedging.
+- **Funds that multiply or reverse a market**, such as TQQQ, aren't opened, because their lists say little about what they depend on.
+- **Currencies** are in the Currencies tab, which looks inside funds in the same way.
 - **Warnings** start at 20% of your account in one company and 40% in one sector, and you can change both. They also show at the top of the page.
 - **How your stocks move together** uses the past year of daily prices. "As well as 2 unrelated stocks" is the diversification ratio squared: with equal amounts of unrelated, equally jumpy stocks, it is the number of stocks.
 
@@ -366,14 +383,17 @@ Click **Suggest a mix** to split the money you have in stocks over the ones you 
 - **Black-Litterman** starts from what the market owns and the returns that implies, then leans towards your own expectations, such as "KO returns 12%" or "NVDA beats AAPL by 5%". How sure you are decides how far. Without any, it follows the market.
 - **Limits:** the most and least in one stock, the most in a sector, the cash to keep, and a range for any single stock, sector or type of investment. Funds count as what they hold. Without your own limit, one stock gets at most 25%, or 40% with three to five stocks. If the limits can't all be met, it says which one to loosen. It needs at least three stocks. Limits and expectations are kept in your browser for each portfolio.
 - **The fair check** picks each mix from the year before and measures it on the past year, next to your mix and an equal split. A mix always looks good on the prices it was chosen from, so trust this check more.
-- **Inputs and formulas** at the bottom lists every input, where it came from, and the formula of each method.
+- **How this is worked out, and from what** at the bottom has the formula of the method you picked and every number that went into it.
 
 ### Portfolio analytics
 
-One section of the Portfolio tab with seven views. All of them use past prices, and none of them trades.
+One section of the Portfolio tab with nine views. All of them use past prices, and none of them trades.
 
 - **Efficient frontier:** pick up to 15 stocks to see 5,000 random ways to split money over them, and the mixes with the least risk for their return. A slider picks the risk you accept, and the mix can become your rebalancing targets. Past averages say little about future returns, so you can switch to the return that is fair for each stock's risk (CAPM), and a check on the past year shows how such a mix really did.
-- **Risk by holding and factor exposure:** which stocks add the most risk, and how your stocks lean towards size, value, momentum and other factors.
+- **Value at risk:** the loss that only the worst 1 in 10, 20, 40 or 100 days, weeks or months pass (VaR), and the average loss when they do (expected shortfall). It is worked out in three ways, and a check on up to five past years shows whether limits set the same way would have held. Nothing here is the most you can lose.
+- **Risk by holding:** each stock's and sector's part of your ups and downs and of your worst days, and what selling a stock would do to the whole.
+- **Factor exposure:** how your stocks lean towards the market, size, value, quality, investment and momentum, how much of your risk each one is, and what changes in interest rates, oil, the dollar and credit usually did to them.
+- **Liquidity:** how long selling would take and what it could cost, on ordinary days, in a quiet market and in a crisis, also for an account up to 10,000 times larger. The cost is an estimate from volume and volatility. The gap between buying and selling prices isn't in free data, so it is left out.
 - **Stress test:** what past crashes would have done to today's holdings, or a fall you make up. A stock that wasn't trading in a crash gets the market's fall times its beta, marked as an estimate.
 - **Drawdowns and rolling returns:** falls from a high, and returns over 30 days, 90 days and a year.
 - **Tax-loss harvesting:** your holdings at a loss and what selling them would do to this year's tax. It uses your answers from the tax estimate.
@@ -602,7 +622,7 @@ The machine learning models train on up to eight years of prices and again after
 - **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
 - **Pairs trading** needs a short position in one of the two stocks. You can try it with [paper money](#short-selling-and-trading-options).
 
-To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl` first. Prices are kept until the next trading day has finished.
+To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl httpx` first. Prices are kept until the next trading day has finished.
 
 ### Options
 
@@ -663,7 +683,7 @@ The Bonds tab reads nothing until you open it. The first time takes about 15 sec
 
 Nothing is downloaded until you open the tab. "Measured in" at the top starts with your portfolio's currency, and "Average of all" gives every currency a place in the ranking.
 
-- **Your portfolio's currencies:** a company counts in the currency it reports its results in, and a fund by what its holdings are priced in. A fund with "hedged" in its name counts in its own currency. What no free list says is shown as not known. This looks further into funds than the X-ray does, so the two can differ.
+- **Your portfolio's currencies:** a company counts in the currency it reports its results in, and a fund by what its holdings are priced in. A fund with "hedged" in its name counts in its own currency. What no free list says is shown as not known.
 - **Usual swing in a year** is the volatility of your foreign currencies together over the past year, with today's amounts.
 - **Exchange rates** come from Yahoo. A day on which a rate is more than 4% away from the days around it is left out as a mistake.
 - **Forward rates** are today's rate moved by the steps between currency futures of the Chicago Mercantile Exchange. That covers the euro, yen, pound, Canadian and Australian dollar and Swiss franc for 12 months, and the New Zealand dollar and Mexican peso for as far as contracts have prices. For the Swedish krona, Norwegian krone and rand it is an estimate from interest rates, for up to 3 months. The other currencies have no reliable free source.
@@ -680,6 +700,16 @@ Nothing is downloaded until you open the tab. Prices are from the last finished 
 - **Futures prices by delivery month** cover about two years ahead, next to a month earlier. The comparison is with the same season a year later, because gas costs more for winter. Of European gas and aluminum Yahoo only has the next few months.
 - **Volatility and correlations** use daily changes of the past year. To include coal and nickel, switch to monthly averages of the past five years.
 - **Left out,** because no free source is good enough: a daily coal price, coal and nickel futures, warehouse stocks, and the return of actually holding futures.
+
+### Alternatives
+
+Everything here is free data from Yahoo and FRED, or what you type yourself.
+
+- **Funds from operations (FFO)** are to a REIT what profit is to other companies: profit for ordinary shareholders, plus depreciation, minus one-off gains and losses. Companies publish their own, but no free source collects them, so this app works out an estimate from their statements. For most it is within some percent. It is too low for REITs that own much through joint ventures, and those have a **~**.
+- **Property yield** compares what all of a REIT's buildings earn with what the whole company costs, debt included. It is close to the industry's cap rate, and a little lower.
+- **REITs from other countries**, such as `REI-UN.TO`, can be opened by ticker. They follow other accounting rules, so they have a price to book instead of FFO.
+- **Your private investments** aren't trades and don't use your cash. Type what one is worth, what you still owe, and each payment in or out. The app works out the money multiple (TVPI), the yearly return (IRR) and the comparison with the S&P 500 (PME), up to the day of the value you typed.
+- **Nobody publishes prices of private funds for free**, so the app doesn't pretend to have them.
 
 ### Watchlist
 
@@ -747,11 +777,19 @@ Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The t
 
 In the News tab. It shows the coming earnings and dividends of the stocks you hold or watch, and economic announcements for the US and Canada. Dates that are estimates say so. Announcements are listed about three weeks ahead, in your computer's time zone.
 
-### Transaction log and export
+### Transaction log, reports and export
 
 Both are at the bottom of the Portfolio tab, and are about the portfolio that is open, in its currency. The log is worked out from your saved trades, orders, dividends and cash changes, and checks that they add up to your cash. It can't be edited.
 
-An Excel file has each list on its own sheet, and CSV files hold one list. They include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
+**Reports** ask the same functions as the page, so their numbers match it:
+
+- **Excel** has a summary, a sheet for each subject with charts, and every list. Totals and the holdings' values are formulas. The Method sheet says how each figure is worked out, where it comes from and how old it is.
+- **PowerPoint** has about 15 slides. Each title says what stands out, worked out from the figures by fixed rules.
+- **Theses** are the reasons and notes in your trading journal. Slides show the newest one of each stock you hold.
+- **Valuations** cover your 12 largest holdings that trade and report in US dollars.
+- **What can't be loaded** is left out, and the report says why. The first report of a day can take a minute.
+
+A CSV file holds one list. The files include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
 
 ### Orders
 
@@ -778,14 +816,18 @@ In the Trade tab. Pick what to wait for, and a stock if it is about one:
 - **RSI (14 days):** it rises above 70 or falls below 30, or levels you choose.
 - **Moving averages:** the price crosses its 20-day average, the 20-day crosses the 50-day, or the 50-day crosses the 200-day. This is judged on closing prices, so the alert comes about 30 minutes after the market closes.
 - **MACD and Bollinger Bands:** MACD crosses its signal line, judged on closing prices, or the price leaves the bands.
-- **Valuation:** P/E, forward P/E, price to sales, price to book or EV/EBITDA falls below or rises above your number.
+- **Valuation:** P/E, forward P/E, price to sales, price to book or EV/EBITDA falls below or rises above your number. Or the price is far below or above the DCF value or the analysts' average target, or one of those estimates changes.
 - **Coming dates:** an earnings report or ex-dividend date is a number of weekdays away.
 - **Your whole account:** its total, a fall in one day or from its high, too much in one stock or sector, or low cash.
+- **Risk of your account:** Value at Risk, expected shortfall, volatility or beta rises above your limit, or one stock causes too much of the risk. These are the numbers of the Portfolio tab.
+- **Economy:** a US or Canadian announcement is near, or its result is out, next to what was expected.
 
-An alert goes off once, shows above the tabs, and can be turned on again. If its condition is already true when you set it, it waits for the next time. You can also get desktop notifications while the page is open in your browser.
+Three buttons at the top turn on a ready-made set each: valuation changes of your 10 largest holdings, risk breaches, and economic events. In the financial calendar, **Set alert** fills in the form for that date.
 
-- **Checks** run about every 2 minutes while the market is open and once after it closes, while the app is running. A price target that was reached while the app was off still goes off the next time you open it. The other kinds only look at the latest figures.
-- **Up to 20 alerts** can be on at once, to limit requests to Yahoo.
+An alert goes off once, shows above the tabs, and can be turned on again. With **Keep it on after it goes off** it stays on, and tells you at most once a day, or once for each announcement or change of an estimate. If its condition is already true when you set it, it waits for the next time. You can also get desktop notifications while the page is open in your browser.
+
+- **Checks** run about every 2 minutes while the market is open and once after it closes, while the app is running. A price target that was reached while the app was off still goes off the next time you open it. The other kinds only look at the latest figures. Economic announcements are checked at any hour, and results of the past week are still told after a break.
+- **Up to 60 alerts** can be on at once, about 20 different stocks at most, to limit requests to Yahoo.
 - **Stock splits** change a price target to match.
 
 ### Automatic refresh
@@ -838,6 +880,7 @@ This project is for education only and is not investment advice.
 | `outperformance.py`, `outperformance.js` | Why you beat or trailed an index: the effects, how they add up over time, and their section of the page |
 | `index_sectors.py` | How big each sector was in an index on every past day, and what it returned |
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
+| `look_through.py` | What the X-ray shows about funds: exposure by company, sector and country, overlap, fees and what moved them, with a description of each calculation |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `mixes.py` | The mathematics of the five methods of Suggested mix, and the limits they share |
 | `optimize.py`, `optimize.js` | Suggested mix: its inputs, limits, fair check and its section of the page |
@@ -854,11 +897,15 @@ This project is for education only and is not investment advice.
 | `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
 | `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `more_alerts.py` | Alerts about the whole account, coming dates, and more prices and indicators |
+| `watch_alerts.py` | Alerts about estimated value, the risk of the account and economic announcements, and the ready-made sets |
 | `transactions.py`, `transactions.js` | Transaction log |
-| `export.py`, `export.js` | Excel and CSV files |
+| `export.py`, `export.js` | The lists, and their section of the page |
+| `report.py` | What a report says: its numbers, tables and sentences |
+| `report_excel.py`, `report_slides.py` | Write the Excel and PowerPoint files |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `analytics.py`, `analytics.js` | Portfolio analytics: the section and what its views share |
-| `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
+| `frontier.py`, `value_at_risk.py`, `portfolio_risk.py`, `liquidity.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, value at risk, risk by holding and factors, liquidity, stress test, drawdowns and rolling returns, tax-loss harvesting |
+| `journal_patterns.py`, `journal_patterns.js` | The journal's patterns: sales figures, habits, and buys by reason |
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
 | `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
@@ -905,10 +952,12 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
+| `test_report.py` | Checks of the Excel and PowerPoint reports |
+| `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

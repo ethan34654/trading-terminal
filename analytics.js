@@ -20,6 +20,11 @@ const analytics = (() => {
       .anStats b{display:block;font-size:20px;font-weight:600}
       .anNote{color:var(--dim);padding-left:18px;max-width:90ch;margin:16px 0 0}
       .anChart{height:240px;margin:8px 0}
+      .anPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:4px 32px;align-items:start}
+      .anPair>div{min-width:0}
+      .anMethod{margin-top:12px}
+      .anMethod table{margin:8px 0;max-width:1100px}
+      .anMethod :is(td,th){text-align:left!important}
       .anBar{height:8px;border-radius:0 4px 4px 0;min-width:1px}
     </style>
     <h2>Portfolio analytics</h2>
@@ -38,6 +43,11 @@ const analytics = (() => {
     const names = Object.keys(r.left_out);
     return names.length && `Left out: ${names.map(s => `${s}, because ${r.left_out[s]}`).join("; ")}.`;
   };
+  // How a figure was worked out: its formula, and every number that went into it with where it came from. m: shared.method's in Python
+  const asRead = i => i.unit === "percent" ? pct(i.value, 2) : i.unit === "money" ? accountMoney(i.value) : i.unit === "number" ? i.value.toLocaleString("en-US") : safe(i.value);
+  const method = m => `<details class="anMethod"><summary>How this is worked out, and from what</summary><p>${safe(m.formula)}</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="What went into it"><table><tr><th>What went in</th><th>Value</th><th>Kind</th><th>Where from</th><th>Up to</th></tr>${m.inputs.map(i =>
+      `<tr><td>${safe(i.name)}</td><td>${asRead(i)}</td><td>${safe(i.kind)}</td><td>${safe(i.source)}</td><td>${i.as_of ? day(i.as_of) : ""}</td></tr>`).join("")}</table></div>${m.notes.map(n => `<p class="anDim">${safe(n)}</p>`).join("")}</details>`;
   const stat = ([name, value, detail]) => `<div><span>${name}</span><b>${value}</b><span>${detail}</span></div>`;
 
   function show(key, focus) {
@@ -127,5 +137,5 @@ const analytics = (() => {
   document.addEventListener("traded", changed);
   document.addEventListener("cashchanged", changed);
 
-  return {add, day, pct, signed, notes, leftOut, stat, lineChart, YOURS, MARKET};
+  return {add, day, pct, signed, notes, leftOut, stat, method, lineChart, YOURS, MARKET};
 })();

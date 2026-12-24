@@ -10,3 +10,4 @@ arch
 scikit-learn
 xgboost
 xlsxwriter
+python-pptx

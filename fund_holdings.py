@@ -5,6 +5,7 @@ ten. A fund of funds, such as XEQT.TO, is followed into the funds it holds, so t
 """
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 import yfinance as yf
 
@@ -12,9 +13,9 @@ import fund_companies
 from shared import num, words
 from stock import FUNDS, company
 from upcoming import remember
-from xray import SAME_COMPANY
 
 KEEP_SECONDS = 12 * 3600
+SAME_COMPANY = {"GOOG": "GOOGL", "BRK-A": "BRK-B", "FOX": "FOXA", "NWS": "NWSA", "UA": "UAA"}    # two share classes
 DEEPEST = 3             # funds inside funds inside funds
 OPEN_ABOVE = 0.005      # smaller funds inside a fund stay closed
 ALL = 0.985             # a list that adds up to this much of the fund has everything. The rest is cash and rounding
@@ -39,6 +40,8 @@ class Holding:
     id: str = ""            # tells one bond from another of the same company
     local: str = ""         # the ticker on its own exchange, which can be known when that exchange isn't
     currency: str = ""      # what it is priced in, such as EUR, or nothing if the source doesn't say
+    sector: str = ""        # Yahoo's name for it, or nothing if the source doesn't say
+    country: str = ""       # the same
 
 
 @dataclass(frozen=True)
@@ -133,6 +136,7 @@ def pieces(symbol, share=1.0, depth=0, above=()):
 
 
 # ------------------------------------------------------------------ companies
+@lru_cache(maxsize=60_000)    # a world fund has 10,000 names, and the same ones come back in every other fund
 def name_key(name):
     """The words of a company's name that every source writes, in the order of the alphabet: Eli Lilly and Co, or LILLY(ELI) & CO."""
     text = STRIP_LETTER.sub(" ", name.lower().replace("'", "").replace(".", ""))
@@ -169,18 +173,33 @@ class Companies:
 
     def learn(self, h):
         keys, symbol = self.keys(h), SAME_COMPANY.get(h.symbol, h.symbol)
-        known = sorted({self.first(self.numbers[k]) for k in keys if k in self.numbers})
+        # Compass is a caterer in London and an estate agent in New York
+        taken = {k for k in keys if k in self.numbers and k[0] in ("name", "listing") and self.another(self.about[self.first(self.numbers[k])], h)}
+        known = sorted({self.first(self.numbers[k]) for k in keys if k in self.numbers and k not in taken})
         if known:
             at = known[0]
             for other in known[1:]:
                 self.same_as[other] = at
+                self.fill(at, **self.about[other])
         else:
             at = len(self.about)
-            self.about.append({"symbol": "", "name": h.name})
+            self.about.append({"symbol": "", "name": h.name, "sector": "", "country": ""})
             self.same_as.append(at)
-        self.about[at]["symbol"] = self.about[at]["symbol"] or symbol
+        self.fill(at, symbol, h.sector, h.country, h.name)
         for k in keys:
-            self.numbers[k] = at
+            if k not in taken:
+                self.numbers[k] = at
+
+    def another(self, about, h):
+        """Whether two companies only share a name: both their country and their sector are known and differ."""
+        return bool(about["sector"] and h.sector and about["country"] and h.country and about["sector"] != h.sector and about["country"] != h.country)
+
+    def fill(self, at, symbol="", sector="", country="", name=""):
+        """The first list that says something about a company decides."""
+        about = self.about[at]
+        about["symbol"], about["sector"], about["country"] = about["symbol"] or symbol, about["sector"] or sector, about["country"] or country
+        if about["name"].isupper() and name and not name.isupper():
+            about["name"] = name    # iShares writes APPLE, others Apple Inc.
 
     def number(self, h):
         return self.first(self.numbers[self.keys(h)[0]])

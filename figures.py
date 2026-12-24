@@ -98,8 +98,11 @@ def fetch(symbol):
 
 
 class Figures:
-    def __init__(self, connect):
+    """Keeps what fetch finds for each company in one table of trades.db. real_estate.py uses it too, with its own figures."""
+    def __init__(self, connect, find=None, table="company_figures"):
         self.connect_trades = connect
+        self.find = find or (lambda symbol: fetch(symbol))
+        self.table = table
         self.loading = threading.Lock()     # one round of downloads at a time
         self.kept = None                    # symbol -> (time, figures), the same as in trades.db
         self.failed = {}                    # symbol -> time
@@ -107,7 +110,7 @@ class Figures:
 
     def connect(self):
         con = self.connect_trades()
-        con.execute("CREATE TABLE IF NOT EXISTS company_figures (symbol TEXT PRIMARY KEY, at REAL, figures TEXT)")
+        con.execute(f"CREATE TABLE IF NOT EXISTS {self.table} (symbol TEXT PRIMARY KEY, at REAL, figures TEXT)")
         return con
 
     def get(self, symbols):
@@ -115,7 +118,7 @@ class Figures:
         with self.loading:
             if self.kept is None:
                 with closing(self.connect()) as con:
-                    self.kept = {s: (at, json.loads(text)) for s, at, text in con.execute("SELECT symbol, at, figures FROM company_figures")}
+                    self.kept = {s: (at, json.loads(text)) for s, at, text in con.execute(f"SELECT symbol, at, figures FROM {self.table}")}
             now = time.time()
             wanted = [s for s in symbols if now - self.kept.get(s, (0,))[0] > KEEP_SECONDS and now - self.failed.get(s, 0) > RETRY_SECONDS]
             if wanted:
@@ -132,7 +135,7 @@ class Figures:
             try:
                 if gave_up.is_set():
                     raise ConnectionError("Yahoo asked to slow down")
-                new[symbol] = (time.time(), fetch(symbol))
+                new[symbol] = (time.time(), self.find(symbol))
                 self.failed.pop(symbol, None)
             except Exception as e:
                 if getattr(e, "code", None) == 429:
@@ -148,7 +151,7 @@ class Figures:
             self.kept.update(new)
             with closing(self.connect()) as con:
                 con.execute("BEGIN")
-                con.executemany("INSERT OR REPLACE INTO company_figures VALUES (?, ?, ?)",
+                con.executemany(f"INSERT OR REPLACE INTO {self.table} VALUES (?, ?, ?)",
                                 [(s, at, json.dumps(figures)) for s, (at, figures) in new.items()])
                 con.execute("COMMIT")
         if len(new) < len(symbols):
