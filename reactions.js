@@ -62,10 +62,12 @@
     let svg = "";
     for (let i = 0; low + i * step <= high + step / 2; i++) {
       const v = low + i * step;
-      svg += `<line x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${Math.abs(v) < 1e-9 ? "0" : `${v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(digits)}`}%</text>`;
+      svg += `<line x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${Math.abs(v) < 1e-9 ? "edge" : "grid"})"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${Math.abs(v) < 1e-9 ? "0" : `${v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(digits)}`}%</text>`;
     }
     svg += `<line x1="${x(shown.before)}" x2="${x(shown.before)}" y1="${top}" y2="${height - bottom}" stroke="var(--dim)" stroke-dasharray="2 3"/>`;
-    for (const at of [-10, -5, 0, 5, 10, 15, 20])
+    const named = [-10, -5, 0, 5, 10, 15, 20];
+    svg += plotBox(left, top, width - right, height - bottom, named.map(at => x(at + shown.before)));
+    for (const at of named)
       svg += `<text x="${x(at + shown.before)}" y="${height - 20}" text-anchor="middle">${at === 0 ? "Report" : at < 0 ? `−${-at}` : `+${at}`}</text>`;
     svg += `<text x="${x((points - 1) / 2)}" y="${height - 4}" text-anchor="middle">Trading days before and after</text>`;
     const ends = lines.map(([name, p]) => ({name, y: y(p.line.at(-1)) + 4})).sort((a, b) => a.y - b.y);

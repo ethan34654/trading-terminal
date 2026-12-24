@@ -22,7 +22,7 @@
     #fcReach .reach{display:grid;grid-template-columns:64px minmax(60px,1fr) 170px 60px;gap:0 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);text-align:right}
     #fcReach .reach:last-child{border:0}
     #fcReach .link{justify-self:start}
-    #fcReach .bar{position:relative;height:12px}
+    #fcReach .bar{position:relative;height:12px}#fcReach .barLines{inset-block:-13px}#fcReach .barAxis{padding:2px 0}
     #fcReach .bar i{position:absolute;top:0;height:100%;border-radius:4px;background:#338ced;opacity:.75}
     #fcReach .bar b{position:absolute;left:50%;top:-4px;width:2px;height:20px;margin-left:-1px;background:var(--text)}
     @media (max-width:640px){#fcReach .reach{grid-template-columns:50px minmax(40px,1fr) 128px 50px;gap:0 8px;font-size:13px}}`;
@@ -101,11 +101,11 @@
     const days = Number($("fcHorizon").value), known = stocks.filter(r => r.swings).slice(0, REACH_ROWS).map(r => ({...r, move: r.swings * Math.sqrt(days / TRADING_DAYS)})).sort((a, b) => b.move - a.move);
     reach.hidden = !known.length || !$("fcOut").hidden;
     if (!known.length) return;
-    const widest = known[0].move;
+    const {at, lines, scale} = barGrid(-known[0].move, known[0].move, signedTick);
     reach.innerHTML = `<h3>How far your stocks could move in ${days} trading days</h3>
       <p class="dim">If they keep swinging as they did over the past year, a price stays inside its bar about 2 times out of 3. The white line is today, and the bar says nothing about the direction.</p>`
       .replace("white", isLight() ? "dark" : "white") + known.map(r => `<div class="reach"><button type="button" class="link" data-symbol="${r.symbol}" title="Fill in ${r.symbol} above">${r.symbol}</button>
-      <div class="bar"><i style="left:${50 - r.move / widest * 50}%;right:${50 - r.move / widest * 50}%"></i><b></b></div><span>${money(r.price * (1 - r.move), r.currency)} to ${money(r.price * (1 + r.move), r.currency)}</span><span>±${part(r.move)}</span></div>`).join("");
+      <div class="bar">${lines}<i style="left:${at(-r.move)}%;right:${at(-r.move)}%"></i><b></b></div><span>${money(r.price * (1 - r.move), r.currency)} to ${money(r.price * (1 + r.move), r.currency)}</span><span>±${part(r.move)}</span></div>`).join("") + `<div class="reach barAxis"><span></span>${scale}</div>`;
   }
   reach.onclick = e => {
     if (!e.target.dataset.symbol) return;

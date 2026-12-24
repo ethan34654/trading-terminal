@@ -52,6 +52,7 @@
     const hatch = (id, color) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--${color})" opacity=".18"/><rect width="2" height="6" fill="var(--${color})"/></pattern>`;
     box.innerHTML = `<svg viewBox="0 0 ${wide} ${tall}" role="img" aria-label="Median return of ${safe(drawn.symbol)} in each month. The numbers are in the table below.">
       <defs>${hatch("seaUpFew", "up")}${hatch("seaDownFew", "down")}</defs>
+      ${plotBox(left, top, wide - right, tall - bottom, months.map((_, i) => left + slot * i))}
       ${ticks.map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${Math.abs(v) < 1e-9 ? "edge" : "grid"})"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${pct(v, step < 0.01 ? 1 : 0)}</text>`).join("")}
       ${months.map((m, i) => {
         const x = left + slot * (i + 0.5), weak = m.years < few;

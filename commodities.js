@@ -26,8 +26,8 @@
       #comTogether th:not(:first-child){vertical-align:bottom;padding:2px 0}#comTogether th span{writing-mode:vertical-rl;rotate:180deg;white-space:nowrap}
       #comTogether td:not(:first-child){padding:5px 0;min-width:32px}
       .comBars{display:grid;grid-template-columns:auto minmax(60px,1fr);gap:6px 12px;align-items:center}
-      .comBars h3{grid-column:1/-1;margin:10px 0 0;font-size:12px;color:var(--act)}
-      .comBars div{display:flex;align-items:center;gap:8px}.comBars i{height:14px;min-width:2px;border-radius:0 4px 4px 0;background:${BLUE}}
+      .comBars{position:relative;gap:0 12px}.comBars h3{grid-column:1;margin:0;padding:12px 0 2px;font-size:12px;color:var(--act)}
+      .comBars>div{position:relative;align-self:stretch;margin-right:56px}.comBars>:is(span,.comBar){padding:3px 0;min-height:24px}.comBar em{position:absolute;margin-left:8px;font-style:normal;background:var(--panel)}.comBars i{display:block;position:relative;height:14px;margin-top:2px;min-width:2px;border-radius:0 4px 4px 0;background:${BLUE}}
     </style>
     <section><div class="row listHead"><h2>Commodity prices</h2><button type="button" id="comRefresh" class="plain">Refresh</button></div>
       <div id="comMsg" role="status">Loading. The first time of a day takes some seconds…</div>
@@ -166,7 +166,8 @@
     let last = -99;
     const names = rows.filter(r => { const fits = x(r) - last > (last === x(rows[0]) ? 100 : 74) && x(r) < wide - 30; if (fits) last = x(r); return fits; });
     box.innerHTML = `<svg viewBox="0 0 ${wide} ${tall}" height="${tall}" role="img" aria-label="Futures prices of ${c.name} by delivery month. The numbers are in the table below.">
-      ${ticks.map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${price({...c, digits: step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)))}, v)}</text>`).join("")}
+      ${plotBox(left, top, wide - right, tall - bottom, names.map(x), ticks.map(y))}
+      ${ticks.map(v => `<text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${price({...c, digits: step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)))}, v)}</text>`).join("")}
       ${names.map(r => `<text x="${x(r)}" y="${tall - 6}" text-anchor="${r === rows[0] ? "start" : "middle"}">${month(r.month)}</text>`).join("")}
       <path d="${path("before")}" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="4 4"/><path d="${path("price")}" fill="none" stroke="${BLUE}" stroke-width="2"/>
       ${rows.map(r => `<circle cx="${x(r)}" cy="${y(r.price)}" r="4" fill="${BLUE}" stroke="var(--panel)" stroke-width="2"/>`).join("")}<line id="comCross" y1="${top}" y2="${tall - bottom}" stroke="var(--dim)" visibility="hidden"/></svg>`;
@@ -218,10 +219,10 @@
 
   const press = (box, by) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.by === by));
   function drawSwings() {
-    const by = chosen.swing, rows = data.rows.filter(r => r[by] !== null), most = Math.max(...rows.map(r => r[by]));
+    const by = chosen.swing, rows = data.rows.filter(r => r[by] !== null), grid = barGrid(0, Math.max(...rows.map(r => r[by])), pctTick);
     press($("comSwingBy"), by);
     $("comSwingSays").textContent = by === "swing" ? "Volatility a year, from daily changes. Coal and nickel aren't here, because they only have monthly prices." : "The middle size of the change from one month's average price to the next.";
-    $("comBars").innerHTML = `<div class="comBars">${groups(rows).map(([name, own]) => `<h3>${name}</h3>${own.sort((a, b) => b[by] - a[by]).map(r => `<span>${r.name}</span><div><i style="width:calc((100% - 56px) * ${(r[by] / most).toFixed(4)})"></i>${pct(r[by], by === "swing" ? 0 : 1)}</div>`).join("")}`).join("")}</div>`;
+    $("comBars").innerHTML = `<div class="comBars">${groups(rows).map(([name, own]) => `<h3>${name}</h3><div>${grid.lines}</div>${own.sort((a, b) => b[by] - a[by]).map(r => `<span>${r.name}</span><div class="comBar">${grid.lines}<em style="left:${grid.at(r[by])}%">${pct(r[by], by === "swing" ? 0 : 1)}</em><i style="width:${grid.at(r[by])}%"></i></div>`).join("")}`).join("")}<span></span>${grid.scale}</div>`;
   }
   $("comSwingBy").onclick = e => { if (data && e.target.dataset.by) chosen.swing = e.target.dataset.by, keep(), drawSwings(); };
 

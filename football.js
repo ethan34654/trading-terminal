@@ -95,11 +95,12 @@
     const unit = 10 ** Math.floor(Math.log10(half / 2));
     const step = unit * [1, 2, 5, 10].find(n => n * unit >= half / 2);
     let grid = "";
+    const lines = [];
     for (let v = Math.ceil(Math.max(min, 0) / step) * step; v <= max; v += step) {
       grid += text(at(v), H + 22, "middle", usd(v), "var(--dim)");
+      lines.push(at(v));
     }
-    grid += shown.map((_, i) => `<line x1="0" x2="${W}" y1="${i * ROW + ROW / 2}" y2="${i * ROW + ROW / 2}" stroke="var(--line)"/>`).join("") +
-      `<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)" stroke-width="4"/>`;
+    grid += plotBox(1, 1, W - 1, H, lines, shown.slice(1).map((_, i) => (i + 1) * ROW));
     const bars = shown.map(([, low, high], i) => {
       const y = i * ROW + 14, mid = y + 19, left = at(low), right = at(high);
       return `<rect x="${left}" y="${y}" width="${Math.max(right - left, 3)}" height="28" rx="3" fill="#3987e5"/>` +

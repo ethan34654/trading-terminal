@@ -88,7 +88,7 @@
 
   // Round steps for an axis between two values
   function ticks(low, high) {
-    const raw = (high - low) / 4 || 1, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * size).find(s => s >= raw);
+    const raw = (high - low) / 6 || 1, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * size).find(s => s >= raw);
     const first = Math.ceil(low / step - 1e-9);
     return Array.from({length: Math.floor(high / step + 1e-9) - first + 1}, (_, i) => (first + i) * step);
   }
@@ -121,10 +121,10 @@
         const has = c.band.low.map((v, i) => i).filter(i => c.band.low[i] !== null);
         band = `<path d="M${has.map(i => `${x(i).toFixed(1)},${y(c.band.high[i]).toFixed(1)}`).join("L")}L${has.reverse().map(i => `${x(i).toFixed(1)},${y(c.band.low[i]).toFixed(1)}`).join("L")}Z" fill="${c.band.color}" opacity=".18"/>`;
       }
-      const every = Math.ceil(c.at.length * 90 / (W - LEFT - RIGHT));    // so the dates don't touch
+      const every = Math.ceil(c.at.length * 90 / (W - LEFT - RIGHT)), named = c.at.filter((_, n) => n % every === 0);    // so the dates don't touch
       box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${safe(c.label)}">` +
         ticks(low, high).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${c.axis(v)}</text>`).join("") +
-        c.at.filter((_, n) => n % every === 0).map(([i, text]) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${i > c.count * 0.93 ? "end" : i < c.count * 0.05 ? "start" : "middle"}">${safe(text)}</text>`).join("") +
+        plotBox(LEFT, TOP, W - RIGHT, H - BOTTOM, named.map(([i]) => x(i))) + named.map(([i, text]) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${i > c.count * 0.93 ? "end" : i < c.count * 0.05 ? "start" : "middle"}">${safe(text)}</text>`).join("") +
         band + (c.split === undefined ? "" : `<line class="grid" style="stroke:var(--dim)" stroke-dasharray="3 4" x1="${x(c.split)}" x2="${x(c.split)}" y1="${TOP}" y2="${H - BOTTOM}"/>`) +
         c.series.map(s => `<path d="${path(s.values)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" ${DASH[s.style] ? `stroke-dasharray="${DASH[s.style]}"` : ""}/>`).join("") +
         (c.ends || []).map((e, n) => {

@@ -24,7 +24,7 @@
       #optCheck{border-left:3px solid var(--act);padding:2px 0 2px 10px;max-width:115ch}
       #optSides{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:4px 32px}
       @media (max-width:1000px){#optSides{grid-template-columns:minmax(0,1fr)}}
-      .optBar{position:relative;height:8px;min-width:60px;background:var(--line);border-radius:0 4px 4px 0}
+      .optBar{position:relative;height:8px;min-width:60px}
       .optBar i{position:absolute;left:0;height:100%;background:var(--fill);border-radius:0 4px 4px 0}
       .optBar b{position:absolute;top:-4px;width:3px;height:16px;margin-left:-1px;background:var(--text);border-radius:1px;box-shadow:0 0 0 1px var(--panel)}
       #optTable :is(th,td):nth-child(2){width:26%}
@@ -206,7 +206,7 @@
       : "So the exact percentages added little to simply splitting the money equally.");
   }
 
-  const bar = (part, now, most) => `<div class="optBar"><i style="width:${Math.min(part / most, 1) * 100}%"></i>${!now ? "" : `<b style="left:${Math.min(now / most, 1) * 100}%"></b>`}</div>`;
+  const bar = (part, now, {at, lines}) => `${lines}<div class="optBar"><i style="width:${at(part)}%"></i>${!now ? "" : `<b style="left:${at(now)}%"></b>`}</div>`;
 
   function drawMix() {
     const r = result, mix = r.mixes.find(m => m.key === shown) || r.mixes[0], now = r.current, trades = mix.shares !== null;
@@ -226,10 +226,10 @@
       ["Adds the most risk", riskiest.symbol, `${pct(riskiest.risk)} of all risk, with ${pct(riskiest.part)} of the money`]
     ].map(([name, value, detail]) => `<div><span>${name}</span><b>${value}</b><span>${detail}</span></div>`).join("");
 
-    const used = rows.filter(s => s.part || s.owned), unused = rows.filter(s => !s.part && !s.owned), most = Math.max(...used.map(s => Math.max(s.part, s.current || 0)));
+    const used = rows.filter(s => s.part || s.owned), unused = rows.filter(s => !s.part && !s.owned), grid = barGrid(0, Math.max(...used.map(s => Math.max(s.part, s.current || 0))), pctTick);
     $("optNowKey").hidden = !now;
-    table($("optTable"), ["Stock", "", ...(now ? ["You own", "Now"] : []), "Suggested", `<span class="extra">Part of risk</span>`, ...(trades ? ["Change"] : [])], used.map(s =>
-      `<tr><td><button type="button" class="link" data-symbol="${s.symbol}" title="${safe(s.name)}">${s.symbol}</button></td><td>${bar(s.part, s.current, most)}</td>${now ? `${ownCell(s.owned, s.price)}<td>${pct(s.current)}</td>` : ""}<td><b>${pct(s.part)}</b></td><td class="extra">${pct(s.risk)}</td>${trades ? tradeCell(s.change, s.owned, s.price) : ""}</tr>`));
+    table($("optTable"), ["Stock", grid.head, ...(now ? ["You own", "Now"] : []), "Suggested", `<span class="extra">Part of risk</span>`, ...(trades ? ["Change"] : [])], used.map(s =>
+      `<tr><td><button type="button" class="link" data-symbol="${s.symbol}" title="${safe(s.name)}">${s.symbol}</button></td><td>${bar(s.part, s.current, grid)}</td>${now ? `${ownCell(s.owned, s.price)}<td>${pct(s.current)}</td>` : ""}<td><b>${pct(s.part)}</b></td><td class="extra">${pct(s.risk)}</td>${trades ? tradeCell(s.change, s.owned, s.price) : ""}</tr>`));
     $("optUse").hidden = r.share < 0.001;
 
     // Sectors and types, with your limit where there is one
@@ -241,11 +241,11 @@
         const sum = key => small.reduce((n, x) => n + (x[key] || 0), 0);
         names.splice(0, names.length, ...names.filter(x => !small.includes(x)), {name: `${small.length} smaller ones`, part: sum("part"), now: now ? sum("now") : null, title: small.map(x => x.name).join(", ")});
       }
-      const top = Math.max(...names.map(x => Math.max(x.part, x.now || 0)), 0.01);
+      const grid = barGrid(0, Math.max(...names.map(x => Math.max(x.part, x.now || 0)), 0.01), pctTick);
       // A limit shows where you set it for this one, or where the mix ran into it
       const rule = ({name, part}) => { const g = r.groups.find(g => g.name === name && (limits.some(l => l.name === name) || part > g.most - 0.002)); return g ? `<small class="local">${range({least: Math.round(g.least * 1000) / 10, most: Math.round(g.most * 1000) / 10})}</small>` : ""; };
-      return names.length ? `<tr class="title"><th>${title}</th><th></th>${now ? "<th>Now</th>" : ""}<th>Suggested</th></tr>` +
-        names.map(x => `<tr><td title="${safe(x.title)}">${safe(x.name)}${rule(x)}</td><td>${bar(x.part, x.now, top)}</td>${now ? `<td>${pct(x.now)}</td>` : ""}<td><b>${pct(x.part)}</b></td></tr>`).join("") : "";
+      return names.length ? `<tr class="title"><th>${title}</th><th>${grid.head}</th>${now ? "<th>Now</th>" : ""}<th>Suggested</th></tr>` +
+        names.map(x => `<tr><td title="${safe(x.title)}">${safe(x.name)}${rule(x)}</td><td>${bar(x.part, x.now, grid)}</td>${now ? `<td>${pct(x.now)}</td>` : ""}<td><b>${pct(x.part)}</b></td></tr>`).join("") : "";
     };
     $("optParts").innerHTML = parts("Sector", "sectors") + parts("Type of investment", "kinds");
 

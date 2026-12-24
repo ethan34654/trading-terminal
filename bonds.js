@@ -56,7 +56,7 @@ const bonds = (() => {
   // The scales of a drawing and its horizontal lines. x is a function from 0 to 1, y a [low, high]
   function frame(W, H, y, write, count = 5) {
     const up = v => H - BOTTOM - (v - y[0]) / (y[1] - y[0] || 1) * (H - TOP - BOTTOM);
-    return {up, across: part => LEFT + part * (W - LEFT - RIGHT), grid: ticks(...y, count).map(v => `<line class="${v ? "grid" : "zero"}" x1="${LEFT}" x2="${W - RIGHT}" y1="${up(v)}" y2="${up(v)}"/><text x="${LEFT - 8}" y="${up(v) + 4}" text-anchor="end">${write(v)}</text>`).join("")};
+    return {up, across: part => LEFT + part * (W - LEFT - RIGHT), grid: ticks(...y, count).map(v => `<line class="${v ? "grid" : "zero"}" x1="${LEFT}" x2="${W - RIGHT}" y1="${up(v)}" y2="${up(v)}"/><text x="${LEFT - 8}" y="${up(v) + 4}" text-anchor="end">${write(v)}</text>`).join("") + plotBox(LEFT, TOP, W - RIGHT, H - BOTTOM)};
   }
   const path = (spots, color, look = "") => spots.length ? `<path d="M${spots.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" ${look}/>` : "";
   const dot = (x, y, color, r = 4) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${color}" stroke="var(--panel)" stroke-width="2"/>`;
@@ -67,10 +67,10 @@ const bonds = (() => {
   }
   const near = (list, value) => list.reduce((best, v, i) => Math.abs(v - value) < Math.abs(list[best] - value) ? i : best, 0);
   const upright = (x, H) => `<line x1="${x}" x2="${x}" y1="${TOP}" y2="${H - BOTTOM}" stroke="var(--dim)" stroke-dasharray="4 4"/>`;
-  // Leaves out names that would run into the one before
+  // The names below a drawing, each with a line above it. Leaves out names that would run into the one before
   function names(spots, H, room = 30) {
     let last = -Infinity;
-    return spots.map(([x, text]) => x - last < room ? "" : (last = x, `<text x="${x}" y="${H - 8}" text-anchor="middle">${text}</text>`)).join("");
+    return spots.map(([x, text]) => x - last < room ? "" : (last = x, `<line class="grid" x1="${x}" x2="${x}" y1="${TOP}" y2="${H - BOTTOM}"/><text x="${x}" y="${H - 8}" text-anchor="middle">${text}</text>`)).join("");
   }
   const keyOf = list => list.map(([name, color, look = ""]) => `<span><i class="${look}" style="${look === "dashed" ? "border-color" : "background"}:${color}"></i>${name}</span>`).join("");
 
@@ -213,7 +213,7 @@ const bonds = (() => {
       const values = steps.map(s => s[1]), f = frame(W, H, [Math.min(0, ...values) * 1.15, Math.max(0, ...values) * 1.15 || 0.1], v => points(v, 1), 4);
       slot = i => f.across((i + 0.5) / steps.length);
       const wide = Math.min(24, (slot(1) - slot(0)) * 0.7);
-      return f.grid + steps.map(([, v], i) => column(slot(i) - wide / 2, wide, f.up(0), f.up(v), v < 0 ? "var(--up)" : "var(--down)")).join("") + names(steps.map(([y], i) => [slot(i), short(y)]), H, 26);
+      return names(steps.map(([y], i) => [slot(i), short(y)]), H, 26) + f.grid + steps.map(([, v], i) => column(slot(i) - wide / 2, wide, f.up(0), f.up(v), v < 0 ? "var(--up)" : "var(--down)")).join("");
     };
     moves.point = x => {
       if (!slot || !steps.length) return "";
@@ -318,7 +318,7 @@ const bonds = (() => {
       // A square root keeps the safe ratings readable next to the riskiest, whose spreads are more than ten times as wide
       const left = 96, x = v => left + Math.sqrt(v / top) * (W - left - 56), marks = [0, 0.5, 2, 5, 10, 15].filter(v => v <= top);
       slot = (H - 28) / rows.length;
-      return marks.map(v => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="0" y2="${H - 28}"/><text x="${x(v)}" y="${H - 8}" text-anchor="middle">${v}</text>`).join("") + rows.map((r, i) => {
+      return plotBox(left, 0, W - 1, H - 28, marks.map(x)) + marks.map(v => `<text x="${x(v)}" y="${H - 8}" text-anchor="middle">${v}</text>`).join("") + rows.map((r, i) => {
         const y = slot * (i + 0.5);
         return `<text class="label" x="${left - 10}" y="${y + 4}" text-anchor="end">${r.name}</text><rect x="${x(r.low)}" y="${y - 5}" width="${x(r.high) - x(r.low)}" height="10" rx="4" fill="var(--edge)" opacity=".6"/>` +
           (r.year == null ? "" : `<line x1="${x(r.year)}" x2="${x(r.year)}" y1="${y - 9}" y2="${y + 9}" stroke="var(--text)" stroke-width="2"/>`) +
@@ -334,12 +334,13 @@ const bonds = (() => {
   }
   function drawIndustries() {
     if (!industries) return;
-    const rows = industries[$("industryPick").value], most = Math.max(...rows.map(r => r.spread));
-    $("industryPlot").style.height = `${rows.length * 26}px`;
+    const rows = industries[$("industryPick").value], {ticks: marks, high: most, digits} = roundTicks(0, Math.max(...rows.map(r => r.spread)));
+    $("industryPlot").style.height = `${rows.length * 26 + 24}px`;
     bars.idle = `In percentage points, ${day(industries.day)}.`;
     bars.draw = W => {
       const left = Math.min(230, W * 0.45), wide = W - left - 56;
-      return rows.map((r, i) => `<text class="label" x="${left - 10}" y="${i * 26 + 17}" text-anchor="end">${safe(r.name.length > left / 7.2 ? `${r.name.slice(0, left / 7.2 - 2)}…` : r.name)}</text>
+      const x = v => left + v / most * wide, tall = rows.length * 26;
+      return plotBox(left, 0, W - 1, tall, marks.map(x)) + marks.map(v => `<text x="${x(v)}" y="${tall + 17}" text-anchor="middle">${fixed(v, digits)}</text>`).join("") + rows.map((r, i) => `<text class="label" x="${left - 10}" y="${i * 26 + 17}" text-anchor="end">${safe(r.name.length > left / 7.2 ? `${r.name.slice(0, left / 7.2 - 2)}…` : r.name)}</text>
         <path d="M${left} ${i * 26 + 6}h${Math.max(0, r.spread / most * wide - 4)}q4 0 4 4v6q0 4 -4 4h${-Math.max(0, r.spread / most * wide - 4)}z" fill="${$("industryPick").value === "us" ? BLUE : ORANGE}"/><text class="label" x="${left + Math.max(4, r.spread / most * wide) + 8}" y="${i * 26 + 17}">${fixed(r.spread, 2)}</text>`).join("");
     };
     bars.point = (_, y) => { const r = rows[Math.floor(y / 26)]; return r ? `${r.name}: ${fixed(r.spread, 2)} points, the middle of ${r.count} bonds` : ""; };
@@ -535,8 +536,8 @@ const bonds = (() => {
       const f = frame(W, H, [0, Math.max(...r.years.map(y => y.coupons + y.face)) * 1.05], v => fixed(v, 0)), n = r.years.length;
       slot = i => f.across((i + 0.5) / n);
       const wide = Math.max(1, Math.min(24, (f.across(1) - f.across(0)) / n * 0.7));
-      return f.grid + r.years.map((y, i) => y.face ? `<rect x="${slot(i) - wide / 2}" y="${f.up(y.coupons)}" width="${wide}" height="${f.up(0) - f.up(y.coupons)}" fill="${BLUE}"/>${column(slot(i) - wide / 2, wide, f.up(y.coupons) - 2, f.up(y.coupons + 100), ORANGE)}`
-        : column(slot(i) - wide / 2, wide, f.up(0), f.up(y.coupons), BLUE)).join("") + names(r.years.map((y, i) => [slot(i), y.year]), H, 44);
+      return names(r.years.map((y, i) => [slot(i), y.year]), H, 44) + f.grid + r.years.map((y, i) => y.face ? `<rect x="${slot(i) - wide / 2}" y="${f.up(y.coupons)}" width="${wide}" height="${f.up(0) - f.up(y.coupons)}" fill="${BLUE}"/>${column(slot(i) - wide / 2, wide, f.up(y.coupons) - 2, f.up(y.coupons + 100), ORANGE)}`
+        : column(slot(i) - wide / 2, wide, f.up(0), f.up(y.coupons), BLUE)).join("");
     };
     flow.point = x => { const y = r.years[near(r.years.map((_, i) => slot(i)), x)]; return `${y.year}: ${fixed(y.coupons, 2)} in coupons${y.face ? ", and 100 of face value back" : ""}`; };
     flow.again();

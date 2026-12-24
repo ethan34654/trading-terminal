@@ -21,7 +21,7 @@
       #xraySplit i{min-width:2px}
       #xray .own{background:var(--own)}#xray .through{background:var(--through)}#xray .safe{background:#8ea3b5}#xray .money{background:var(--edge)}
       #xray .dark{background:repeating-linear-gradient(135deg,var(--edge) 0 3px,var(--line) 3px 7px)}
-      .xrayBar{display:flex;height:10px;min-width:90px;background:var(--line);border-radius:0 4px 4px 0;overflow:hidden}
+      .xrayBar{display:flex;height:10px;min-width:90px;border-radius:0 4px 4px 0;overflow:hidden}
       .xrayBar i{display:block;height:100%}
       #xrayCompanies td:nth-child(2){width:34%}
       #xrayCompanies td:first-child small,#xrayFunds td small{display:block;color:var(--dim)}
@@ -42,7 +42,6 @@
       #xrayMoves[hidden],#xrayFundBox[hidden],#xrayFindBox[hidden]{display:none}
       .xrayMove{position:relative;height:10px;min-width:90px}
       .xrayMove i{position:absolute;height:100%}.xrayMove i.up{background:var(--up);border-radius:0 4px 4px 0}.xrayMove i.down{background:var(--down);border-radius:4px 0 0 4px}
-      .xrayMove b{position:absolute;top:-3px;height:16px;width:1px;background:var(--dim)}
       #xrayMoved td:nth-child(2){width:40%}
       @media (max-width:640px){#xrayCompanies :is(th,td):nth-child(3),#xrayCompanies :is(th,td):nth-child(4){display:none}#xrayCompanies td:nth-child(2){width:16%}.xrayBar,.xrayMove{min-width:44px}#xrayFunds :is(th,td):nth-child(4),#xrayMoved :is(th,td):nth-child(3){display:none}#xrayFunds td:last-child{white-space:normal}#xrayMoved td:nth-child(2){width:24%}#xray td{overflow-wrap:anywhere}#xray td:not(:first-child){overflow-wrap:normal}}
       #corr{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
@@ -147,7 +146,9 @@
     const from = Object.entries(p.from).sort((a, b) => b[1] - a[1]).map(([s]) => s), funds = from.filter(s => r.funds.includes(s));
     return (p.direct > 0 ? funds.length ? "directly and through " : "directly" : "through ") + list(funds.length > 4 ? [...funds.slice(0, 3), `${funds.length - 3} other funds`] : funds);
   };
-  const split = (p, most) => `<div class="xrayBar"><i class="own" style="width:${p.direct / most * 100}%"></i><i class="through" style="width:${(p.value - p.direct) / most * 100}%"></i></div>`;
+  // at: a place on the scale of the column, for a part of the account
+  const split = (p, whole, {at, lines}) => `${lines}<div class="xrayBar"><i class="own" style="width:${at(p.direct / whole)}%"></i><i class="through" style="width:${at((p.value - p.direct) / whole)}%"></i></div>`;
+  const plainBar = (value, whole, {at, lines}, look) => `${lines}<div class="xrayBar"><i class="${look}" style="width:${Math.min(at(value / whole), 100)}%"></i></div>`;
 
   // Key figures, and where all the money is, with what nobody lists as a part of its own
   function drawFacts(r) {
@@ -173,11 +174,11 @@
   }
 
   function drawCompanies(r) {
-    const whole = r.total || 1, most = Math.max(...r.companies.map(p => p.value), 1e-9);
-    const gray = (name, detail, value, look = "safe") => `<tr class="gray"><td>${safe(name)}${detail ? `<small>${detail}</small>` : ""}</td><td><div class="xrayBar"><i class="${look}" style="width:${Math.min(value / most, 1) * 100}%"></i></div></td><td></td><td></td><td>${money(value)}</td><td>${pct(value / whole)}</td></tr>`;
+    const whole = r.total || 1, grid = barGrid(0, Math.max(...r.companies.map(p => p.value), 1e-9) / whole, pctTick);
+    const gray = (name, detail, value, look = "safe") => `<tr class="gray"><td>${safe(name)}${detail ? `<small>${detail}</small>` : ""}</td><td>${plainBar(value, whole, grid, look)}</td><td></td><td></td><td>${money(value)}</td><td>${pct(value / whole)}</td></tr>`;
     const more = r.smaller;
-    table($("xrayCompanies"), ["Company", "", "Directly", "Through funds", "Together", "Of account"], [...r.companies.map((p, i) =>
-      `<tr data-company="${i}"><td>${open(p.name)}${p.title && p.title !== p.name ? ` <span class="dim">${safe(p.title)}</span>` : ""}${r.funds.length ? `<small>${safe(sources(p, r))}</small>` : ""}</td><td>${split(p, most)}</td><td>${p.direct ? money(p.direct) : ""}</td><td>${p.value - p.direct > 0.005 ? money(p.value - p.direct) : ""}</td><td>${money(p.value)}</td><td>${pct(p.value / whole)}</td></tr>`),
+    table($("xrayCompanies"), ["Company", grid.head, "Directly", "Through funds", "Together", "Of account"], [...r.companies.map((p, i) =>
+      `<tr data-company="${i}"><td>${open(p.name)}${p.title && p.title !== p.name ? ` <span class="dim">${safe(p.title)}</span>` : ""}${r.funds.length ? `<small>${safe(sources(p, r))}</small>` : ""}</td><td>${split(p, whole, grid)}</td><td>${p.direct ? money(p.direct) : ""}</td><td>${p.value - p.direct > 0.005 ? money(p.value - p.direct) : ""}</td><td>${money(p.value)}</td><td>${pct(p.value / whole)}</td></tr>`),
       ...(more.count ? [gray(`${more.count.toLocaleString("en-US")} smaller companies`, "each less than the ones above", more.value, "through")] : []),
       ...r.not_companies.filter(p => p.value > 0.005).map(p => gray(p.name, safe(`from ${list(Object.keys(p.from))}`), p.value, CASH_WORDS[p.name] || "dark")), gray("Your cash", "", r.cash, "money")]);
     $("xrayKey").hidden = !r.funds.length;
@@ -193,12 +194,12 @@
 
   // Sectors and countries. A world fund brings dozens of countries with a crumb each, so those share a row
   function drawParts(r, id, title, smaller, most_rows) {
-    const whole = r.total || 1, known = r[id].filter(p => !r.gray.includes(p.name)), most = Math.max(...known.map(p => p.value), 1e-9);
+    const whole = r.total || 1, known = r[id].filter(p => !r.gray.includes(p.name)), grid = barGrid(0, Math.max(...known.map(p => p.value), 1e-9) / whole, pctTick);
     const crumbs = known.slice(most_rows), rows = crumbs.length > 1 ? known.slice(0, most_rows) : known;
     const line = (name, bar, value, gray) => `<tr${gray ? ' class="gray"' : ""}><td>${safe(name)}</td><td>${bar}</td><td>${money(value, 0)}</td><td>${pct(value / whole)}</td></tr>`;
-    const plain = (value, look) => `<div class="xrayBar"><i class="${look}" style="width:${Math.min(value / most, 1) * 100}%"></i></div>`;
+    const plain = (value, look) => plainBar(value, whole, grid, look);
     const crumb = crumbs.reduce((sum, p) => sum + p.value, 0);
-    table(section.querySelector(`[data-part=${id}]`), [title, "", "Value", "Of account"], [...rows.map(p => line(p.name, split(p, most), p.value)),
+    table(section.querySelector(`[data-part=${id}]`), [title, grid.head, "Value", "Of account"], [...rows.map(p => line(p.name, split(p, whole, grid), p.value)),
       ...(crumbs.length > 1 ? [line(`${crumbs.length} ${smaller}`, plain(crumb, "through"), crumb)] : []),
       ...r[id].filter(p => r.gray.includes(p.name) && p.value / whole > 0.0005).map(p => line(p.name, plain(p.value, CASH_WORDS[p.name] || "dark"), p.value, true)), line("Your cash", plain(Math.max(r.cash, 0), "money"), r.cash, true)]);
   }
@@ -292,8 +293,8 @@
     const others = m.companies.filter(c => !rows.includes(c)), gain = others.reduce((sum, c) => sum + c.gain, 0), part = others.reduce((sum, c) => sum + c.points, 0);
     const all = [...rows.map(c => ({...c, name: `${open(c.symbol)} <span class="dim">${safe(c.name)}</span>`})), ...(others.length ? [{name: `${others.length} other large companies`, gain, points: part, gray: true}] : []), {name: "Everything else in your funds", gain: m.rest, points: m.rest_points, gray: true}];
     const bars = list => {
-      const low = Math.min(0, ...list.map(c => c.points)), span = Math.max(0, ...list.map(c => c.points)) - low || 1;
-      return c => `<div class="xrayMove"><i class="${tone(c.points)}" style="left:${(Math.min(c.points, 0) - low) / span * 100}%;width:${Math.abs(c.points) / span * 100}%"></i><b style="left:${-low / span * 100}%"></b></div>`;
+      const values = list.map(c => c.points), {at, lines, head} = barGrid(Math.min(0, ...values), Math.max(0, ...values), signedTick);
+      return {head, draw: c => `${lines}<div class="xrayMove"><i class="${tone(c.points)}" style="left:${at(Math.min(c.points, 0))}%;width:${Math.abs(at(c.points) - at(0))}%"></i></div>`};
     };
     const bar = bars(all), sectors = {};
     for (const c of m.companies) {
@@ -302,9 +303,9 @@
       s.points += c.points;
     }
     const bySector = Object.values(sectors).sort((a, b) => b.gain - a.gain), sectorBar = bars(bySector);
-    table($("xrayMovedSectors"), ["Sector", "", "Added", "Points"], bySector.map(s => `<tr><td style="white-space:normal">${safe(s.name)}</td><td style="width:36%">${sectorBar(s)}</td><td>${signed(s.gain)}</td><td>${points(s.points)}</td></tr>`));
-    table($("xrayMoved"), ["Company", "", "Its return", "Added", "Points"], all.map(c => `<tr${c.gray ? ' class="gray"' : ""}><td style="white-space:normal">${c.name}</td>
-      <td>${bar(c)}</td><td>${c.return === undefined ? "" : change(c.return)}</td><td>${signed(c.gain)}</td><td>${points(c.points)}</td></tr>`));
+    table($("xrayMovedSectors"), ["Sector", sectorBar.head, "Added", "Points"], bySector.map(s => `<tr><td style="white-space:normal">${safe(s.name)}</td><td style="width:36%">${sectorBar.draw(s)}</td><td>${signed(s.gain)}</td><td>${points(s.points)}</td></tr>`));
+    table($("xrayMoved"), ["Company", bar.head, "Its return", "Added", "Points"], all.map(c => `<tr${c.gray ? ' class="gray"' : ""}><td style="white-space:normal">${c.name}</td>
+      <td>${bar.draw(c)}</td><td>${c.return === undefined ? "" : change(c.return)}</td><td>${signed(c.gain)}</td><td>${points(c.points)}</td></tr>`));
     const names = found => found.map(c => safe(c.symbol)).join(", ");
     table($("xrayMovedFunds"), ["Fund", "Its return", "Added", "Helped most", "Cost most", "Checked"], m.funds.map(f => `<tr><td>${open(f.symbol, true)}</td><td>${change(f.return)}</td><td>${signed(f.gain)}</td><td>${names(f.helped)}</td><td>${names(f.hurt)}</td><td>${f.covered ? pct(f.covered, 0) : ""}</td></tr>`));
   }

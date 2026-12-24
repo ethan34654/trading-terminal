@@ -5,11 +5,12 @@
   const OWN = LINE_LOOKS[0].color;
   document.head.append(Object.assign(document.createElement("style"), {textContent: `
     .crRow{display:grid;grid-template-columns:minmax(110px,190px) 1fr;gap:4px 14px;align-items:center;margin:10px 0;max-width:760px}
-    .crRow>div{display:flex;align-items:center;gap:8px;min-width:0}
-    .crRow i{flex:none;height:14px;min-width:2px;border-radius:0 4px 4px 0;background:var(--edge)}
+    .crRow>div{position:relative;margin-right:60px}.crRow .barLines{inset-block:-5px}.crRow:has(small) .barLines{inset-block:-3px;border-width:1px}
+    .crRow em{position:absolute;margin-left:8px;font-style:normal;background:var(--panel)}
+    .crRow i{display:block;position:relative;height:14px;margin-top:2px;min-width:2px;border-radius:0 4px 4px 0;background:var(--edge)}
     .crRow i.own{background:${OWN}}
     .crRow .own{font-weight:600}
-    @media (max-width:640px){.crRow{grid-template-columns:1fr}}
+    @media (max-width:640px){.crRow{grid-template-columns:1fr}.crRow .barLines{inset-block:-3px;border-width:1px}.crRow>span:empty{display:none}}
     .crChart svg{display:block;width:100%;height:280px;touch-action:pan-y}
     .crChart text{fill:var(--dim);font-size:12px}
     .crOwn{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin:12px 0}
@@ -22,7 +23,9 @@
   const times = n => n == null ? "n/a" : Math.abs(n) >= 100 ? `${fixed(n, 0)}×` : `${fixed(Number(n.toFixed(1)) || 0, 1)}×`;
   const month = iso => day(iso, {month: "short", year: "numeric"});
   const stat = (name, value, note) => `<div>${name}<b>${value}</b>${note}</div>`;
-  const row = (name, value, most, write, own, note = "") => `<div class="crRow"><span${own ? ' class="own"' : ""}>${name}</span><div><i${own ? ' class="own"' : ""} style="width:calc((100% - 60px) * ${most > 0 ? Math.max(value, 0) / most : 0})"></i><span>${write(value)}</span></div>${note ? `<small style="grid-column:1/-1">${note}</small>` : ""}</div>`;
+  const row = (name, value, grid, write, own, note = "") => `<div class="crRow"><span${own ? ' class="own"' : ""}>${name}</span><div>${grid.lines}<em style="left:${grid.at(Math.max(value, 0))}%">${write(value)}</em><i${own ? ' class="own"' : ""} style="width:${grid.at(Math.max(value, 0))}%"></i></div>${note ? `<small style="grid-column:1/-1">${note}</small>` : ""}</div>`;
+
+  const axis = grid => `<div class="crRow"><span></span><div>${grid.scale}</div></div>`;
 
   function verdict(r) {
     const s = r.spreads;
@@ -55,7 +58,8 @@
       const every = [1, 2, 5, 10, 20].find(n => end / n <= wide / 70) || 50, dates = [];
       for (let v = 0; v <= end; v += every) dates.push(v);
       box.innerHTML = `<svg role="img" aria-label="Yields of ${bonds.length} bonds by years until they are due, next to US government bonds. The table below has the numbers.">
-        ${marks.map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v / 100)}" y2="${y(v / 100)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(v / 100) + 4}" text-anchor="end">${v}%</text>`).join("")}
+        ${marks.map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v / 100)}" y2="${y(v / 100)}" stroke="var(--grid)"/><text x="${left - 8}" y="${y(v / 100) + 4}" text-anchor="end">${v}%</text>`).join("")}
+        ${plotBox(left, 10, wide - right, tall - bottom, dates.map(x))}
         ${dates.map(v => `<text x="${x(v)}" y="${tall - 22}" text-anchor="middle">${v}</text>`).join("")}<text x="${(left + wide) / 2}" y="${tall - 4}" text-anchor="middle">Years until it is due</text>
         <path d="M${line.map(([a, v]) => `${x(a).toFixed(1)} ${y(v).toFixed(1)}`).join("L")}" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="7 5"/>
         ${bonds.map(b => `<circle cx="${x(b.years).toFixed(1)}" cy="${y(b.yield).toFixed(1)}" r="4.5" fill="${OWN}" stroke="var(--panel)" stroke-width="1.5"/>`).join("")}
@@ -83,9 +87,9 @@
     if (r.implied) rows.push(["Implied by its bond prices", r.implied[1], r.implied[5], `Lenders also want a reward for taking risk, so this is well above what usually happens. It assumes they get ${fixed(r.recovered * 100, 0)}% back after a default.`]);
     if (r.model.chances) rows.push(["Model with its share price", r.model.chances[1], r.model.chances[5],
       `Merton's model, from its market value, its debt and price swings of ${fixed(r.model.swings * 100, 0)}% a year. It assumes that the swings stay like that for all five years.`]);
-    const most = Math.max(...rows.map(w => w[2]), 0.01);
+    const grid = barGrid(0, Math.max(...rows.map(w => w[2]), 0.01), pctTick);
     return `<h3>How likely is a default?</h3><p>Nobody knows, so here are the answers of different methods. Where they disagree, the truth is uncertain.</p>
-      ${rows.length ? `<p class="dim">Chance of a default within five years</p>${rows.map(w => row(w[0], w[2], most, chance, false, `Within one year: ${chance(w[1])}. ${w[3]}`)).join("")}` : ""}
+      ${rows.length ? `<p class="dim">Chance of a default within five years</p>${rows.map(w => row(w[0], w[2], grid, chance, false, `Within one year: ${chance(w[1])}. ${w[3]}`)).join("")}${axis(grid)}` : ""}
       ${r.model.missing ? `<p class="dim">No answer from the share price model. ${sentence(safe(r.model.missing))}</p>` : ""}`;
   }
 
@@ -93,7 +97,7 @@
     const s = r.spreads, d = r.due, f = r.refinancing, t = r.today, sign = currencySign(r.currency || "USD");
     const amount = n => n == null ? "n/a" : (n < 0 ? "−" : "") + sign + compact(Math.abs(n));
     const newRate = f.new_from === "bonds" ? "what its bonds pay today" : `what companies rated about ${safe(f.new_from)} pay, which its interest coverage suggests`;
-    const compared = s && Object.keys(s.usual).length;
+    const compared = s && Object.keys(s.usual).length, spreads = compared && barGrid(0, Math.max(s.spread, ...Object.values(s.usual)), (v, digits) => fixed(v * 100, Math.max(0, digits - 2)));
     box.innerHTML = `
       <p>${verdict(r)}</p>
       <div class="coStats">
@@ -107,7 +111,7 @@
         <div class="crChart" data-id="crYields"></div><div class="read" data-id="crRead"></div>
         <details><summary>All ${r.bonds.length} bonds</summary><div class="scroll" tabindex="0" role="region" aria-label="Its bonds" style="margin-top:10px"><table data-id="crBonds"></table></div></details>` : ""}
       ${compared ? `<h3>Its spread next to other bonds</h3><p class="dim">Percentage points a year above US government bonds, for bonds that run equally long</p>
-        ${[...r.groups.filter(g => s.usual[g] != null).map(g => [safe(g), s.usual[g], false]), [safe(r.symbol), s.spread, true]].sort((a, b) => a[1] - b[1]).map(w => row(w[0], w[1], Math.max(s.spread, ...Object.values(s.usual)), points, w[2])).join("")}` : ""}
+        ${[...r.groups.filter(g => s.usual[g] != null).map(g => [safe(g), s.usual[g], false]), [safe(r.symbol), s.spread, true]].sort((a, b) => a[1] - b[1]).map(w => row(w[0], w[1], spreads, points, w[2])).join("")}${axis(spreads)}` : ""}
       ${chancesPart(r)}
       <h3>When its debt is due</h3>
       ${d ? `<div data-id="crDue"></div>

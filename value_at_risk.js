@@ -60,7 +60,7 @@
     const marks = Array.from({length: Math.floor((from + span) / gap) - Math.ceil(from / gap) + 1}, (_, i) => (Math.ceil(from / gap) + i) * gap);
     $("varBars").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How often your account would have gained or lost each amount">` +
       Array.from({length: Math.floor(max / step) + 1}, (_, i) => i * step).map(p => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(p)}" y2="${y(p)}"/><text x="${LEFT - 6}" y="${y(p) + 4}" text-anchor="end">${+(p * 100).toFixed(1)}%</text>`).join("") +
-      parts.map((p, i) => p ? `<rect x="${LEFT + i * slot + 1}" y="${y(p)}" width="${slot - 2}" height="${H - BOTTOM - y(p)}" rx="1.5" fill="${i < split ? "var(--down)" : MARKET}"/>` : "").join("") +
+      plotBox(LEFT, TOP, W - RIGHT, H - BOTTOM, marks.map(x)) + parts.map((p, i) => p ? `<rect x="${LEFT + i * slot + 1}" y="${y(p)}" width="${slot - 2}" height="${H - BOTTOM - y(p)}" rx="1.5" fill="${i < split ? "var(--down)" : MARKET}"/>` : "").join("") +
       marks.map(v => `<text x="${x(v)}" y="${H - 6}" text-anchor="middle">${signed(v, gap < 0.01 ? 2 : gap === 0.025 ? 1 : 0)}</text>`).join("") +
       `<line class="limit" x1="${at}" x2="${at}" y1="${TOP - 10}" y2="${H - BOTTOM}"/><text class="limitText" x="${at - 6}" y="${TOP - 10}" text-anchor="end">VaR ${pct(-r.var, 1)}</text>` +
       parts.map((_, i) => `<rect data-i="${i}" x="${LEFT + i * slot}" y="${TOP}" width="${slot}" height="${H - TOP - BOTTOM}" fill="transparent"/>`).join("") + "</svg>";
