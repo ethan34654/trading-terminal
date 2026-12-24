@@ -40,7 +40,7 @@ const companyResearch = (() => {
     </div>`;
   $("panel-research").prepend(section);
 
-  const parts = new Map();    // key -> {tab, box, draw, address, symbol}
+  const parts = new Map();    // key -> {tab, box, draw, address, symbol, data}
   let symbol = null, open = null;
   let round = 0;              // so a reply for an earlier company is dropped
 
@@ -120,11 +120,13 @@ const companyResearch = (() => {
     const part = parts.get(key), id = round, wanted = symbol;
     if (!wanted || part.symbol === wanted) return;    // already there or on its way
     part.symbol = wanted;
+    part.data = null;
     part.box.innerHTML = '<p class="dim" role="status">Loading…</p>';
     try {
       const r = await api(part.address(wanted));
       if (id !== round) return;
       $("coName").innerHTML = `<b>${safe(r.name)}</b>${r.name === r.symbol ? "" : ` <span class="dim">${r.symbol}</span>`}`;
+      part.data = r;
       part.box.replaceChildren();
       part.draw(part.box, r, within(part.box));
     } catch (e) {
@@ -160,10 +162,24 @@ const companyResearch = (() => {
   function clear() {
     round++;
     symbol = null;
-    parts.forEach(p => { p.symbol = null; p.box.replaceChildren(); });
+    parts.forEach(p => { p.symbol = p.data = null; p.box.replaceChildren(); });
     $("coOut").hidden = true;
     $("coMsg").textContent = "";
   }
+
+  // Drawn again only if something changed, and not while you are typing in it
+  const facts = r => JSON.stringify({...r, downloaded: null});
+  keepFresh($("coOut"), 60, async () => {
+    const id = round, part = parts.get(open), wanted = symbol;
+    if (!wanted || part.symbol !== wanted || !part.data) return;
+    const r = await api(part.address(wanted));
+    if (id !== round || part !== parts.get(open) || facts(r) === facts(part.data) || part.box.contains(document.activeElement) && document.activeElement.matches("input")) return;
+    return () => {
+      part.data = r;
+      part.box.replaceChildren();
+      part.draw(part.box, r, within(part.box));
+    };
+  }, $("coMsg"));
 
   $("coForm").onsubmit = e => {
     e.preventDefault();

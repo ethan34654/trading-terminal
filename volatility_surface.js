@@ -398,6 +398,14 @@
       $("vsMsg").textContent = error.message;
     }
   };
+  keepFresh($("vsOut"), 15, async () => {
+    const id = asked, found = await api(`/api/options/surface/${encodeURIComponent(data.symbol)}`);
+    return id === asked && (() => {
+      data = found;
+      spot = null;
+      show();
+    });
+  }, $("vsMsg"));
   addClear($("vsForm").querySelector("button"), $("vsOut"), $("vsMsg"), () => {
     asked++;
     hide();

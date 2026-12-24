@@ -314,7 +314,14 @@
       `Add stocks to your watchlist and choose "Stocks I own and watch".${missing ? ` Left out: ${missing}.` : ""}`;
   }
 
-  // Only runs when asked, because it can download prices for the whole watchlist.
+  // Runs when asked, because it can download prices for the whole watchlist. A suggestion on screen is worked out again every hour.
+  const ask = () => { const {least, ...rest} = choices(); return api("/api/optimize", {stocks: $("optStocks").value, least: least ?? 0, ...rest}); };
+  keepFresh($("optOut"), 60, async () => {
+    const id = latest;
+    if (!$("optTaste").checkValidity()) return;
+    const r = await ask();
+    return id === latest && r.mixes && (() => draw(r));
+  }, $("optMsg"));
   $("optForm").onsubmit = async e => {
     e.preventDefault();
     if (!$("optTaste").reportValidity()) return;
@@ -323,8 +330,7 @@
     button.disabled = true;
     $("optMsg").textContent = "Loading two years of prices…";
     try {
-      const {least, ...rest} = choices();
-      const r = await api("/api/optimize", {stocks: $("optStocks").value, least: least ?? 0, ...rest});
+      const r = await ask();
       if (id !== latest) return;
       $("optMsg").textContent = "";
       $("optOut").hidden = true;

@@ -120,6 +120,11 @@
       if (id === latest) $("seaMsg").textContent = `Couldn't show the months: ${e.message}`;
     }
   }
+  keepFresh($("seaBody"), 180, async () => {
+    if (drawn?.symbol !== current) return;
+    const id = latest, r = await api(`/api/seasonality/${encodeURIComponent(current)}?years=${$("seaCount").value}`);
+    return id === latest && (() => draw(r));
+  });
   $("seaCount").onchange = load;
   new IntersectionObserver(([e]) => {
     seen = e.isIntersecting;

@@ -238,26 +238,29 @@
   $("comPairsBy").onclick = e => { if (data && e.target.dataset.by) chosen.pairs = e.target.dataset.by, keep(), drawPairs(); };
 
   // ---------------------------------------------------------------- loading
-  const FRESH_MS = 30 * 60 * 1000;    // the app keeps the prices of finished days, so asking more often brings nothing new
+  const FRESH_MS = 9.5 * 60 * 1000;    // the app asks Yahoo for the latest prices every 10 minutes
   let started = 0, busy = false, loading = null;
   const load = () => busy ? loading : loading = read();
   async function read() {
     busy = $("comRefresh").disabled = true;
     try {
-      data = await api("/api/commodities");
+      const found = await api("/api/commodities");
+      if (found.days?.to !== data?.days?.to) details = {};    // the contracts change once a day
+      data = found;
       started = Date.now();
-      details = {};
-      $("comPick").replaceChildren(...groups(data.rows).map(([name, rows]) => {
-        const group = Object.assign(document.createElement("optgroup"), {label: name});
-        group.append(...rows.map(c => new Option(c.name + (c.monthly ? " (monthly)" : ""), c.id)));
-        return group;
-      }));
-      drawPrices();
-      drawOne();
-      drawYears();
-      drawSwings();
-      drawPairs();
-      $("comMsg").textContent = "Click a name to see it up close. Prices are from the last finished day, and coal and nickel are averages of a whole month." + (data.missing.length ? ` No answer for ${data.missing.join(", ")}, so ${data.missing.length > 1 ? "they are" : "it is"} left out for now.` : "");
+      steady(panel, () => {
+        $("comPick").replaceChildren(...groups(data.rows).map(([name, rows]) => {
+          const group = Object.assign(document.createElement("optgroup"), {label: name});
+          group.append(...rows.map(c => new Option(c.name + (c.monthly ? " (monthly)" : ""), c.id)));
+          return group;
+        }));
+        drawPrices();
+        drawOne();
+        drawYears();
+        drawSwings();
+        drawPairs();
+      });
+      $("comMsg").textContent = (data.at ? `Click a name to see it up close. Latest prices from ${new Date(data.at * 1000).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}, which can be 10 to 15 minutes late. ` : "Click a name to see it up close. Prices are from the last finished day. ") + "Coal and nickel are averages of a whole month." + (data.missing.length ? ` No answer for ${data.missing.join(", ")}, so ${data.missing.length > 1 ? "they are" : "it is"} left out for now.` : "");
       loadOne();
     } catch (e) {
       $("comMsg").textContent = `Couldn't load commodities at ${clock()}: ${e.message}`;

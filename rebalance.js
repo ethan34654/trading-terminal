@@ -154,18 +154,22 @@
     draw(true);
   };
   $("rebIgnore").onchange = () => { clear(); if (targets && latestPortfolio) sum(); };
+  // An added stock that isn't owned and has no number would do nothing, so it counts as 0
+  const ask = () => api("/api/rebalance", {targets: Object.fromEntries(symbols().filter(s => typed(s) !== null || !(s in held())).map(s => [s, typed(s) || 0])), ignore: Number($("rebIgnore").value)});
+  keepFresh($("rebOut"), 15, async () => {
+    const id = request, r = await ask();
+    return id === request && (() => show(r));
+  }, $("rebMsg"));
   $("rebForm").onsubmit = async e => {
     e.preventDefault();
     if (!targets) return;
     clear();
     if ($("rebSum").classList.contains("over")) return $("rebMsg").textContent = "Your targets add up to more than 100%.";
     const id = request;
-    // An added stock that isn't owned and has no number would do nothing, so it counts as 0
-    const wanted = Object.fromEntries(symbols().filter(s => typed(s) !== null || !(s in held())).map(s => [s, typed(s) || 0]));
     submit.disabled = true;
     $("rebMsg").textContent = "Working out the trades…";
     try {
-      const r = await api("/api/rebalance", {targets: wanted, ignore: Number($("rebIgnore").value)});
+      const r = await ask();
       if (id !== request) return;
       $("rebMsg").textContent = "";
       show(r);

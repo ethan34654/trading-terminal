@@ -19,7 +19,7 @@ from threading import Lock
 
 import economy
 
-KEEP_SECONDS = 6 * 3600
+KEEP_SECONDS = 3 * 3600     # they come out once a day
 RETRY_SECONDS = 15 * 60
 OLD_DAYS = 10             # a yield older than this no longer belongs to a day's curve
 MONTH = 1 / 12

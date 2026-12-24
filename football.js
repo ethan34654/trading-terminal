@@ -6,9 +6,11 @@
   $("panel-research").append(box);
   const out = box.querySelector("div");
   const clear = box.querySelector(".plain"), ticker = box.querySelector("input");
+  let onScreen = null;    // {wanted, show}: the stock in the chart, and how to draw it again
   let latest = 0;    // so a slow reply can't come back after Clear or another ticker
   clear.onclick = () => {
     latest++;
+    onScreen = null;
     out.innerHTML = "";
     ticker.value = "";
     clear.hidden = true;
@@ -19,22 +21,28 @@
   const stat = (name, value, note) => `<div>${name}<b>${value}</b>${note}</div>`;
   const STATS = '<div class="facts" data-stats style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">';
 
+  const ask = wanted => Promise.all([api(`/api/valuation/${wanted}`), api(`/api/football-field/${wanted}`).catch(e => ({failed: e.message}))]);
   box.querySelector("form").onsubmit = async e => {
     e.preventDefault();
     out.textContent = "Loading…";
     clear.hidden = false;
     const id = ++latest;
+    onScreen = null;
     try {
       const wanted = encodeURIComponent(box.querySelector("input").value.trim());
-      const [r, extra] = await Promise.all([api(`/api/valuation/${wanted}`), api(`/api/football-field/${wanted}`).catch(e => ({failed: e.message}))]);
+      const [r, extra] = await ask(wanted);
       if (id !== latest) return;
       const m = r.market;
       const known = (v, write) => v == null ? "Not available" : write(v);
       out.innerHTML = "<div data-field></div><div data-takeovers></div>";
       const field = out.querySelector("[data-field]");
-      const draw = () => drawField(field, r, extra);
-      draw();
-      takeovers.show(out.querySelector("[data-takeovers]"), r, extra, draw);
+      const show = (r, extra) => {
+        const draw = () => drawField(field, r, extra);
+        draw();
+        takeovers.show(out.querySelector("[data-takeovers]"), r, extra, draw);
+      };
+      show(r, extra);
+      onScreen = {wanted, show};
       out.insertAdjacentHTML("beforeend", `
         <h3>Short interest</h3>
         ${STATS}
@@ -50,6 +58,13 @@
       shortInterest.show(out.querySelector("[data-stats]"), out.querySelector("[data-short]"), ticker.value.trim().toUpperCase(), stat);
     }
   };
+
+  // The short interest below it comes from reports that are made twice a month, so that part stays
+  keepFresh(out, 15, async () => {
+    if (!onScreen) return;
+    const id = latest, {wanted, show} = onScreen, [r, extra] = await ask(wanted);
+    return id === latest && (() => show(r, extra));
+  });
 
   function drawField(field, r, extra) {
     const m = r.market, rows = [], notes = [];    // [name, words, whether it has a bar]

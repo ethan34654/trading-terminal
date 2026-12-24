@@ -155,6 +155,11 @@
     }
   };
 
+  keepFresh($("reOut"), 60, async () => {
+    const id = latest, r = await api(`/api/reactions/${encodeURIComponent(shown.symbol)}`);
+    return id === latest && (() => draw(shown = r));
+  }, $("reMsg"));
+
   let width = 0;
   new ResizeObserver(() => {
     if (!shown?.volatility || $("rePlot").clientWidth === width) return;

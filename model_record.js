@@ -152,6 +152,8 @@
     load();
   };
 
+  keepFresh($("mrSaved").closest("section"), 30, () => { if (!job) return load(); });
+
   // ---- tests, with the lab's own runs: one stock and a few models at a time
   let job = null;
   const wait = ms => new Promise(done => setTimeout(done, ms));

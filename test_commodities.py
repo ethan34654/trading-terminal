@@ -89,6 +89,23 @@ class Overview(unittest.TestCase):
         self.assertTrue(next(r for r in found["rows"] if r["id"] == "GC")["old"])
         self.assertEqual(found["days"]["ids"], ["CL", "^GSPC"])
 
+    def test_the_latest_price_counts_for_the_price_and_not_for_volatility(self):
+        before = com.overview_of(self.prices, NOW)
+        last, noon = self.prices["CL"].index[-1], lambda days: (self.prices["CL"].index[-1] + pd.Timedelta(days=days, hours=17)).timestamp()
+        close = float(self.prices["CL"].iloc[-1])
+        found = com.overview_of(self.prices, NOW, {"CL": (close * 1.02, noon(1)), "GC": (1.0, noon(0))})
+        row, old, gold, gold_before = (next(r for r in x["rows"] if r["id"] == i) for i, x in (("CL", found), ("CL", before), ("GC", found), ("GC", before)))
+        self.assertAlmostEqual(row["price"], close * 1.02)
+        self.assertEqual(row["date"], f"{last + pd.Timedelta(days=1):%Y-%m-%d}")
+        self.assertEqual((row["swing"], found["days"]), (old["swing"], before["days"]))
+        self.assertEqual(gold["price"], gold_before["price"])    # that day already has its close
+        self.assertEqual(found["at"], noon(1))
+        self.assertIsNone(before["at"])
+
+    def test_an_impossible_latest_price_is_left_out(self):
+        later = (self.prices["CL"].index[-1] + pd.Timedelta(days=1, hours=17)).timestamp()
+        self.assertEqual(com.overview_of(self.prices, NOW, {"CL": (1e6, later)})["rows"][0]["price"], float(self.prices["CL"].iloc[-1]))
+
     def test_nothing_at_all_is_an_error(self):
         with mock.patch.object(com, "load_all", lambda: {}), self.assertRaises(HTTPException):
             com.commodities()

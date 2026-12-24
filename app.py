@@ -339,6 +339,7 @@ def quote(symbol: str, period: str = "1y", interval: str = "1d", outside: bool =
 add_script(app, "lightweight-charts.js")
 
 
+add_script(app, "fresh.js")    # updates what is on screen
 add_script(app, "elements.js")
 add_script(app, "search.js")
 

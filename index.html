@@ -422,7 +422,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 </section>
 </div>
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
-<section><h2>Holdings</h2>
+<section><div class="row listHead"><h2>Holdings</h2><button type="button" id="holdingsRefresh" class="plain">Refresh</button></div>
   <div id="accountStats" class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
   <table id="holdings"><tr><td class="loading">Loading…</td></tr></table>
   <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
@@ -709,7 +709,7 @@ function drawChart(q) {
   chart.applyOptions({timeScale: {timeVisible: shown.interval !== "1d"}});
   $("chartNote").textContent = shown.interval === "1d" ? "" : `Times are ${q.zone} time. ` +
     (shown.interval === "1m" ? "Yahoo only keeps 1-minute prices for about a week." : "Yahoo keeps hourly prices for a little over 2 years.") +
-    " These candles leave out dividends, so older prices can differ a little from the 1-day candles. The chart updates every 3 minutes, or when you click Refresh chart.";
+    " These candles leave out dividends, so older prices can differ a little from the 1-day candles. The chart updates every 3 minutes, every 15 at night and on weekends, or when you click Refresh chart.";
   const outside = [];
   q.candles.forEach((c, i) => {
     if (c.outside && q.candles[i - 1]?.outside) outside.at(-1)[1] = i;
@@ -1130,6 +1130,11 @@ $("period").onchange = () => {
   if (asked) load(asked);
 };
 $("chartRefresh").onclick = refreshChart;
+$("holdingsRefresh").onclick = async () => {
+  $("holdingsRefresh").disabled = true;
+  await refresh();
+  $("holdingsRefresh").disabled = false;
+};
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
   if (!current) return;
   try {
@@ -1149,12 +1154,17 @@ else drawChartEmpty();
 refresh();
 loadWatchlist();
 
-// Refresh everything every 3 minutes. A hidden tab waits, then catches up when you come back to it.
+// Refresh every 3 minutes, and every 15 at night and on weekends in New York, when few prices move. A hidden tab waits, then
+// catches up when you come back to it. fresh.js does the sections that need another pace.
 let timer, lastRefresh;
+function refreshWait() {
+  const now = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"})), hour = now.getHours();
+  return now.getDay() % 6 && hour >= 4 && hour < 20 ? REFRESH_MS : 5 * REFRESH_MS;    // US stocks trade from 4 AM to 8 PM, with the hours around the market's
+}
 function schedule() {
   lastRefresh = Date.now();
   clearTimeout(timer);
-  timer = setTimeout(autoRefresh, REFRESH_MS);
+  timer = setTimeout(autoRefresh, refreshWait());
 }
 function autoRefresh() {
   if (document.hidden) return;
@@ -1165,10 +1175,11 @@ function autoRefresh() {
   document.dispatchEvent(new Event("autorefresh"));   // dcf.js, performance.js and suggest.js listen for this
 }
 document.addEventListener("visibilitychange", () => {
-  if (Date.now() - lastRefresh >= REFRESH_MS) autoRefresh();
+  if (Date.now() - lastRefresh >= refreshWait()) autoRefresh();
 });
 schedule();
 </script>
+<script src="/fresh.js"></script>
 <script src="/look.js"></script>
 <script src="/elements.js"></script>
 <script src="/sources.js"></script>

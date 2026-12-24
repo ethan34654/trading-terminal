@@ -517,6 +517,8 @@
     observer.disconnect();
     load();
   }, {rootMargin: "400px"}).observe(section);
+  // It uses finished days, so there is something new once a day
+  keepFresh($("netBody"), 180, () => load());
   document.addEventListener("autorefresh", () => {
     if (data === null && $("panel-market").classList.contains("open") && $("netMsg").textContent.startsWith("Couldn't")) load();
   });

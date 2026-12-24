@@ -167,6 +167,16 @@
   document.addEventListener("portfolio", suggest);
   suggest();
 
+  const ask = () => api("/api/montecarlo", {target: Number($("mcTarget").value), years: Number($("mcYears").value), monthly: Number($("mcMonthly").value)});
+  let shownFor = null;    // the numbers in the boxes that the result is for
+  const typed = () => ["mcTarget", "mcYears", "mcMonthly"].map(id => $(id).value).join();
+  keepFresh($("mcOut"), 60, async () => {
+    const id = latest;
+    if (typed() !== shownFor) return;    // you are about to ask for something else
+    const r = await ask();
+    return id === latest && typed() === shownFor && (() => draw(r));
+  }, $("mcMsg"));
+
   $("mcForm").onsubmit = async e => {
     e.preventDefault();
     const id = ++latest;
@@ -174,8 +184,9 @@
     button.disabled = true;
     $("mcMsg").textContent = "Simulating… The first run of the day downloads up to 10 years of prices.";
     try {
-      const r = await api("/api/montecarlo", {target: Number($("mcTarget").value), years: Number($("mcYears").value), monthly: Number($("mcMonthly").value)});
+      const wanted = typed(), r = await ask();
       if (id !== latest) return;
+      shownFor = wanted;
       draw(r);
       $("mcMsg").textContent = "";
     } catch (error) {

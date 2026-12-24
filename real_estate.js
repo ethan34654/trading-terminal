@@ -32,7 +32,7 @@ const alternatives = (() => {
   function whenOpen(message, work, fresh = 30 * 60 * 1000) {
     let at = 0, busy = null;
     const run = () => {
-      if (busy || !panel.classList.contains("open") || Date.now() - at < fresh) return busy;
+      if (busy || !panel.classList.contains("open") || Date.now() - at < fresh - 30 * 1000) return busy;    // the page's refresh doesn't come to the second
       return busy = work().then(() => at = Date.now(), e => message.textContent = `Couldn't load this at ${clock()}: ${e.message}`).finally(() => busy = null);
     };
     jobs.push(run);

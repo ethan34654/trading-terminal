@@ -193,7 +193,8 @@ def commodities(r):
         rows[x["name"]] = detail([("Price", x["price"], "number", PRICE, f"{x['sign']} {x['unit']}", x["date"])], source="The month's average, IMF, through FRED" if x["monthly"] else f"The nearest futures contract, {YAHOO}", as_of=x["date"], **mark)
     plain = {n: {k: v for k, v in x.items() if k not in ("mark", "why")} for n, x in rows.items()}
     base = {"rows": plain, "source": YAHOO}
-    days, newest = r["days"] or {}, max((x["date"] for x in r["rows"]), default=None)
+    days = r["days"] or {}
+    newest = days.get("to") or max((x["date"] for x in r["rows"]), default=None)    # of the finished days
     step = "When a futures contract runs out, the next one takes its place. The step between the two is in the change, though nobody gained or lost it."
     return [figure("Price", "The nearest futures contract, or a month's average", kind=PRICE, source=YAHOO, rows=rows, **lacking(r["missing"])), *moves(YAHOO, notes=[step], rows=plain),
             figure("5 years, per year", "(Price now ÷ 5 years earlier)^(1 ÷ 5) − 1", notes=[step], **base), figure("Past 10 years, per year", "(Price now ÷ 10 years earlier)^(1 ÷ 10) − 1", notes=[step], source=YAHOO), figure("Volatility, past year", SWINGS, source=YAHOO, as_of=newest),

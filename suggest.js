@@ -135,7 +135,7 @@
     if (current === idea) $("qty").value = shares;
   };
 
-  document.addEventListener("autorefresh", update);
+  keepFresh($("ideasMsg").closest("section"), 3, update);
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();

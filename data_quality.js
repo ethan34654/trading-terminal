@@ -110,6 +110,7 @@
     await Promise.all([part("/api/quality/stocks", $("dqStocksMsg"), drawStocks), part("/api/quality/pairs", $("dqPairsMsg"), drawPairs)]);
     $("dqAgain").disabled = false;
   }
+  keepFresh(panel, 30, () => { if (started && !$("dqAgain").disabled) return update(false); });
   $("dqAgain").onclick = () => update(true);
   $("dqStocks").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 

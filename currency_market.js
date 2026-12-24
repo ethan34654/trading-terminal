@@ -28,7 +28,7 @@
       .fmScale i{width:120px;height:10px;background:linear-gradient(90deg in oklab,#2370cd,#383838,#b8383a)}
     </style>
     <section>
-      <div class="row fmHead"><h2>Currency ranking</h2><div class="row"><label for="fmBase" class="dim">Measured in</label><select id="fmBase"></select></div></div>
+      <div class="row fmHead"><h2>Currency ranking</h2><div class="row"><label for="fmBase" class="dim">Measured in</label><select id="fmBase"></select><button type="button" id="fmRefresh" class="plain">Refresh</button></div></div>
       <div id="fmRankMsg" role="status">Loading exchange rates…</div>
       <div id="fmRankBody" hidden>
         <div class="picks" id="fmPeriods" role="group" aria-label="Period of the bars"></div>
@@ -288,7 +288,7 @@
 
   async function loadPair() {
     const id = ++pairId;
-    if (pair) $("fmPairMsg").textContent = "Loading…";
+    if (pair && (pair.one !== chosen.one || pair.other !== chosen.other)) $("fmPairMsg").textContent = "Loading…";
     try {
       const r = await api(`/api/currency-market/pair?one=${chosen.one}&other=${chosen.other}`);
       if (id === pairId) { pair = r; drawPair(); }
@@ -406,7 +406,14 @@
     }
     bringUpLoading($("fmMajors").closest("section"), loading);
   });
-  document.addEventListener("autorefresh", () => { if (started && isOpen()) { loadRanking(); loadMine(); loadPair(); loadForward(); } });
+  const prices = () => Promise.all([loadRanking(), loadMine(), loadPair(), loadForward()]);
+  document.addEventListener("autorefresh", () => { if (started && isOpen()) prices(); });
+  keepFresh($("fmRatesMsg").closest("section"), 180, () => { if (started) return loadRates(); });    // most are averages of a month
+  $("fmRefresh").onclick = async () => {
+    $("fmRefresh").disabled = true;
+    await Promise.all([prices(), loadRates()]);
+    $("fmRefresh").disabled = false;
+  };
   for (const event of ["traded", "cashchanged"]) document.addEventListener(event, () => { if (started) loadMine(); });
   start();
 })();

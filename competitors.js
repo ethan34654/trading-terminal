@@ -94,6 +94,11 @@
     }
   }
 
+  keepFresh($("rivalOut"), 15, async () => {
+    const id = latest, r = await api(`/api/competitors?symbols=${encodeURIComponent(picked.join(","))}`);
+    return id === latest && (() => draw(r));
+  }, $("rivalMsg"));
+
   function draw(r) {
     result = r;
     const {companies} = r;

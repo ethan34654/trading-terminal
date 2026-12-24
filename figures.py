@@ -1,7 +1,7 @@
 """Company figures from financial statements: sales growth, profit margin, debt and free cash flow.
 
 Yahoo's stock lists leave these out, so they take one request per company. They only change when a company reports, so each
-answer is kept in trades.db for two days. Just after a report Yahoo can have the new sales but not yet the new debt, so each figure
+answer is kept in trades.db for a day. Just after a report Yahoo can have the new sales but not yet the new debt, so each figure
 uses the latest quarter that is complete for it, at most one behind. A figure Yahoo doesn't have is None and never guessed.
 """
 import json
@@ -15,7 +15,7 @@ from urllib.parse import quote
 from yahoo import get_json
 
 URL = "https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
-KEEP_SECONDS = 2 * 86400
+KEEP_SECONDS = 86400
 OLD_SECONDS = 14 * 86400        # figures this old still stand in when Yahoo doesn't answer
 RETRY_SECONDS = 15 * 60         # after a failed download, so a Yahoo outage isn't hammered
 BEHIND_DAYS = 100               # one quarter

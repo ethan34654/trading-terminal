@@ -163,6 +163,11 @@
     }
   }
 
+  keepFresh($("epsOut"), 60, async () => {
+    const id = latest, r = await api(`/api/earnings/${encodeURIComponent(shown.symbol)}`);
+    return id === latest && (() => draw(shown = r));
+  }, $("epsMsg"));
+
   let width = 0;
   new ResizeObserver(() => {
     if (!shown?.reports.length || $("epsPlot").clientWidth === width) return;

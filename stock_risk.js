@@ -221,7 +221,8 @@
     }
   }
 
-  // The chart writes its price here whenever it loads or refreshes. Betas hardly move in a day, so once is enough for each stock, unless Yahoo left something out
+  // The chart writes its price here whenever it loads or refreshes. Betas hardly move in a day, so every hour is enough, unless Yahoo left something out
   new MutationObserver(() => { if (current && (missing || current !== shownSymbol)) load(current); }).observe($("quote"), {childList: true});
   if (current) load(current);
+  keepFresh($("srBody"), 60, () => load(current));
 })();

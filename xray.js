@@ -406,7 +406,7 @@
   };
 
   const updateAll = () => { update(); updateCorrelation(); };
-  document.addEventListener("autorefresh", updateAll);
+  keepFresh($("xrayMsg").closest("section"), 3, updateAll);
   document.addEventListener("traded", updateAll);
   document.addEventListener("cashchanged", update);
   updateAll();

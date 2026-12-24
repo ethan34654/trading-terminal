@@ -74,7 +74,10 @@
     pie($("mineRatings"), [...[...parts].map(([name, value]) => ({name, value, color: RATING[name]})), ...(funds ? [{name: "Bond funds", value: funds, color: "#9887ef", last: true}] : [])], "Your bonds by rating", accountMoney);
   }
 
-  const again = whenOpen(message, async () => draw(await api("/api/bonds/mine")));
+  const again = whenOpen(message, async () => {
+    const r = await api("/api/bonds/mine");
+    steady(message.closest("section"), () => draw(r));    // you may be typing a face value
+  }, 3 * 60 * 1000);    // your bond funds follow their prices
   for (const event of ["bondschanged", "traded"]) document.addEventListener(event, again);
   const change = async work => {
     try {

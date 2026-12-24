@@ -210,6 +210,17 @@
     }
   };
 
+  keepFresh($("dcOut"), 60, async () => {
+    const id = latest, r = await api(`/api/dividend-center/${encodeURIComponent(shown.symbol)}`);
+    if (id !== latest) return;
+    const plan = !$("dcPlanOut").hidden;
+    if (plan) setTimeout(() => { if (id === latest && $("dcPlan").checkValidity()) $("dcPlan").requestSubmit(); });    // with your numbers, once they are back in the boxes
+    return () => {
+      shown = r;
+      draw(r);
+    };
+  }, $("dcMsg"));
+
   let width = 0;
   new ResizeObserver(() => {
     if (!shown?.pays || $("dcChart").clientWidth === width) return;

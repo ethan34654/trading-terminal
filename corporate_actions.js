@@ -216,6 +216,6 @@
     }
   });
   document.addEventListener("traded", loadChanges);
-  document.addEventListener("autorefresh", loadChanges);
+  keepFresh($("hcMsg").closest("section"), 3, loadChanges);
   loadChanges();
 })();

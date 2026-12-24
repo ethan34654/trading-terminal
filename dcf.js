@@ -141,7 +141,7 @@
     }
   }
 
-  document.addEventListener("autorefresh", update);
+  keepFresh($("dcfOut"), 3, update);
   $("dcf").onsubmit = e => { e.preventDefault(); run(); };
   $("dcfReset").onclick = () => { clear(); if ($("dcfSymbol").value.trim()) run(); };
   // Keeps the ticker and the numbers the user typed

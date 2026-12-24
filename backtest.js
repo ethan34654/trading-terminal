@@ -128,6 +128,7 @@
       `The rule buys when ${crossing(r.fast, r.slow)}. That never happened in this period, so it never bought.`);
   }
 
+  const ask = () => { const [fast, slow] = windows(); return api(`/api/backtest/${encodeURIComponent($("btSymbol").value)}?period=${$("btPeriod").value}&fast=${fast}&slow=${slow}`); };
   $("backtest").onsubmit = async e => {
     e.preventDefault();
     const id = ++latest;
@@ -138,7 +139,7 @@
     }
     $("btMsg").textContent = "Running…";
     try {
-      const r = await api(`/api/backtest/${encodeURIComponent($("btSymbol").value)}?period=${$("btPeriod").value}&fast=${fast}&slow=${slow}`);
+      const r = await ask();
       if (id !== latest) return;
       draw(r);
       $("btMsg").textContent = "";
@@ -156,6 +157,10 @@
     $("btMsg").textContent = "";
   }
   addClear($("backtest").querySelector("button"), $("btOut"), $("btMsg"), clear);
+  keepFresh($("btOut"), 60, async () => {
+    const id = latest, r = await ask();
+    return id === latest && (() => draw(r));
+  }, $("btMsg"));
   $("btSymbol").oninput = clear;
   $("btPeriod").onchange = clear;
   $("btRule").onchange = $("btFast").oninput = $("btSlow").oninput = () => {

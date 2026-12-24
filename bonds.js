@@ -101,26 +101,23 @@ const bonds = (() => {
     };
   }
 
-  // Runs work when the tab is open, and again on the first opening after a problem
-  const starts = [];
+  // Runs work when the tab is open: the first time, after a problem, and again once it is older than fresh milliseconds.
+  // The lists and yields come out once a day, so more often brings little
+  const starts = [], renewals = [];
   const isOpen = () => panel.classList.contains("open");
-  function whenOpen(message, work) {
-    let done = false, busy = false;
-    const run = async () => {
-      if (done || busy || !isOpen()) return;
-      busy = true;
-      try {
-        await work();
-        done = true;
-      } catch (e) {
-        message.textContent = `Couldn't load this at ${clock()}: ${e.message}`;
-      }
-      busy = false;
+  function whenOpen(message, work, fresh = 30 * 60 * 1000) {
+    let at = 0, busy = null;
+    const run = () => {
+      if (busy || !isOpen() || Date.now() - at < fresh - 30 * 1000) return busy;
+      return busy = work().then(() => at = Date.now(), e => message.textContent = `Couldn't load this at ${clock()}: ${e.message}`).finally(() => busy = null);
     };
+    const again = async () => { await busy; at = 0; return run(); };
     starts.push(run);
+    renewals.push(again);
     setTimeout(run);
-    return () => { done = false; return run(); };
+    return again;
   }
+  const renewAll = () => Promise.all(renewals.map(again => again()));
   addEventListener("hashchange", () => starts.forEach(run => run()));
   document.addEventListener("autorefresh", () => starts.forEach(run => run()));
 
@@ -130,15 +127,15 @@ const bonds = (() => {
     panel.append(made);
     return made;
   }
-  return {BLUE, ORANGE, TEAL, PINK, GRAY, LEFT, RIGHT, TOP, BOTTOM, rate, points, length, short, plot, ticks, frame, path, dot, column, near, upright, names, keyOf, timeline, whenOpen, section};
+  return {BLUE, ORANGE, TEAL, PINK, GRAY, LEFT, RIGHT, TOP, BOTTOM, rate, points, length, short, plot, ticks, frame, path, dot, column, near, upright, names, keyOf, timeline, whenOpen, renewAll, section};
 })();
 
 // ------------------------------------------------------------------ yield curves
 (() => {
-  const {BLUE, ORANGE, TEAL, PINK, rate, points, length, short, plot, frame, path, dot, column, near, upright, names, keyOf, timeline, whenOpen, section} = bonds;
+  const {BLUE, ORANGE, TEAL, PINK, rate, points, length, short, plot, frame, path, dot, column, near, upright, names, keyOf, timeline, whenOpen, renewAll, section} = bonds;
   const COLORS = {us: BLUE, ca: ORANGE, eu: TEAL, real: PINK};
   const box = section(`
-    <h2>Yield curves</h2>
+    <div class="row listHead"><h2>Yield curves</h2><button type="button" id="bondsRefresh" class="plain">Refresh</button></div>
     <p>What governments pay to borrow, from one month to 30 years. Compare countries, or today with any day since 1962.</p>
     <div id="curveMsg" role="status">Loading the yields of every day since 1962. The first time takes about 10 seconds…</div>
     <div id="curveBody" hidden>
@@ -279,6 +276,11 @@ const bonds = (() => {
   }
   $("curveCountry").onchange = $("curveYears").onchange = () => loadLines().catch(say);
   whenOpen(message, async () => { await load(); await loadLines(); });
+  $("bondsRefresh").onclick = async () => {
+    $("bondsRefresh").disabled = true;
+    await renewAll();
+    $("bondsRefresh").disabled = false;
+  };
 })();
 
 // ------------------------------------------------------------------ credit spreads
@@ -350,7 +352,9 @@ const bonds = (() => {
     found = await api("/api/bonds/spreads");
     message.textContent = found.failed ? "FRED didn't send all of them, so some are missing or older." : "";
     $("spreadBody").hidden = false;
+    const line = $("spreadLine").value;
     $("spreadLine").replaceChildren(...Object.keys(found.lines).map(n => new Option(/^Moody/.test(n) || /^All/.test(n) ? n : `Rated ${n}`, n)));
+    if (found.lines[line]) $("spreadLine").value = line;
     drawRange();
     drawLine();
     const all = found.rows.find(r => r.name === "All high yield");
@@ -437,10 +441,15 @@ const bonds = (() => {
     const r = await api(`/api/bonds/find?${last}${more ? `&more=${rows.length}` : ""}`);
     if (id !== asked) return;
     rows = more ? [...rows, ...r.rows] : r.rows;
-    message.textContent = `${r.count.toLocaleString("en-US")} bond${r.count === 1 ? "" : "s"}, prices of ${day(r.day)}.` + (r.failed.length ? ` iShares didn't send the lists of ${r.failed.join(", ")}, so some bonds or ratings are missing.` : "");
+    said(r);
     $("bondOut").hidden = false;
     drawRows(r.count);
     if (!more) draw(r);
+  }
+  let listed = null;    // the day of the prices on screen
+  function said(r) {
+    listed = r.day;
+    message.textContent = `${r.count.toLocaleString("en-US")} bond${r.count === 1 ? "" : "s"}, prices of ${day(r.day)}.` + (r.failed.length ? ` iShares didn't send the lists of ${r.failed.join(", ")}, so some bonds or ratings are missing.` : "");
   }
   const trying = work => work.catch(e => message.textContent = `Couldn't search: ${e.message}`);
   $("bondForm").onsubmit = e => { e.preventDefault(); trying(find()); };
@@ -457,7 +466,15 @@ const bonds = (() => {
     }
   }
   bonds.openById = open;
-  whenOpen(message, () => find());
+  // Later only a list with other prices is drawn again. It keeps the search on screen, whatever is in the boxes by now
+  whenOpen(message, async () => {
+    if (!last) return find();
+    const id = asked, r = await api(`/api/bonds/find?${last}`);
+    if (id !== asked || r.day === listed) return;
+    rows = r.rows;
+    said(r);
+    steady($("bondOut"), () => { drawRows(r.count); draw(r); });
+  });
 })();
 
 // ------------------------------------------------------------------ calculator

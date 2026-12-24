@@ -68,7 +68,7 @@
     }
   }
 
-  document.addEventListener("autorefresh", updateGains);
+  keepFresh($("gainMsg").closest("section"), 3, updateGains);
   document.addEventListener("traded", updateGains);
   document.addEventListener("cashchanged", updateGains);
   updateGains();

@@ -303,6 +303,15 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     draw();
   }
 
+  keepFresh($("cnOut"), 180, async () => {
+    const id = latest, found = await Promise.all(picked.map(async s => [s, await api(`/api/company-numbers/${encodeURIComponent(s)}`)]));
+    if (id !== latest) return;
+    return () => {
+      found.forEach(([s, r]) => loaded.set(s, r));
+      draw();
+    };
+  }, $("cnMsg"));
+
   $("cnForm").onsubmit = e => {
     e.preventDefault();
     const symbol = $("cnSymbol").value.trim().toUpperCase();

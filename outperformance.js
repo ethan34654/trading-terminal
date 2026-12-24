@@ -202,6 +202,12 @@
     }
   }
 
+  // Its last day is always a finished one, so there is something new once a day
+  keepFresh($("whyBody"), 180, async () => {
+    const id = latest, r = await api(`/api/outperformance?benchmark=${$("whyIndex").value}&period=${$("whyPeriod").value}`);
+    return id === latest && JSON.stringify(r) !== JSON.stringify(shown) && (() => draw(shown = r));
+  });
+
   $("whyIndex").value = shownPortfolio.currency === "CAD" ? "XIU" : "SPY";
   $("whyIndex").onchange = $("whyPeriod").onchange = update;
   $("whyStocks").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };

@@ -369,6 +369,12 @@
     await rest;
     if (id === request) $("economyRefresh").disabled = false;
   }
+  // Rates come out daily and most other figures monthly
+  keepFresh(panel, 60, async () => {
+    if (!latest) return;
+    const id = request, [r] = await Promise.all([api("/api/economy"), loadOthers()]);
+    return id === request && (() => draw(r));
+  });
   $("economyRefresh").onclick = update;
   $("economyYears").onchange = () => parts?.forEach(p => p.draw());
 

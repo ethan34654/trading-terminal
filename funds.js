@@ -166,6 +166,7 @@ const fundPage = (() => {
     body.hidden = true;
     return {
       show(...funds) { shown = funds; box.hidden = false; body.hidden = true; load(); },
+      again: load,
       hide() { latest++; box.hidden = true; }};
   }
   const grown = growth($("fundGrown"), "How it has done"), grownBoth = growth($("fundGrownBoth"), "How both have done");
@@ -186,7 +187,7 @@ const fundPage = (() => {
     $("fundList").innerHTML = `<tr><th>Holding</th><th>Part of the fund</th></tr>` + rows.map(h => `<tr><td>${holding(h)}${bar(h.part, rows[0].part)}</td><td>${small(h.part)}</td></tr>`).join("");
   }
 
-  function draw(r) {
+  function draw(r, first = true) {
     fund = r;
     const cost = r.fee == null ? "" : `${money(10000 * r.fee, r.currency)} a year on ${money(10000, r.currency).replace(".00", "")}`;
     $("fundName").textContent = `${r.name} (${r.symbol})`;
@@ -204,7 +205,7 @@ const fundPage = (() => {
     $("fundAbout").querySelector("p").textContent = r.about;
     $("fundOtherName").textContent = `Compare ${r.symbol} with`;
     $("fundOut").hidden = false;
-    grown.show(r);
+    if (first) grown.show(r);
   }
 
   function sourceNote(r) {
@@ -303,6 +304,15 @@ const fundPage = (() => {
     $("fundOut").hidden = true;
     $("fundMsg").textContent = "";
   }
+
+  // What a fund holds changes once a day at most, so it is only drawn again when it did
+  keepFresh($("fundOut"), 60, async () => {
+    const id = latest, r = await api(`/api/fund/${encodeURIComponent(fund.symbol)}`);
+    if (id !== latest) return;
+    grown.again();
+    if (!$("fundGrownBoth").hidden) grownBoth.again();
+    if (JSON.stringify(r) !== JSON.stringify(fund)) return () => draw(r, false);
+  }, $("fundMsg"));
 
   let second = null;    // the fund to compare with as soon as the first one is there. See open
   $("fundForm").onsubmit = async e => {

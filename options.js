@@ -243,7 +243,7 @@
   }
   const expiryList = c => c.expiries.map(e => `<option value="${e.date}">${day(e.date)} (${days(e.days)})</option>`).join("");
 
-  function showChain() {
+  function showChain(first = true) {
     const c = chain;
     $("ocHead").textContent = `${c.name} (${c.symbol}), ${money(c.stock)}. Prices from ${moment(c.at)}${c.open ? "" : ", when the market last closed"}.`;
     $("ocExpiry").innerHTML = expiryList(c);
@@ -254,11 +254,11 @@
     $("ocOut").hidden = false;
     drawChain();
     if (picked && (picked.symbol !== c.symbol || picked.expiry !== c.expiry)) closeTicket();
-    strikes = typed = null;
+    if (first) strikes = typed = null;
     $("osHint").hidden = $("osCards").hidden = true;
     $("osBody").hidden = false;
     $("osAhead").max = Math.floor(c.days);
-    $("osAhead").value = Math.floor(c.days / 2);
+    if (first) $("osAhead").value = Math.floor(c.days / 2);
     buildStrategy();
   }
 
@@ -278,6 +278,16 @@
       else hideChain();
     }
   }
+  // Waits while you are buying something or typing a price, because the numbers would change under your hands
+  keepFresh($("panel-options"), 5, async () => {
+    if (!chain || picked || !$("osTrade").hidden || $("osLegs").contains(document.activeElement)) return;
+    const id = chainAsked, found = await api(`/api/options/chain/${encodeURIComponent(chain.symbol)}?expiry=${chain.expiry}`);
+    if (id !== chainAsked || !chain || picked || !$("osTrade").hidden || $("osLegs").contains(document.activeElement)) return;
+    return () => {
+      chain = found;
+      showChain(false);
+    };
+  }, () => $("ocMsg"));
   function hideChain() {
     chain = null;
     asked++;

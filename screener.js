@@ -181,9 +181,16 @@
   }
 
   async function matches(wanted) {
-    const r = await api("/api/screener/run", readForm());
-    if (wanted()) drawResults(r);
+    const rules = readForm(), r = await api("/api/screener/run", rules);
+    if (!wanted()) return;
+    ran = rules;
+    drawResults(r);
   }
+  let ran = null;    // the filters of the results on screen, because the form can have others by now
+  keepFresh($("screenOut"), 30, async () => {
+    const id = job, r = await api("/api/screener/run", ran);
+    return id === job && (() => drawResults(r));
+  }, $("screenMsg"));
 
   // Closes the matches and keeps the filters
   const closeButton = addClear($("screenForm").querySelector("#screenSave button"), $("screenOut"), $("screenMsg"), () => {

@@ -281,6 +281,17 @@
     drawChart();
   }
 
+  const ask = () => api("/api/frontier", {symbols: stocks, years: Number($("efYears").value), limit: Number($("efLimit").value), returns: $("efReturns").value});
+  // It uses finished days, so there is something new once a day
+  keepFresh(body, 180, async () => {
+    const id = latest, r = await ask();
+    if (id !== latest || r.to === result.to) return;
+    return () => {
+      const risk = chosen.volatility;
+      draw(r);
+      choose(atRisk(Math.min(Math.max(risk, r.frontier[0].volatility), r.frontier.at(-1).volatility)));    // the mix you were looking at
+    };
+  }, message);
   $("efForm").onsubmit = async e => {
     e.preventDefault();
     if ((stocks || []).length < 2) return message.textContent = "Pick at least 2 stocks.";
@@ -289,7 +300,7 @@
     $("efGo").disabled = true;
     message.textContent = "Trying thousands of mixes. The first run of the day downloads years of prices…";
     try {
-      const r = await api("/api/frontier", {symbols: stocks, years: Number($("efYears").value), limit: Number($("efLimit").value), returns: $("efReturns").value});
+      const r = await ask();
       if (id !== latest) return;
       message.textContent = "";
       draw(r);
