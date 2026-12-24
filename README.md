@@ -56,7 +56,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
-- **Reports and export:** a report about your portfolio as an Excel file or PowerPoint slides, with charts, risk, attribution, your theses and valuations. Lists can be saved as CSV.
+- **Reports and export:** an Excel report about your portfolio, the market and the economy, with charts and tables. Lists can be saved as CSV.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
@@ -781,11 +781,14 @@ In the News tab. It shows the coming earnings and dividends of the stocks you ho
 
 Both are at the bottom of the Portfolio tab, and are about the portfolio that is open, in its currency. The log is worked out from your saved trades, orders, dividends and cash changes, and checks that they add up to your cash. It can't be edited.
 
-**Reports** ask the same functions as the page, so their numbers match it:
+**The Excel report** asks the same functions as the page, so its numbers match it. About half of it is your portfolio, and the rest is the market and the economy. The tabs have a color for each part.
 
-- **Excel** has a summary, a sheet for each subject with charts, and every list. Totals and the holdings' values are formulas. The Method sheet says how each figure is worked out, where it comes from and how old it is.
-- **PowerPoint** has about 15 slides. Each title says what stands out, worked out from the figures by fixed rules.
-- **Theses** are the reasons and notes in your trading journal. Slides show the newest one of each stock you hold.
+- **Summary** has the main numbers, what stands out and a link to every sheet. The sentences are worked out from the figures by fixed rules.
+- **Portfolio** covers performance, allocation, funds, risk, stress tests, correlation, attribution, other mixes, a 10-year outlook, dividends and dates, your journal and valuations.
+- **Market** covers prices, sectors, the biggest moves, world indexes and headlines.
+- **Economy** puts the US next to Canada: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
+- **Behind the numbers** says how each figure is worked out, where it comes from and how old it is, and has the values that the charts use.
+- **Your lists** are your holdings, trades, dividends and the rest. Totals and the holdings' values are formulas.
 - **Valuations** cover your 12 largest holdings that trade and report in US dollars.
 - **What can't be loaded** is left out, and the report says why. The first report of a day can take a minute.
 
@@ -901,7 +904,7 @@ This project is for education only and is not investment advice.
 | `transactions.py`, `transactions.js` | Transaction log |
 | `export.py`, `export.js` | The lists, and their section of the page |
 | `report.py` | What a report says: its numbers, tables and sentences |
-| `report_excel.py`, `report_slides.py` | Write the Excel and PowerPoint files |
+| `report_excel.py` | Writes the Excel files |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `analytics.py`, `analytics.js` | Portfolio analytics: the section and what its views share |
 | `frontier.py`, `value_at_risk.py`, `portfolio_risk.py`, `liquidity.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, value at risk, risk by holding and factors, liquidity, stress test, drawdowns and rolling returns, tax-loss harvesting |
@@ -956,7 +959,7 @@ This project is for education only and is not investment advice.
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
-| `test_report.py` | Checks of the Excel and PowerPoint reports |
+| `test_report.py` | Checks of the Excel report |
 | `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
