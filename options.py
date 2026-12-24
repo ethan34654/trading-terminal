@@ -80,6 +80,7 @@ class Option(BaseModel):
     volatility: float = Field(ge=1, le=1000)
     rate: float = Field(ge=-5, le=50)
     dividend: float = Field(0, ge=0, le=50)
+    real: float | None = Field(None, gt=0, le=1e6)    # what it costs in the market, to get the volatility it implies
 
 
 # ------------------------------------------------------------------ option chain
@@ -361,7 +362,8 @@ def calculate(o):
         curves[name] = [{"x": x, **values(**{name: x})} for x in points]
     found = values()
     own = max((o.stock - o.strike) * (1 if o.kind == "call" else -1), 0)
-    return {**found, "own": own, "now": now, "kind": o.kind, "strike": o.strike, "curves": curves,
+    implied = o.real and implied_volatility(o.kind, o.real, o.stock, o.strike, o.days / YEAR_DAYS, math.log1p(o.rate / 100), math.log1p(o.dividend / 100))
+    return {**found, "own": own, "real": o.real, "implied": implied, "now": now, "kind": o.kind, "strike": o.strike, "curves": curves,
             "even": o.strike + found["price"] * (1 if o.kind == "call" else -1)}
 
 

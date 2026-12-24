@@ -78,6 +78,7 @@
     const part = high.value > low.value ? Math.max(0, Math.min(1, (r.price - low.value) / (high.value - low.value))) : null;
     $("stockRange").innerHTML = part === null ? "" : `<div><span>${low.period === "Past year" ? "Between its low and high of the past year" : `Between its low and high. ${safe(low.period)}`}</span><b>${pct(part, 0)} of the way up</b></div>
       <div class="track"><i style="left:${part * 100}%"></i></div><div><span>${money(low.value, currency)}</span><span>${money(high.value, currency)}</span></div>`;
+    return part !== null;
   }
 
   // What is left of sales after each kind of cost, next to the margins it comes from
@@ -97,8 +98,8 @@
     $("stockKind").textContent = r.kind;
     const move = r.change === null ? "" : `<span class="${tone(r.change)}">${r.change < 0 ? "−" : "+"}${money(Math.abs(r.change), currency)} (${pct(r.percent, 2)})</span> since the previous close. `;
     $("stockPrice").innerHTML = `<b>${money(r.price, currency)}</b>${move}Price from ${r.price_date}.`;
-    $("stockGroups").innerHTML = r.groups.map(g => `<h3>${safe(g.name)}</h3><dl>${g.facts.map(fact).join("")}${g.name === "Profit and growth" ? salesBar(g.facts) : ""}</dl>`).join("");
-    drawRange(r);
+    const inRange = drawRange(r);    // then the bar has the lowest and highest price
+    $("stockGroups").innerHTML = r.groups.map(g => `<h3>${safe(g.name)}</h3><dl>${g.facts.filter(f => !inRange || !["Lowest price", "Highest price"].includes(f.name)).map(fact).join("")}${g.name === "Profit and growth" ? salesBar(g.facts) : ""}</dl>`).join("");
     $("stockDcf").hidden = r.fund;
     $("stockAbout").hidden = !r.about;
     $("stockAbout").querySelector("summary").textContent = r.fund ? "What the fund does" : "What the company does";

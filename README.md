@@ -16,7 +16,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, reports and export |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, trading journal, transaction log, reports and export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
@@ -61,7 +61,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
 - **Performance attribution:** how much of the difference between you and the S&P 500, S&P/TSX 60 or Nasdaq 100 came from sectors, stock picks, cash and currencies, by month, sector and stock.
-- **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
+- **Portfolio risk:** your biggest drop so far, and how today's holdings would have moved over the past year.
 - **Portfolio analytics:** the efficient frontier, value at risk and expected shortfall, which stocks add the most risk, factor exposure, how easily your stocks could be sold, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
 - **Portfolio X-ray:** what you really own by company, sector and country, looking inside every fund: hidden concentration, how much your funds overlap, what they cost and which companies moved them, with warnings when too much is in one place.
@@ -78,7 +78,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Credit risk:** what a company's bonds pay above government bonds, when its debt is due, what new loans would cost, and how likely a default is, also in a recession.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
-- **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
+- **Earnings analysis:** past results against what analysts expected, and what the stock did after each report.
 - **Earnings reactions:** how a stock moved in the days and weeks after past reports, after beats and after misses.
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
@@ -90,7 +90,6 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Market Forecasting Lab:** ARIMA, exponential smoothing, linear regression, random forest, XGBoost, an LSTM neural network, GARCH and more, up to five side by side on one chart, with a leaderboard of how right each would have been. For one stock or your whole portfolio.
 - **Forecast tools:** the market regime, mean reversion, a momentum ranking, pairs trading, option prices, CAPM, Fama-French factors and the risk of a rare crash.
 - **Financial calendar:** earnings, dividends and US and Canadian economic announcements by month.
-- **Earnings calendar:** the next earnings date for each stock you hold or watch, marked as confirmed or an estimate.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
 - **Short selling:** bet on a falling stock with paper money: borrow shares, sell them and buy them back later.
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
@@ -307,7 +306,7 @@ At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks
 
 A few trades can show any pattern by luck. So the journal judges a group only after 10 trades in at least 5 different stocks, with as many to compare them with, and buys count once they are 30 days old. Results are compared with the S&P 500 over the same days. Trades of the same stock count as related, and a pattern has to be stronger the more of them are checked at once (Holm's method). Until then it says **Too early to say** or **Could be luck**. Reinvested dividends and shares from options aren't your choice, so they aren't judged.
 
-The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more. Recent trades also has what each trade came to, and how far the price has moved since for stocks you still hold.
+The journal shows your last 100 trades. Pick **Last 500** or **All time** above it to see more. For what each trade came to, and how far the price has moved since for stocks you still hold, pick **Buys and sells** in the transaction log.
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
@@ -366,7 +365,7 @@ Your mix stays as it is today, and cash earns nothing. Taxes, costs and inflatio
 
 ### Portfolio risk
 
-Every percentage is a part of the whole account, cash included. Sectors come from Yahoo.
+Your largest companies and sectors are in Portfolio X-ray, which also counts what is inside your funds. Every drop is in Portfolio analytics, under Drawdowns.
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or withdraw doesn't count as a rise or a drop.
 
@@ -496,7 +495,7 @@ Up to 5 years of reports for one company, with its next report date on top.
 - **Profit per share** is compared with what analysts expected and with a year earlier.
 - **Sales surprises** build up over time. Yahoo has no past sales estimates, so the app saves the current one before each report, for the stocks you trade, watch or look up here, and compares it afterwards. This only works if the app runs at some point in the weeks before the report.
 - **The price after a report** is measured from the last close before it to the first close after it, and over 5 trading days, next to the S&P 500 on the first day.
-- **Yearly growth** covers sales, profit and profit per share for the last few fiscal years.
+- **Sales and profit by year** opens Financial statements, where **Change on a year earlier** shows the growth.
 
 It updates only when you click **Show earnings**, and company figures are kept for 12 hours.
 
@@ -610,14 +609,14 @@ The machine learning models train on up to eight years of prices and again after
 | **Momentum ranking** | 3 to 30 stocks ranked by their returns over 1, 3, 6 and 12 months, next to the S&P 500, and whether buying the strongest every month beat holding the whole list |
 | **Pairs trading** | Whether two stocks, or any pair from a list of up to 12, keep a steady price relation (cointegration), the gap between them now, and a past test of trading such gaps |
 | **What a stock moves with** | How much of its weekly moves the market, a sector, bonds, the dollar or other tickers explain |
-| **Black-Scholes** | What an option should cost, how that changes, and the volatility its real price implies |
-| **Implied volatility** | How much movement real option prices from Yahoo expect, next to the past year's |
 | **CAPM** | The fair return for a stock's market risk, and whether it earned more than that |
 | **Fama-French** | How much of stocks' returns comes from the market, size, value, profitability and investment. The factor data comes from Kenneth French's website |
 | **VAR** | How a stock, the S&P 500, yields, the dollar, oil, gold or the VIX move together, and whether one's past helps predict another |
 | **Kalman trend** | The trend below a price's noise, and how the stock's beta changed |
 | **Bayesian chances** | The chance of each return, from your own belief updated with every past day |
 | **Extreme value theory** | How bad a very rare day could be |
+
+Prices and implied volatility of options are in the Options tab.
 
 - **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
 - **Pairs trading** needs a short position in one of the two stocks. You can try it with [paper money](#short-selling-and-trading-options).
@@ -629,7 +628,7 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 - **The chain** has bid, ask, volume, open interest and implied volatility for each strike. Prices come from Yahoo and are delayed.
 - **Before you pick a stock**, a picture of each strategy shows where it makes and loses money. Click one to choose it.
 - **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
-- **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates.
+- **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates, and which volatility its real price implies.
 
 Results at expiration follow from the prices alone. Values before that, the chance of a profit and the Greeks are Black-Scholes estimates. **Trade this with paper money** places the strategy as a paper trade.
 
@@ -665,7 +664,7 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 - **What other countries lack:** the page says "No free source" where there is none, such as unemployment in China, India and Brazil. China's growth is only there for whole years. The bond market part and the coming announcements stay with the US and Canada.
 - **An overview:** the bond market, currencies and commodities are short lists here. Click a currency or a commodity to see it up close in its own tab. Yield curves, forward rates and futures contracts are only in the Bonds, Currencies and Commodities tabs.
 - **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out. Coal is the International Monetary Fund's average price of Australian coal for each month, through FRED, because no free source still updates a daily one. It comes out a few weeks after the month ends.
-- **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
+- **Coming announcements** are the next six. The financial calendar in the News tab has all of them, about three weeks ahead. After that only interest rate decisions are listed.
 
 ### Bonds
 
@@ -759,11 +758,9 @@ In the News tab. Pick the stocks you own or your watchlist, then narrow it to on
 
 **Save** keeps an article or event at the bottom of the tab, where you can add a note. Saved items stay after the news feed has dropped the article. They are kept in `trades.db`, next to your trades.
 
-### Earnings calendar and dividend forecast
+### Dividend forecast
 
-Both are in the Portfolio tab. Yahoo's calendar supplies the earnings dates, and the app marks each one **Confirmed** or **Estimate** as Yahoo does. If Yahoo gives a range of days or doesn't say, the date counts as an estimate.
-
-The dividend forecast assumes each company keeps paying what it pays now. It is only an estimate. Your cash gets the real dividends, when they happen.
+It is in the Portfolio tab, and assumes each company keeps paying what it pays now. It is only an estimate. Your cash gets the real dividends, when they happen.
 
 - **Companies that pay at least four times a year** are assumed to repeat their latest amount. Those that pay once or twice a year repeat their last year of payments, and funds repeat their average payment of the past year.
 - **Dates** follow last year's, unless Yahoo's calendar already lists the next one. They are ex-dividend dates: you need to own the stock before that day to get the payment.
@@ -771,11 +768,11 @@ The dividend forecast assumes each company keeps paying what it pays now. It is 
 - **No forecast** is made for a stock that has paid only once or seems to have stopped paying.
 - **Stock splits** are already counted, because Yahoo gives past dividends in today's shares.
 
-Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The two sections update every hour, and when you trade or change your watchlist.
+Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The forecast updates every hour, and when you trade.
 
 ### Financial calendar
 
-In the News tab. It shows the coming earnings and dividends of the stocks you hold or watch, and economic announcements for the US and Canada. Dates that are estimates say so. Announcements are listed about three weeks ahead, in your computer's time zone.
+In the News tab. It shows the coming earnings and dividends of the stocks you hold or watch, and economic announcements for the US and Canada. Earnings dates come from Yahoo, and the app marks each one **Confirmed** or **Estimated** as Yahoo does. If Yahoo gives a range of days or doesn't say, it counts as an estimate. Announcements are listed about three weeks ahead, in your computer's time zone.
 
 ### Transaction log, reports and export
 
@@ -873,7 +870,7 @@ This project is for education only and is not investment advice.
 | `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
-| `risk.py`, `risk.js` | Portfolio risk: largest stock and sector, cash and biggest drop, and their section of the page |
+| `risk.py`, `risk.js` | The parts of the account by stock and sector, for the reports, and its biggest drop, with the Portfolio risk section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
 | `metrics.py`, `metrics.js` | Volatility, beta, Sharpe ratio and Sortino ratio of today's holdings, inside the portfolio risk section |
 | `portfolios.py`, `portfolios.js` | Separate portfolios, the change of an older `trades.db`, and the switcher. Read the top of `portfolios.py` before you write to `trades.db` |
@@ -925,7 +922,7 @@ This project is for education only and is not investment advice.
 | `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility and the Market tab |
 | `events.py`, `events.js` | Events and news by stock, and their section of the page |
 | `bookmarks.py`, `bookmarks.js` | Saved articles and events with notes, and their section of the page |
-| `upcoming.py`, `upcoming.js` | Earnings calendar and dividend forecast, and their sections of the page |
+| `upcoming.py`, `upcoming.js` | Coming earnings dates for the financial calendar, and the dividend forecast with its section of the page |
 | `financial_calendar.py`, `financial_calendar.js` | Financial calendar |
 | `dcf.py` | DCF model and sensitivity table |
 | `football.js`, `football_field.py`, `takeovers.js` | Valuation football field, with past multiples and the takeovers you add |

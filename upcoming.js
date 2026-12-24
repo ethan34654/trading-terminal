@@ -1,8 +1,8 @@
-// Upcoming earnings dates and the dividend forecast. Uses $, api, money, accountMoney, clock, openChart and watched from index.html.
+// The dividend forecast. The earnings dates are in financial_calendar.js. Uses $, api, accountMoney, clock and openChart from index.html.
 (() => {
   const HOUR = 60 * 60 * 1000;
-  const earnings = document.createElement("section"), dividends = document.createElement("section");
-  earnings.innerHTML = `
+  const dividends = document.createElement("section");
+  dividends.innerHTML = `
     <style>
       .upNote,.upDim{color:var(--dim)}
       .upNote p{margin:8px 0 0}
@@ -17,15 +17,10 @@
       #divStats b{display:block;font-size:20px;font-weight:600}
       #divBody h3{font-size:14px;margin:16px 0 4px}
       #divNext .month td{color:var(--dim);background:var(--bg)}
-      #earnTable td,#earnTable th,#divNext td,#divNext th,#divStocks td:not(:last-child){white-space:nowrap}
+      #divNext td,#divNext th,#divStocks td:not(:last-child){white-space:nowrap}
       #divStocks td{vertical-align:top}
       #divStocks td:last-child,#divStocks th:last-child{text-align:left;padding-left:20px;min-width:240px}
     </style>
-    <h2 id="earnTitle">Earnings calendar</h2>
-    <div class="scroll" tabindex="0" role="region" aria-labelledby="earnTitle"><table id="earnTable"></table></div>
-    <div id="earnNote" class="upNote loadable">Loading…</div>
-    <div id="earnMsg" class="upMsg" role="status"></div>`;
-  dividends.innerHTML = `
     <h2>Dividend forecast</h2>
     <p id="divWarn">This is only an estimate. When a stock really does pay a dividend, the app adds the actual amount to your cash, and Cash and dividends above lists it.</p>
     <div id="divBody" hidden>
@@ -37,7 +32,7 @@
     </div>
     <div id="divNote" class="upNote loadable">Loading…</div>
     <div id="divMsg" class="upMsg" role="status"></div>`;
-  $("tradesTitle").closest("section").before(earnings, dividends);
+  $("journalList").closest("section").before(dividends);
 
   const at = iso => new Date(iso + "T00:00");
   const day = (iso, year = true) => at(iso).toLocaleDateString("en-US", {month: "short", day: "numeric", ...(year && {year: "numeric"})});
@@ -47,26 +42,6 @@
   const paragraphs = lines => lines.filter(Boolean).map(text => `<p>${text}</p>`).join("");
   const note = text => `<span class="note">${text}</span>`;    // a long explanation, behind the button of look.js
   const often = {1: "once a year", 2: "twice a year", 4: "every 3 months", 12: "every month", 52: "every week"};
-
-  function drawEarnings(r) {
-    const {reports, no_date, funds, failed} = r.earnings;
-    const away = iso => {
-      const days = Math.round((at(iso) - at(r.today)) / 864e5);
-      return days < 0 ? "from now" : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
-    };
-    table($("earnTable"), ["Stock", "Report date", "", "Date is", "Expected profit per share"], reports.map(e =>
-      `<tr><td>${link(e.symbol)} <span class="upDim">${e.held ? "you own it" : "watchlist"}</span></td>
-        <td>${e.from === e.to ? day(e.from) : `${day(e.from, false)} to ${day(e.to)}`}</td><td class="upDim">${away(e.from)}</td>
-        <td>${tag(e.confirmed, e.confirmed ? "Confirmed" : "Estimate")}</td><td>${e.eps === null ? "n/a" : money(e.eps, e.currency)}</td></tr>`),
-      no_date.length + funds.length + failed.length ? "No upcoming dates found." : "Buy a stock or add one to your watchlist to see its next earnings date.");
-    $("earnNote").innerHTML = paragraphs([
-      reports.length && note("Dates and expected profit come from Yahoo. The expected profit per share is the average of analysts' guesses. A date marked Estimate isn't confirmed and can move by days or weeks, and even a confirmed date can change."),
-      no_date.length && `Yahoo has no upcoming date for ${no_date.join(", ")}.`,
-      funds.length && `${funds.join(", ")} ${funds.length === 1 ? "is a fund" : "are funds"}, and funds don't report earnings.`,
-      failed.length && `Yahoo didn't give a calendar for ${failed.join(", ")}. The app asks again after 15 minutes.`,
-      r.problem && "Your holdings couldn't be loaded, so this includes every stock you have traded.",
-    ]);
-  }
 
   function assumption(s) {
     const left = s.one_off.length ? ` Leaves out ${s.one_off.map(o => `${perShare(o.amount, s.currency)} on ${day(o.date)}`).join(" and ")}, which looks like a one-time payment.` : "";
@@ -127,40 +102,25 @@
   }
 
   let latest = 0, updated = 0;    // latest: so an older, slower reply can't replace a newer one
-  let listed = null, changed = false;    // the watchlist in the last reply, and whether it changed while waiting for one
-  const onWatchlist = () => watched.map(w => w.symbol).join();
 
   async function update() {
     const id = ++latest;
-    listed = null;
     try {
       const r = await api("/api/upcoming");
       if (id !== latest) return;
-      drawEarnings(r);
       drawDividends(r);
-      $("earnMsg").textContent = "";
       updated = r.problem ? 0 : Date.now();
-      listed = r.watchlist.join();
-      if (changed) onChange();
     } catch (e) {
       if (id !== latest) return;
-      for (const name of ["earn", "div"]) {
-        if ($(`${name}Note`).textContent === "Loading…") $(`${name}Note`).textContent = "";
-        $(`${name}Msg`).textContent = `Couldn't update this at ${clock()}: ${e.message}`;
-      }
+      if ($("divNote").textContent === "Loading…") $("divNote").textContent = "";
+      $("divMsg").textContent = `Couldn't update this at ${clock()}: ${e.message}`;
       updated = 0;
     }
-  }
-
-  function onChange() {
-    changed = listed === null;
-    if (!changed && onWatchlist() !== listed) update();
   }
 
   // These hardly change, so every hour is enough. After a problem the next refresh tries again.
   document.addEventListener("autorefresh", () => { if (Date.now() - updated >= HOUR) update(); });
   document.addEventListener("traded", update);
-  document.addEventListener("watchlistchanged", onChange);
-  for (const section of [earnings, dividends]) section.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+  dividends.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
   update();
 })();

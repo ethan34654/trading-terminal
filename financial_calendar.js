@@ -120,7 +120,7 @@
       const r = await api("/api/financial-calendar");
       if (id !== latest) return;
       events = sorted(r.events);
-      $("calMsg").textContent = r.problems.join(" ");
+      $("calMsg").textContent = [...r.problems, r.no_date.length && `Yahoo has no coming earnings date for ${r.no_date.join(", ")}.`].filter(Boolean).join(" ");
       updated = r.problems.length ? 0 : Date.now();
       draw();
     } catch (e) {
