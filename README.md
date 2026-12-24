@@ -24,6 +24,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
 | **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
+| **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
 | **News** | News for your stocks and the market, and a financial calendar |
 | **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
@@ -89,6 +90,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
 - **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
+- **Commodities:** 23 of them, from oil, gas and coal to gold, nickel, wheat and coffee, with past returns, volatility, what each delivery month costs, and correlations.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
@@ -621,6 +623,16 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 
 `python -m unittest test_currency_market` checks the calculations.
 
+### Commodities
+
+Nothing is downloaded until you open the tab. Prices are from the last finished trading day and are kept until the next one.
+
+- **Daily prices** are Yahoo's futures prices of 21 commodities, always of the nearest contract. When one contract takes over from the last, the price makes a step that nobody gained or lost. That step is in the returns and the volatility.
+- **Coal and nickel are monthly.** They are the International Monetary Fund's average price of each month, through FRED, and come out a few weeks after the month ends. Yahoo's only coal future ended in December 2025.
+- **Futures prices by delivery month** cover about two years ahead, next to a month earlier. The comparison is with the same season a year later, because gas costs more for winter. Of European gas and aluminum Yahoo only has the next few months.
+- **Volatility and correlations** use daily changes of the past year. To include coal and nickel, switch to monthly averages of the past five years.
+- **Left out,** because no free source is good enough: a daily coal price, coal and nickel futures, warehouse stocks, and the return of actually holding futures.
+
 ### Watchlist
 
 ![Watchlist with Apple's price and its change since the previous close](docs/screenshots/watchlist.png)
@@ -823,6 +835,7 @@ This project is for education only and is not investment advice.
 | `bonds.py`, `bonds.js`, `my_bonds.js` | The Bonds tab |
 | `bond_lists.py`, `bond_rates.py`, `bond_math.py` | Prices of single bonds, yield curves and credit spreads, and the arithmetic of a bond |
 | `economy_countries.py` | The countries that can be added to the Economy tab |
+| `commodities.py`, `commodities.js` | The Commodities tab. To add a futures price, add a line to `FUTURES` and its code to `ORDER` |
 | `volatility_surface.py`, `volatility_surface.js` | Volatility surface explorer in the Options tab |
 | `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
 | `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |
@@ -836,7 +849,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

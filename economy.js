@@ -40,7 +40,7 @@
     <div id="economyBody" class="panel open" hidden></div>
     <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div>
       <p><button type="button" class="link" id="economyToCurrencies">See more currencies, forward rates and your own exposure</button></p></section>
-    <section><h2>Commodities</h2><div class="economyMoney" data-group="commodities"></div></section>
+    <section><h2>Commodities</h2><p style="margin:0 0 8px"><a href="#commodities" style="color:inherit">Coal, futures contracts, past years and what moves together are in the Commodities tab</a></p><div class="economyMoney" data-group="commodities"></div></section>
     <section><h2>Coming announcements</h2><div id="calendarMsg" class="dim" role="status">Loading…</div>
       <table id="economyEvents"></table>
       <details id="economyPast"><summary>Results of the past week</summary><table id="economyResults"></table></details>

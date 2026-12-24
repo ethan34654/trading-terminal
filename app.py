@@ -23,6 +23,7 @@ from candles import RANGES, SIZES, candles_of
 from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
 from company_research import company_research_router
 from company_numbers import router as company_numbers_router
+from commodities import router as commodities_router
 from compare_chart import router as compare_chart_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
@@ -593,6 +594,7 @@ app.include_router(network_router(clean))    # what moves together in the market
 economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(currency_market_router(economy, shares_only))    # exchange rates, forward rates and what your portfolio depends on
+app.include_router(commodities_router)    # energy, metals, crops and livestock
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
