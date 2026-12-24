@@ -30,7 +30,7 @@
     <h2>Dividend center</h2>
     <p>Shows how a stock's dividend has grown, whether the company can afford it, and what it could pay you.</p>
     <form id="dc" class="row">
-      <label>Company or ticker<input id="dcSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="dcSymbol" data-for="usd" data-ticker required placeholder="Company or ticker"></label>
       <button>Show dividends</button>
     </form>
     <div id="dcMsg" role="status"></div>

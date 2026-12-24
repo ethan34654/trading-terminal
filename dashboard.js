@@ -268,7 +268,8 @@
         item.pinned = only.value === "one";
         input.hidden = show.hidden = !item.pinned;
         if (item.pinned) {
-          item.stock = input.value = from || "";    // starts with the one on screen
+          item.stock = from || "";    // keeps showing the one on screen until another is typed
+          input.value = "";
           input.focus();
         }
         item.stock ||= null;
@@ -278,7 +279,7 @@
         fill(item);
       }}, new Option("Follow Trade", "trade", !item.pinned, !item.pinned), new Option("One stock", "one", Boolean(item.pinned), Boolean(item.pinned)));
       const show = el("button", {className: "plain", textContent: "Show", hidden: follows(item)});
-      const input = el("input", {value: item.stock || "", hidden: follows(item), required: true, placeholder: exampleTicker(), autocomplete: "off", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
+      const input = el("input", {hidden: follows(item), required: true, placeholder: exampleTicker(), autocomplete: "off", data: {ticker: ""}, aria: {label: "Company or ticker for this widget"}});
       const pick = el("form", {onsubmit: e => {
         e.preventDefault();
         item.stock = input.value = input.value.trim().toUpperCase();

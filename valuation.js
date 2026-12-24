@@ -30,7 +30,7 @@
     <h2>Valuation calculators</h2>
     <p>Values a stock in five ways. Then open one to change its numbers.</p>
     <form id="val" class="row">
-      <label>Company or ticker<input id="valSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="valSymbol" data-for="dollar reports" required maxlength="10"></label>
       <button>Compare methods</button>
     </form>
     <div id="valMsg" role="status"></div>

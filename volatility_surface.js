@@ -29,7 +29,7 @@
     <h2>Volatility surface explorer</h2>
     <p>Implied volatility is how much movement the price of an option expects. <span class="note">It differs from strike to strike and from date to date, and this shows the whole picture for one stock.</span></p>
     <form id="vsForm" class="row">
-      <label>Company or ticker<input id="vsSymbol" data-ticker required></label>
+      <label>Company or ticker<input id="vsSymbol" data-for="options" data-ticker required></label>
       <button>Show surface</button>
     </form>
     <div id="vsMsg" class="msg" role="status"></div>

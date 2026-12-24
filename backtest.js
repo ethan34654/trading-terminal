@@ -19,7 +19,7 @@
     <h2>Strategy backtest</h2>
     <p id="btRuleText"></p>
     <form id="backtest" class="row">
-      <label>Company or ticker<input id="btSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="btSymbol" data-for="usd" required maxlength="10"></label>
       <label>Rule<select id="btRule">
         <option value="1 20">Price and its 20-day average</option>
         <option value="20 50">20-day and 50-day averages</option>

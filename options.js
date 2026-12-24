@@ -66,7 +66,7 @@
     <h2>Option chain</h2>
     <p>A call is the right to buy a stock at a set price, the strike. A put is the right to sell at it. One contract is for 100 shares.</p>
     <form id="ocForm" class="row">
-      <label>Company or ticker<input id="ocSymbol" data-ticker required></label>
+      <label>Company or ticker<input id="ocSymbol" data-for="options" data-ticker required></label>
       <button>Show options</button>
     </form>
     <div id="ocMsg" class="msg" role="status"></div>

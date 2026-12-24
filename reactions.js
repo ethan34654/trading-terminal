@@ -25,7 +25,7 @@
     <h2>Earnings reactions</h2>
     <p>Shows how a stock moved in the days and weeks after past reports, and how much more it swings then.</p>
     <form id="re" class="row">
-      <label>Company or ticker<input id="reSymbol" data-ticker required placeholder="Company or ticker"></label>
+      <label>Company or ticker<input id="reSymbol" data-for="company" data-ticker required placeholder="Company or ticker"></label>
       <button>Show reactions</button>
     </form>
     <div id="reMsg" role="status"></div>

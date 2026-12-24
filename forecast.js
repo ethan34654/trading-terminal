@@ -53,7 +53,7 @@
     <p class="dim">Run several forecasting models on one stock or on your whole portfolio, compare them on one chart, and see how right each one would have been on past prices.</p>
     <form id="fcForm" class="row">
       <label>What to forecast<select id="fcWhat"><option value="stock">One stock</option><option value="portfolio">My portfolio</option></select></label>
-      <label id="fcStock">Company or ticker<input id="fcSymbol" required></label>
+      <label id="fcStock">Company or ticker<input id="fcSymbol" data-for="usd" required></label>
       <label>Forecast<select id="fcKind"><option value="price">Price</option><option value="volatility">Volatility</option></select></label>
       <label>How far ahead<select id="fcHorizon"><option value="5">5 trading days</option><option value="30" selected>30 trading days</option><option value="90">90 trading days</option></select></label>
       <label>Test on the past<select id="fcYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
@@ -402,8 +402,8 @@
     };
     const chosen = () => reports.find(r => r.key === pick.value);
     const field = b => b.type === "select" ? `<select name="${safe(b.name)}">${b.options.map(([value, label]) => `<option value="${safe(value)}" ${value === b.value ? "selected" : ""}>${safe(label)}</option>`).join("")}</select>`
-      : b.label === "Compare with" ? `<input name="${safe(b.name)}" ${b.type === "ticker" ? "data-ticker data-example" : ""} placeholder="${safe(b.value)} if left empty">`
-      : `<input name="${safe(b.name)}" required ${b.type === "number" ? `type="number" step="any" ${b.min === undefined ? "" : `min="${b.min}"`} ${b.max === undefined ? "" : `max="${b.max}"`} value="${safe(b.value)}"` : `placeholder="${b.value ? `e.g. ${safe(b.value)}` : exampleTicker()}" ${b.type !== "ticker" ? "" : b.value ? "data-ticker data-example" : "data-ticker"}`}>`;
+      : b.label === "Compare with" ? `<input name="${safe(b.name)}" ${b.type === "ticker" ? "data-ticker data-example" : b.type === "tickers" ? "data-ticker data-many data-example" : ""} placeholder="${safe(b.value)} if left empty">`
+      : `<input name="${safe(b.name)}" required ${b.type === "number" ? `type="number" step="any" ${b.min === undefined ? "" : `min="${b.min}"`} ${b.max === undefined ? "" : `max="${b.max}"`} value="${safe(b.value)}"` : `placeholder="${b.value ? `e.g. ${safe(b.value)}` : exampleTicker()}" ${b.type === "tickers" ? "data-ticker data-many data-example" : b.type !== "ticker" ? "" : b.value ? "data-ticker data-example" : "data-ticker"}`}>`;
     const show = () => {
       wipe();
       find("p").textContent = chosen().about;

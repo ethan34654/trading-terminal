@@ -84,7 +84,7 @@ const alternatives = (() => {
     <p class="note">FFO is an estimate of this app from the past four reported quarters, because no free source collects what companies publish. A <b>~</b> means that it is less sure: much of the property is in joint ventures, whose depreciation isn't in the statements, or another way to work it out gives a quite different number. Mortgage lenders own loans instead of buildings, so they have a price to book value in its place.</p>`);
   section(`
     <h2>One REIT up close</h2>
-    <form id="reitForm" class="row"><label>REIT or ticker<input id="reitSymbol" data-ticker required></label><button>Show REIT</button></form>
+    <form id="reitForm" class="row"><label>REIT or ticker<input id="reitSymbol" data-for="reit" data-ticker data-example required placeholder="e.g. WELL"></label><button>Show REIT</button></form>
     <div id="reitOneMsg" role="status">Click a name in the table above, or type any REIT, such as O or REI-UN.TO.</div>
     <div id="reitOne" hidden>
       <div id="reitName" style="font-size:16px;margin:6px 0"></div>
@@ -203,7 +203,6 @@ const alternatives = (() => {
     data = await api("/api/reits");
     draw();
     if (one) drawOne();
-    else await open(latestPortfolio?.holdings.find(h => data.rows.some(r => r.symbol === h.symbol))?.symbol || data.rows[0].symbol);
   }, 15 * 60 * 1000);
   $("reitRefresh").onclick = async () => {
     $("reitRefresh").disabled = true;

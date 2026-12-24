@@ -23,7 +23,7 @@
     <h2>DCF valuation</h2>
     <p>Estimates what a share is worth from the cash the company could make in the future. Leave a percentage empty to use one worked out from the company's own history.</p>
     <form id="dcf" class="row">
-      <label>Company or ticker<input id="dcfSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="dcfSymbol" data-for="dcf" required maxlength="10"></label>
       <label>Year 1 growth %<input id="dcfGrowth" type="number" step="any" min="-50" max="100" placeholder="Auto"></label>
       <label>Discount rate %<input id="dcfDiscount" type="number" step="any" min="0.1" max="50" placeholder="Auto"></label>
       <label>Terminal growth %<input id="dcfTerminal" type="number" step="any" min="-5" max="10" placeholder="Auto"></label>

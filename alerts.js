@@ -43,7 +43,7 @@
     <p class="dim">Get told once when a stock or your account does what you are waiting for. An alert never trades. <strong>Alerts are only checked while the app is running</strong> and your computer is awake.</p>
     <div id="alertSets"></div>
     <form id="alertForm" class="row">
-      <label id="alertSymbolBox">Company or ticker<input id="alertSymbol" data-chart required></label>
+      <label id="alertSymbolBox">Company or ticker<input id="alertSymbol" data-for="north america" data-chart required></label>
       <label>What to watch for<select id="alertKind">
         <optgroup label="Price">
           <option value="price_above">Price rises to</option>

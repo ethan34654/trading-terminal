@@ -32,10 +32,10 @@
     <details id="hcBox"><summary>Record a merger or spin-off</summary>
       <form id="hcForm" class="row" style="margin-top:12px">
         <label>What happened<select id="hcKind"><option value="merger">Bought, merged or renamed</option><option value="spin-off">Spun off a company</option></select></label>
-        <label>Your stock<input id="hcSymbol" required maxlength="10" size="8"></label>
+        <label>Your stock<input id="hcSymbol" data-ticker data-for="held" required size="12"></label>
         <label>First day after it<input id="hcDate" type="date" required></label>
         <label id="hcCashBox">Cash per share, in the stock's currency<input id="hcCash" type="number" min="0" step="any" placeholder="0"></label>
-        <label><span id="hcNewName">New ticker</span><input id="hcNew" maxlength="10" size="8"></label>
+        <label><span id="hcNewName">New ticker</span><input id="hcNew" data-ticker size="12"></label>
         <label>New shares<input id="hcShares" type="number" min="0" step="any" placeholder="1"></label>
         <label>for every … old<input id="hcPer" type="number" min="0.000001" step="any" value="1" required></label>
         <button>Record it</button>

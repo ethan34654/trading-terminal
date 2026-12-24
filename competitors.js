@@ -29,7 +29,7 @@
     <h2>Compare companies</h2>
     <p class="dim">Put 2 to 5 companies side by side. The leader of each row and category is highlighted. Companies in the same business compare best.</p>
     <form id="rivalForm" class="row">
-      <label>Company or ticker<input id="rivalSymbol" required></label>
+      <label>Company or ticker<input id="rivalSymbol" data-for="usd company" required></label>
       <button>Add company</button>
       <button type="button" class="plain" id="rivalClear">Clear</button>
     </form>

@@ -30,7 +30,7 @@ const companyResearch = (() => {
     <h2>Company research</h2>
     <p>Financial statements, analyst estimates, earnings calls, owners and SEC filings of one company, how it compares with its industry and competitors, how well it can carry its debt, and how likely it is to default.</p>
     <form id="coForm" class="row">
-      <label>Company or ticker<input id="coSymbol" data-ticker required></label>
+      <label>Company or ticker<input id="coSymbol" data-for="company" data-ticker required></label>
       <button>Show company</button>
     </form>
     <div id="coMsg" role="status"></div>

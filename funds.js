@@ -56,7 +56,7 @@ const fundPage = (() => {
     <h2>ETFs and funds</h2>
     <p>What a fund holds and costs, and how much two funds have in common.</p>
     <form id="fundForm" class="row">
-      <label>Fund name or ticker<input id="fundSymbol" data-ticker data-example required placeholder="e.g. XIU.TO or SPY"></label>
+      <label>Fund name or ticker<input id="fundSymbol" data-for="fund" data-ticker data-example required placeholder="e.g. XIU.TO or SPY"></label>
       <button>Show fund</button>
     </form>
     <div id="fundMsg" role="status"></div>
@@ -78,7 +78,7 @@ const fundPage = (() => {
         <h3>Overlap with another fund</h3>
         <p class="dim">Two funds with a high overlap are mostly the same investment, so owning both spreads your risk little.</p>
         <form id="fundOther" class="row">
-          <label><span id="fundOtherName">Compare with</span><input id="fundSecond" data-ticker data-example required placeholder="e.g. QQQ or VFV.TO"></label>
+          <label><span id="fundOtherName">Compare with</span><input id="fundSecond" data-for="fund" data-ticker data-example required placeholder="e.g. QQQ or VFV.TO"></label>
           <button>Compare</button>
         </form>
         <div id="fundOtherMsg" role="status"></div>
