@@ -26,7 +26,7 @@ import fund_companies
 import news
 import search
 import short_interest
-from company_research import filings, sec
+from company_research import company_bonds, filings, sec
 from forecast import finished_day
 from forecast_models.factors import load_factors
 from performance import MARKET_TIME
@@ -167,6 +167,10 @@ def check_sec():
     return Reading(date.fromisoformat(max(sec.get_json("https://data.sec.gov/submissions/CIK0000320193.json")["filings"]["recent"]["filingDate"])))
 
 
+def check_treasury():
+    return Reading(company_bonds.newest_day(today()))
+
+
 def check_finra():
     return Reading(date.fromisoformat(short_interest.fetch_finra(COMPANY)[-1]["date"]))
 
@@ -226,6 +230,7 @@ SOURCES = [
     Source("fund companies", "Fund companies' own sites", "Everything that funds hold", "Research", check_funds, 7),
     Source("bonds", "iShares bond lists", "Prices and yields of single bonds", "Bonds", check_bonds, 7),
     Source("euro curve", "Eurostat yield curve", "Euro government bond yields", "Bonds", check_euro, 7),
+    Source("treasury", "US Treasury", "Government bond yields for credit spreads", "Research", check_treasury, 5),
     Source("finra", "FINRA", "Short interest reports, twice a month", "Research", check_finra, 30),
     Source("borrow fees", "Interactive Brokers' list", "Borrow fees for short sellers", "Research", check_fees),
     Source("french", "Kenneth French's data library", "Factor returns", "Forecast, Portfolio", lambda: Reading(load_factors("5").index[-1].date()), 70),
