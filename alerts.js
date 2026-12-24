@@ -15,8 +15,13 @@
       #alertMsg{min-height:20px;margin:4px 0 8px;color:var(--act)}
       #alerts td .plain{padding:4px 8px}
       #alerts .note{color:var(--dim);font-size:12px}
-      #alertsOn :is(td,th):nth-child(2),#alertsDone :is(td,th):nth-child(2){text-align:left}
+      #alertsOn :is(td,th):is(:nth-child(2),:nth-child(3)),#alertsDone :is(td,th):nth-child(2){text-align:left}
       #alertsDone .new td:first-child{box-shadow:inset 3px 0 var(--act)}
+      #alertsDone td:nth-child(2){white-space:pre-line}
+      #alertsDone td:nth-child(3){white-space:nowrap}
+      #alertDoneBox .scroll{max-height:460px}
+      @media (min-width:1240px){#alertLists:not(:has([hidden]#alertDoneBox)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}#alertLists h3{margin-top:0}}
+      @media (max-width:640px){#alertsOn :is(td,th):nth-child(2){display:none}#alertsDone td:nth-child(3){white-space:normal}}
       #alertState{margin-top:8px!important}
       #alertState.bad{color:var(--down)}
       #alertSets{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0 0 14px}
@@ -26,7 +31,7 @@
       #alertSets button{align-self:flex-start;padding:5px 10px}
       #alertSets .set{color:var(--up);font-size:12px;line-height:30px}
       #alerts .g-price{--group:#5a9fe0}#alerts .g-value{--group:#a98be8}#alerts .g-risk{--group:var(--down)}#alerts .g-dates{--group:var(--act)}#alerts .g-economy{--group:var(--up)}
-      #alerts .tag{display:inline-block;min-width:66px;margin-right:8px;padding:0 6px;border-left:3px solid var(--group);color:var(--dim);font-size:12px}
+      #alerts .tag{display:inline-block;padding:0 6px;border-left:3px solid var(--group);color:var(--dim);font-size:12px}
       #alerts .near{display:block;width:100%;min-width:90px;height:5px;margin-top:5px;background:var(--line);border-radius:3px;overflow:hidden}
       #alerts .near i{display:block;height:100%;background:var(--link)}
       #alerts .near.close i{background:var(--act)}#alerts .near.over i{background:var(--down)}
@@ -108,12 +113,14 @@
     </form>
     <p id="alertHint" class="dim"></p>
     <div id="alertMsg" role="status"></div>
+    <div id="alertLists"><div>
+    <h3>On now</h3>
     <table id="alertsOn"></table>
-    <p id="alertState" class="dim"></p>
+    <p id="alertState" class="dim"></p></div>
     <div id="alertDoneBox" hidden>
       <div class="row"><h3 id="alertDoneTitle">Went off</h3><button type="button" class="plain" id="alertSeen">Mark all as seen</button></div>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="alertDoneTitle"><table id="alertsDone"></table></div>
-    </div>
+    </div></div>
     <div class="row" id="alertDesktop" style="margin-top:12px" hidden>
       <button type="button" class="plain">Show desktop notifications too</button><span class="dim"></span>
     </div>`;
@@ -169,7 +176,7 @@
   const lists = {alertValue: {}, alertMeasure: {}, alertTopic: {}};    // the choices, as the app names them: {box: {option: name}}
   const estimate = a => a.option === "dcf" ? "its DCF value" : "the analysts' target";
   const upper = text => text[0].toUpperCase() + text.slice(1);
-  const FIRST = {volatility: 25, beta: 1.2};    // what the number box starts with for each measure of risk
+  const FIRST = {var95: 3, var99: 5, shortfall95: 4, volatility: 25, beta: 1.2};    // what the number box starts with for each measure of risk
   const isEconomy = a => a.kind.startsWith("economy");
   const whose = a => a.symbol || (isEconomy(a) ? "Economy" : a.name || "Your account");
   const GROUPS = {price: "Price", value: "Valuation", risk: "Risk", dates: "Dates", economy: "Economy"};
@@ -184,7 +191,7 @@
   }
   const SETS = {
     valuation: ["value", "Valuation changes", "The analysts' average target of a stock you own moves by 10%. Covers your 10 largest."],
-    risk: ["risk", "Risk breaches", "Volatility above 25% a year, one stock causing over 40% of the risk, or a fall of 10% from your high."],
+    risk: ["risk", "Risk breaches", "Value at Risk above 3% in a day, one stock causing over 40% of the risk, or a fall of 10% from your high."],
     economy: ["economy", "Economic events", "Interest rates, inflation and jobs in the US and Canada: a weekday ahead, and again with the result."]
   };
   const crossing = (a, way) => {
@@ -209,8 +216,8 @@
       ? `<span class="set">✓ ${r.sets[key]} on</span>` : `<button type="button" class="plain" data-set="${key}">Turn on</button>`}</div>`).join("");
     if ($("alertSets").drawn !== sets) $("alertSets").innerHTML = $("alertSets").drawn = sets;    // so a button keeps the focus
     const order = Object.keys(GROUPS), on = r.on.toSorted((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)));
-    table($("alertsOn"), ["Stock", "Alert", "Now", ""], on.map(a => `<tr><td>${stock(a)}</td>
-      <td><span class="tag g-${groupOf(a)}">${GROUPS[groupOf(a)]}</span>${safe(KINDS[a.kind].name(a))}${a.met ? `<div class="note">Already true, so this waits for the next time it happens</div>` : ""}${a.note ? `<div class="note">${safe(a.note)}</div>` : ""}</td>
+    table($("alertsOn"), ["Stock", "Type", "Alert", "Now", ""], on.map(a => `<tr><td>${stock(a)}</td>
+      <td><span class="tag g-${groupOf(a)}">${GROUPS[groupOf(a)]}</span></td><td>${safe(KINDS[a.kind].name(a))}${a.met ? `<div class="note">Already true, so this waits for the next time it happens</div>` : ""}${a.note ? `<div class="note">${safe(a.note)}</div>` : ""}</td>
       <td>${safe(a.reading)}${near(a)}</td>
       <td><button class="plain" data-delete="${a.id}" aria-label="Delete the ${safe(whose(a))} alert">Delete</button></td></tr>`),
       "No alerts are on.");

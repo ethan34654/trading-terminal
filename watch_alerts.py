@@ -14,8 +14,9 @@ import dcf
 import metrics
 import portfolio_risk
 import portfolios
+import value_at_risk
 from currencies import money
-from more_alerts import Account, Unclear, weekdays_until, written
+from more_alerts import Account, Later, Unclear, weekdays_until, written
 from performance import MARKET_TIME
 from shared import num
 from stock import company
@@ -26,7 +27,8 @@ PRICES_APART = 0.25         # between Yahoo's company figures and its latest pri
 TOLD_KEPT = 200             # announcements that an alert remembers. The calendar lists fewer than this
 
 VALUES = {"analysts": "Analysts' average target", "dcf": "DCF value, base case"}
-MEASURES = {"volatility": "Volatility, a year", "beta": "Beta to the S&P 500"}
+MEASURES = {"var95": "Value at Risk, one day at 95%", "var99": "Value at Risk, one day at 99%", "shortfall95": "Expected shortfall, one day at 95%",
+            "volatility": "Volatility, a year", "beta": "Beta to the S&P 500"}
 
 TOPICS = {"key": "rates, inflation and jobs", "rates": "interest rates", "inflation": "inflation", "jobs": "jobs", "growth": "growth and retail sales"}
 COUNTRIES = {"ANY": "US and Canada", "US": "US", "CA": "Canada"}
@@ -43,7 +45,7 @@ AFRESH = ("value_change", *ECONOMY_KINDS)
 # Alerts that one button turns on. The valuation ones are made for each stock you hold
 SETS = {
     "valuation": [{"kind": "value_change", "target": 10, "option": "analysts"}],
-    "risk": [{"kind": "risk_above", "target": 25, "option": "volatility"}, {"kind": "risk_share", "target": 40, "option": None},
+    "risk": [{"kind": "risk_above", "target": 3, "option": "var95"}, {"kind": "risk_share", "target": 40, "option": None},
              {"kind": "account_drawdown", "target": 10, "option": None}],
     "economy": [{"kind": "economy_soon", "target": 1, "option": "ANY:key"}, {"kind": "economy_result", "target": None, "option": "ANY:key"}],
 }
@@ -60,10 +62,10 @@ def keep(key, work):
         try:
             value = work()
         except HTTPException as e:
-            why = f"Not checked: {e.detail}"
+            why = (Later if e.status_code >= 500 else Unclear)(f"Not checked: {e.detail}")
         kept[key] = time.time() + (RETRY_SECONDS if why else KEEP_SECONDS), value, why
     if why:
-        raise Unclear(why)
+        raise why
     return value
 
 
@@ -76,7 +78,7 @@ def estimate(symbol, option, splits):
         return next(c["value"] for c in found["cases"] if c["case"] == "base"), found["price"]
     info = company(symbol)
     if info is None:
-        raise Unclear("Yahoo's company figures are unavailable right now")
+        raise Later("Yahoo's company figures are unavailable right now")
     if info["quoteType"] != "EQUITY":
         raise Unclear(f"{symbol} is a fund, so analysts give it no target")
     target = num(info.get("targetMeanPrice"))
@@ -98,9 +100,9 @@ def judge_value(alert, stock):
         change = (value / before - 1) * 100
         alert["level"] = abs(change)
         met = abs(change) >= target
-        if met:
-            alert["start"]["value"] = value
-        return met, f"{dollars(value)}, {change:+.1f}%", (f"{symbol}'s {name} {'rose' if change > 0 else 'fell'} {abs(change):.1f}%, from {dollars(before)} to {dollars(value)}. "
+        if met:    # counts from here on
+            alert["start"]["value"], alert["level"] = value, 0
+        return met, f"{dollars(value)}, {0 if met else change:+.1f}% so far", (f"{symbol}'s {name} {'rose' if change > 0 else 'fell'} {abs(change):.1f}%, from {dollars(before)} to {dollars(value)}. "
                                                           f"The latest price is {dollars(price)}.")
     below = kind == "value_discount"
     apart = (1 - price / value) * 100 if below else (price / value - 1) * 100
@@ -132,6 +134,13 @@ def judge_risk(alert, account):
         part = alert["level"] = largest["risk"] * 100
         return part > target, f"{largest['symbol']} {part:.1f}%", \
             f"{largest['symbol']} causes {part:.1f}% of the ups and downs of your stocks, with {largest['money'] * 100:.1f}% of the money in them. You asked to be told above {target:g}%."
+    if option.startswith(("var", "shortfall")):
+        measure, level = option[:-2], option[-2:]
+        losses = measured(account, "losses", lambda holdings: value_at_risk.risk_limits(holdings, account.price))
+        value = alert["level"] = losses[measure][level] * 100
+        what = f"On {100 - int(level)} of 100 days you could lose {'more than that' if measure == 'var' else 'that much on average'}, judging by how today's holdings moved in the past."
+        return value > target, f"{value:.2f}%, {money(value / 100 * account.price, alert['currency'])}", \
+            f"Your account's {'Value at Risk' if measure == 'var' else 'expected shortfall'} for one day at {level}% rose above {target:g}%. It is {value:.2f}%, or {money(value / 100 * account.price, alert['currency'])}. {what}"
     found = measured(account, "metrics", lambda holdings: metrics.measure(holdings, account.price))["account"]
     if found is None:
         raise Unclear("Too much of your money is in stocks without a year of prices")
@@ -196,15 +205,14 @@ def judge_economy(alert, calendar, now):
     alert["start"]["seen"] = [*seen, *(key(e) for _, e in new)][-TOLD_KEPT:]
     if first or not new:
         return False, reading, ""
-    said = []
+    lines = {}    # one for each moment, because several figures often come out together
     for when, e in new:
-        place = "US" if e["country"] == "US" else "Canada"
-        if alert["kind"] == "economy_soon":
-            more = numbers(e, "expected", "previous")
-            said.append(f"{e['name']} ({place}) comes out on {when:%A}, {written(when)} at {when.hour % 12 or 12}:{when:%M} {when:%p} New York time{f': {more}' if more else ''}.")
-        else:
-            said.append(f"{e['name']} ({place}): {numbers(e, 'actual', 'expected', 'previous')}.")
-    return True, reading, " ".join(said)
+        figures = numbers(e, *(("expected", "previous") if alert["kind"] == "economy_soon" else ("actual", "expected", "previous")))
+        lines.setdefault(when, []).append(f"{e['name']} ({COUNTRIES[e['country']]}){f': {figures}' if figures else ''}")
+    if alert["kind"] == "economy_result":
+        return True, reading, "\n".join(f"{'; '.join(parts)}." for parts in lines.values())
+    clock = lambda when: f"{when:%A}, {written(when)} at {when.hour % 12 or 12}:{when:%M} {when:%p} New York time"
+    return True, reading, "\n".join(f"{clock(when)}: {'; '.join(parts)}." for when, parts in lines.items())
 
 
 def judge_watch(alert, stock, now):

@@ -774,14 +774,18 @@ In the Trade tab. Pick what to wait for, and a stock if it is about one:
 - **RSI (14 days):** it rises above 70 or falls below 30, or levels you choose.
 - **Moving averages:** the price crosses its 20-day average, the 20-day crosses the 50-day, or the 50-day crosses the 200-day. This is judged on closing prices, so the alert comes about 30 minutes after the market closes.
 - **MACD and Bollinger Bands:** MACD crosses its signal line, judged on closing prices, or the price leaves the bands.
-- **Valuation:** P/E, forward P/E, price to sales, price to book or EV/EBITDA falls below or rises above your number.
+- **Valuation:** P/E, forward P/E, price to sales, price to book or EV/EBITDA falls below or rises above your number. Or the price is far below or above the DCF value or the analysts' average target, or one of those estimates changes.
 - **Coming dates:** an earnings report or ex-dividend date is a number of weekdays away.
 - **Your whole account:** its total, a fall in one day or from its high, too much in one stock or sector, or low cash.
+- **Risk of your account:** Value at Risk, expected shortfall, volatility or beta rises above your limit, or one stock causes too much of the risk. These are the numbers of the Portfolio tab.
+- **Economy:** a US or Canadian announcement is near, or its result is out, next to what was expected.
 
-An alert goes off once, shows above the tabs, and can be turned on again. If its condition is already true when you set it, it waits for the next time. You can also get desktop notifications while the page is open in your browser.
+Three buttons at the top turn on a ready-made set each: valuation changes of your 10 largest holdings, risk breaches, and economic events. In the financial calendar, **Set alert** fills in the form for that date.
 
-- **Checks** run about every 2 minutes while the market is open and once after it closes, while the app is running. A price target that was reached while the app was off still goes off the next time you open it. The other kinds only look at the latest figures.
-- **Up to 20 alerts** can be on at once, to limit requests to Yahoo.
+An alert goes off once, shows above the tabs, and can be turned on again. With **Keep it on after it goes off** it stays on, and tells you at most once a day, or once for each announcement or change of an estimate. If its condition is already true when you set it, it waits for the next time. You can also get desktop notifications while the page is open in your browser.
+
+- **Checks** run about every 2 minutes while the market is open and once after it closes, while the app is running. A price target that was reached while the app was off still goes off the next time you open it. The other kinds only look at the latest figures. Economic announcements are checked at any hour, and results of the past week are still told after a break.
+- **Up to 60 alerts** can be on at once, about 20 different stocks at most, to limit requests to Yahoo.
 - **Stock splits** change a price target to match.
 
 ### Automatic refresh
@@ -849,6 +853,7 @@ This project is for education only and is not investment advice.
 | `orders.py`, `orders.js` | Limit, stop and stop-limit orders: the background check, fills and their section of the page |
 | `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `more_alerts.py` | Alerts about the whole account, coming dates, and more prices and indicators |
+| `watch_alerts.py` | Alerts about estimated value, the risk of the account and economic announcements, and the ready-made sets |
 | `transactions.py`, `transactions.js` | Transaction log |
 | `export.py`, `export.js` | Excel and CSV files |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
@@ -904,6 +909,7 @@ This project is for education only and is not investment advice.
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
+| `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |

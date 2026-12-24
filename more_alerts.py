@@ -41,6 +41,10 @@ class Unclear(Exception):
     """The condition can't be judged right now. The text says why."""
 
 
+class Later(Unclear):
+    """The same, because a source didn't answer. It is worth asking again in some minutes, also when the market is closed."""
+
+
 def weekdays_until(day, today):
     """Weekdays from today to a date, so that Monday is one day after Friday. Holidays count as ordinary days."""
     return sum((today + timedelta(days=n)).weekday() < 5 for n in range(1, (day - today).days + 1))

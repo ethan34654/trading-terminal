@@ -32,7 +32,7 @@ import more_alerts
 import portfolios
 import watch_alerts
 from currencies import money
-from more_alerts import ACCOUNT, ACCOUNT_KINDS, AT_CLOSE, DAILY, DATES, NEEDS_COST, Account, Unclear, judge_more
+from more_alerts import ACCOUNT, ACCOUNT_KINDS, AT_CLOSE, DAILY, DATES, NEEDS_COST, Account, Later, Unclear, judge_more
 from orders import LATE_MINUTES, is_open, opening
 from performance import MARKET_TIME
 from screener import last_session_end
@@ -218,7 +218,7 @@ def judge(alert, stock, held, now):
 def ratio(symbol, name, price):
     info = company(symbol)
     if info is None:
-        raise Unclear("Yahoo's company figures are unavailable right now")
+        raise Later("Yahoo's company figures are unavailable right now")
     if info["quoteType"] != "EQUITY":
         raise Unclear(f"{symbol} is a fund, so it has no {name}")
     found = next(f for group in company_groups(info, price) for f in group["facts"] if f["name"] == name)
@@ -473,6 +473,8 @@ class AlertBook:
                 alert["start"]["level"] = alert["level"]
             except Unclear as e:
                 problem = str(e)
+                if isinstance(e, Later):
+                    self.failed.add(self.source(alert))
         repeats, today = alert["start"].get("repeat"), datetime.fromtimestamp(now, MARKET_TIME).date().isoformat()
         if message and repeats and alert["kind"] not in AFRESH:    # a price can cross the same line many times a day
             message = "" if alert["start"].get("told") == today else message

@@ -109,7 +109,7 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 #extendedLine b{color:var(--text);font-weight:600}
 #watchlist .local{white-space:nowrap}
 #watchSection{container-type:inline-size}
-#panel-trade .half input[id$=ymbol]{width:170px}
+#panel-trade :is(#orderForm,#alertForm) input[id$=ymbol]{width:170px}
 @container (max-width:460px){
   #watchlist th{white-space:nowrap}
   #watchlist :is(th,td):nth-child(4){display:none}    /* the change in dollars, next to the one in percent */
@@ -125,7 +125,6 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
   #panel-trade>*{grid-column:1/-1}
   #panel-trade>section:first-child{grid-column:span 9}
   #panel-trade>#watchSection{grid-column:span 3}
-  #panel-trade>.half{grid-column:span 6}
   #panel-trade>.folded{margin-top:0}
   #watchSection:not(.folded){contain:size;overflow-y:auto}    /* as tall as the chart, and a longer list scrolls */
 }

@@ -93,8 +93,6 @@
   addEventListener("DOMContentLoaded", () => {
     const [watch, orders, alerts] = ["watch", "orderForm", "alertForm"].map(id => $(id).closest("section"));
     watch.id = "watchSection";
-    orders.classList.add("half");
-    alerts.classList.add("half");
     $("search").closest("section").after(watch, orders, alerts);
   });
 
