@@ -62,7 +62,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
 - **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
-- **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
+- **Portfolio X-ray:** what you really own by company, sector and country, looking inside every fund: hidden concentration, how much your funds overlap, what they cost and which companies moved them, with warnings when too much is in one place.
 - **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
 - **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
 - **Rebalancing:** set a target for each stock and see the trades that get you there.
@@ -334,8 +334,15 @@ In the Research tab, or click **What it holds and overlap** on the page of any f
 
 ### Portfolio X-ray
 
-- **Funds:** if you own QQQ, the part of it in Apple counts as Apple. Yahoo lists only a fund's largest holdings, usually ten, so the rest is one row. It gives a fund's sectors, but not its countries or currencies. Funds that use borrowed money or bet against the market are counted as if they were ordinary ones.
-- **Country and currency** are where a company has its head office and what it reports its results in. Many companies also earn money elsewhere.
+- **By company:** if you own QQQ, the part of it in Apple counts as Apple, next to what you hold directly. Funds inside funds are opened too, and two share classes or listings of a company count as one. The lists are the same ones that the fund pages use.
+- **What free lists leave out** stays visible as its own part and is never spread over the rest. Funds of iShares, Vanguard in the US, State Street and Invesco are known in full. Of others, such as BMO's, Yahoo names about ten holdings.
+- **By sector** uses Yahoo's sector weights of each fund. **By country** is where a company has its head office. For companies in funds that comes from the lists of iShares. Many companies also earn money elsewhere.
+- **Hidden concentration** names companies that you own in several places at once, and funds that are mostly the same.
+- **Spreads your money like 17 equal ones** is 1 divided by the sum of the squared parts of every company, a common measure of concentration.
+- **What your funds cost** adds up their yearly fees. **How much your funds overlap** compares your eight largest funds with each other. Click a number for the companies in both.
+- **What moved your funds** takes the 50 largest companies in them and works out what today's amount of each gained over the period, as if you and the fund had held the same shares all along. What they don't explain is its own row: smaller holdings, trades inside the fund, fees and hedging.
+- **Funds that multiply or reverse a market**, such as TQQQ, aren't opened, because their lists say little about what they depend on.
+- **Currencies** are in the Currencies tab, which looks inside funds in the same way.
 - **Warnings** start at 20% of your account in one company and 40% in one sector, and you can change both. They also show at the top of the page.
 - **How your stocks move together** uses the past year of daily prices. "As well as 2 unrelated stocks" is the diversification ratio squared: with equal amounts of unrelated, equally jumpy stocks, it is the number of stocks.
 
@@ -659,7 +666,7 @@ The Bonds tab reads nothing until you open it. The first time takes about 15 sec
 
 Nothing is downloaded until you open the tab. "Measured in" at the top starts with your portfolio's currency, and "Average of all" gives every currency a place in the ranking.
 
-- **Your portfolio's currencies:** a company counts in the currency it reports its results in, and a fund by what its holdings are priced in. A fund with "hedged" in its name counts in its own currency. What no free list says is shown as not known. This looks further into funds than the X-ray does, so the two can differ.
+- **Your portfolio's currencies:** a company counts in the currency it reports its results in, and a fund by what its holdings are priced in. A fund with "hedged" in its name counts in its own currency. What no free list says is shown as not known.
 - **Usual swing in a year** is the volatility of your foreign currencies together over the past year, with today's amounts.
 - **Exchange rates** come from Yahoo. A day on which a rate is more than 4% away from the days around it is left out as a mistake.
 - **Forward rates** are today's rate moved by the steps between currency futures of the Chicago Mercantile Exchange. That covers the euro, yen, pound, Canadian and Australian dollar and Swiss franc for 12 months, and the New Zealand dollar and Mexican peso for as far as contracts have prices. For the Swedish krona, Norwegian krone and rand it is an estimate from interest rates, for up to 3 months. The other currencies have no reliable free source.
@@ -834,6 +841,7 @@ This project is for education only and is not investment advice.
 | `outperformance.py`, `outperformance.js` | Why you beat or trailed an index: the effects, how they add up over time, and their section of the page |
 | `index_sectors.py` | How big each sector was in an index on every past day, and what it returned |
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
+| `look_through.py` | What the X-ray shows about funds: exposure by company, sector and country, overlap, fees and what moved them, with a description of each calculation |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
@@ -900,7 +908,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

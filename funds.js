@@ -1,5 +1,6 @@
 // Fund pages: what an ETF costs and holds, and how much two funds have in common. Uses $, api, money, safe, pct, day,
-// pie, newChart, showBubble, addClear, openChart, goToTab and bringUp from index.html. fundPage.open("XIU.TO") opens a fund from anywhere on the page.
+// pie, newChart, showBubble, addClear, openChart, goToTab and bringUp from index.html. fundPage.open("XIU.TO") opens a fund from anywhere on the page, and
+// fundPage.open("SPY", "QQQ") their overlap.
 const fundPage = (() => {
   const COLORS = {a: "#338ced", b: "#e76624"};    // the first fund and the second one, in every chart that has both
   // The largest holdings in the ring. Neighbors can be told apart with color blindness too, and the rest is gray
@@ -303,6 +304,7 @@ const fundPage = (() => {
     $("fundMsg").textContent = "";
   }
 
+  let second = null;    // the fund to compare with as soon as the first one is there. See open
   $("fundForm").onsubmit = async e => {
     e.preventDefault();
     clear();
@@ -313,8 +315,16 @@ const fundPage = (() => {
       if (id !== latest) return;
       draw(r);
       $("fundMsg").textContent = "";
+      if (second) {
+        $("fundSecond").value = second;
+        $("fundOther").requestSubmit();
+        bringUp($("fundCompare"));
+      }
+      second = null;
     } catch (error) {
-      if (id === latest) $("fundMsg").textContent = error.message;
+      if (id !== latest) return;
+      second = null;
+      $("fundMsg").textContent = error.message;
     }
   };
   $("fundOther").onsubmit = async e => {
@@ -340,10 +350,12 @@ const fundPage = (() => {
     if (symbol) isFund ? open(symbol) : openChart(symbol);
   });
 
-  function open(symbol) {
+  // With other: also how much the two have in common
+  function open(symbol, other = null) {
+    second = other;
     $("fundSymbol").value = symbol;
     goToTab("research");
-    bringUp(section, {behavior: "smooth"});
+    bringUp(section, {behavior: other ? "auto" : "smooth"});
     $("fundForm").requestSubmit();
   }
 
