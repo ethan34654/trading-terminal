@@ -71,6 +71,6 @@ def calendar_router(connect, portfolio, announcements):
                     problems.append("Yahoo didn't send new economic announcements, so those are older.")
             except HTTPException as e:
                 problems.append(f"Economic announcements are missing: {e.detail}")
-        return {"today": found["today"], "events": events, "problems": problems, "checked_at": found["checked_at"]}
+        return {"today": found["today"], "events": events, "problems": problems, "no_date": found["earnings"]["no_date"], "checked_at": found["checked_at"]}
 
     return router

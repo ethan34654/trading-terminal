@@ -41,7 +41,7 @@
     <div id="economyBody" class="panel open" hidden></div>
     <section><div class="row economyHead"><h2>Currencies</h2><button type="button" class="link" data-tab="currencies">More in the Currencies tab</button></div><div class="economyMoney" data-group="currencies"></div></section>
     <section><div class="row economyHead"><h2>Commodities</h2><button type="button" class="link" data-tab="commodities">More in the Commodities tab</button></div><div class="economyMoney" data-group="commodities"></div></section>
-    <section><h2>Coming announcements</h2><div id="calendarMsg" class="dim" role="status">Loading…</div>
+    <section><div class="row economyHead"><h2>Coming announcements</h2><button type="button" class="link" data-tab="news" data-section="calBox">All of them in the Financial calendar</button></div><div id="calendarMsg" class="dim" role="status">Loading…</div>
       <table id="economyEvents"></table>
       <details id="economyPast"><summary>Results of the past week</summary><table id="economyResults"></table></details>
       <p id="calendarNote" class="note"></p></section>`;
@@ -279,9 +279,10 @@
   });
   // Links to the tabs that go deeper. currency_market.js and commodities.js listen for these events
   panel.addEventListener("click", e => {
-    const {tab, show} = e.target.dataset;
+    const {tab, show, section} = e.target.dataset;
     if (!tab) return;
     goToTab(tab);
+    if (section) bringUp($(section));
     if (show) document.dispatchEvent(new CustomEvent(tab === "currencies" ? "showpair" : "showcommodity", {detail: show}));
   });
 
@@ -298,6 +299,7 @@
     }
   }
 
+  const COMING = 6;    // announcements. financial_calendar.js has them all
   // ---- calendar, in the time zone of the person's computer
   const FLAG = {US: "United States", CA: "Canada"};
   const value = (v, unit) => v === null ? "" : unit === "K" ? minus(`${Math.round(v * 1000).toLocaleString("en-US")}`) : minus(`${v}${unit}`);
@@ -320,7 +322,7 @@
         table(el, head, eventRows(events), empty);
         if (!expected || !actual) for (const row of el.rows) if (row.cells.length === 6) { if (!actual) row.cells[5].remove(); if (!expected) row.cells[4].remove(); }
       };
-      show($("economyEvents"), coming, "No announcements listed.");
+      show($("economyEvents"), coming.slice(0, COMING), "No announcements listed.");
       show($("economyResults"), past, "No results listed.");
       $("calendarMsg").textContent = "Stocks, bonds and currencies often jump when one of these is a surprise." + (r.failed ? " Yahoo didn't answer, so this list is older." : "");
       $("calendarNote").textContent = `Times are in your computer's time zone. The list comes from Yahoo, which looks about three weeks ahead and can miss some, so later dates have only the interest rate decisions, from the central banks. Dates can change.`;

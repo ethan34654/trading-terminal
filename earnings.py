@@ -166,15 +166,6 @@ def summary(rows):
     }
 
 
-def yearly(years):
-    rows = []
-    for i, y in enumerate(years):
-        # A missing year in between would make this look like one year's growth
-        old = years[i - 1] if i and 350 <= (y["end"] - years[i - 1]["end"]).days <= 380 else {}
-        rows.append({**y, "end": y["end"].isoformat(), **{f"{k}_growth": growth(y[k], old.get(k)) for k in INCOME}})
-    return rows[::-1]
-
-
 # ------------------------------------------------------------------ page
 class Earnings:
     def __init__(self, connect):
@@ -248,5 +239,5 @@ class Earnings:
         rows = past_reports(reports or [], (statements or {}).get("quarters", []), saved,
                             closes(symbol, now) if reports else [], closes(MARKET, now) if reports else [])
         return {"symbol": symbol, "name": info.get("longName") or symbol, "currency": currency, "today": now.date().isoformat(),
-                "next": following, "reports": rows, "summary": summary(rows), "years": yearly((statements or {}).get("years", [])),
+                "next": following, "reports": rows, "summary": summary(rows),
                 "missing": [name for name, found in (("reports", reports), ("statements", statements)) if found is None]}

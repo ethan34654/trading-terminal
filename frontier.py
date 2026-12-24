@@ -13,8 +13,8 @@ from scipy.optimize import minimize, minimize_scalar
 
 from dcf import EQUITY_PREMIUM, treasury_yield
 from metrics import FUND, YEAR, beta, volatility
+from mixes import covariance, steadiest
 from montecarlo import past_returns
-from optimize import covariance, steadiest
 
 FEWEST, MOST = 2, 15        # stocks
 CLOUD = 5000                # random mixes

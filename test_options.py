@@ -150,6 +150,13 @@ class Calculator(unittest.TestCase):
             self.assertAlmostEqual(here["price"], found["price"])
             self.assertTrue(all(math.isfinite(v) for p in curve for v in p.values()))
 
+    def test_volatility_that_a_real_price_implies(self):
+        known = {"kind": "put", "stock": 100, "strike": 95, "days": 60, "volatility": 42, "rate": 4, "dividend": 1}
+        price = options.calculate(options.Option(**known))["price"]
+        self.assertAlmostEqual(options.calculate(options.Option(**{**known, "volatility": 20, "real": price}))["implied"], 0.42, 5)
+        self.assertIsNone(options.calculate(options.Option(**{**known, "real": 500}))["implied"])
+        self.assertIsNone(options.calculate(options.Option(**known))["implied"])
+
 
 if __name__ == "__main__":
     unittest.main()

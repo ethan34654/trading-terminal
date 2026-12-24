@@ -1,4 +1,4 @@
-// How the account is spread out and its biggest drop. Uses $, api, accountMoney and clock from index.html.
+// The biggest drop of the account so far. metrics.js adds volatility and beta. How the money is spread out is in xray.js. Uses $, api, accountMoney, bringUp and clock from index.html.
 (() => {
   const money = accountMoney;    // every amount here is in the portfolio's currency
   const section = document.createElement("section");
@@ -9,11 +9,13 @@
       #riskStats b{display:block;font-size:20px;font-weight:600}
       #riskEarly{border-left:3px solid var(--act);padding:2px 0 2px 10px;margin:14px 0 0}
       #riskMsg{color:var(--act)}
+      #riskMore{gap:6px 20px}
     </style>
     <h2>Portfolio risk</h2>
     <div id="riskBody" hidden>
       <div id="riskStats"></div>
       <p id="riskEarly"></p>
+      <p class="row" id="riskMore"><button type="button" class="link" data-to="#xrayLimits">Largest companies and sectors, inside your funds too</button><button type="button" class="link" data-to="#anTabs" data-view="Drawdowns">Every drop, on a chart</button></p>
     </div>
     <div id="riskNote" class="note">Loading…</div>
     <div id="riskMsg" role="status"></div>`;
@@ -47,16 +49,10 @@
   }
 
   function draw(r) {
-    const [stock] = r.stocks, sector = r.sectors.find(s => !["Funds", "Unknown sector"].includes(s.name));
-    $("riskStats").innerHTML =
-      stat("Largest stock", stock ? `${stock.name}, ${pct(stock.weight)}` : "None", stock ? money(stock.value) : "You don't own any stocks") +
-      stat("Largest sector", sector ? `${safe(sector.name)}, ${pct(sector.weight)}` : "None", sector ? money(sector.value) : stock ? "No stock with a known sector" : "You don't own any stocks") +
-      stat("Cash", pct(r.cash.weight), money(r.cash.value)) + dropStat(r);
+    $("riskStats").innerHTML = dropStat(r);
     $("riskEarly").textContent = early(r);
     $("riskEarly").hidden = !early(r);
-    const funds = r.sectors.some(s => s.name === "Funds") ? " Funds don't count towards the largest sector here, because one fund can hold many. The X-ray below looks inside them." : "";
-    const unknown = r.no_sector.length ? ` Yahoo didn't give a sector for ${r.no_sector.join(", ")}. The app asks again after 15 minutes.` : "";
-    $("riskNote").textContent = `Percentages are of your whole account, ${money(r.total)}. The biggest drop is the largest fall from a high to a later low, using the value at the end of each day and the latest prices. Cash you add or withdraw doesn't count as a rise or a drop.${funds}${unknown}`;
+    $("riskNote").textContent = "The biggest drop is the largest fall from a high to a later low, using the value at the end of each day and the latest prices. Cash you add or withdraw doesn't count as a rise or a drop.";
     $("riskBody").hidden = false;
   }
 
@@ -74,6 +70,12 @@
     }
   }
 
+  $("riskMore").onclick = e => {
+    const {to, view} = e.target.dataset;
+    if (!to) return;
+    if (view) [...$("anTabs").children].find(tab => tab.textContent === view).click();
+    bringUp(document.querySelector(to).closest("section"), {behavior: "smooth"});
+  };
   document.addEventListener("autorefresh", update);
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
