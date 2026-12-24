@@ -81,7 +81,7 @@ from valuation import router as valuation_router
 from volatility_surface import volatility_surface_router
 from world import router as world_router
 from xray import xray_router
-from yahoo import PRICES, Together, is_old, sound
+from yahoo import PRICES, Together, fill_latest, is_old, sound
 from your_stocks import your_stocks_router
 
 ROOT = Path(__file__).parent
@@ -122,11 +122,13 @@ def download_now(symbol, period, adjust, start):
     try:
         ticker = yf.Ticker(symbol)
         data = ticker.history(period=period, start=start, auto_adjust=adjust)
+        currency = None if data.empty else ticker.history_metadata["currency"]    # read before another download replaces it
+        data = fill_latest(data, ticker, symbol)
         # Read before dropping the days without prices, because a split can show up before that day's first price
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
         dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
         data = data if data.empty else sound(data, symbol=symbol)
-        unit = None if data.empty else ticker.history_metadata["currency"]
+        unit = currency
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
     if data.empty:
