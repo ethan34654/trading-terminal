@@ -73,6 +73,25 @@ class Indexes(unittest.TestCase):
             self.assertEqual(TestClient(app).get("/api/world").status_code, 502)
 
 
+class EveningGap(unittest.TestCase):
+    """After trading outside market hours ends, Yahoo empties the close of the day that just ended."""
+    def test_sector_funds_end_on_the_day_that_just_ended(self):
+        days = pd.DatetimeIndex(["2026-12-22", "2026-12-23"], tz="America/New_York")
+        prices = pd.DataFrame({c: [100.0, float("nan")] for c in ("Open", "High", "Low", "Close", "Adj Close")}, index=days)
+        ticker = mock.Mock(history_metadata={"regularMarketPrice": 104.0, "regularMarketTime": pd.Timestamp("2026-12-23 16:00", tz="America/New_York")})
+        ticker.history.return_value = prices
+        with mock.patch.object(market.yf, "Ticker", return_value=ticker):
+            found = market.fetch_prices("XLK")
+        self.assertEqual(found["close"], {"2026-12-22": 100.0, "2026-12-23": 104.0})
+        self.assertEqual(found["total"]["2026-12-23"], 104.0)
+
+    def test_companies_end_at_the_price_of_the_list(self):
+        stock = {"date": "2026-12-23", "price": 104.0}
+        wanted = {"2026-12-22": 100.0, "2026-12-23": 104.0}
+        self.assertEqual(market.with_latest({"2026-12-22": 100.0}, stock), wanted)
+        self.assertEqual(market.with_latest({"2026-12-22": 100.0, "2026-12-23": 103.9}, stock), wanted)
+
+
 def closes(change, days=520):
     """Prices that are 100, and move by change(days before the last one)."""
     dates = pd.bdate_range(end="2026-12-23", periods=days)

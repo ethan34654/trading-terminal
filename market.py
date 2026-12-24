@@ -103,6 +103,12 @@ def fetch_closes(symbols, span="2y"):
     return {s: c for s, c in closes.items() if c}
 
 
+def with_latest(closes, stock):
+    """Closes up to the price in Yahoo's stock list. In the evening after a trading day, the closes can lack that day for a while."""
+    earlier = {d: c for d, c in closes.items() if d < stock["date"]}
+    return {**earlier, stock["date"]: stock["price"]}
+
+
 # ------------------------------------------------------------------ stocks
 def latest_session(stocks):
     """The newest day that at least a quarter of the stocks have traded on. Just after the open, most still show the day before."""
@@ -288,7 +294,7 @@ class Market:
                     failed = True
             rows = []
             for s in companies:
-                past = changes(closes[s["symbol"]]) if s["symbol"] in closes else {}
+                past = changes(with_latest(closes[s["symbol"]], s)) if s["symbol"] in closes else {}
                 rows.append({**{k: s[k] for k in ("symbol", "name", "cap", "price")},
                              **{k: past.get(k) for k in ("week", "month", "quarter", "ytd", "year")},
                              # From the same list as the biggest moves, so that both show the same number

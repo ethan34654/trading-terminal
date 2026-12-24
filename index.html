@@ -195,7 +195,7 @@ section [role=status]:empty{min-height:0!important;margin:0!important}    /* no 
 section div[role=status]:empty:has(+:not([hidden])){margin-bottom:12px!important}
 form.row{column-gap:12px}
 /* Buttons of which one or more are chosen: views, lists, chart tools */
-.picks{display:flex;flex-wrap:wrap;gap:8px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}.picks[hidden]{display:none}
 section .picks>button{padding:5px 10px;background:none;color:var(--dim);border:1px solid var(--line);font-weight:400}
 section .picks>button:hover:enabled{filter:none;color:var(--text);border-color:var(--dim)}
 section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--text);border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
