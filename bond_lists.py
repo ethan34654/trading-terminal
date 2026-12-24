@@ -26,8 +26,14 @@ GOOD, BBB, BB, LOW, UNSURE = "A or better", "BBB", "BB", "B or lower", "Investme
 GROUP_FUNDS = {"QLTA": GOOD, "LQDB": BBB, "HYBB": BB}
 GROUPS = (GOOD, BBB, BB, LOW, UNSURE)
 ENDINGS = re.compile(r"\b(144A|REGS|MTN|FXD|FRN|\d*NC\d+)\b", re.IGNORECASE)    # kinds of bonds, after the issuer's name
+PLACE = re.compile(r"^(.+?)\s*\(?\b(GOVERNMENT|PROVINCE?|CITY)\b(?: OF\b.*|)$")    # the lists cut long names off
+LEFTOVERS = re.compile(r"(/THE|\s*\((THE|OLD|FX-|-FLT| ?TO FLOAT|[^A-Z]*)\)|\s*\([^)]*)$")
+SECTORS = {"Owned No Guarantee": "State-owned companies", "Reits": "Real estate funds (REITs)", "Real Estate": "Real estate", "Brokerage/Asset Managers/Exchanges": "Brokers, asset managers, exchanges", "Communication": "Communications",
+           "Financial Other": "Other finance", "Industrial Other": "Other industry", "Utility Other": "Other utilities", "Electric": "Electricity", "Banking": "Banks", "Basic Industry": "Materials", "Consumer Cyclical": "Cars, shops, travel",
+           "Consumer Non-Cyclical": "Food and daily goods", "Finance Companies": "Lenders and lessors", "Healthcare": "Health care", "Natural Gas": "Gas utilities", "Capital Goods": "Machines and aircraft",
+           "Local Government No Guarantee": "Local governments", "Government Sponsored": "Government agencies", "Government Related": "Government agencies", "Corporates": "Company"}
 SMALL = {"Of": "of", "And": "and", "The": "the", "For": "for"}
-KEEP_CAPITALS = re.compile(r"^(LLC|PLC|USA|US|LP|NV|SA|AG|BV|AB|ASA|SE|II|III|IV|HSBC|IBM|BP|UBS|ING|AT&T|CVS|GE|HCA|NTT|AES|DTE|CSC|BMW|RTX|CNH|EQT|TD|MPLX|BAE|BHP|ANZ|BNP|PNC|SMBC|TC|UPMC|QTS|DC\S*|[A-Z&]\.?|\S*\d\S*)$")
+KEEP_CAPITALS = re.compile(r"^(LLC|PLC|USA|US|LP|NV|SA|AG|BV|AB|ASA|SE|II|III|IV|HSBC|IBM|BP|UBS|ING|AT&T|CVS|GE|HCA|NTT|AES|AIA|BBVA|HP|DTE|CSC|BMW|RTX|CNH|EQT|TD|MPLX|BAE|BHP|ANZ|BNP|PNC|SMBC|TC|UPMC|QTS|DC\S*|[A-Z&]\.?|\S*\d\S*)$")
 
 loading = Lock()
 
@@ -43,9 +49,21 @@ def issuer(name):
 
 
 def readable(name):
-    """APPLE INC -> Apple Inc."""
-    words = [w if KEEP_CAPITALS.match(w) else "".join(p.capitalize() for p in re.split(r"([-/(.])", w)) for w in issuer(name).split()]
-    return " ".join([words[0], *(SMALL.get(w, w) for w in words[1:])]) if words else name
+    """APPLE INC -> Apple Inc, and ONTARIO (PROVINCE OF) -> Province of Ontario"""
+    plain = issuer(name)
+    if "(CPI)" in plain:
+        return "Treasury inflation-protected note" if "NOTE" in plain else "Treasury inflation-protected bond"
+    if place := PLACE.match(plain):
+        plain = f"{'PROVINCE' if place[2].startswith('PROV') else place[2]} OF {place[1]}"
+    plain = LEFTOVERS.sub("", plain).replace(".COM", ".com") or plain
+    words = [w if KEEP_CAPITALS.match(w.strip("()")) or ".com" in w and len(w) < 5 else "".join(p if p == "com" else p.capitalize() for p in re.split(r"([-/(.])", w)) for w in plain.split()]
+    return " ".join([words[0], *(SMALL.get(w, w) for w in words[1:])])
+
+
+def rate_in(r, name):
+    """The lists stop at -5% and 50%. At -5 the bond costs more than it is about to be repaid for, which says nothing. At 50 it is close to default."""
+    found = number(r.get(name))
+    return found if found is not None and found > -5 else None
 
 
 def read_bonds(text):
@@ -65,9 +83,9 @@ def read_bonds(text):
             continue
         cusip = (r.get("CUSIP") or "").strip("- ")
         ours = "CA" + hashlib.sha1(f"{r['Name']}|{coupon}|{maturity}|{r.get('Effective Date')}".encode()).hexdigest()[:10]
-        rows.append({"id": cusip or ours, "cusip": cusip or None, "name": readable(r["Name"]), "issuer": issuer(r["Name"]), "sector": r["Sector"], "currency": r["Market Currency"],
+        rows.append({"id": cusip or ours, "cusip": cusip or None, "name": readable(r["Name"]), "issuer": issuer(r["Name"]), "sector": SECTORS.get(r["Sector"], r["Sector"]), "currency": r["Market Currency"],
                      "price": number(r.get("Price")), "worth": value / face * 100, "value": value, "coupon": coupon, "maturity": maturity, "issued": day_of(r.get("Effective Date")),
-                     "ytm": number(r.get("YTM (%)")), "ytw": number(r.get("Yield to Worst (%)")), "real": number(r.get("Real YTM (%)")),
+                     "ytm": rate_in(r, "YTM (%)"), "ytw": rate_in(r, "Yield to Worst (%)"), "real": rate_in(r, "Real YTM (%)"),
                      "duration": number(r.get("Duration")), "date": day})
     if not rows:
         raise ValueError("no bonds in the list")

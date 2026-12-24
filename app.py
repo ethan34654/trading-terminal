@@ -59,6 +59,7 @@ from risk import biggest_drop, spread
 from screener import Screener
 from seasonality import router as seasonality_router
 from short_interest import short_interest_router
+from bonds import bonds_router
 from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
@@ -596,6 +597,7 @@ app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(dashboard_router(connect))    # the widgets on the dashboard
+app.include_router(bonds_router(connect, portfolio))    # yield curves, credit spreads, single bonds and what rates do to yours
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
