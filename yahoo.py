@@ -47,33 +47,27 @@ def sound(data, columns=PRICES, symbol="", daily=True):
     return data if data.index.is_monotonic_increasing else data.sort_index()
 
 
-first_prices = {}    # (symbol, day) -> the price that day opened at
+def with_todays_close(ticker, data):
+    """Daily prices, with today's close where Yahoo has emptied it. It does that in the evening, right after trading outside
+    market hours ends, while it still names the price next to the table. Otherwise the day before would pass for the latest.
 
-
-def fill_latest(data, ticker, symbol=""):
-    """data with the prices of the latest day, if Yahoo left them empty.
-
-    In the evening after a trading day, its daily table can have that day without prices for a while. Without this the app
-    would go back to the day before, and value the account and trade at an old price. The latest price still comes with the table.
+    data: what ticker.history just gave.
     """
-    if data.empty or data.Close.iloc[-1] == data.Close.iloc[-1]:    # only NaN isn't equal to itself
+    if data.empty or not pd.isna(data.Close.iloc[-1]):
         return data
-    about, day = ticker.history_metadata, data.index[-1]
-    price, when = about.get("regularMarketPrice"), about.get("regularMarketTime")
-    when = pd.Timestamp(when, unit="s", tz="UTC") if isinstance(when, (int, float)) else when
-    if not price or when is None or when.tz_convert(day.tz).date() != day.date():
+    about, today = ticker.history_metadata, data.index[-1]
+    price, at = about.get("regularMarketPrice"), about.get("regularMarketTime")
+    if not price or not at:
         return data
-    opened = first_prices.get((symbol, day.date()))
-    if opened is None:
-        try:
-            opened = float(ticker.history(period="1d", interval="5m", auto_adjust=False).Open.dropna().iloc[0])
-            first_prices[symbol, day.date()] = opened
-        except Exception:
-            opened = price
-    data = data.copy()
-    data.loc[day, PRICES] = [opened, max(about.get("regularMarketDayHigh") or price, opened, price), min(about.get("regularMarketDayLow") or price, opened, price), price]
-    if "Adj Close" in data:
-        data.loc[day, "Adj Close"] = price
+    at = pd.Timestamp(at, unit="s", tz="UTC") if isinstance(at, (int, float)) else pd.Timestamp(at)
+    if at.tz_convert(today.tz).date() != today.date():
+        return data
+    if data.loc[today, ["Open", "High", "Low"]].isna().any():    # with dividends counted, the empty close empties these too
+        plain = ticker.history(period="5d", auto_adjust=False)
+        if today not in plain.index:
+            return data
+        data.loc[today, ["Open", "High", "Low"]] = plain.loc[today, ["Open", "High", "Low"]]
+    data.loc[today, ["Close"] + ["Adj Close"] * ("Adj Close" in data)] = price
     return data
 
 

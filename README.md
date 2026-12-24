@@ -34,6 +34,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Market bar:** the S&P 500, Nasdaq, TSX, VIX, 10-year yield, USD/CAD, oil and gold at the very top, and whether the US market is open. Click one to open its tab.
 - **Keyboard shortcuts:** press **G** and then a letter to open a tab, such as **G T** for Trade. Press **?** for the whole list.
 - **Price charts:** candles of 1 day, 1 hour or 1 minute, with a moving average of 20 candles.
+- **Before and after market hours:** what a US stock costs outside market hours, next to its price, in the watchlist and shaded on the 1-minute chart, so you see its reaction to earnings the same evening.
 - **Compare stocks and indexes:** up to six of them as lines that start together at 0%, from 1 month to 40 years.
 - **Seasonality:** how a stock usually did in each month of the year, how many years are behind that, and whether it could be luck.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
@@ -195,7 +196,19 @@ Pick how long one candle is, then a range. Both change right away for the stock 
 | **1 hour** | 5 days to 2 years | 730 trading days, almost 3 years |
 | **1 minute** | 1, 5 or 7 trading days | About 8 trading days |
 
-Short candles show the time at the stock's own exchange and leave out dividends. Trading before and after market hours isn't included. The chart updates every 3 minutes, or when you click **Refresh chart**.
+Short candles show the time at the stock's own exchange and leave out dividends. The chart updates every 3 minutes, or when you click **Refresh chart**.
+
+### Before and after market hours
+
+US stocks also trade from 4:00 to 9:30 AM and from 4:00 to 8:00 PM in New York. Companies often report earnings then, so the first reaction shows up there.
+
+- **Under the stock's price** are the latest two of these sessions. After hours is compared with that day's close, and before the open with the close of the day before.
+- **In the watchlist** the newest of these prices is below the stock's own, except during market hours.
+- **On 1-minute candles** those minutes are shaded. **Before and after hours** switches them off, also for the averages and other tools on the chart.
+- **Few people trade then**, so prices jump more and can be gone by the next morning. Yahoo also lists some trades late, at prices from hours before. The app leaves out jumps that go straight back within 15 candles, and cuts off thin lines far from the candles around them.
+- **Buying and selling here** still uses the price of market hours, and so do orders, alerts and your account's value.
+
+Yahoo has these prices for US stocks and funds only.
 
 ### Compare stocks and indexes
 

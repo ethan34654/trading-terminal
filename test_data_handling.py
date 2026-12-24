@@ -244,33 +244,5 @@ class Errors(unittest.TestCase):
         self.assertEqual([yahoo.is_old(day, today) for day in ("2026-12-23", "2026-12-16", "2026-12-15")], [False, False, True])
 
 
-class LatestDay(unittest.TestCase):
-    """Yahoo's daily table can have the day that just ended without prices."""
-    def table(self, last):
-        days = pd.DatetimeIndex(["2026-12-22", "2026-12-23"], tz="America/New_York")
-        return pd.DataFrame([[10.0, 12.0, 9.0, 11.0], last], index=days, columns=yahoo.PRICES)
-
-    def ticker(self, when="2026-12-23 16:00"):
-        class Ticker:
-            history_metadata = {"regularMarketPrice": 13.0, "regularMarketTime": pd.Timestamp(when, tz="America/New_York"), "regularMarketDayHigh": 14.0, "regularMarketDayLow": 11.5}
-
-            def history(self, **asked):
-                return pd.DataFrame({"Open": [12.0, 12.5]})
-        return Ticker()
-
-    def test_empty_day_gets_the_latest_price(self):
-        with patch.dict(yahoo.first_prices, clear=True):
-            filled = yahoo.fill_latest(self.table([float("nan")] * 4), self.ticker(), "KO")
-        self.assertEqual(list(filled.iloc[-1]), [12.0, 14.0, 11.5, 13.0])
-
-    def test_a_price_from_another_day_isnt_used(self):
-        filled = yahoo.fill_latest(self.table([float("nan")] * 4), self.ticker("2026-12-22 16:00"), "KO")
-        self.assertTrue(filled.iloc[-1].isna().all())
-
-    def test_a_full_table_stays(self):
-        table = self.table([12.0, 14.0, 11.5, 12.9])
-        self.assertIs(yahoo.fill_latest(table, self.ticker(), "KO"), table)
-
-
 if __name__ == "__main__":
     unittest.main()

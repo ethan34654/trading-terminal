@@ -3,12 +3,15 @@
 Yahoo keeps 1-minute prices for the past week or so (8 trading days per request) and hourly ones for 730 trading days. All
 of them come in one request, so the whole lot is downloaded once and the chart's range is cut from it. The candles before
 that range are what the averages on the chart start with. Dividends aren't counted in short candles, but splits are.
+
+1-minute candles can also have the ones before and after market hours. extended_hours.py says which those are.
 """
 import pandas as pd
 import yfinance as yf
 from fastapi import HTTPException
 
 import currencies
+import extended_hours
 from shared import num
 from yahoo import PRICES, Together, sound
 
@@ -25,39 +28,49 @@ def seconds(time):
     return int(time.tz_localize(None).timestamp())
 
 
-def download(symbol, interval):
+def download(symbol, interval, outside=False):
     try:
         ticker = yf.Ticker(symbol)
-        data = ticker.history(period=FETCH[interval], interval=interval, auto_adjust=True)
+        data = ticker.history(period=FETCH[interval], interval=interval, auto_adjust=True, prepost=outside)
         data = data if data.empty else sound(data, symbol=symbol, daily=False)
         about = {} if data.empty else ticker.history_metadata
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
     if data.empty:
         raise HTTPException(404, f"Yahoo has no {SIZES[interval]} prices for {symbol} right now. Try 1-day candles")
+    if outside:
+        data = extended_hours.marked(data, about.get("tradingPeriods"))
     _, units = currencies.learn(symbol, about.get("currency"))
     # The official price can differ from the last candle after the closing auction, and it is what a trade fills at
     price = (num(about.get("regularMarketPrice")) or float(data.Close.iloc[-1])) / units
     return data.assign(**(data[PRICES] / units)), price
 
 
-def short_candles(symbol, interval):
-    """Every candle that Yahoo has of this size, and the latest price. In the stock's own currency."""
-    return downloads.get((symbol, interval), lambda: download(symbol, interval))
+def short_candles(symbol, interval, outside=False):
+    """Every candle that Yahoo has of this size, and the latest price of market hours. In the stock's own currency.
+
+    outside: also the candles before and after market hours. The column "outside" then says which those are.
+    """
+    return downloads.get((symbol, interval, outside), lambda: download(symbol, interval, outside))
 
 
 def within(data, period):
-    """The candles of a range, counted back from the newest one. A number of days means trading days."""
+    """The candles of a range, counted back from the newest one. A number of days means trading days.
+
+    A day counts once its market hours began, so early in the morning the evening before is still there.
+    """
     if period.endswith("d"):
         days = data.index.normalize()
-        return data[days >= days.unique()[-int(period[:-1]):][0]]
+        opened = days[~data.outside] if "outside" in data else days
+        return data[days >= (opened if len(opened) else days).unique()[-int(period[:-1]):][0]]
     return data[data.index >= data.index[-1].normalize() - BACK[period]]
 
 
-def candles_of(symbol, interval, period):
-    data, price = short_candles(symbol, interval)
+def candles_of(symbol, interval, period, outside=False):
+    data, price = short_candles(symbol, interval, outside)
     data = within(data, period)
+    marks = data.outside if outside else [False] * len(data)
     zone = str(data.index.tz)
     return {"price": price, "zone": zone.split("/")[-1].replace("_", " "),
-            "candles": [{"time": seconds(t), "open": o, "high": h, "low": low, "close": c}
-                        for t, o, h, low, c in data[PRICES].itertuples()]}
+            "candles": [{"time": seconds(t), "open": o, "high": h, "low": low, "close": c, **({"outside": True} if mark else {})}
+                        for (t, o, h, low, c), mark in zip(data[PRICES].itertuples(), marks)]}
