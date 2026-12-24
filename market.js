@@ -45,7 +45,7 @@
       <div id="marketStats" class="marketStats"></div>
     </section>
     <div id="marketBody" class="panel open" hidden>
-      <section><h2>Sectors</h2><table id="sectorTable"></table><p id="sectorNote" class="note"></p></section>
+      <section id="sectorBox"><h2>Sectors</h2><table id="sectorTable"></table><p id="sectorNote" class="note"></p></section>
       <section id="mapBox">
         <div id="mapHead" class="row"><h2>Companies in a sector</h2>
           <div class="row"><select id="mapSector" aria-label="Sector"></select><select id="mapPeriod" aria-label="Length of time"></select></div></div>
@@ -83,7 +83,7 @@
     const strength = Math.min(Math.abs(part || 0) * 100 / full, 1) * 45;    // stays dark enough to read the number on it
     return `color-mix(in srgb, var(--${part >= 0 ? "up" : "down"}) ${strength.toFixed(0)}%, var(--bg))`;
   }
-  const heat = (part, full) => part === null ? "<td>n/a</td>" : `<td style="background:${color(part, full)}">${percent(part)}</td>`;
+  const heat = window.marketHeat = (part, full) => part === null ? "<td>n/a</td>" : `<td style="background:${color(part, full)}">${percent(part)}</td>`;
 
   function drawSectors(r) {
     $("sectorTable").innerHTML = `<tr><th>Sector</th>${Object.values(PERIODS).map(([name]) => `<th>${name}</th>`).join("")}<th>Stocks rising</th></tr>` +
@@ -257,6 +257,7 @@
     $("marketBody").hidden = false;
     $("marketBody").style.display = "";
     drawSectors(r);
+    document.dispatchEvent(new CustomEvent("marketdata", {detail: r}));    // rotation.js listens for this
     drawStocks(r);
     drawVolatility(v);
   }

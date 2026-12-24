@@ -21,7 +21,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
-| **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
+| **Market** | Stock indexes around the world, sectors and which of them gain or lose strength, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth and coming announcements, for the US, Canada and other large economies you add, with a short list of bonds, currencies and commodities |
 | **Bonds** | Yield curves, credit spreads, about 15,000 single bonds, a bond calculator, and what rates would do to your own bonds |
 | **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
@@ -97,6 +97,8 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
 - **Commodities:** 23 of them, from oil, gas and coal to gold, nickel, wheat and coffee, with past returns, volatility, what each delivery month costs, and correlations.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
+- **World indexes:** 23 stock indexes of the Americas, Europe and Asia Pacific in one view, with which markets are open now.
+- **Sector rotation:** a chart of which sectors are gaining or losing strength against the S&P 500, over 3 months or a year.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
 - **Model scorecard:** how the forecasting models did over all the stocks you tested, and whether saved forecasts came true.
@@ -673,6 +675,8 @@ Click a ticker to open its chart at the top of the Trade tab.
 Nothing is downloaded until you open the Market tab. Then it takes about 35 requests to Yahoo, and the answer is kept for 10 minutes, or until the next trading day once the market has closed.
 
 - **Sectors** are measured by the 11 SPDR sector funds, such as XLK for technology. Price only, without dividends.
+- **World indexes** takes 3 requests of its own and is kept for 5 minutes. Each index is in its own currency and without dividends, except the DAX, which counts them. The 1 day change is that of the market's latest trading day, whose date is below its name while it is closed.
+- **Sector rotation** places each sector by how many percentage points it did better than the S&P 500: over 3 months from left to right, and over the past month from bottom to top (or 1 year and 3 months). So a sector is leading, weakening, lagging or improving. Point at a dot to see its past 6 weeks. The numbers are differences between rows of the Sectors table, not the RS-Ratio of commercial rotation graphs.
 - **Companies in a sector:** click a sector for a heatmap of its 60 largest companies (30 on a phone). A bigger box is a company worth more. Click a box to open its chart. Each sector takes 3 more requests.
 - **Rising and falling stocks, biggest moves, and new highs and lows** count the companies in Yahoo's lists for the 11 sectors with a price above $5. Preferred shares and most funds are left out, and so are the few companies whose market value Yahoo doesn't give. Pick the smallest company size to count at the top of the tab.
 - **Volatility** compares the VIX, what traders expect, with how much the S&P 500 really moved.
@@ -869,6 +873,8 @@ This project is for education only and is not investment advice.
 | `economy_countries.py` | The countries that can be added to the Economy tab |
 | `commodities.py`, `commodities.js` | The Commodities tab. To add a futures price, add a line to `FUTURES` and its code to `ORDER` |
 | `volatility_surface.py`, `volatility_surface.js` | Volatility surface explorer in the Options tab |
+| `world.py`, `world.js` | World indexes in the Market tab. To add an index, add a line to `REGIONS` |
+| `rotation.py`, `rotation.js` | Sector rotation in the Market tab |
 | `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
 | `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |
 | `model_record.py`, `model_record.js` | Model scorecard and saved forecasts |
@@ -881,7 +887,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
