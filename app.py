@@ -575,7 +575,7 @@ app.include_router(benchmarks_router(connect, performance))    # your return nex
 app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
 app.include_router(montecarlo_router(shares_only))
-app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account))    # portfolio analytics
+app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account, history))    # portfolio analytics
 
 
 @app.get("/api/watchlist")

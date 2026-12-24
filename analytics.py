@@ -7,17 +7,19 @@ from fastapi import APIRouter, HTTPException
 import drawdown
 import frontier
 import harvest
+import liquidity
 import portfolio_risk
 import stress
+import value_at_risk
 from performance import fetch_from, trading_date
 from portfolios import current
 from shared import add_script
 from tax import exchange_rates, who
 
-SCRIPTS = ("analytics", "frontier", "portfolio_risk", "stress", "drawdown", "harvest")
+SCRIPTS = ("analytics", "frontier", "value_at_risk", "portfolio_risk", "liquidity", "stress", "drawdown", "harvest")
 
 
-def analytics_router(portfolio, performance, connect, clean, load_traded, account):
+def analytics_router(portfolio, performance, connect, clean, load_traded, account, history):
     """All from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
@@ -35,6 +37,11 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
         now = portfolio()
         return frontier.explore(ask, now["holdings"], now["total"], clean)
 
+    @router.get("/api/value-at-risk")
+    def loss_limits(confidence: float = 0.95, days: int = 1, years: int = 5):
+        now = owned()
+        return value_at_risk.measure(now["holdings"], now["total"], confidence, days, years)
+
     @router.get("/api/risk-by-holding")
     def risk_by_holding():
         return portfolio_risk.by_holding(owned()["holdings"])
@@ -42,6 +49,11 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
     @router.get("/api/factor-exposure")
     def factor_exposure():
         return portfolio_risk.by_factor(owned()["holdings"])
+
+    @router.get("/api/liquidity")
+    def ease_of_selling(share: float = 0.10):
+        now = owned()
+        return liquidity.measure(now["holdings"], now["total"], history, now["currency"], share)
 
     @router.get("/api/stress")
     def stress_test():
