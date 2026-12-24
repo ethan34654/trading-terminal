@@ -4,7 +4,7 @@ Each day's difference is split the way Brinson and Fachler do it, with what you 
 
 - sectors: having more or less in a sector than the index, times how much that sector beat the whole index
 - picks: how your stocks did against the same sector of the index, times what you had in them
-- cash, funds, and short positions and options: how each did against the whole index
+- cash, funds, short positions and options, bonds and other currencies: how each did against the whole index
 - currency: what exchange rates did to your holdings, minus what they did to the index. The effects above are without them
 - timing: what the price did between a trade and the close of that day
 - rest: the sectors rebuilt in index_sectors.py don't add up to the index exactly
@@ -22,13 +22,15 @@ import currencies
 import index_sectors
 import portfolios
 from performance import MARKET_TIME
+from positions import Bond, Money
 from shared import add_script
 from trails import account as how, traced
 from xray import facts_for
 
 EFFECTS = ("sectors", "picks", "cash", "currency", "funds", "other", "timing", "rest")
 PERIODS = {"all": None, "month": pd.DateOffset(months=1), "quarter": pd.DateOffset(months=3), "year": pd.DateOffset(years=1), "this_year": None}
-FUNDS, OTHER, UNKNOWN = "Funds", "Short positions and options", "Unknown sector"
+FUNDS, OTHER, BONDS, MONEY, UNKNOWN = "Funds", "Short positions and options", "Single bonds", "Other currencies", "Unknown sector"
+EFFECT_OF = {FUNDS: "funds", OTHER: "other", BONDS: "other", MONEY: "other"}    # any other group is a sector
 ONE_SECTOR = 0.9      # a fund with this much in one sector, such as XLK, counts as a part of it
 SMALL = 0.005         # money. An account with less has no return
 
@@ -37,6 +39,11 @@ SMALL = 0.005         # money. An account with less has no return
 def symbol_of(key):
     """The stock behind what the account holds: a stock, a short position or an option. See Book in positions.py."""
     return key.removeprefix("short:") if isinstance(key, str) else key.symbol
+
+
+def currency_of(key):
+    """What the account holds is priced in this."""
+    return key.currency if isinstance(key, (Bond, Money)) else currencies.currency_of(symbol_of(key))
 
 
 def follow(past, days, rate):
@@ -50,6 +57,7 @@ def follow(past, days, rate):
     events = [(t[0], 0, t) for t in past["trades"]]
     events += [(day, 1, (key, close)) for key, rows in past["closes"].items() for day, close in rows]
     events += [(d["date"], 2, (prefix + d["symbol"], d["amount"])) for prefix, name in (("", "dividends"), ("short:", "short_dividends")) for d in past[name]]
+    events += [(p["date"], 2, (p["key"], p["amount"])) for p in past.get("interest", ())]
     events.sort(key=lambda e: e[:2])
     changes, done = list(past["changes"]), 0
     cash, held, price = past["start"], {}, {}    # price: {key: (price, its day)}
@@ -118,7 +126,7 @@ def split(walked, index, shift, group_of, currency_of):
             local = (r["gain"] - r["currency"]) / base
             in_sector = known[group][1][t] if group in known else np.nan
             against = in_sector if np.isfinite(in_sector) else whole    # the index has nothing in some sectors
-            kind = {FUNDS: "funds", OTHER: "other"}.get(group, "picks")
+            kind = EFFECT_OF.get(group, "picks")
             add(effects, (kind, key), t, local - size * against)
             if kind == "picks":
                 weight[group] = weight.get(group, 0) + size
@@ -199,13 +207,13 @@ def report(days, effects, facts, index, at):
             "name": name, "weight": float(total("weight").mean()), "index_weight": float(part.mean()) if sector else None,
             "return": return_when_held(total("gain"), total("weight")), "index_return": grown(index["returns"][name].fillna(0).to_numpy()[at]) if sector and part.any() else None,
             "added": float((total("all_gain") * own_scale).sum()), "from_sector": add_up("sectors", name) if sector else None,
-            "from_picks": sum(add_up({FUNDS: "funds", OTHER: "other"}.get(name, "picks"), k) for k in keys)})
+            "from_picks": sum(add_up(EFFECT_OF.get(name, "picks"), k) for k in keys)})
     found["sectors"].sort(key=lambda s: -((s["index_weight"] or 0) + abs(s["weight"])))
 
     for key, group in facts["group"].items():
         weight = facts["weight"][key][at]
         held = np.abs(weight) > 1e-9
-        if not held.any() or group == OTHER:
+        if not held.any() or EFFECT_OF.get(group) == "other":
             continue
         against = index["returns"][group].to_numpy()[at] if group in index["parts"] else np.full(len(at), np.nan)
         against = np.where(np.isfinite(against), against, index["total"].to_numpy()[at])
@@ -231,6 +239,8 @@ def group_finder(sector_of):
     found = {}
 
     def look(key):
+        if isinstance(key, (Bond, Money)):
+            return BONDS if isinstance(key, Bond) else MONEY
         if not isinstance(key, str) or key.startswith("short:"):
             return OTHER
         if key in sector_of:
@@ -263,7 +273,7 @@ def explain(past, name, period, today):
     rates = {}
 
     def rate(key, day):
-        currency = currencies.currency_of(symbol_of(key))
+        currency = currency_of(key)
         if currency not in rates:
             rates[currency] = currencies.converter(currency, own, days[0])
         return rates[currency](day)
@@ -278,7 +288,7 @@ def explain(past, name, period, today):
     found = index_sectors.sectors(name, dates)
     shift = np.ones(len(dates)) if index.currency == own else currencies.daily_rates(dates, index.currency, own).to_numpy()
     effects, facts = split(walked, {**found, "currency": index.currency}, shift[1:] / shift[:-1] - 1, group_finder(found["sector_of"]),
-                           lambda key: currencies.currency_of(symbol_of(key)))
+                           currency_of)
     if facts["mine"].min() <= -1:
         raise HTTPException(400, "Your account reached zero, so its percentage results can't be explained")
     after = dates[1:]

@@ -1,10 +1,10 @@
-// The section My bonds of the Bonds tab: the single bonds you listed and the bond funds you hold, and what rates do to them.
-// Uses bonds from bonds.js, and $, api, accountMoney, signed, money, table, tone, safe, day, fixed and pie from index.html.
+// The section My bonds of the Bonds tab: the single bonds you bought or listed and the bond funds you hold, and what rates do to them.
+// Uses bonds from bonds.js, exchange from exchange.js, and $, api, accountMoney, signed, money, table, tone, safe, day, fixed and pie from index.html.
 (() => {
   const {BLUE, ORANGE, rate, points, plot, frame, column, near, names, keyOf, whenOpen, section} = bonds;
   section(`
     <h2>My bonds</h2>
-    <p>The bonds you listed and the bond funds in this portfolio, taken together. Listing a bond here is no trade and doesn't use your cash.</p>
+    <p>The bonds and bond funds in this portfolio, and bonds you listed because you have them somewhere else, taken together. Listing a bond is no trade and doesn't use your cash.</p>
     <div id="mineMsg" role="status">Loading your bonds…</div>
     <div id="mineOut" hidden>
       <div class="facts" id="mineFacts"></div>
@@ -29,16 +29,16 @@
     const all = r.all, empty = !r.bonds.length && !r.funds.length;
     const said = [r.over.length && `${r.over.map(b => `${safe(b.name)} matured on ${day(b.maturity)}`).join(", ")}, so it no longer counts.`, r.unknown.length && `There is no reliable free duration for ${r.unknown.join(", ")}, so it isn't counted. Bond funds of iShares and most US ones of Vanguard are.`,
       r.silent.length && `No answer about ${r.silent.join(", ")}, so it isn't counted if it is a bond fund. Try again in 15 minutes.`,
-      r.bonds.some(b => b.old) && "iShares no longer lists some of your bonds, so they keep their last known price.", r.problem && `Your bond funds are missing: ${r.problem}.`].filter(Boolean).join(" ");
-    message.textContent = empty ? `You don't have any bonds yet. Open one above and click Add to my bonds, or buy a bond fund such as AGG in the Trade tab.${said ? ` ${said}` : ""}` : said;
+      r.bonds.some(b => b.old) && "iShares no longer lists some of your bonds, so they keep the last known price or yield.", r.problem && `The bonds you bought and your bond funds are missing: ${sentence(r.problem)}`].filter(Boolean).join(" ");
+    message.textContent = empty ? `You don't have any bonds yet. Open one above to buy it, or buy a bond fund such as AGG in the Trade tab.${said ? ` ${said}` : ""}` : said;
     $("mineOut").hidden = empty && !r.over.length;
     if ($("mineOut").hidden) return;
     const tile = (name, value, about = "") => `<div>${name}<b>${value}</b>${about}</div>`;
     $("mineFacts").innerHTML = !all ? "" : tile("Worth", accountMoney(all.value), `${r.bonds.length} bond${r.bonds.length === 1 ? "" : "s"} and ${r.funds.length} fund${r.funds.length === 1 ? "" : "s"}`) + tile("Yield", rate(all.yield), all.yield == null ? "" : `About ${accountMoney(all.value * all.yield / 100, 0)} a year`) +
       tile("Duration", years(all.duration), `Falls about ${fixed(all.duration, 1)}% when yields rise 1 point`) + tile("Convexity", fixed(all.convexity, 0)) + tile("A rise of 0.01 point costs", accountMoney(all.dv01), "Known as DV01");
     table($("mineBonds"), ["Bond or fund", "Face value", "Price", "Worth", "Yield", "Duration", "Matures", ""], [
-      ...r.bonds.map(b => `<tr><td><button type="button" class="link" data-open="${b.id}">${safe(b.name)}</button><small>${rate(b.coupon)}, ${ratingOf(b)}</small></td><td><input type="number" min="1" step="any" value="${b.face}" data-face="${b.id}" aria-label="Face value of ${safe(b.name)}" style="width:110px;text-align:right"><small>${b.currency}</small></td>
-        <td>${fixed(b.price, 2)}${b.old ? `<small>${day(b.date)}</small>` : ""}</td><td>${accountMoney(b.value)}</td><td>${rate(b.yield)}</td><td>${years(b.duration)}</td><td>${day(b.maturity)}</td><td><button type="button" class="plain" data-remove="${b.id}" aria-label="Remove ${safe(b.name)}">Remove</button></td></tr>`),
+      ...r.bonds.map(b => `<tr><td><button type="button" class="link" data-open="${b.id}">${safe(b.name)}</button><small>${rate(b.coupon)}, ${ratingOf(b)}${b.bought ? ", bought" : ", listed"}</small></td><td>${b.bought ? money(b.face, b.currency) : `<input type="number" min="1" step="any" value="${b.face}" data-face="${b.id}" aria-label="Face value of ${safe(b.name)}" style="width:110px;text-align:right"><small>${b.currency}</small>`}</td>
+        <td>${fixed(b.price, 2)}${b.old ? `<small>${day(b.date)}</small>` : ""}</td><td>${accountMoney(b.value)}${b.bought ? `<small>${signed(b.pnl)}</small>` : ""}</td><td>${rate(b.yield)}</td><td>${years(b.duration)}</td><td>${day(b.maturity)}</td><td>${b.bought ? `<button type="button" class="plain" data-sell="${b.id}" aria-label="Sell ${safe(b.name)}">Sell</button>` : `<button type="button" class="plain" data-remove="${b.id}" aria-label="Remove ${safe(b.name)}">Remove</button>`}</td></tr>`),
       ...r.over.map(b => `<tr><td>${safe(b.name)}<small>Matured</small></td><td>${money(b.face, b.currency)}</td><td colspan="4"></td><td>${day(b.maturity)}</td><td><button type="button" class="plain" data-remove="${b.id}" aria-label="Remove ${safe(b.name)}">Remove</button></td></tr>`),
       ...r.funds.map(f => `<tr><td>${f.symbol}<small>Fund in this portfolio${f.bonds ? `, ${f.bonds.toLocaleString("en-US")} bonds` : ""}</small></td><td></td><td></td><td>${accountMoney(f.value)}</td><td>${rate(f.yield)}</td><td>${years(f.duration)}</td><td>${f.maturity ? `${years(f.maturity)}<small>on average</small>` : ""}</td><td></td></tr>`)]);
     if (!all) return;
@@ -88,7 +88,8 @@
     }
   };
   $("mineBonds").onclick = e => {
-    const {open, remove} = e.target.dataset;
+    const {open, remove, sell} = e.target.dataset;
+    if (sell) exchange.sellBond(sell);
     if (open) bonds.openById(open);
     if (remove) change(() => api(`/api/bonds/mine/${encodeURIComponent(remove)}`, null, "DELETE"));
   };

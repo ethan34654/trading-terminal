@@ -76,7 +76,7 @@ def rebalance_router(connect, clean, load, account):
         prices = {s: closes[s][-1][1] for s in {*held, *targets}}
         total = own_cash + sum(qty * prices[s] for s, (qty, _) in held.items())
         if total <= 0:
-            raise HTTPException(400, "Your account is empty. Add cash first." if now["book"].empty else "All your cash backs your short positions and sold options. Add cash first.")
+            raise HTTPException(400, "Your account has no free cash and no stocks. Add cash first." if now["cash"] - now["free"] < 0.005 else "All your cash backs your short positions and sold options. Add cash first.")
         kept = sum(qty * prices[s] for s, (qty, _) in held.items() if s not in targets) / total * 100
         asked = sum(targets.values())
         if asked + kept > 100.005:

@@ -60,7 +60,7 @@ ASKED = {
     "calendar": ("/api/economy/calendar", {}, "Economic announcements"),
     "news": ("/api/news", {}, "Headlines"),
 }
-EFFECTS = {"sectors": "Sectors", "picks": "Stock picks", "cash": "Cash", "currency": "Currencies", "funds": "Funds", "other": "Shorts and options",
+EFFECTS = {"sectors": "Sectors", "picks": "Stock picks", "cash": "Cash", "currency": "Currencies", "funds": "Funds", "other": "Shorts, options, bonds, currencies",
            "timing": "Time of your trades", "rest": "Small differences"}    # as outperformance.js writes them
 METHODS = {"dcf": "DCF", "dividends": "Dividends", "residual": "Residual income", "comparable": "Similar companies"}
 # The figures of economy.py, as (key, name). Each has one line for the US and one for Canada, except the last two rates
@@ -309,9 +309,16 @@ def facts(report):
         found += [(f"{name} over the same days", other["return"], "change"), (f"Difference from {name}, percentage points", (yours["return"] - other["return"]) * 100, "gain")]
     found += [("Money you put in", account["start"] + sum(c["amount"] for c in account["cash_changes"]), "money"), ("Cash", account["cash"], "money"), ("Realized profit", account["realized"], "gain"),
               ("Dividends received", sum(d["amount"] for d in account["dividends"]), "money"), ("Stocks and funds held", len(account["holdings"]), "number")]
-    if account["others"]:
-        found.append(("Short positions and options", account["others"], "money"))
+    paid = sum(p["amount"] for p in account.get("interest", ()))
+    for name, value in (("Interest received from bonds", paid), ("Single bonds", account.get("bond_value", 0)), ("Other currencies", account.get("currency_value", 0)), ("Short positions and options", derivatives(account))):
+        if abs(value) >= 0.005:
+            found.append((name, value, "money"))
     return found
+
+
+def derivatives(account):
+    """What closing the short positions and options would bring in."""
+    return account["others"] - account.get("bond_value", 0) - account.get("currency_value", 0)
 
 
 def benchmark_table(report):
@@ -368,7 +375,8 @@ def allocation_tables(report):
     inside, total = report.get("inside"), report.account["total"] or 1
     if not inside:
         return []
-    cash = report.account["cash"] + report.account["others"]
+    cash = report.account["cash"] + derivatives(report.account)
+    more = [(name, value) for name, value in (("Your single bonds", report.account.get("bond_value", 0)), ("Your money in other currencies", report.account.get("currency_value", 0))) if value]
     tables = []
     for title, key, note in (("By sector", "sectors", "Counts the sectors inside your funds."), ("By company, inside funds too", "companies", "From the lists that funds publish. A company counts once, however many funds hold it."),
                              ("By country", "countries", "Where each company is based, inside your funds too.")):
@@ -377,6 +385,7 @@ def allocation_tables(report):
         rows += [["Smaller companies" if key == "companies" else "Others", "", rest, rest / total, ""]] if rest > 0.005 else []
         if key == "companies":
             rows += [[r["name"], "", r["value"], r["value"] / total, ", ".join(r["from"])] for r in inside["not_companies"]]
+        rows += [[name, "", value, value / total, ""] for name, value in more]
         rows.append(["Cash", "", cash, cash / total, ""])
         columns = [(key[:-3].capitalize() + "y" if key != "sectors" else "Sector", "text"), ("Name", "wide"), ("Value", "money"), ("Part of account", "percent"), ("Held through", "wide")]
         if key != "companies":
@@ -856,7 +865,7 @@ def method_table(report):
     end = lambda name, key="to": day(report.get(name).get(key))
     price_days = [h["price_date"] for h in report.account["holdings"]]
     rows = [
-        ["Account value", "Cash + shares × latest price + short positions and options", "Market price", "Yahoo Finance", day(max(price_days, default=None)), "Can be delayed by 15 minutes or more, or be the last close"],
+        ["Account value", "Cash + shares × latest price + short positions, options, bonds and other currencies", "Market price", "Yahoo Finance, and iShares for bonds", day(max(price_days, default=None)), "Can be delayed by 15 minutes or more, or be the last close"],
         ["Return", "Growth of the account day by day, so that adding or withdrawing cash doesn't count as profit", "Calculated", "Your trades, Yahoo Finance", day((report.get("benchmarks").get("times") or [None])[-1]), "Dividends are included on both sides"],
         ["Sharpe and Sortino ratio", "(Yearly average return − safe return) ÷ volatility. Sortino only counts days below the safe return as risk", "Calculated", "Yahoo Finance", day(report.get("benchmarks").get("risk_free_day")), f"{rate}Needs {report.get('benchmarks').get('min_days', 60)} trading days"],
         ["Volatility and beta", "Standard deviation of daily returns × √252. Beta = covariance with SPY ÷ variance of SPY", "Calculated", "Yahoo Finance", end("metrics"), "Today's holdings on the past year"],

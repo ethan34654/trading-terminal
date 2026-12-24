@@ -8,10 +8,10 @@
   const REASONS = {
     sectors: ["Sectors", "Having more or less in a sector than the index"], picks: ["Stock picks", "Your stocks against the same sector of the index"],
     cash: ["Cash", "Money that wasn't invested"], currency: ["Currencies", "Exchange rates, on your side and the index's"],
-    funds: ["Your funds", "Funds you own against the index"], other: ["Short positions and options", "Against the index"],
+    funds: ["Your funds", "Funds you own against the index"], other: ["Shorts, options, bonds and other currencies", "Each against the index"],
     timing: ["Time of your trades", "From your price to that day's close"], rest: ["Fees and small differences", "What the sectors don't explain"]};
   const ALWAYS = ["sectors", "picks", "cash"];    // the others only show if they did something
-  const NOT_SECTORS = {"Funds": "Your funds", "Short positions and options": "Short positions and options", "Unknown sector": "Unknown sector"};
+  const NOT_SECTORS = {"Funds": "Your funds", "Short positions and options": "Short positions and options", "Single bonds": "Single bonds", "Other currencies": "Money in other currencies", "Unknown sector": "Unknown sector"};
 
   const section = document.createElement("section");
   section.id = "why";

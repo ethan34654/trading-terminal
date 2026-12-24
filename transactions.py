@@ -8,16 +8,17 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 
+import bond_positions
 import portfolios
 from currencies import money
 from holding_changes import saved_changes
 from orders import opening
-from positions import EXPIRED, FORCED, SHARES, strike_text
+from positions import EXPIRED, FORCED, SHARES, currency_rows, strike_text
 from positions import written as day_text
 from shared import add_script
 from trails import account as how, traced
 
-KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off", "short": "Short sale", "option": "Option"}
+KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off", "short": "Short sale", "option": "Option", "bond": "Bond", "interest": "Bond interest", "currency": "Currency exchange"}
 
 
 def has(con, table):
@@ -85,6 +86,25 @@ def entries(con, start, now=None):
             local=None if portfolios.current().currency == "USD" else (t["local_price"], "USD"))
     for d in now["book"].dividends if now else query(con, "short_dividends", "SELECT symbol, date, shares, per_share, -amount AS amount FROM short_dividends ORDER BY date, symbol"):
         add(opening(d["date"]), "dividend", f"Dividend you owed for {shares(d['shares'])} you were short", d["symbol"], d["amount"], d["shares"], d["per_share"], day=d["date"])
+    home = portfolios.current().currency
+    for t in bond_positions.rows_of(con):
+        local = None if t["currency"] == home else ((t["price"] + t["accrued"]) * t["factor"], t["currency"])
+        grown = f", times {t['factor']:.4f} for inflation" if t["factor"] != 1 else ""
+        add(seconds(t["ts"]), "bond", f"{'Bought' if t['side'] == 'buy' else 'Sold'} {money(t['face'], t['currency'])} of face value of {bond_positions.label(t['details'])}, at {t['price']:.2f} plus {t['accrued']:.2f} of interest{grown}",
+            amount=t["value"] if t["side"] == "sell" else -t["value"], qty=t["face"] / 100, price=t["value"] / t["face"] * 100, ref=f"Bond {t['id']}", note="The price is for each 100 of face value", local=local)
+    for t in currency_rows(con):
+        add(seconds(t["ts"]), "currency", f"Exchanged {money(t['sold_amount'], t['sold'])} for {money(t['bought_amount'], t['bought'])}", amount=t["value"] if t["bought"] == home else -t["value"] if t["sold"] == home else 0, ref=f"Exchange {t['id']}",
+            note=f"1 {t['sold']} was {t['bought_amount'] / t['sold_amount']:,.6g} {t['bought']}")
+    if now:
+        paid, back = now["book"].interest, now["book"].repaid
+    else:
+        names = {t["bond"]: bond_positions.label(t["details"]) for t in bond_positions.rows_of(con)}
+        rows = [{**p, "name": names.get(p["bond"], p["bond"])} for p in query(con, "bond_payments", "SELECT bond, date, kind, face, per_100, amount FROM bond_payments ORDER BY date, bond")]
+        paid, back = [[p for p in rows if p["kind"] == kind] for kind in ("interest", "face")]
+    for p in paid:
+        add(opening(p["date"]), "interest", f"Interest of {p['per_100']:.4g} for each 100 of {p['name']}", amount=p["amount"], qty=p["face"] / 100, price=p["amount"] / p["face"] * 100, day=p["date"])
+    for p in back:
+        add(opening(p["date"]), "bond", f"{p['name']} was paid back at its maturity", amount=p["amount"], qty=p["face"] / 100, price=p["amount"] / p["face"] * 100, day=p["date"])
     for o in orders:
         add(o["placed"], "order", f"{order_text(o)}, placed", o["symbol"], ref=f"Order {o['id']}", note=o["note"] if o["status"] == "waiting" else "")
         if o["status"] == "cancelled":

@@ -462,6 +462,9 @@ class Options(World):
             self.assertEqual([con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("short_trades", "option_trades")], [0, 0])
 
 
+NEWER = ("bond_trades", "bond_payments", "bond_prices", "inflation_index", "currency_trades")    # version 3
+
+
 class Upgrade(unittest.TestCase):
     def test_the_file_from_the_version_before(self):
         """Version 1 is made by taking the new tables away again, as nothing else changed."""
@@ -470,7 +473,7 @@ class Upgrade(unittest.TestCase):
             with closing(portfolios.connect(path)) as con:
                 con.execute("INSERT INTO main.trades (portfolio, symbol, side, qty, price) VALUES (1, 'AAA', 'buy', 3, 5)")
                 con.execute("INSERT INTO main.targets VALUES (1, 'AAA', 20)")
-                for table in ("short_trades", "short_dividends", "option_trades", "option_prices"):
+                for table in ("short_trades", "short_dividends", "option_trades", "option_prices", *NEWER):
                     con.execute(f"DROP TABLE main.{table}")
                 con.execute("PRAGMA user_version = 1")
             with closing(sqlite3.connect(path)) as con:
@@ -481,8 +484,8 @@ class Upgrade(unittest.TestCase):
             self.assertEqual(len(copies), 1)
             with closing(sqlite3.connect(copies[0])) as copy, closing(sqlite3.connect(path)) as con:
                 self.assertEqual(list(copy.iterdump()), before)
-                self.assertEqual([line for line in con.iterdump() if not any(w in line for w in ("short_", "option_", "expired_once"))], before)
-                self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 2)
+                self.assertEqual([line for line in con.iterdump() if not any(w in line for w in ("short_", "option_", "expired_once", *NEWER))], before)
+                self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], portfolios.VERSION)
 
 
 class Prices(unittest.TestCase):

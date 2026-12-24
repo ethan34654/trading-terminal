@@ -1,4 +1,5 @@
-// The Bonds tab: yield curves, credit spreads, a finder for single bonds and a calculator. my_bonds.js adds the bonds you own.
+// The Bonds tab: yield curves, credit spreads, a finder for single bonds and a calculator. my_bonds.js adds the bonds you own,
+// and exchange.js the box to buy one.
 // Uses $, api, newChart, ink, table, addClear, safe, day, fixed, tone and bringUp from index.html.
 const bonds = (() => {
   const panel = $("panel-bonds");
@@ -380,7 +381,7 @@ const bonds = (() => {
     "canada government": "Canadian dollar, governments", "canada company": "Canadian dollar, companies"};
   section(`
     <h2>Find a bond</h2>
-    <p>Prices and yields of about 15,000 single bonds of governments and companies. Click one to open it in the calculator below.</p>
+    <p>Prices and yields of about 15,000 single bonds of governments and companies. Click one to see what it pays, or to buy it with paper money, in the calculator below.</p>
     <form id="bondForm" class="row">
       <label>Issuer or CUSIP<input id="bondText" autocomplete="off" placeholder="e.g. Apple"></label>
       <label>Kind<select id="bondKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
@@ -551,7 +552,10 @@ const bonds = (() => {
     $("calcBond").innerHTML = `<h3>${safe(b.name)}, ${rate(b.coupon)}, matures ${day(b.maturity)}</h3>
       <p>${[b.kind === "treasury" ? "US Treasury" : b.kind === "tips" ? "Inflation-protected US Treasury" : safe(b.sector), b.group && `${b.group === "Investment grade" ? "BBB or better" : b.group}${b.likely ? " (likely)" : ""}`, b.spread != null && `${points(b.spread)} points over a government bond`, b.issued && `issued ${day(b.issued)}`, b.cusip && `CUSIP ${safe(b.cusip)}`, `price of ${day(b.date)}`].filter(Boolean).join(" · ")}</p>
       ${differs ? `<p>iShares gives a yield of ${rate(own)} and a duration of ${fixed(b.duration, 1)} years. They differ from the figures below, which don't know that this bond can be repaid early, changes its coupon or may not pay in full. Go by the ones from iShares.</p>` : ""}
-      <form class="row" id="calcAdd"><label>Face value you own, ${b.currency}<input id="calcFace" type="number" min="1" step="any" value="10000" required style="width:140px"></label><button class="plain">Add to my bonds</button><span id="calcAdded" role="status"></span></form>`;
+      <div id="calcBuy"></div>
+      <details><summary>Do you have this bond somewhere else?</summary><p>List it under My bonds to see its risks there. That is no trade and doesn't use your cash.</p>
+      <form class="row" id="calcAdd"><label>Face value you own, ${b.currency}<input id="calcFace" type="number" min="1" step="any" value="10000" required style="width:140px"></label><button class="plain">Add to my bonds</button><span id="calcAdded" role="status"></span></form></details>`;
+    exchange.buyBox($("calcBuy"), b);
     $("calcAdd").onsubmit = async e => {
       e.preventDefault();
       try {

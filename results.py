@@ -4,7 +4,7 @@ from contextlib import closing
 from fastapi import APIRouter, HTTPException
 
 from portfolios import current
-from positions import first_moment
+from positions import Series, first_moment, title
 from shared import add_script
 from trails import account as how, traced
 
@@ -13,7 +13,7 @@ from trails import account as how, traced
 def attribution(now, closes, start_cash):
     """Each stock's profit so far: what it was sold for, is worth now and paid in dividends, minus what it cost.
 
-    A stock's short sales are a row of their own, and so are all its options together.
+    A stock's short sales are a row of their own, and so are all its options together, each bond and each other currency.
     """
     rows = {}
     for _, symbol, side, qty, price, *_ in now["trades"]:
@@ -28,13 +28,17 @@ def attribution(now, closes, start_cash):
     book = now["book"]
 
     def other(symbol, what):
-        return rows.setdefault((symbol, what), {"symbol": f"{symbol} {what}", "stock": symbol, "bought": 0, "sold": 0, "value": 0, "dividends": 0})
+        return rows.setdefault((symbol, what), {"symbol": f"{symbol} {what}".strip(), "stock": symbol, "bought": 0, "sold": 0, "value": 0, "dividends": 0})
 
     for _, key, side, qty, price in book.trades:
-        row = other(key.removeprefix("short:"), "short sales") if isinstance(key, str) else other(key.symbol, "options")
+        row = other(key.removeprefix("short:"), "short sales") if isinstance(key, str) else other(key.symbol, "options") if isinstance(key, Series) else other(title(key), "")
         row["bought" if side == "buy" else "sold"] += float(qty * price)
     for d in book.dividends:
         other(d["symbol"], "short sales")["dividends"] += d["amount"]
+    for p in book.interest:
+        other(p["name"], "")["dividends"] += p["amount"]
+    for key, (amount, _) in [*book.bonds.items(), *book.money.items()] if not book.empty else ():
+        other(title(key), "").update(value=amount * book.other_price(key), held=True)
     if not book.empty:
         for row in book.short_list():
             other(row["symbol"], "short sales").update(value=row["value"], held=True)

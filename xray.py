@@ -146,7 +146,7 @@ def xray_router(portfolio, connect):
         return {"companies": named[:look_through.SHOWN], "smaller": {"count": len(rest), "value": sum(r["value"] for r in rest), "direct": sum(r["direct"] for r in rest)},
                 "not_companies": kinds, "sectors": found["sectors"], "countries": found["countries"], "gray": [*look_through.NOT_SECTORS, look_through.NO_COUNTRY],
                 "summary": look_through.summary(found, holdings, facts), "hidden": look_through.hidden(found, facts), "fund_rows": rows, "fees": look_through.fees(rows),
-                "currency": account["currency"], "total": total, "cash": account["cash"], "limits": limits, "warnings": warnings(found, total, limits),
+                "currency": account["currency"], "total": total, "cash": account["cash"] - account["bond_value"] - account["currency_value"], "bonds": account["bond_value"], "other_currencies": account["currency_value"], "limits": limits, "warnings": warnings(found, total, limits),
                 "funds": [r["symbol"] for r in rows], "closed_funds": [r["symbol"] for r in rows if r["answered"] and not r["bets"] and not r["known"]],
                 "unknown": [h["symbol"] for h in holdings if facts[h["symbol"]] is None or not facts[h["symbol"]]["opened"]], "methods": look_through.METHODS}
 

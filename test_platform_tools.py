@@ -127,7 +127,7 @@ class Export(Whole):
         self.trade("2026-01-12", "AAA", "buy", 5, 50)
         self.web.put("/api/journal/1", json={"reason": "Looks cheap", "note": "=SUM(A1)"})
         book = self.book("portfolio")
-        self.assertEqual(book.sheetnames, ["Summary", "Holdings", "Transaction log", "Trades", "Shorts and options", "Short and option trades", "Orders", "Dividends", "Cash changes"])
+        self.assertEqual(book.sheetnames, ["Summary", "Holdings", "Transaction log", "Trades", "Shorts and options", "Short and option trades", "Bonds and currencies", "Bond and currency trades", "Bond payments", "Orders", "Dividends", "Cash changes"])
         self.assertEqual([c.value for c in book["Holdings"][2]][:7], ["AAA", 5, 50, 60, 250, 300, 50])
         note = book["Trades"]["K2"]
         self.assertEqual((note.value, note.data_type), ("=SUM(A1)", "s"))    # text, and not a formula

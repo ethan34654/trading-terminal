@@ -54,15 +54,15 @@
     const p = latestPortfolio, size = Number($("flowBy").value);
     const rows = periods([
       ...p.cash_changes.map(c => ({...c, kind: c.amount > 0 ? "added" : "removed"})),
-      ...p.dividends.map(d => ({...d, kind: "dividends"})),
+      ...[...p.dividends, ...p.interest].map(d => ({...d, kind: "dividends"})),
     ], size);
     const bars = rows.slice(-BARS), most = Math.max(...bars.map(r => r.dividends)), {ticks, high} = roundTicks(0, most * 1.12);    // room for the number above the longest bar
     $("flowTitle").textContent = "Cash flow";
     $("flowChart").hidden = !most;
     const sum = bars.reduce((n, r) => n + r.dividends, 0);
-    const rest = `Dividend income: ${money(sum)} in the ${bars.length === 1 ? (size === 4 ? "year" : "month") : `${bars.length} ${size === 4 ? "years" : "months"}`} shown.`;
+    const rest = `Dividends and interest: ${money(sum)} in the ${bars.length === 1 ? (size === 4 ? "year" : "month") : `${bars.length} ${size === 4 ? "years" : "months"}`} shown.`;
     $("flowTip").textContent = rest;
-    $("flowPlot").innerHTML = ticks.map(v => `<hr style="bottom:${v / high * 100}%"><em aria-hidden="true" style="top:${100 - v / high * 100}%">${tickMoney(v)}</em>`).join("") + bars.map(r => `<div tabindex="0" role="img" data-tip="${name(r.key)}: ${money(r.dividends)} in dividends" aria-label="${name(r.key)}: ${money(r.dividends)} in dividends">
+    $("flowPlot").innerHTML = ticks.map(v => `<hr style="bottom:${v / high * 100}%"><em aria-hidden="true" style="top:${100 - v / high * 100}%">${tickMoney(v)}</em>`).join("") + bars.map(r => `<div tabindex="0" role="img" data-tip="${name(r.key)}: ${money(r.dividends)} in dividends and interest" aria-label="${name(r.key)}: ${money(r.dividends)} in dividends and interest">
       ${r.dividends === most ? `<b>${money(most)}</b>` : ""}<i style="height:${r.dividends / high * 100}%"></i></div>`).join("");
     $("flowAxis").innerHTML = bars.map((r, i) => `<span>${name(r.key, true)}${size === 7 && (i === 0 || r.key.endsWith("-01")) ? `<br>${r.key.slice(0, 4)}` : ""}</span>`).join("");
     $("flowPlot").onpointerover = $("flowPlot").onfocusin = e => {
@@ -72,7 +72,7 @@
     $("flowPlot").onpointerleave = $("flowPlot").onfocusout = () => $("flowTip").textContent = rest;
     const cells = r => [r.added, r.removed, r.dividends, r.added + r.removed + r.dividends].map(n => `<td>${n ? signed(n) : "–"}</td>`).join("");
     const all = rows.reduce((t, r) => ({added: t.added + r.added, removed: t.removed + r.removed, dividends: t.dividends + r.dividends}), {added: 0, removed: 0, dividends: 0});
-    table($("flowTable"), [size === 4 ? "Year" : "Month", "Added", "Withdrawn", "Dividends", "Net"], [
+    table($("flowTable"), [size === 4 ? "Year" : "Month", "Added", "Withdrawn", "Dividends and interest", "Net"], [
       `<tr><td><b>Total</b></td>${cells(all)}</tr>`,
       ...rows.slice().reverse().map(r => `<tr><td>${name(r.key)}</td>${cells(r)}</tr>`)]);
   }

@@ -71,6 +71,27 @@ class Lists:
         return [("Stock", "text"), ("Position", "text"), ("Shares or contracts", "number"), ("Average price per share", "price"), ("Latest price per share", "price"), ("Value", "money"),
                 ("Unrealized profit", "gain"), ("Strike, US dollars", "price"), ("Expires", "date")], rows
 
+    def bonds_and_currencies(self):
+        now = self.portfolio()
+        rows = [[b["name"], "Bond", b["currency"], b["face"], b["price"], b["accrued"], b["value"], b["pnl"], b["interest"], b["coupon"] / 100, day(b["maturity"]), day(b["price_date"])] for b in now["bonds"]]
+        rows += [[m["name"], "Currency", m["currency"], m["amount"], m["rate"], None, m["value"], m["pnl"], None, None, None, None] for m in now["currencies"]]
+        return [("Name", "wide"), ("Type", "text"), ("Currency", "text"), ("Face value or amount", "number"), ("Price per 100, or exchange rate", "price"), ("Built-up interest per 100", "price"), ("Value", "money"),
+                ("Unrealized profit", "gain"), ("Interest received", "money"), ("Coupon", "percent"), ("Matures", "date"), ("Price from", "date")], rows
+
+    def bond_and_currency_trades(self):
+        now = self.portfolio()
+        rows = [[utc(t["ts"]), "Bond", t["name"], t["side"], t["face"], t["currency"], t["price"], t["accrued"], t["value"]] for t in now["bond_trades"]]
+        rows += [[utc(t["ts"]), "Currency", f"{t['sold']} to {t['bought']}", "exchange", t["sold_amount"], t["sold"], t["bought_amount"] / t["sold_amount"], None, t["value"]] for t in now["currency_trades"]]
+        rows.sort(key=lambda r: r[0], reverse=True)
+        return [("Time (UTC)", "time"), ("Type", "text"), ("What", "wide"), ("Side", "text"), ("Face value or amount", "number"), ("Currency", "text"), ("Price per 100, or exchange rate", "price"),
+                ("Built-up interest per 100", "price"), ("Worth", "money")], rows
+
+    def bond_payments(self):
+        now = self.portfolio()
+        rows = [[day(p["date"]), kind, p["name"], p["face"], p["per_100"], p["currency"], p["amount"]] for kind, found in (("Interest", now["interest"]), ("Paid back", now["repaid"])) for p in found]
+        rows.sort(key=lambda r: r[0], reverse=True)
+        return [("Date", "date"), ("What", "text"), ("Bond", "wide"), ("Face value", "number"), ("Per 100", "price"), ("Currency", "text"), ("Amount", "money")], rows
+
     def shorts_and_options(self):
         rows = [[utc(t["ts"]), "short", t["symbol"], "", t["side"], t["qty"], t["price"], t["qty"] * t["price"], None, None, t["note"]]
                 for t in self.rows("short_trades", "SELECT * FROM short_trades ORDER BY id DESC")]
@@ -111,7 +132,7 @@ class Lists:
 
 
 # name in the address -> what it is called. The two groups are the two workbooks
-PORTFOLIO = {"holdings": "Holdings", "transactions": "Transaction log", "trades": "Trades", "positions": "Shorts and options", "shorts_and_options": "Short and option trades", "orders": "Orders", "dividends": "Dividends", "cash": "Cash changes"}
+PORTFOLIO = {"holdings": "Holdings", "transactions": "Transaction log", "trades": "Trades", "positions": "Shorts and options", "shorts_and_options": "Short and option trades", "bonds_and_currencies": "Bonds and currencies", "bond_and_currency_trades": "Bond and currency trades", "bond_payments": "Bond payments", "orders": "Orders", "dividends": "Dividends", "cash": "Cash changes"}
 SAVED = {"watchlist": "Watchlist", "articles": "Saved articles"}
 BOOKS = {"portfolio": PORTFOLIO, "saved": SAVED}
 

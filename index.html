@@ -320,6 +320,8 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   #moves:empty { display: none; }
   #moves h3 { margin: 0 0 6px; }
   #moves .move { display: grid; grid-template-columns: 56px minmax(40px, 1fr) minmax(84px, auto) 64px; gap: 0 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; }
+  #moves .move>span:first-child { text-align: left; }
+  #moves.wider .move { grid-template-columns: 150px minmax(40px, 1fr) minmax(76px, auto) 56px !important; }
   #moves.wide .move { grid-template-columns: 104px minmax(40px, 1fr) minmax(84px, auto) 64px; }
   #moves.wide .link { text-align: left; }
   #moves .move:last-child { border: 0; }
@@ -444,7 +446,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
   <div id="currencies" hidden>
     <p><span id="abroad"></span> <button type="button" class="link" id="toCurrencies">See each currency</button></p>
-    <p class="hint note">Your cash is all in the portfolio's currency. Buying or selling a stock in another one converts the money at that moment's rate, without a fee. Real brokers often charge 1% to 2% for that.</p>
+    <p class="hint note">Buying or selling a stock in another currency converts the money from or to your portfolio's currency at that moment's rate, without a fee. Real brokers often charge 1% to 2% for that.</p>
   </div>
   <div id="splits"></div></section>
 </div>
@@ -979,7 +981,9 @@ function pie(box, parts, title, show) {    // a part with last: true comes after
   box.onmouseover = nameSlice;
   box.onmouseout = e => { if (e.target.dataset.mid) hideBubble(); };
 }
-const drawPie = p => pie($("pie"), p.holdings, "Holdings by value", accountMoney);
+// Bonds and money in other currencies, as parts of a pie
+const ownParts = p => [{name: "Bonds", value: p.bond_value, color: "#3bb0b0", last: true}, {name: "Other currencies", value: p.currency_value, color: "#c98500", last: true}].filter(x => x.value);
+const drawPie = p => pie($("pie"), [...p.holdings, ...ownParts(p)], "Holdings by value", accountMoney);
 
 async function nameSlice(e) {
   const slice = e.target, {show: symbol, name, mid, value} = slice.dataset;
@@ -1015,9 +1019,10 @@ function drawToday(t) {
 function drawMoves(t) {
   const stocks = t ? t.stocks : [], amounts = stocks.map(s => s.amount), {at, lines, scale} = barGrid(Math.min(0, ...amounts), Math.max(0, ...amounts), tickMoney, 3);
   $("moves").classList.toggle("wide", stocks.some(s => s.name));    // "AAPL options" needs more space than "AAPL"
+  $("moves").classList.toggle("wider", stocks.some(s => !s.symbol));    // and the name of a bond even more
   $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, name = symbol, amount, percent}) => {
     const color = tone(Math.round(amount * 100));
-    return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${name}</button>
+    return `<div class="move">${symbol ? `<button type="button" class="link" data-show="${symbol}" title="Open this stock">${name}</button>` : `<span>${safe(name)}</span>`}
       <div class="bar">${lines}<i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(at(amount) - at(0))}%"></i></div>
       <span class="${color}">${signed(amount)}</span><span>${percent === null ? "" : change(percent / 100, 2)}</span></div>`;
   }).join("") + `<div class="move barAxis"><span></span>${scale}</div>`;
@@ -1039,7 +1044,8 @@ async function refresh() {
     const gain = `<span class="${tone(cents(p.return))}">${signed(p.return)}</span>`, cash = accountMoney(p.cash);
     const tied = p.cash - p.free > 0.005, free = accountMoney(p.free);    // part of it can back short positions and sold options
     $("summary").innerHTML = `<div><small>Total return</small>${gain}</div><div><small>${tied ? "Free cash" : "Cash"}</small>${tied ? free : cash}</div>`;
-    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ...(tied ? [["Free cash", free]] : []), ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney([...p.dividends, ...p.owed].reduce((sum, d) => sum + d.amount, 0))]]
+    $("accountStats").innerHTML = [["Total return", gain], ["Cash", cash], ...(tied ? [["Free cash", free]] : []), ["Realized profit", `<span class="${tone(cents(p.realized))}">${signed(p.realized)}</span>`], ["Dividends", accountMoney([...p.dividends, ...p.owed].reduce((sum, d) => sum + d.amount, 0))],
+      ...(p.interest.length ? [["Interest from bonds", accountMoney(p.interest.reduce((sum, x) => sum + x.amount, 0))]] : [])]
       .map(([name, value]) => `<div>${name}<b>${value}</b></div>`).join("");
     table($("holdings"), ["Stock", "Past month", "Shares", "Avg cost", "Price", "Value", "Unrealized"],
       p.holdings.map(h => `<tr>${stockCell(h.symbol)}<td>${monthLine(h.symbol)}</td><td>${h.qty}</td><td>${both(h.avg, h.local_avg, h.currency)}</td><td>${both(h.price, h.local_price, h.currency)}</td><td>${accountMoney(h.value)}</td>
@@ -1277,6 +1283,7 @@ schedule();
 <script src="/bonds.js"></script>
 <script src="/my_bonds.js"></script>
 <script src="/currency_market.js"></script>
+<script src="/exchange.js"></script>
 <script src="/commodities.js"></script>
 <script src="/real_estate.js"></script>
 <script src="/private_investments.js"></script>
@@ -1307,7 +1314,7 @@ schedule();
 // Links to the sections of the two tabs that have many, in groups. A small screen has them as one menu
 const GROUPS = {
   portfolio: {
-    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Trading journal", "Transaction log", "Reports and export"],
+    "Your money": ["Holdings", "Bonds and currencies", "Short positions and options", "Cash and dividends", "Tax estimate", "Trading journal", "Transaction log", "Reports and export"],
     "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from", "Why you beat or trailed an index"],
     "Risk": ["Portfolio risk", "Portfolio analytics", "Portfolio X-ray", "Monte Carlo simulator"],
     "Your mix": ["Suggested mix", "Rebalance"],

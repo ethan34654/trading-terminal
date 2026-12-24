@@ -109,7 +109,8 @@
         box.classList.add("dashPie");
         box.replaceChildren(place);
       }
-      pie(place, [...p.holdings, {name: p.others ? "Cash, shorts and options" : "Cash", value: p.cash + p.others, color: "#8ea3b5"}], "Your money by stock", accountMoney);
+      pie(place, [...p.holdings, ...ownParts(p),
+        {name: p.shorts.length || p.options.length ? "Cash, shorts and options" : "Cash", value: p.cash + p.others - p.bond_value - p.currency_value, color: "#8ea3b5", last: true}], "Your money by stock", accountMoney);
       return accountInfo();
     }
   });
