@@ -109,6 +109,11 @@ def is_old(day, today=None):
 
 
 # ------------------------------------------------------------------ past closes
+def bill_yield(quote, days=91):
+    """The yearly yield of a US Treasury bill. Its quoted rate, such as ^IRX, is a discount from what it pays in the end, on a year of 360 days."""
+    return 365 * quote / (360 - days * quote)
+
+
 def finished_closes(symbol, start):
     """Daily closes from start up to the last finished trading day, in the stock's own currency and with splits and dividends
     counted. None if Yahoo doesn't answer.

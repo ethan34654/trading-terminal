@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 
 import currencies
 import portfolios
-from dcf import treasury_yield
+import short_rate
 from performance import MARKET_TIME
 from shared import add_script
 from trails import risk as how, traced
@@ -102,7 +102,8 @@ def measure(holdings, total):
     returns, left_out = daily_returns([h["symbol"] for h in holdings])
     past = returns.tail(YEAR)
     market = past[FUND]
-    risk_free, risk_free_day = treasury_yield()
+    safe = short_rate.over(past.index, portfolios.current().currency)
+    risk_free = safe["risk_free"]
 
     def row(r):
         return {"volatility": volatility(r), "beta": beta(r, market), "sharpe": sharpe(r, risk_free),
@@ -112,7 +113,7 @@ def measure(holdings, total):
     measured = {h["symbol"]: h["value"] for h in holdings if h["symbol"] not in left_out}
     result = {
         "from": past.index[0].strftime("%Y-%m-%d"), "to": past.index[-1].strftime("%Y-%m-%d"),
-        "risk_free": risk_free, "risk_free_day": risk_free_day, "total": total, "left_out": left_out,
+        **safe, "total": total, "left_out": left_out,
         "market": row(market), "stocks": [{"symbol": s, **row(past[s])} for s in sorted(measured, key=lambda s: -measured[s])],
         "together": None, "account": None,
     }

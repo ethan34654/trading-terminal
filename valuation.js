@@ -59,7 +59,7 @@
     dcf: {name: "DCF", suits: "Companies with steady free cash flow. Its details are in DCF valuation above."},
     dividends: {
       name: "Dividend discount", suits: "Companies that pay out most of their profit",
-      about: "Adds up all future dividends in today's money. The dividend grows at one rate for 5 years and at another forever after that.",
+      about: "Adds up all future dividends in today's money. The first year's is the current one. It grows at one rate until year 5 and at another forever after that.",
       inputs: [number("growth", "Dividend growth, 5 years %", -50, 100), number("terminal", "Growth after year 5 %", -5, 10), number("discount", "Discount rate %", 0.1, 50)]
     },
     residual: {

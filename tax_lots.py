@@ -106,7 +106,8 @@ def first_in_first_out(trades, rate, long_months=12, wash_sales=False):
 
     long_months: shares held for longer than this count as long-term
     wash_sales: the US rule. A loss is denied for as many shares as were bought from 30 days before to 30 days after,
-    and is added to the cost of those shares. They also take over the time the sold ones were held.
+    and is added to the cost of those shares. They also take over the time the sold ones were held. What is left of the
+    purchase that the sold shares came from replaces nothing (Revenue Ruling 56-602).
     """
     trades = in_floats(trades, rate)
     lots = {}
@@ -122,17 +123,17 @@ def first_in_first_out(trades, rate, long_months=12, wash_sales=False):
         while left > TINY:
             lot = mine[0]
             take = min(left, lot["qty"])
-            parts.append((take, lot["each"], lot["since"]))
+            parts.append((take, lot["each"], lot["since"], lot["n"]))
             cost += take * lot["each"]
             left -= take
             lot["qty"] -= take
             if lot["qty"] <= TINY:
                 mine.pop(0)
         gains, denied = {"short": 0, "long": 0}, 0
-        for take, paid, since in parts:
+        for take, paid, since, bought in parts:
             gain = take * (each - paid)
             if wash_sales and gain < 0:
-                back = replace(mine, day, take, paid - each, since)
+                back = replace(mine, bought, day, take, paid - each, since)
                 denied += back
                 gain += back
             gains["long" if day > months_after(since, long_months) else "short"] += gain
@@ -140,14 +141,17 @@ def first_in_first_out(trades, rate, long_months=12, wash_sales=False):
     return found
 
 
-def replace(lots, day, qty, loss_each, since):
-    """Moves the loss on qty shares sold on a day to the shares that replace them, and returns how much was moved."""
+def replace(lots, bought, day, qty, loss_each, since):
+    """Moves the loss on qty shares sold on a day to the shares that replace them, and returns how much was moved.
+
+    bought: the number of the purchase that the sold shares came from. The rest of it replaces nothing.
+    """
     moved = 0
     held_days = (date.fromisoformat(day) - date.fromisoformat(since)).days
     i = 0
     while qty > TINY and i < len(lots):
         lot = lots[i]
-        if not lot["replaces"] and shift(day, -DAYS) <= lot["bought"] <= shift(day, DAYS):
+        if not lot["replaces"] and lot["n"] != bought and shift(day, -DAYS) <= lot["bought"] <= shift(day, DAYS):
             part = min(qty, lot["qty"])
             if lot["qty"] - part > TINY:
                 lots.insert(i + 1, {**lot, "qty": lot["qty"] - part})

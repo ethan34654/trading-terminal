@@ -1,10 +1,10 @@
 """Options tab: the option chain of a stock, a Greeks calculator, and a builder that shows what a strategy can make or lose.
 
-Prices come from Yahoo and are delayed. Black-Scholes and implied volatility come from forecast_models/options.py. Nothing
+Prices come from Yahoo and are delayed. Model prices and implied volatility come from forecast_models/options.py. Nothing
 here places a trade or touches trades.db. practice.py does that.
 
 A strategy is judged at expiration from the prices alone, which needs no model. Its value before expiration and its chance of
-a profit do: they are Black-Scholes estimates.
+a profit do: they are estimates of the model.
 """
 import math
 import time
@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from dcf import treasury_yield
 from forecast import load
-from forecast_models.options import CLOSE, greeks, implied_volatility, option_price, quote, safe_rate
+from forecast_models.options import CLOSE, greeks, implied_volatilities, implied_volatility, option_price, quote, safe_rate
 from performance import MARKET_TIME
 from shared import add_script
 from trails import markets as how, traced
@@ -105,14 +105,13 @@ def positive(value):
     return float(value) if value is not None and value > 0 else None    # Yahoo sends 0 where it has nothing, and NaN fails too
 
 
-def side(row, kind, stock, years, rate, dividend):
+def side(row):
     """One option for the page. price is the middle of bid and ask, or the last trade when nobody quotes it."""
     price, quoted = quote(row)
-    volatility = implied_volatility(kind, price, stock, row.strike, years, rate, dividend) if price else None
     traded = row.lastTradeDate
     return {"bid": positive(row.bid), "ask": positive(row.ask), "last": positive(row.lastPrice), "price": price and float(price), "quoted": quoted,
             "traded": None if traded is None or traded != traded else traded.isoformat(),
-            "volume": whole(row.volume), "open_interest": whole(row.openInterest), "volatility": volatility}
+            "volume": whole(row.volume), "open_interest": whole(row.openInterest), "volatility": None}
 
 
 def read_chain(symbol, expiry, found, now):
@@ -127,13 +126,19 @@ def read_chain(symbol, expiry, found, now):
     at = datetime.fromtimestamp(about["regularMarketTime"], timezone.utc) if about.get("regularMarketTime") else now
     years = seconds_left(expiry, at) / 86400 / YEAR_DAYS
     rate, dividend = rate_for(years), math.log1p((about.get("trailingAnnualDividendRate") or 0) / stock)
-    rows, unusual = {}, 0
+    rows, priced, unusual = {}, [], 0
     for kind, table in (("call", found.calls), ("put", found.puts)):
         for row in table.itertuples():
             if row.contractSize != "REGULAR":    # changed by a split or merger, so it isn't for 100 shares
                 unusual += 1
                 continue
-            rows.setdefault(float(row.strike), {})[kind] = side(row, kind, stock, years, rate, dividend)
+            option = rows.setdefault(float(row.strike), {})[kind] = side(row)
+            if option["price"]:
+                priced.append((kind, float(row.strike), option))
+    if priced:
+        kinds, strikes, options = zip(*priced)
+        for option, volatility in zip(options, implied_volatilities(kinds, [o["price"] for o in options], stock, strikes, years, rate, dividend).tolist()):
+            option["volatility"] = None if math.isnan(volatility) else volatility
     rows = [{"strike": k, "call": rows[k].get("call"), "put": rows[k].get("put")} for k in sorted(rows)]
     if not rows:
         raise HTTPException(404, f"Yahoo has no usable options for {symbol} on this date")
@@ -233,7 +238,7 @@ def at_end(legs, stock):
 
 
 def before_end(legs, stock, years, rate, dividend):
-    """The same before the last day, if each option keeps its volatility."""
+    """The same before the last day, if each option keeps its volatility. stock: a price, or an array of them."""
     return sum(leg["count"] * ((stock if leg["kind"] == "stock" else option_price(leg["kind"], stock, leg["strike"], years, rate, leg["volatility"], dividend)) - leg["price"])
                for leg in legs)
 
@@ -254,7 +259,7 @@ def limits(legs):
 
 
 def chance_of_profit(legs, even, chain):
-    """In Black-Scholes' world, with the volatility the options near today's price imply."""
+    """If the stock moves at random, as in the model, with the volatility the options near today's price imply."""
     from scipy.special import ndtr
     if not chain["volatility"]:
         return None
@@ -312,12 +317,15 @@ def build(chain, ask):
     low = max(0, min(chain["stock"] * math.exp(-reach), strikes[0] - margin))
     high = max(chain["stock"] * math.exp(reach), strikes[-1] + margin)
     prices = sorted({*np.linspace(low, high, 121).tolist(), *strikes, chain["stock"], *(e for e in even if low <= e <= high)})
-    then = lambda s: before_end(legs, s, left, chain["rate"], chain["dividend"]) * size if known and s > 0 else None
+    before = [None] * len(prices)
+    if known:
+        first = int(prices[0] <= 0)    # the model has no price for a stock at zero
+        before[first:] = (before_end(legs, np.array(prices[first:]), left, chain["rate"], chain["dividend"]) * size).tolist()
 
-    total = {}
-    for name in ("delta", "gamma", "theta", "vega", "rho"):
-        total[name] = None if not known else size * sum(leg["count"] * (
-            (name == "delta") if leg["kind"] == "stock" else all_greeks(leg["kind"], chain["stock"], leg["strike"], chain["years"], chain["rate"], leg["volatility"], chain["dividend"])[name]) for leg in legs)
+    total = dict.fromkeys(("delta", "gamma", "theta", "vega", "rho"))
+    if known:
+        single = [(leg["count"], {"delta": 1} if leg["kind"] == "stock" else greeks(leg["kind"], chain["stock"], leg["strike"], chain["years"], chain["rate"], leg["volatility"], chain["dividend"])) for leg in legs]
+        total = {name: size * sum(count * found.get(name, 0) for count, found in single) for name in total}
 
     warnings = []
     if worst is not None and worst <= 0:
@@ -336,32 +344,24 @@ def build(chain, ask):
             "legs": legs, "strikes": strikes, "contracts": ask.contracts, "size": size, "cost": cost * size, "options_cost": sum(leg["count"] * leg["price"] for leg in legs if leg["kind"] != "stock") * size,
             "best": None if best is None else best * size, "worst": None if worst is None else worst * size, "even": even,
             "ties_up": cost * size if owns else None if worst is None else worst * size, "chance": chance_of_profit(legs, even, chain), "volatility": chain["volatility"], "greeks": total, "ahead": ahead,
-            "curve": [[s, at_end(legs, s) * size, then(s)] for s in prices], "warnings": warnings}
+            "curve": [[s, at_end(legs, s) * size, value] for s, value in zip(prices, before)], "warnings": warnings}
 
 
 # ------------------------------------------------------------------ Greeks calculator
-def all_greeks(kind, stock, strike, years, rate, volatility, dividend):
-    """Those of forecast_models/options.py, and rho: dollars when the interest rate rises by 1 percentage point."""
-    found = greeks(kind, stock, strike, years, rate, volatility, dividend)
-    return {**found, "rho": (1 if kind == "call" else -1) * strike * years * math.exp(-rate * years) * found["chance"] / 100}
-
-
 def calculate(o):
     now = {"stock": o.stock, "volatility": o.volatility, "days": o.days, "rate": o.rate}
-
-    def values(**change):
-        v = {**now, **change}
-        known = (o.kind, v["stock"], o.strike, v["days"] / YEAR_DAYS, math.log1p(v["rate"] / 100), v["volatility"] / 100, math.log1p(o.dividend / 100))
-        return {"price": option_price(*known), **all_greeks(*known)}
 
     reach = min(0.6, max(0.1, 2.5 * o.volatility / 100 * math.sqrt(o.days / YEAR_DAYS)))
     ranges = {"stock": (o.stock * (1 - reach), o.stock * (1 + reach)), "volatility": (max(1, o.volatility * 0.4), o.volatility * 1.8),
               "days": (min(0.5, o.days / 2), o.days), "rate": (min(0, o.rate), max(10, o.rate * 1.5))}
-    curves = {}
-    for name, (low, high) in ranges.items():
-        points = sorted({*np.linspace(low, high, POINTS).tolist(), now[name]})
-        curves[name] = [{"x": x, **values(**{name: x})} for x in points]
-    found = values()
+    # Every point of every curve, and the option itself last, in one calculation
+    points = [(name, x) for name, (low, high) in ranges.items() for x in sorted({*np.linspace(low, high, POINTS).tolist(), now[name]})]
+    v = {name: np.array([x if name == changed else now[name] for changed, x in points] + [now[name]]) for name in now}
+    known = (o.kind, v["stock"], o.strike, v["days"] / YEAR_DAYS, np.log1p(v["rate"] / 100), v["volatility"] / 100, math.log1p(o.dividend / 100))
+    columns = {"price": option_price(*known), **greeks(*known)}
+    rows = [dict(zip(columns, row)) for row in zip(*(column.tolist() for column in columns.values()))]
+    curves = {name: [{"x": x, **row} for (changed, x), row in zip(points, rows) if changed == name] for name in ranges}
+    found = rows[-1]
     own = max((o.stock - o.strike) * (1 if o.kind == "call" else -1), 0)
     implied = o.real and implied_volatility(o.kind, o.real, o.stock, o.strike, o.days / YEAR_DAYS, math.log1p(o.rate / 100), math.log1p(o.dividend / 100))
     return {**found, "own": own, "real": o.real, "implied": implied, "now": now, "kind": o.kind, "strike": o.strike, "curves": curves,

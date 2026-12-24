@@ -1,5 +1,5 @@
 """Risk: how much the account can swing and fall, and what drives that."""
-from trails import ASSUMPTION, CALCULATED, CHOICE, ESTIMATED, ESTIMATE, MISSING, PRICE, PUBLISHED, YAHOO, YOURS, detail, figure, left_out
+from trails import ASSUMPTION, CALCULATED, CHOICE, ESTIMATED, ESTIMATE, MISSING, PRICE, PUBLISHED, YAHOO, YOURS, detail, figure, left_out, short_term
 
 CLOSES = f"{YAHOO}, adjusted for splits and dividends"
 WEIGHTS = "Today's mix of stocks on every past day. This isn't what your account did."
@@ -25,7 +25,7 @@ def metrics(r):
     if not r.get("from"):
         return []
     end, market = r["to"], r["market"]
-    safe = ("Safe rate", r["risk_free"], "percent", PRICE, f"10-year US Treasury yield, {YAHOO}" if r["risk_free_day"] else "Stand-in, because today's yield wasn't available", r["risk_free_day"])
+    safe = ("Safe rate", r["risk_free"], "percent", *short_term(r))
     days = ("Daily returns", 252, "number", PRICE, f"{CLOSES}. {r['from']} to {end}", end)
     index = ("Volatility of the S&P 500", market["volatility"], "percent", CALCULATED, f"SPY, {CLOSES}", end)
     names = {**{s["symbol"]: s for s in r["stocks"]}, **({"Your stocks together": r["together"]} if r["together"] else {}), "S&P 500": market}
@@ -55,7 +55,7 @@ def metrics(r):
         figure("Sortino ratio of your stocks", sortino, ratio(together)[:-1], [WEIGHTS], as_of=end, missing=SHORT, **gap),
         figure("Volatility", vol, [days], as_of=end, missing=SHORT, also=["Volatility of your stocks"]), figure("Beta", beta, as_of=end, missing=SHORT, rows=rows(beta_inputs)),
         figure("Sharpe ratio", sharpe, as_of=end, missing=SHORT, rows=rows(ratio)), figure("Sortino ratio", sortino, as_of=end, missing=SHORT, rows=rows(lambda x: ratio(x)[:-1])),
-        figure("Safe rate", "The yield of a 10-year US government bond, as a return without risk", [safe], kind=PRICE, source=YAHOO, as_of=r["risk_free_day"], missing="A fixed 4.75% stands in."),
+        figure("Safe rate", f"What money without risk earned: the average {r['risk_free_name']} over the same days", [safe], kind=PRICE, source=r["risk_free_source"], as_of=r["risk_free_day"], missing="A fixed 4% stands in."),
     ]
 
 
@@ -143,10 +143,11 @@ def stress(r):
 
     rows = {n: row(c) for n, c in names.items()}
     beta = ["A stock without enough prices for a beta moves like the market: " + ", ".join(sorted(unsure)) + "."] if unsure else []
+    money = f", in {r['currency']} at the exchange rates of those days (Federal Reserve, through FRED)" if r["currency"] != "USD" or r["converted"] else ""
     return [
-        figure("S&P 500", "Return from the high to the low, by closing prices, with dividends", source=f"^SP500TR, {YAHOO}", rows={n: detail(as_of=c["to"]) for n, c in names.items()}),
-        figure("Your account", "Sum of each stock's value today × its change in that crash", source=CLOSES, notes=beta, rows=rows), figure("Change", "What today's account would have lost ÷ account value", source=CLOSES, notes=beta, rows=rows),
-        figure("S&P 500 back at its high", "First day that the index closed at its old high again", source=f"^SP500TR, {YAHOO}"),
+        figure("S&P 500", "Return from the high to the low, by closing prices, with dividends" + money, source=f"^SP500TR, {YAHOO}", rows={n: detail(as_of=c["to"]) for n, c in names.items()}),
+        figure("Your account", "Sum of each stock's value today × its change in that crash" + money, source=CLOSES, notes=beta, rows=rows), figure("Change", "What today's account would have lost ÷ account value", source=CLOSES, notes=beta, rows=rows),
+        figure("S&P 500 back at its high", "First day that the index closed at its old high again, in US dollars", source=f"^SP500TR, {YAHOO}"),
     ]
 
 
@@ -165,7 +166,7 @@ def drawdown(r):
 
 def frontier(r):
     end = r["to"]
-    safe = ("Safe rate", r["safe"], "percent", PRICE, f"10-year US Treasury yield, {YAHOO}", r["safe_day"])
+    safe = ("Safe rate", r["safe"], "percent", PRICE, f"{'Average ' if r['returns'] == 'past' else ''}{r['safe_name']}, {r['safe_source']}", r["safe_day"])
     days = ("Daily returns", r["days"], "number", PRICE, f"{CLOSES}. {r['from']} to {end}", end)
     past = r["returns"] == "past"
     expected = "Average daily return × 252" if past else "Safe rate + beta × premium for the risk"

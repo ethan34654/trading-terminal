@@ -11,6 +11,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from scipy.optimize import minimize, minimize_scalar
 
+import portfolios
+import short_rate
 from dcf import EQUITY_PREMIUM, treasury_yield
 from metrics import FUND, YEAR, beta, volatility
 from mixes import covariance, steadiest
@@ -110,11 +112,20 @@ def expected(returns, symbols, how, safe):
     return np.array([safe + beta(returns[s], returns[FUND]) * EQUITY_PREMIUM for s in symbols])
 
 
-def fair_check(returns, symbols, how, safe, most):
+def safe_rate(days, how):
+    """The safe return to measure against: what cash earned over these days for past returns, or the 10-year yield for fair ones, which look ahead."""
+    if how == "past":
+        return short_rate.over(days, portfolios.current().currency)
+    rate, day = treasury_yield()
+    return {"risk_free": rate, "risk_free_day": day, "risk_free_name": "10-year US Treasury yield", "risk_free_source": "Yahoo Finance"}
+
+
+def fair_check(returns, symbols, how, most):
     """Mixes chosen without the past year, and what that year did to them. None if there are too few prices."""
     before, after = returns.iloc[:-YEAR], returns.iloc[-YEAR:]
     if len(before) < YEAR:
         return None
+    safe = safe_rate(before.index, how)["risk_free"]
     means, cov = expected(before, symbols, how, safe), covariance(before[symbols].to_numpy()) * YEAR
     path = frontier(means, cov, most)
     seen = after[symbols].to_numpy()
@@ -142,7 +153,8 @@ def explore(ask, holdings, total, clean):
     wanted = ask.years * YEAR
     limited_by = limited_by if len(returns) < wanted else None
     returns = returns.tail(wanted)
-    safe, safe_day = treasury_yield()
+    known = safe_rate(returns.index, ask.returns)
+    safe = known["risk_free"]
     means, cov = expected(returns, symbols, ask.returns, safe), covariance(returns[symbols].to_numpy()) * YEAR
 
     def point(w):
@@ -156,14 +168,14 @@ def explore(ask, holdings, total, clean):
     return {
         "symbols": symbols, "from": returns.index[0].strftime("%Y-%m-%d"), "to": returns.index[-1].strftime("%Y-%m-%d"),
         "days": len(returns), "limited_by": limited_by, "left_out": left_out, "limit": ask.limit, "returns": ask.returns,
-        "safe": safe, "safe_day": safe_day, "premium": EQUITY_PREMIUM,
+        "safe": safe, "safe_day": known["risk_free_day"], "safe_name": known["risk_free_name"], "safe_source": known["risk_free_source"], "premium": EQUITY_PREMIUM,
         "stocks": [{"symbol": s, "return": float(m), "volatility": float(np.sqrt(v))} for s, m, v in zip(symbols, means, np.diag(cov))],
         "frontier": [point(w) for w in path], "best": point(best_ratio(path, means, cov, most, safe)),
         "equal": point(np.full(len(symbols), 1 / len(symbols))), "current": point(values / values.sum()) if values.sum() > 0 else None,
         # As whole tenths of a percent, because there are thousands
         "cloud": {"weights": np.rint(cloud * 1000).astype(int).tolist(), "return": np.round(cloud @ means, 5).tolist(),
                   "volatility": np.round(np.sqrt(np.einsum("ij,jk,ik->i", cloud, cov, cloud)), 5).tolist()},
-        "check": fair_check(returns, symbols, ask.returns, safe, most),
+        "check": fair_check(returns, symbols, ask.returns, most),
         # The part of the account to split when the mix goes to Rebalance: what these stocks are now, or else the cash
         "share": float(values.sum() / total) if values.sum() > 0 else max(1 - sum(h["value"] for h in holdings) / total, 0) if total > 0 else 0,
         "owned": bool(values.sum() > 0),

@@ -116,7 +116,7 @@
     chooseLooks(funds);
     drawChart();
     $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
-      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%${r.risk_free_day ? "" : ", a stand-in because today's Treasury yield wasn't available"}, and under a few years chance can move them a lot. Beta is against SPY. `
+      (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%, ${r.risk_free_day ? `the average ${r.risk_free_name} over that time` : "a stand-in because the interest rates weren't available"}. Under a few years chance can move them a lot. Beta is against SPY. `
         : `Volatility, Sharpe, Sortino and beta of your own results appear after ${r.min_days} trading days, because fewer say almost nothing. Until then, Portfolio risk shows them for the stocks you hold today. `) +
       "Dividends count on every side, unless a line says otherwise. Cash you add or withdraw doesn't count as a return, so this can differ a little from the percentage above, which is your profit as part of the money you put in." +
       (shownPortfolio.currency === "USD" ? "" : ` Everything is counted in ${shownPortfolio.currency}, at each day's exchange rate.`) +

@@ -160,13 +160,13 @@ def without_debt(symbol, info, equity_beta):
     if kind in NO_ASSET_BETA:
         return {**result, "missing": NO_ASSET_BETA[kind], "debt_beta": {"value": None, "missing": "Left out, because its debt is part of the business"}}
     last = data["years"][-1]
-    debt, equity, tax = last["total_debt"], price * data["shares"], dcf.tax_rate(last)
+    debt, equity, tax = data["sheet"]["total_debt"], price * data["shares"], dcf.tax_rate(last)
     if debt is None:
         return {**result, "missing": "Yahoo has no debt figure for it"}
     found = debt_beta(last, equity)
     if equity_beta is not None and found["value"] is not None and found["value"] >= equity_beta:
         found = {"value": None, "missing": "The estimate came out above the beta of the shares, which can't be right, so it isn't shown"}
-    result.update(debt=debt * dcf.MM, equity=equity * dcf.MM, tax=tax, year_end=last["period_end"], debt_beta=found)
+    result.update(debt=debt * dcf.MM, equity=equity * dcf.MM, tax=tax, debt_day=data["sheet"]["day"], year_end=last["period_end"], debt_beta=found)
     if equity_beta is None:
         return {**result, "missing": "It needs an equity beta"}
     result["asset"] = asset_beta(equity_beta, debt, equity, tax)

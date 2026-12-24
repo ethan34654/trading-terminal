@@ -7,7 +7,7 @@ A short sale is the mirror image of a purchase: splits, mergers and dividends do
 other way. So it goes through the same code as a purchase, and the signs are turned around at the end.
 
 Options are kept per share, and one contract is 100 shares. Yahoo has no past option prices. The app saves the prices it
-sees, and works out the days in between with Black-Scholes, from the volatility the last known price implies.
+sees, and works out the days in between with a model, from the volatility the last known price implies.
 
 There are no loans here. The cash itself has to back what you owe:
 - a short position, and a sold call without shares behind it: what buying it back costs now, and BUFFER of the shares' value
@@ -88,6 +88,9 @@ def implied(kind, price, stock, strike, years):
     return implied_volatility(kind, price, stock, strike, years, RATE) if years > 0 and price > 0 else None
 
 
+modeled = lru_cache(20_000)(option_price)    # the charts ask for the same past days again and again
+
+
 def years_left(expiry, when):
     return max((ends(expiry) - when).total_seconds(), 0) / 86400 / 365
 
@@ -100,7 +103,7 @@ def carried(series, known, stock, when):
         return worth
     volatility = implied(series.kind, known.price, known.stock, series.strike, then)
     if volatility:
-        return max(option_price(series.kind, stock, series.strike, left, RATE, volatility), worth)
+        return max(modeled(series.kind, stock, series.strike, left, RATE, volatility), worth)
     # No volatility explains the price, as for an option deep in the money. It keeps what it cost above its own value
     extra = max(known.price - intrinsic(series.kind, known.stock, series.strike), 0)
     return worth + extra * (left / then if then > 0 else 0)

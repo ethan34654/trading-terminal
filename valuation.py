@@ -85,12 +85,15 @@ def around(middle, steps):
 
 # ------------------------------------------------------------------ dividend discount
 def dividend_value(dividend, growth, terminal, discount):
-    """The next dividends at one growth rate for 5 years and at another forever, in today's money. Also gives the part after year 5."""
+    """Dividends at one growth rate for 5 years and at another forever, in today's money. Also gives the part after year 5.
+
+    dividend: that of the first year. Yahoo's is already an estimate for the next 12 months, so it grows from the second year on.
+    """
     if discount <= terminal:
         raise NoValue("The discount rate must be higher than the growth after year 5.")
     total = 0
     for year in range(1, GROWTH_YEARS + 1):
-        dividend *= 1 + growth
+        dividend *= 1 if year == 1 else 1 + growth
         total += dividend / (1 + discount) ** year
     later = dividend * (1 + terminal) / (discount - terminal) / (1 + discount) ** GROWTH_YEARS
     return total + later, later

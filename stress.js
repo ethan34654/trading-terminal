@@ -47,6 +47,7 @@
     const guessed = r.holdings.filter(h => !h.measured).map(h => h.symbol);
     $("stNotes").innerHTML = notes([
       "Past crashes use each stock's real change between the S&P 500's high and low, with dividends. Click a crash to see every stock. Your own low could have come earlier or later.",
+      ...(r.currency === "USD" && !r.converted ? [] : [`Everything is counted in ${r.currency} at the exchange rates of those days, ${r.currency === "USD" ? "also stocks from other countries" : "also the S&P 500. The day it was back at its high goes by the index itself, in US dollars"}.`]),
       "A stock that wasn't trading yet gets the market's fall times its beta, which is marked as estimated.",
       "Companies change. A stock that held up in 2008 can be the one that falls next time, and the next crash won't copy an old one.",
       `A made-up market fall moves each stock by its beta over the past two years. In real crashes stocks often fall together more than that.${guessed.length ? ` ${guessed.join(", ")} had too few prices for a beta, so it counts as 1.` : ""}`,

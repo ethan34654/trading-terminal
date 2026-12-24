@@ -5,6 +5,7 @@ MM = 1e6                 # the DCF counts in millions
 GUESS = {"kind": ESTIMATE, "mark": ESTIMATED}
 CLOSES = f"{YAHOO}, adjusted for splits and dividends"
 REPORTS = f"Annual report, through {YAHOO}"
+SHEET = f"Newest balance sheet, through {YAHOO}"
 TREASURY = f"10-year US Treasury yield, {YAHOO}"
 STAND_IN = "Stand-in, because today's yield wasn't available"
 PREMIUM_WHY = "The extra return a year that stocks are expected to give over government bonds. Fixed in the app"
@@ -22,31 +23,35 @@ def capm(risk_free, day, beta, premium):
 
 
 def dcf(r):
-    a, b, year, day = r["assumptions"], r["basis"], r["fiscal_year_end"], r["yield_date"]
+    a, b, year, sheet, day = r["assumptions"], r["basis"], r["fiscal_year_end"], r["sheet_day"], r["yield_date"]
     rate = r["inputs"]["discount"]
     equity, debt = b["shares"] * r["price"] * MM, b["debt"] * MM
     cases = {c["case"].capitalize(): c for c in r["cases"]}
     price = ("Price", r["price"], "USD", PRICE, YAHOO, None)
     discount = ("Discount rate (WACC)", rate, "percent", CHOICE if b["typed"] else CALCULATED, "The box above" if b["typed"] else "The average cost of its shares and debt", day)
     weights = [("Market value of its shares", equity, "USD", CALCULATED, "Price × shares today", None), ("Cost of equity", a["equity_cost"], "percent", CALCULATED, CAPM, day),
-               ("Debt", debt, "USD", PUBLISHED, REPORTS, year), ("Cost of debt", a["debt_cost"], "percent", CALCULATED, "Interest paid ÷ debt", year), ("Tax rate", a["tax"], "percent", CALCULATED, REPORTS, year)]
+               ("Debt", debt, "USD", PUBLISHED, SHEET, sheet), ("Cost of debt", a["debt_cost"], "percent", CALCULATED, "Interest paid ÷ debt", year), ("Tax rate", a["tax"], "percent", CALCULATED, REPORTS, year)]
     wacc_notes = []
     if b["typed"]:
         wacc_notes.append(f"You typed this rate. The app's own would be {max(b['wacc'], b['lowest']):.2%}.")
     elif b["wacc"] < b["lowest"]:
         wacc_notes.append(f"The formula gives {b['wacc']:.2%}. The app never goes below {b['lowest']:.0%}, because the value grows without limit as the rate nears the growth after year 5.")
 
+    def flow_of(x):
+        after = "" if x["part"] == 1 else f"× the {x['part']:.0%} of the year after the balance sheet "
+        return (f"Free cash flow {x['year']}, in today's money", x["fcf"] * x["part"] * MM / (1 + rate) ** x["wait"], "USD", ESTIMATE, f"{x['fcf'] * MM:,.0f} {after}÷ (1 + rate)^{x['wait']:.2f} years", None)
+
     def bridge(c):
         """From yearly cash flows to the value of one share, so that the numbers can be added up by hand."""
         if c["value"] is None:
             return detail([discount, ("Growth after year 5", c["terminal"], "percent", ASSUMPTION, "2.5%, or the number you typed, and 0.5 points less or more", None)], mark=MISSING, why="The discount rate must be above the growth after year 5, so there is no value.")
-        flows = [(f"Free cash flow {x['year']}, in today's money", x["fcf"] * MM / (1 + rate) ** (i + 1), "USD", ESTIMATE, f"{x['fcf'] * MM:,.0f} ÷ (1 + rate)^{i + 1}", None) for i, x in enumerate(c["rows"])]
-        whole = (c["value"] * b["shares"] + b["debt"] - b["cash"]) * MM
-        return detail([*flows, ("All years after year 5, in today's money", whole - sum(f[1] for f in flows), "USD", ESTIMATE, "Next free cash flow ÷ (rate − growth after year 5) ÷ (1 + rate)^5", None),
-                       ("Cash", b["cash"] * MM, "USD", PUBLISHED, REPORTS, year), ("Debt", debt, "USD", PUBLISHED, REPORTS, year), ("Shares", b["shares"] * MM, "number", CALCULATED, "Market value ÷ price", None),
+        flows = [flow_of(x) for x in c["rows"]]
+        whole = (c["value"] * b["shares"] + b["debt"] + b["others"] - b["cash"]) * MM
+        return detail([*flows, ("All years after year 5, in today's money", whole - sum(f[1] for f in flows), "USD", ESTIMATE, f"Next free cash flow ÷ (rate − growth after year 5) ÷ (1 + rate)^{c['rows'][-1]['wait']:.2f} years", None),
+                       ("Cash", b["cash"] * MM, "USD", PUBLISHED, SHEET, sheet), ("Debt", debt, "USD", PUBLISHED, SHEET, sheet), ("Part of other owners", b["others"] * MM, "USD", PUBLISHED, f"Minority interest and preferred shares. {SHEET}", sheet), ("Shares", b["shares"] * MM, "number", CALCULATED, "Market value ÷ price", None),
                        discount, ("Growth after year 5", c["terminal"], "percent", ASSUMPTION, "2.5%, or the number you typed, and 0.5 points less or more", None)])
 
-    formula = "(Free cash flows of 5 years + all years after them, in today's money, + cash − debt) ÷ shares"
+    formula = "(Free cash flows of 5 years + all years after them, in today's money, + cash − debt − part of other owners) ÷ shares"
     why = "It depends on guesses about the next years. Small changes in them move it a lot."
     gone = "A number that Yahoo lacks is replaced by a stand-in, and the page says which. Without enough years of sales, there is no value."
     start = {"Base": "Starts from how the company did in the past 3 years.", "Bear": "Growth, profit margin and later growth are a little lower than in the base case.",
@@ -60,7 +65,7 @@ def dcf(r):
         figure("Discount rate (WACC)", "(Market value of its shares × cost of equity + debt × cost of debt × (1 − tax rate)) ÷ (market value of its shares + debt)", weights, wacc_notes, kind=CHOICE if b["typed"] else CALCULATED, as_of=day,
                missing=f"Without a beta it uses 1, without interest paid 5% for debt, and without a Treasury yield {b['stand_in']:.2%}.", also=["Discount rate"]),
         figure("Cost of equity", CAPM, capm(a["risk_free"], day, a["beta"], b["premium"]), as_of=day, missing="Without a beta it uses 1."),
-        figure("Cost of debt", "Interest paid ÷ debt, kept between 3% and 8%", [("Debt", debt, "USD", PUBLISHED, REPORTS, year)], as_of=year, missing="It uses 5%."),
+        figure("Cost of debt", "Interest paid ÷ debt at the end of that year, kept between 3% and 8%", as_of=year, source=REPORTS, missing="It uses 5%."),
         figure("Tax rate", "1 − profit after tax ÷ profit before tax, kept between 12% and 28%", as_of=year, source=REPORTS, missing="It uses 21%."),
         figure("Market value of its shares", "Price × shares today", [price, ("Shares", b["shares"] * MM, "number", CALCULATED, f"Market value ÷ price, {YAHOO}", None)]),
         figure("Value per share", formula, [discount, price], ["The base case with the discount rate of this row and the later growth of this column."], source=f"{YAHOO} and your assumptions", as_of=year, kind=ESTIMATE, missing="n/a where the discount rate isn't above the growth."),
@@ -74,8 +79,8 @@ def dcf(r):
     ]
 
 
-METHODS = {"dcf": ("DCF", "Free cash flows of the next 5 years and all later ones, in today's money, + cash − debt, ÷ shares. Click a case in the DCF section for every number."),
-           "dividends": ("Dividend discount", "Dividends of the next 5 years and all later ones, in today's money"),
+METHODS = {"dcf": ("DCF", "Free cash flows of the next 5 years and all later ones, in today's money, + cash − debt − part of other owners, ÷ shares. Click a case in the DCF section for every number."),
+           "dividends": ("Dividend discount", "Dividends of the next 5 years and all later ones, in today's money. The first year has the current dividend, and it grows from the second on"),
            "residual": ("Residual income", "Book value per share + each year's profit above what shareholders ask for, in today's money"),
            "comparable": ("Comparable companies", "The price if it had the middle multiple of similar companies"),
            "reverse": ("Reverse DCF", "The sales growth at which the DCF gives today's price")}
@@ -157,7 +162,7 @@ def stock_risk(r):
     months = ("Monthly returns", len(month.get("points") or []), "number", PRICE, CLOSES, last)
     how = "Covariance of its monthly returns with the S&P 500's ÷ variance of the S&P 500's"
     beta = ("Equity beta", r["equity_beta"], "number", PUBLISHED if r["from_yahoo"] else CALCULATED, YAHOO, last)
-    sheet = [("Debt", c.get("debt"), "USD", PUBLISHED, REPORTS, c.get("year_end")), ("Market value of its shares", c.get("equity"), "USD", CALCULATED, "Price × shares", None), ("Tax rate", c.get("tax"), "percent", CALCULATED, REPORTS, c.get("year_end"))]
+    sheet = [("Debt", c.get("debt"), "USD", PUBLISHED, SHEET, c.get("debt_day")), ("Market value of its shares", c.get("equity"), "USD", CALCULATED, "Price × shares", None), ("Tax rate", c.get("tax"), "percent", CALCULATED, REPORTS, c.get("year_end"))]
     lender = c.get("debt_beta") or {}
     lacking = {"mark": MISSING, "why": c["missing"]} if c.get("missing") else {}
     return [

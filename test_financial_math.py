@@ -3,6 +3,7 @@ Run with: python -m unittest test_financial_math"""
 import random
 import unittest
 from datetime import date, timedelta
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -19,6 +20,7 @@ import montecarlo
 import optimize
 import performance
 import risk
+import short_rate
 import splits
 import tax_lots
 import technical
@@ -31,6 +33,46 @@ SAME_MONEY = lambda day: 1
 
 def returns(seed, days=252, mean=0.0004, size=0.012):
     return np.random.default_rng(seed).normal(mean, size, days)
+
+
+class ShortRate(unittest.TestCase):
+    DAYS = pd.bdate_range("2026-01-05", periods=10)
+
+    def setUp(self):
+        for memory in (short_rate.kept, short_rate.failed):
+            patcher = patch.dict(memory, clear=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def answers(self, **found):
+        def read(value):
+            if value is None:
+                raise ValueError("no answer")
+            return value
+        return patch.dict(short_rate.SOURCES, {code: (code, "a source", lambda value=value: read(value)) for code, value in found.items()})
+
+    def test_a_bill_by_hand(self):
+        # $100 in 91 days at a quoted 4.34% costs 100 - 4.34 x 91/360, and earns the rest on what it cost
+        cost = 100 - 4.34 * 91 / 360
+        self.assertAlmostEqual(short_rate.bill_yield(0.0434), (100 / cost - 1) * 365 / 91)
+
+    def test_the_average_of_the_days_that_count(self):
+        rates = pd.Series([0.01, 0.02, 0.04], pd.DatetimeIndex(["2025-01-01", "2026-01-01", "2026-01-12"]))    # the last one from the second week on
+        with self.answers(CAD=rates, USD=None):
+            found = short_rate.over(self.DAYS, "CAD")
+        self.assertAlmostEqual(found["risk_free"], 0.03)
+        self.assertEqual((found["risk_free_name"], found["risk_free_day"]), ("CAD", "2026-01-12"))
+
+    def test_a_currency_without_a_rate_gets_the_us_one(self):
+        with self.answers(USD=pd.Series([0.04], self.DAYS[:1]), CAD=None):
+            for currency in ("SGD", "CAD"):
+                self.assertEqual(short_rate.over(self.DAYS, currency)["risk_free_name"], "USD")
+
+    def test_without_any_source_it_says_so(self):
+        with self.answers(USD=None):
+            found = short_rate.over(self.DAYS, "USD")
+        self.assertAlmostEqual(found["risk_free"], short_rate.STAND_IN)
+        self.assertIsNone(found["risk_free_day"])
 
 
 class Risk(unittest.TestCase):
@@ -163,7 +205,8 @@ class Valuation(unittest.TestCase):
         def year(end, revenue):
             return {"period_end": end, "revenue": revenue, "operating_income": 0.2 * revenue, "pretax_income": 0.2 * revenue, "net_income": 0.16 * revenue,
                     "interest_expense": None, "cash": 50, "cash_and_investments": None, "total_debt": 100, "capex": -0.05 * revenue, "da": 0.04 * revenue}
-        return {"years": [year("2023-12-31", 810), year("2024-12-31", 900), year("2025-12-31", 1000)], "price": 100, "shares": 10, "beta": 1}
+        return {"years": [year("2023-12-31", 810), year("2024-12-31", 900), year("2025-12-31", 1000)], "price": 100, "shares": 10, "beta": 1,
+                "sheet": {"day": "2025-12-31", "cash": 50, "cash_and_investments": None, "total_debt": 100, "minority": None, "preferred": None}}
 
     def test_dcf_by_hand(self):
         data = self.company()
@@ -177,11 +220,12 @@ class Valuation(unittest.TestCase):
             total += (revenue * (0.2 * 0.8 + 0.04 - capex) - 0.02 * (revenue - before)) / (1 + rate) ** n
         following = revenue * 1.025
         total += (following * (0.2 * 0.8 + 0.04 - 0.044) - 0.02 * (following - revenue)) / (rate - 0.025) / (1 + rate) ** 5
-        self.assertAlmostEqual(dcf.value(data, a, "base")["value"], (total - 100 + 50) / 10)
+        with patch.object(dcf, "today", lambda: "2025-12-31"):
+            self.assertAlmostEqual(dcf.value(data, a, "base")["value"], (total - 100 + 50) / 10)
 
     def test_dividends_that_grow_at_one_rate(self):
-        # Gordon's formula. Growing by the same rate forever, a yearly dividend of 2 is worth 2 × 1.03 / (8% − 3%)
-        self.assertAlmostEqual(valuation.dividend_value(2, 0.03, 0.03, 0.08)[0], 2 * 1.03 / 0.05)
+        # Gordon's formula. Growing by the same rate forever, a dividend of 2 over the next year is worth 2 / (8% − 3%)
+        self.assertAlmostEqual(valuation.dividend_value(2, 0.03, 0.03, 0.08)[0], 2 / 0.05)
 
     def test_a_return_that_is_only_enough_is_worth_book_value(self):
         self.assertAlmostEqual(valuation.residual_value(20, 0.09, 0.04, 10, 0.09)[0], 20)
@@ -215,6 +259,16 @@ class Taxes(unittest.TestCase):
         for found in (us, canada):
             self.assertEqual([(s["gain"], s["denied"]) for s in found], [(0, 200), (100, 0)])
         self.assertEqual([s["gain"] for s in tax_lots.uk_matching(trades, SAME_MONEY)], [-100, 200])
+
+    def test_the_rest_of_one_purchase_replaces_nothing(self):
+        # Revenue Ruling 56-602: with no other purchase, the loss counts
+        once = [("2026-01-05", "A", "buy", 100, 10), ("2026-01-15", "A", "sell", 50, 8)]
+        found = tax_lots.first_in_first_out(once, SAME_MONEY, wash_sales=True)[0]
+        self.assertEqual((found["gain"], found["denied"]), (-100, 0))
+        # Another purchase does replace them, for as many shares as it had
+        again = [once[0], ("2026-01-10", "A", "buy", 20, 9), once[1]]
+        found = tax_lots.first_in_first_out(again, SAME_MONEY, wash_sales=True)[0]
+        self.assertEqual((found["gain"], found["denied"]), (-60, 40))
 
     def test_no_gain_is_lost_or_counted_twice(self):
         """Once everything is sold, all rules must add up to the money that came out minus the money that went in."""

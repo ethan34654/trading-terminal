@@ -273,7 +273,7 @@
       "This is what past prices say, not a forecast. The frontier leans on whatever went up most, and that often doesn't last.",
       r.returns === "past" ? "The expected return is each stock's average daily return, times 252 trading days. It is higher than the growth you would have seen, because ups and downs eat into growth."
         : `The expected return is a safe ${pct(r.safe)} plus ${pct(r.premium)} a year times the stock's beta. It ignores how well each stock did.`,
-      `Return for the risk is the Sharpe ratio: the return above a safe ${pct(r.safe)}${r.safe_day ? `, the 10-year US Treasury yield on ${day(r.safe_day)}` : ", a stand-in because today's Treasury yield wasn't available"}, divided by volatility.`,
+      `Return for the risk is the Sharpe ratio: the return above a safe ${pct(r.safe)}${!r.safe_day ? ", a stand-in because the interest rates weren't available" : r.returns === "past" ? `, the average ${r.safe_name} over that time` : `, the ${r.safe_name} on ${day(r.safe_day)}`}, divided by volatility.`,
       "Covariances are pulled a little towards an average (Ledoit-Wolf), because the plain ones are noisy. No borrowing and no bets against stocks. Taxes and trading costs are left out.",
       `Prices: Yahoo Finance, daily closes with dividends, ${day(r.from)} to ${day(r.to)}.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`,
       leftOut(r)]);

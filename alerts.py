@@ -62,7 +62,7 @@ KINDS = {
 }
 NO_STOCK = (*ACCOUNT_KINDS, *watch_alerts.RISK_KINDS, *ECONOMY_KINDS)
 CALENDAR = "economy", 0     # where alerts about announcements are read from. No ticker is in small letters
-KEPT = ("repeat", "told", "value", "seen")    # what start keeps when the prices in it are replaced
+KEPT = ("repeat", "told", "value", "method", "seen")    # what start keeps when the prices in it are replaced
 PRICES = ("price_above", "price_below")
 COLUMNS = ("id", "symbol", "kind", "target", "option", "basis", "met", "start", "reading", "note", "status", "fired", "message", "seen", "currency")
 

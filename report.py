@@ -852,7 +852,7 @@ def news_table(report):
 def method_table(report):
     """How each figure is worked out, from what, and how fresh that is. The risk figures bring their own description."""
     risk_free = report.get("benchmarks").get("risk_free")
-    rate = f"The safe return is the 10-year Treasury yield, {risk_free:.2%}. " if risk_free else ""
+    rate = f"The safe return is the average {report.get('benchmarks').get('risk_free_name')} over that time, {risk_free:.2%}. " if risk_free is not None else ""
     end = lambda name, key="to": day(report.get(name).get(key))
     price_days = [h["price_date"] for h in report.account["holdings"]]
     rows = [
@@ -862,7 +862,7 @@ def method_table(report):
         ["Volatility and beta", "Standard deviation of daily returns × √252. Beta = covariance with SPY ÷ variance of SPY", "Calculated", "Yahoo Finance", end("metrics"), "Today's holdings on the past year"],
         ["Risk by holding", "Weight × covariance with the whole mix ÷ variance of the mix, so that the parts add up to 100%", "Calculated", "Yahoo Finance", end("by_holding"), "A stock that moves against the rest takes risk away"],
         ["Factor exposure", "Regression of daily returns on the Fama-French five factors and momentum", "Calculated", "Kenneth French, Dartmouth College", end("factors"), "The factor data arrives one to two months late"],
-        ["Past crashes", "Each stock's own return in the crash, or beta × the market if it didn't trade yet", "Estimate", "Yahoo Finance", end("stress"), "A new crash can be different"],
+        ["Past crashes", "Each stock's own return in the crash, or beta × the market if it didn't trade yet, at the exchange rates of those days", "Estimate", "Yahoo Finance, Federal Reserve", end("stress"), "A new crash can be different"],
         ["Attribution", "Brinson-Fachler for each day, linked over time with Cariño's method", "Calculated", "Fund companies' lists, Yahoo Finance", end("why"), "The index's sectors are rebuilt from its companies"],
         ["DCF", "5 years of free cash flow + a value for the years after, both discounted at WACC", "Estimate", "Company reports through Yahoo Finance", report.made.date(), "Automatic assumptions. Change them in Research"],
         ["Similar companies", "Middle value from P/E, forward P/E, EV/EBITDA, price to sales and price to book of the industry's largest companies", "Estimate", "Yahoo Finance", report.made.date(), "The companies are picked by the app"],

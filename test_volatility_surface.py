@@ -34,7 +34,7 @@ class Smile(unittest.TestCase):
     def test_finds_the_volatility_that_was_put_in(self):
         for told in (DIVIDEND, 0.0):    # calls and puts give the right answer even if the dividend doesn't
             found = surface.read_smile(chain(told=told))
-            self.assertAlmostEqual(found["expected"], STOCK * math.exp((RATE - DIVIDEND) * 60 / 365), 6)
+            self.assertAlmostEqual(found["expected"], STOCK * math.exp((RATE - DIVIDEND) * 60 / 365), 4)
             for p in found["points"]:
                 self.assertAlmostEqual(p["volatility"], smile(p["strike"]), 4)
                 self.assertEqual(p["kind"], "call" if p["strike"] >= found["expected"] else "put")

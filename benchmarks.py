@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 import currencies
 import portfolios
-from dcf import treasury_yield
+import short_rate
 from metrics import FUND, YEAR, beta, sharpe, sortino, volatility
 from performance import MARKET_TIME
 from trails import account as how, traced
@@ -122,11 +122,11 @@ def against_funds(points, picked):
     if min(growth) <= 0:
         raise HTTPException(400, "Your account reached zero, so its percentage results can't be compared")
     prices = fund_prices(days, [*picked, FUND])
-    risk_free, risk_free_day = treasury_yield()
+    safe = short_rate.over(days[1:], portfolios.current().currency)
     market = prices[FUND].pct_change(fill_method=None).to_numpy()[1:] if FUND in prices else None
     lines = {"account": growth, **{name: (prices[name] / prices[name].iloc[0]).tolist() for name in picked if name in prices}}
-    return {"days": len(points) - 1, "min_days": MIN_DAYS, "risk_free": risk_free, "risk_free_day": risk_free_day, "times": [p["time"] for p in points],
-            "lines": lines, "rows": {name: summary(g, market, risk_free) for name, g in lines.items()},
+    return {"days": len(points) - 1, "min_days": MIN_DAYS, **safe, "times": [p["time"] for p in points],
+            "lines": lines, "rows": {name: summary(g, market, safe["risk_free"]) for name, g in lines.items()},
             "missing": [name for name in picked if name not in prices]}
 
 

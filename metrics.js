@@ -55,7 +55,7 @@
       "<b>Volatility</b> is how much a year's return typically varies. At 20%, about two years in three would land within 20 points of the average, and the rest further away.",
       "<b>Beta</b> compares moves with the S&amp;P 500. Above 1 means bigger moves than the market, and below 1 means smaller ones.",
       `<b>Sharpe ratio</b> is the yearly return above a safe rate, divided by volatility. The safe rate is ${(r.risk_free * 100).toFixed(2)}%, ` +
-        (r.risk_free_day ? `the 10-year US Treasury yield on ${day(r.risk_free_day)}.` : "a stand-in, because today's Treasury yield wasn't available.") +
+        (r.risk_free_day ? `the average ${r.risk_free_name} of that year.` : "a stand-in, because the interest rates weren't available.") +
         " Over a single year, chance alone can easily move it by 1 or more. It leaves out your cash, which earns nothing in this app.",
       "<b>Sortino ratio</b> divides by the size of the falls instead of all moves, so big gains don't count against a stock. Chance moves it at least as much.",
       "The mix is kept at today's percentages all year. You chose these stocks knowing how their year went, so both ratios are probably flattering.",

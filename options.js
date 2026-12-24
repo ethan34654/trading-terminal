@@ -141,7 +141,7 @@
       <div class="facts" id="ogFacts"></div>
       <div class="row"><label>Show in the charts<select id="ogMeasure"></select></label></div>
       <div id="ogCharts"></div>
-      <p class="note dim">Prices and Greeks are per share, so multiply by 100 for a contract. They come from the Black-Scholes model, which assumes that volatility stays the same, prices never jump and the option is only used on its last day. Real prices differ.</p>
+      <p class="note dim">Prices and Greeks are per share, so multiply by 100 for a contract. They come from a binomial tree, which counts that options on US stocks can be used on any day. It assumes that volatility stays the same and prices never jump. Real prices differ.</p>
     </div>`);
 
   const moment = iso => new Date(iso).toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
@@ -250,7 +250,7 @@
     $("ocExpiry").innerHTML = expiryList(c);
     $("ocExpiry").value = c.expiry;
     $("ocFacts").innerHTML = chainFacts(c);
-    $("ocNote").textContent = `Source: Yahoo Finance${c.delay ? `, delayed by about ${c.delay} minutes` : ""}. Implied volatility is worked out here with Black-Scholes and a safe rate of ${pct(Math.expm1(c.rate))} from US Treasury yields. ` +
+    $("ocNote").textContent = `Source: Yahoo Finance${c.delay ? `, delayed by about ${c.delay} minutes` : ""}. Implied volatility is worked out here with a binomial tree, which counts that these options can be used on any day, and a safe rate of ${pct(Math.expm1(c.rate))} from US Treasury yields. ` +
       "A dash means there is no number, or no volatility explains the price." + (c.unusual ? ` Left out: ${c.unusual} options changed by a split or merger.` : "");
     $("ocOut").hidden = false;
     drawChain();
@@ -450,7 +450,7 @@
       fact("Vega", signedMoney(g.vega), "If implied volatility rises by 1 point"),
       fact("Rho", signedMoney(g.rho), "If interest rates rise by 1 point")
     ].join("");
-    $("osNote").textContent = `Option prices from ${moment(r.at)}, Yahoo Finance. The numbers at expiration follow from the prices alone. The orange line, the chance and the Greeks are Black-Scholes estimates. ` +
+    $("osNote").textContent = `Option prices from ${moment(r.at)}, Yahoo Finance. The numbers at expiration follow from the prices alone. The orange line, the chance and the Greeks are estimates from a model that assumes the volatility stays the same. ` +
       "Fees, taxes and dividends on shares are left out. Options on US stocks can be used early, so a sold option can be called in before its last day. With paper money here, that doesn't happen.";
     $("osOut").hidden = false;
     drawPayoff();

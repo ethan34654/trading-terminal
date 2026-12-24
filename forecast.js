@@ -253,7 +253,7 @@
       ...(r.late ? [`${held ? "Some of your stocks are" : "The stock is"} too new for the whole period, so the tests start once there are enough prices to train on.`] : []),
       `“Clearly” means the difference would rarely come from luck alone (about 1 time in 20). It takes at least ${r.min_tests} tests.`,
       `The likely range should hold the real ${held ? "value" : "price"} in ${pct(r.range, 0)} of cases. Far below that, a model is too sure of itself.`,
-      ...(price ? [`Following a model means owning the ${it} only while it expects a rise, bought and sold at the next day's opening price. Cash earns the 10-year US Treasury yield of that time. Trading costs and taxes are left out.`]
+      ...(price ? [`Following a model means owning the ${it} only while it expects a rise, bought and sold at the next day's opening price. Cash earns the short-term rate of that time, such as that of 3-month Treasury bills. Trading costs and taxes are left out.`]
         : ["The direction is whether volatility went up or down from its recent level. The volatility that really happened is measured from daily closing prices."]),
       "Prices are adjusted for splits and dividends, up to the last finished trading day.",
       ...(held ? ["Your portfolio is treated like one stock. Every past day has today's percentages in each stock, as if you had traded back to them each day.", "Where a model below says “the stock”, read “your portfolio”."] : []),
