@@ -20,6 +20,7 @@ from forecast import load
 from forecast_models.options import CLOSE, greeks, implied_volatility, option_price, quote, safe_rate
 from performance import MARKET_TIME
 from shared import add_script
+from trails import markets as how, traced
 
 SHARES = 100            # per contract
 CHAIN_SECONDS = 300     # Yahoo's prices are 15 minutes old anyway
@@ -80,6 +81,7 @@ class Option(BaseModel):
     volatility: float = Field(ge=1, le=1000)
     rate: float = Field(ge=-5, le=50)
     dividend: float = Field(0, ge=0, le=50)
+    real: float | None = Field(None, gt=0, le=1e6)    # what it costs in the market, to get the volatility it implies
 
 
 # ------------------------------------------------------------------ option chain
@@ -361,7 +363,8 @@ def calculate(o):
         curves[name] = [{"x": x, **values(**{name: x})} for x in points]
     found = values()
     own = max((o.stock - o.strike) * (1 if o.kind == "call" else -1), 0)
-    return {**found, "own": own, "now": now, "kind": o.kind, "strike": o.strike, "curves": curves,
+    implied = o.real and implied_volatility(o.kind, o.real, o.stock, o.strike, o.days / YEAR_DAYS, math.log1p(o.rate / 100), math.log1p(o.dividend / 100))
+    return {**found, "own": own, "real": o.real, "implied": implied, "now": now, "kind": o.kind, "strike": o.strike, "curves": curves,
             "even": o.strike + found["price"] * (1 if o.kind == "call" else -1)}
 
 
@@ -377,10 +380,12 @@ def options_router(clean):
         return [{"key": key, **{part: s[part] for part in ("name", "legs", "about", "when")}} for key, s in STRATEGIES.items()]
 
     @router.get("/api/options/chain/{symbol}")
+    @traced(how.chain)
     def chain(symbol: str, expiry: str | None = None):
         return get_chain(clean(symbol), expiry)
 
     @router.post("/api/options/strategy")
+    @traced(how.strategy)
     def strategy(ask: Ask):
         if ask.strategy not in STRATEGIES:
             raise HTTPException(400, "Unknown strategy")

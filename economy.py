@@ -27,10 +27,13 @@ import economy_countries as others
 from market import changes
 from performance import MARKET_TIME
 from shared import add_script
+from trails import markets as how, traced
 
 YEARS = 11                   # one more than the page can show, because yearly changes need a year before the first
 KEEP_SECONDS = 6 * 3600
 PRICE_SECONDS = 10 * 60
+RESULT_SECONDS = 10 * 60     # while a result is awaited, so that it shows soon after it comes out
+RESULT_WAIT = timedelta(hours=3)
 RETRY_SECONDS = 15 * 60      # after a failed download, so an outage isn't hammered
 TIMEOUT = 20
 
@@ -329,6 +332,12 @@ def add_decisions(events, today):
     return sorted(events, key=lambda e: (e["time"], e["country"], e["name"]))
 
 
+def awaits_result(events):
+    """Whether an announcement came out in the past hours and the calendar here doesn't have its result yet."""
+    now = datetime.now(timezone.utc)
+    return any(e["actual"] is None and now - RESULT_WAIT < datetime.fromisoformat(e["time"]) <= now for e in events)
+
+
 # ------------------------------------------------------------------ web
 class Economy:
     def __init__(self, connect):
@@ -336,8 +345,8 @@ class Economy:
         self.loading = {"figures": Lock(), "countries": Lock(), "prices": Lock(), "calendar": Lock()}    # two open tabs share one round of downloads
         self.tried = {}
         self.router = APIRouter()
-        for path, work in (("/api/economy", self.overview), ("/api/economy/countries", self.countries),
-                           ("/api/economy/prices", self.prices), ("/api/economy/calendar", self.calendar)):
+        for path, work in (("/api/economy", traced(how.economy)(self.overview)), ("/api/economy/countries", traced(how.economy_countries)(self.countries)),
+                           ("/api/economy/prices", traced(how.economy_prices)(self.prices)), ("/api/economy/calendar", traced(how.economy_calendar)(self.calendar))):
             self.router.add_api_route(path, work, methods=["GET"])
         add_script(self.router, "economy.js")
 
@@ -417,7 +426,8 @@ class Economy:
     def calendar(self):
         """The main US and Canadian announcements of the past week and the coming weeks."""
         with self.loading["calendar"]:
-            found, failed = self.refresh({"calendar": fetch_calendar}, KEEP_SECONDS / 6)
+            _, known = self.saved().get("calendar", (0, []))
+            found, failed = self.refresh({"calendar": fetch_calendar}, RESULT_SECONDS if awaits_result(known) else KEEP_SECONDS / 6)
         if not found:
             raise HTTPException(502, "Yahoo didn't send the calendar. Try again in 15 minutes")
         at, events = found["calendar"]

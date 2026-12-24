@@ -18,6 +18,7 @@ from forecast_models.base import YEAR
 from forecast_models.options import greeks, implied_volatility
 from options import MARKET_TIME, YEAR_DAYS, get_chain, get_expiries, seconds_left
 from shared import add_script
+from trails import markets as how, traced
 
 WANTED_DAYS = (7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365, 545, 730)    # the closest date to each is used
 LEAST_DAYS = 5           # with less time left, a few cents change the volatility too much
@@ -175,6 +176,7 @@ def volatility_surface_router(clean):
     add_script(router, "volatility_surface.js")
 
     @router.get("/api/options/surface/{symbol}")
+    @traced(how.surface)
     def surface(symbol: str):
         return get_surface(clean(symbol))
 

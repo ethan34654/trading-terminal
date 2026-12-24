@@ -11,6 +11,7 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 
 from shared import num, records, words
+from trails import company as how, traced
 from upcoming import remember
 
 from .common import day, head, open_company
@@ -70,7 +71,7 @@ class Ownership:
         self.connect_trades = connect
         self.stopping = threading.Event()
         self.router = APIRouter(lifespan=self.lifespan)
-        self.router.add_api_route("/api/company/{symbol}/ownership", self.report, methods=["GET"])
+        self.router.add_api_route("/api/company/{symbol}/ownership", traced(how.ownership)(self.report), methods=["GET"])
 
     def connect(self):
         con = self.connect_trades()

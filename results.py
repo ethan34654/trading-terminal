@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from portfolios import current
 from positions import first_moment
 from shared import add_script
+from trails import account as how, traced
 
 
 # ------------------------------------------------------------------ attribution
@@ -67,6 +68,7 @@ def results_router(connect, load_traded, account):
     add_script(router, "results.js")
 
     @router.get("/api/attribution")
+    @traced(how.attribution)
     def profit_by_stock():
         trades, data = load_traded()
         with closing(connect()) as con:

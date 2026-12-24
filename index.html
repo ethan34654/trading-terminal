@@ -44,10 +44,11 @@ main{max-width:1720px;margin:auto;padding:0 16px 16px}
 @media (max-height:480px){#top{position:static}}
 /* The market bar, above everything */
 #tape{display:flex;align-items:center;gap:16px;height:28px;border-bottom:1px solid var(--line);color:var(--dim);font-size:12px;white-space:nowrap}
-#tape .quotes{display:flex;flex-wrap:wrap;gap:0 18px;flex:1;height:28px;line-height:28px;overflow:hidden}    /* what doesn't fit is on the next line, out of sight */
+#tape .quotes{display:flex;flex-wrap:wrap;gap:0 16px;flex:1;height:28px;line-height:28px;overflow:hidden}    /* what doesn't fit is on the next line, out of sight */
 #tape button{padding:0;background:none;color:var(--text);font-weight:400}
 #tape button:hover:enabled{filter:none}#tape button:hover b{color:var(--act)}
 #tape b{color:var(--dim);font-weight:600}
+#tape #tapePause{width:18px;margin-inline:-10px;color:var(--dim);font-size:9px}
 #marketState:not(:empty)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--faint)}
 #marketState.open{color:var(--up)}#marketState.open::before{background:var(--up)}
 @media (max-width:760px){#tape{display:none}}
@@ -109,7 +110,7 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 #extendedLine b{color:var(--text);font-weight:600}
 #watchlist .local{white-space:nowrap}
 #watchSection{container-type:inline-size}
-#panel-trade .half input[id$=ymbol]{width:170px}
+#panel-trade :is(#orderForm,#alertForm) input[id$=ymbol]{width:170px}
 @container (max-width:460px){
   #watchlist th{white-space:nowrap}
   #watchlist :is(th,td):nth-child(4){display:none}    /* the change in dollars, next to the one in percent */
@@ -125,7 +126,6 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
   #panel-trade>*{grid-column:1/-1}
   #panel-trade>section:first-child{grid-column:span 9}
   #panel-trade>#watchSection{grid-column:span 3}
-  #panel-trade>.half{grid-column:span 6}
   #panel-trade>.folded{margin-top:0}
   #watchSection:not(.folded){contain:size;overflow-y:auto}    /* as tall as the chart, and a longer list scrolls */
 }
@@ -145,8 +145,6 @@ th:first-child,td:first-child{text-align:left}
 .scroll{max-height:360px;overflow:auto}
 .scroll th{position:sticky;top:0;background:var(--panel);border-bottom:0;box-shadow:inset 0 -1px var(--line)}
 .listHead{justify-content:space-between;margin-bottom:8px}.listHead>*{margin:0}
-#trades{table-layout:fixed;min-width:500px}#trades th:first-child{width:24%}
-@media (max-width:640px){#trades th:first-child{width:36%}#trades :is(th,td):nth-child(n+6){display:none}}
 .up{color:var(--up)}.down{color:var(--down)}
 #watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
 .plain{background:none;color:var(--text);border:1px solid var(--line)}
@@ -343,6 +341,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <header id="top">
 <div id="tape">
   <div class="quotes" role="group" aria-label="Markets"></div>
+  <button type="button" id="tapePause"></button>
   <span id="marketState"></span><span id="nyTime"></span>
   <button type="button" id="keysOpen" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
 </div>
@@ -372,6 +371,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
     <button role="tab" id="tab-bonds" aria-controls="panel-bonds">Bonds</button>
     <button role="tab" id="tab-currencies" aria-controls="panel-currencies">Currencies</button>
     <button role="tab" id="tab-commodities" aria-controls="panel-commodities">Commodities</button>
+    <button role="tab" id="tab-alternatives" aria-controls="panel-alternatives">Alternatives</button>
     <button role="tab" id="tab-news" aria-controls="panel-news">News</button>
   </div>
   <div role="presentation" data-name="Checks">
@@ -427,20 +427,10 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <table id="holdings"><tr><td class="loading">Loading…</td></tr></table>
   <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
   <div id="currencies" hidden>
-    <h3>By currency</h3>
-    <table id="currencyTable"></table>
+    <p><span id="abroad"></span> <button type="button" class="link" id="toCurrencies">See each currency</button></p>
     <p class="hint note">Your cash is all in the portfolio's currency. Buying or selling a stock in another one converts the money at that moment's rate, without a fee. Real brokers often charge 1% to 2% for that.</p>
   </div>
   <div id="splits"></div></section>
-<section>
-  <div class="row listHead">
-    <h2 id="tradesTitle">Recent trades</h2>
-    <select id="tradesShown" aria-label="How many recent trades to show">
-      <option value="100">Last 100</option><option value="500">Last 500</option><option value="Infinity">All time</option>
-    </select>
-  </div>
-  <div class="scroll" tabindex="0" role="region" aria-labelledby="tradesTitle"><table id="trades"><tr><td class="loading">Loading…</td></tr></table></div>
-</section>
 </div>
 <div class="panel" role="tabpanel" id="panel-ideas" aria-labelledby="tab-ideas"></div>
 <div class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research"></div>
@@ -451,6 +441,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <div class="panel" role="tabpanel" id="panel-bonds" aria-labelledby="tab-bonds"></div>
 <div class="panel" role="tabpanel" id="panel-currencies" aria-labelledby="tab-currencies"></div>
 <div class="panel" role="tabpanel" id="panel-commodities" aria-labelledby="tab-commodities"></div>
+<div class="panel" role="tabpanel" id="panel-alternatives" aria-labelledby="tab-alternatives"></div>
 <div class="panel" role="tabpanel" id="panel-news" aria-labelledby="tab-news"></div>
 <div class="panel" role="tabpanel" id="panel-quality" aria-labelledby="tab-quality"></div>
 </div>
@@ -688,13 +679,15 @@ function retry(work) {
   };
 }
 
+let apiRequests = 0;
 async function api(url, body, method = body ? "POST" : "GET") {
-  const headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
+  const asked = ++apiRequests, headers = {"X-Portfolio": shownPortfolio.id, ...(body && {"Content-Type": "application/json"})};
   const res = await fetch(url, {method, headers, ...(body && {body: JSON.stringify(body)})})
     .catch(() => { throw failure("The app isn't answering. Check that its window is still open, or start it again."); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 410) location.reload();    // this portfolio was removed in another window, so the first one opens
   if (!res.ok) throw failure(typeof data.detail === "string" ? data.detail : "Request failed, check your input");
+  document.dispatchEvent(new CustomEvent("answer", {detail: {url, data, asked}}));    // sources.js reads where the numbers are from
   return data;
 }
 const sentence = text => /[.!?…]$/.test(text) ? text : `${text}.`;    // so that another one can follow
@@ -915,20 +908,14 @@ function tradeCell(shares, owned, price) {
 const tradeTime = utc => new Date(utc.slice(0, 19).replace(" ", "T") + "Z").toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
 let recentTrades = [];
 // How far a stock you hold has moved since a trade. Not after a split, because the trade keeps the price of its day
-function sinceTrade([ts, symbol, , , , , , price]) {
+function sinceTrade(symbol, day, price) {
   const held = latestPortfolio?.holdings.find(h => h.symbol === symbol);
-  if (!held || latestPortfolio.splits.some(s => s.symbol === symbol && s.date >= ts.slice(0, 10))) return `<span class="quiet">–</span>`;
+  if (!held || latestPortfolio.splits.some(s => s.symbol === symbol && s.date >= day)) return `<span class="quiet">–</span>`;
   return change(held.local_price / price - 1);
 }
-function drawTrades() {
-  tradeList($("trades"), ["When", "Stock", "Side", "Shares", "Price", "Total", "Price since then"],
-    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${tradeTime(t[0])}</td><td><button type="button" class="link" data-show="${t[1]}" title="Open this stock">${t[1]}</button></td><td>${t[2][0].toUpperCase()}${t[2].slice(1)}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td><td>${accountMoney(t[3] * t[4])}</td><td>${sinceTrade(t)}</td>`]));
-}
-$("tradesShown").onchange = drawTrades;
-
 function splitNote(s) {
   const part = s.cash ? ` The leftover part of a share was paid out as ${accountMoney(s.cash)} in cash.` : "";
-  return `${s.symbol} split ${s.new}-for-${s.old} on ${day(s.date)}. Shares and average cost are adjusted for it, and Recent trades keeps the numbers from the day you traded.${part}`;
+  return `${s.symbol} split ${s.new}-for-${s.old} on ${day(s.date)}. Shares and average cost are adjusted for it, and the Transaction log keeps the numbers from the day you traded.${part}`;
 }
 
 const names = {};
@@ -974,19 +961,11 @@ async function nameSlice(e) {
   if (slice.matches(":hover")) label();
 }
 
-// Where the money is by the currency it is in, if the portfolio has stocks in another one
+// How much is in other currencies, if anything is. The Currencies tab has the rest
 function drawCurrencies(p) {
-  const abroad = p.holdings.filter(h => h.currency !== p.currency);
+  const abroad = p.holdings.filter(h => h.currency !== p.currency), sum = key => abroad.reduce((n, h) => n + h[key], 0);
   $("currencies").hidden = !abroad.length;
-  if (!abroad.length) return;
-  const parts = new Map([[p.currency, {value: p.cash + p.others, gain: null, rate: null}]]);
-  for (const h of p.holdings) {
-    const part = parts.get(h.currency) || {value: 0, gain: 0, rate: h.rate};
-    parts.set(h.currency, {...part, value: part.value + h.value, gain: h.currency === p.currency ? null : part.gain + h.rate_pnl});
-  }
-  table($("currencyTable"), ["Currency", "Worth", "Part of your account", "One unit is", "Gain from the exchange rate"], [...parts].sort((a, b) => b[1].value - a[1].value).map(([name, x]) =>
-    `<tr><td>${name}</td><td>${accountMoney(x.value)}</td><td>${p.total > 0 ? (x.value / p.total * 100).toFixed(1) + "%" : "n/a"}</td><td>${x.rate === null ? "" : accountMoney(x.rate, 4)}</td>
-      <td class="${x.gain === null ? "" : tone(x.gain)}">${x.gain === null ? "" : accountMoney(x.gain)}</td></tr>`));
+  if (abroad.length) $("abroad").innerHTML = `${accountMoney(sum("value"))}${p.total > 0 ? `, or ${pct(sum("value") / p.total)} of your account,` : ""} is in stocks priced in other currencies. Exchange rates changed what they are worth by <span class="${tone(sum("rate_pnl"))}">${signed(sum("rate_pnl"))}</span> since you bought them.`;
 }
 
 // What the account gained or lost on the latest trading day. On a day without trading, that was an earlier one
@@ -1040,7 +1019,6 @@ async function refresh() {
     recentTrades = p.trades;
     latestPortfolio = p;
     drawCost();
-    drawTrades();
     drawChartEmpty();
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {
@@ -1049,7 +1027,7 @@ async function refresh() {
     $("stale").textContent = `Couldn't ${portfolioLoaded ? "update" : "load"} your portfolio at ${clock()}: ${e.message}`;
     if (portfolioLoaded) return;
     $("total").textContent = "Not available";
-    for (const id of ["holdings", "trades"]) table($(id), ["Stock"], [], "These show when the app can get prices again. It keeps trying.");
+    table($("holdings"), ["Stock"], [], "These show when the app can get prices again. It keeps trying.");
     portfolioProblem = e.message;
     document.dispatchEvent(new Event("portfolioproblem"));    // the dashboard listens for this
   }
@@ -1122,7 +1100,8 @@ $("watch").onsubmit = e => {
   });
 };
 $("watchRefresh").onclick = loadWatchlist;
-$("trades").onclick = $("holdings").onclick = $("moves").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+$("toCurrencies").onclick = () => { goToTab("currencies"); bringUp($("fmMineMsg").closest("section")); };
+$("holdings").onclick = $("moves").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 $("watchlist").onclick = e => {
   const {show, remove} = e.target.dataset;
   if (show) openChart(show);
@@ -1192,6 +1171,7 @@ schedule();
 </script>
 <script src="/look.js"></script>
 <script src="/elements.js"></script>
+<script src="/sources.js"></script>
 <script src="/portfolios.js"></script>
 <script src="/search.js"></script>
 <script src="/stock.js"></script>
@@ -1202,6 +1182,7 @@ schedule();
 <script src="/orders.js"></script>
 <script src="/alerts.js"></script>
 <script src="/journal.js"></script>
+<script src="/journal_patterns.js"></script>
 <script src="/suggest.js"></script>
 <script src="/screener.js"></script>
 <script src="/competitors.js"></script>
@@ -1223,7 +1204,9 @@ schedule();
 <script src="/rebalance.js"></script>
 <script src="/analytics.js"></script>
 <script src="/frontier.js"></script>
+<script src="/value_at_risk.js"></script>
 <script src="/portfolio_risk.js"></script>
+<script src="/liquidity.js"></script>
 <script src="/stress.js"></script>
 <script src="/drawdown.js"></script>
 <script src="/harvest.js"></script>
@@ -1250,6 +1233,8 @@ schedule();
 <script src="/my_bonds.js"></script>
 <script src="/currency_market.js"></script>
 <script src="/commodities.js"></script>
+<script src="/real_estate.js"></script>
+<script src="/private_investments.js"></script>
 <script src="/bookmarks.js"></script>
 <script src="/news.js"></script>
 <script src="/events.js"></script>
@@ -1277,11 +1262,11 @@ schedule();
 // Links to the sections of the two tabs that have many, in groups. A small screen has them as one menu
 const GROUPS = {
   portfolio: {
-    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
+    "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Trading journal", "Transaction log", "Reports and export"],
     "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from", "Why you beat or trailed an index"],
     "Risk": ["Portfolio risk", "Portfolio analytics", "Portfolio X-ray", "Monte Carlo simulator"],
     "Your mix": ["Suggested mix", "Rebalance"],
-    "Dates and events": ["Corporate actions", "Earnings calendar", "Dividend forecast"]
+    "Dates and events": ["Corporate actions", "Dividend forecast"]
   },
   research: {}
 };
@@ -1317,6 +1302,7 @@ for (const [name, groups] of Object.entries(GROUPS)) {
 }
 </script>
 <script src="/extended_hours.js"></script>
+<script src="/quick.js"></script>
 <script src="/terminal.js"></script>
 </body>
 </html>

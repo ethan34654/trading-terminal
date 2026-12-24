@@ -19,6 +19,7 @@ from holding_changes import looks_odd
 from performance import MARKET_TIME
 from shared import add_script, num, written
 from stock import FUNDS, company
+from trails import company as how, traced
 from upcoming import remember, split_one_offs
 
 PAST_YEARS = 5
@@ -208,6 +209,7 @@ def corporate_actions_router(connect, clean, load_traded, account):
     add_script(router, "corporate_actions.js")
 
     @router.get("/api/corporate-actions")
+    @traced(how.corporate_actions)
     def listing(stocks: str = "held", symbol: str = ""):
         """stocks: held, watched or one, which looks up the symbol."""
         if stocks == "held":

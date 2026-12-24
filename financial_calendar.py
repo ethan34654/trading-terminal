@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 
 from shared import add_script
 from upcoming import fetch_calendar, load_upcoming, remember
+from watch_alerts import topic
 
 
 def stock_events(found):
@@ -41,7 +42,7 @@ def watched_dividends(found, paying):
 
 
 def economy_events(found):
-    return [{"date": None, "kind": "economy", **e} for e in found["events"]]    # the page works out the date in its own time zone
+    return [{"date": None, "kind": "economy", "topic": topic(e), **e} for e in found["events"]]    # the page works out the date in its own time zone
 
 
 def calendar_router(connect, portfolio, announcements):
@@ -70,6 +71,6 @@ def calendar_router(connect, portfolio, announcements):
                     problems.append("Yahoo didn't send new economic announcements, so those are older.")
             except HTTPException as e:
                 problems.append(f"Economic announcements are missing: {e.detail}")
-        return {"today": found["today"], "events": events, "problems": problems, "checked_at": found["checked_at"]}
+        return {"today": found["today"], "events": events, "problems": problems, "no_date": found["earnings"]["no_date"], "checked_at": found["checked_at"]}
 
     return router

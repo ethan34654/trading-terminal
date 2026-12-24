@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException
 from currencies import currency_of
 from shared import add_script, num
 from stock import company
+from trails import company as how, traced
 from upcoming import remember
 
 FINRA = "https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest"
@@ -167,6 +168,7 @@ def short_interest_router(clean, download):
     add_script(router, "short_interest.js")
 
     @router.get("/api/short-interest/{symbol}")
+    @traced(how.short_interest)
     def report(symbol: str):
         symbol = clean(symbol)
         with ThreadPoolExecutor(3) as pool:

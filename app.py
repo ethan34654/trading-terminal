@@ -51,11 +51,14 @@ from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from practice import Practice, why_not
+from private_investments import private_investments_router
 from metrics import metrics_router
 from model_record import ModelRecord
 from montecarlo import montecarlo_router
 from optimize import optimize_router
 from reactions import reactions_router
+from report import finder
+from real_estate import real_estate_router
 from rebalance import rebalance_router
 from reinvest import Reinvest
 from results import results_router
@@ -69,6 +72,7 @@ from events import events_router
 from market import Market
 from market_network import network_router
 from shared import add_script, answer_errors, clean, written
+from sources import sources_router
 from splits import restate
 from stock import details
 from stock_risk import router as stock_risk_router
@@ -76,6 +80,7 @@ from suggest import Unavailable, suggest
 from tape import tape_router
 from tax import tax_router
 from technical import technical_router
+from trails import account as about_account, company as about_company, markets as about_markets, risk as about_risk, traced
 from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
@@ -351,6 +356,7 @@ add_script(app, "stock.js")
 
 
 @app.get("/api/stock/{symbol}")
+@traced(about_company.stock)
 def stock(symbol: str):
     """A stock's price over the past year, its financial ratios and what the company does."""
     symbol = clean(symbol)
@@ -371,6 +377,7 @@ add_script(app, "backtest.js")
 
 
 @app.get("/api/backtest/{symbol}")
+@traced(about_company.backtest)
 def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20):
     symbol = clean(symbol)
     if period not in ("1y", "2y", "5y", "10y"):
@@ -395,6 +402,7 @@ add_script(app, "suggest.js")
 
 
 @app.get("/api/suggestions")
+@traced(about_markets.suggestions)
 def suggestions():
     """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash. In US dollars, like the stocks."""
     with closing(connect()) as con:
@@ -443,7 +451,6 @@ def shares_only():
     return {**now, "cash": now["cash"] + now["others"]}
 
 
-@app.get("/api/portfolio")
 def portfolio():
     mine = portfolios.current()
     saved, data = load_traded()
@@ -491,12 +498,15 @@ def portfolio():
             "splits": [s for s in now["splits"] if s["symbol"] in held or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
+app.get("/api/portfolio")(traced(about_account.portfolio)(portfolio))    # portfolio() itself, which other files use, stays without the trail
+
+
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
 app.include_router(funds_router())    # what funds hold and cost, and their overlap
 app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
 app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
-app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
+app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk(), lambda: economy.calendar()).router)    # smart alerts
 app.include_router(forecast_router(clean, shares_only))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(volatility_surface_router(clean))    # implied volatility by strike and date
@@ -530,7 +540,6 @@ def account_history():
             "dividends": now["dividends"], "short_dividends": book.dividends, "missing": [s for s in symbols if not closes[s]]}
 
 
-@app.get("/api/performance")
 def performance():
     """Daily account value and S&P 500 comparison since the first trade."""
     past = account_history()
@@ -544,10 +553,12 @@ def performance():
             "missing": past["missing"]}
 
 
+app.get("/api/performance")(traced(about_account.performance)(performance))
+
+
 add_script(app, "risk.js")
 
 
-@app.get("/api/risk")
 def risk():
     """Each stock's, sector's and cash's part of the account, and its biggest drop since the first trade."""
     now = shares_only()
@@ -567,6 +578,9 @@ def risk():
     return result
 
 
+app.get("/api/risk")(traced(about_risk.overview)(risk))
+
+
 app.include_router(metrics_router(shares_only))
 app.include_router(optimize_router(shares_only, connect))
 app.include_router(xray_router(shares_only, connect))
@@ -575,7 +589,7 @@ app.include_router(benchmarks_router(connect, performance))    # your return nex
 app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
 app.include_router(montecarlo_router(shares_only))
-app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account))    # portfolio analytics
+app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account, history))    # portfolio analytics
 
 
 @app.get("/api/watchlist")
@@ -616,6 +630,8 @@ economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(currency_market_router(economy, shares_only))    # exchange rates, forward rates and what your portfolio depends on
 app.include_router(commodities_router)    # energy, metals, crops and livestock
+app.include_router(real_estate_router(connect, portfolio))    # REITs, the housing market and your part in real estate
+app.include_router(private_investments_router(connect, portfolio))    # listed private equity, and private holdings you enter
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
@@ -626,9 +642,10 @@ app.include_router(bonds_router(connect, portfolio))    # yield curves, credit s
 app.include_router(your_stocks_router(connect, portfolio, history))    # figures of your own stocks next to the empty search boxes
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
-app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
+app.include_router(export_router(connect, load_traded, account, portfolio, finder(app)))    # reports, and Excel and CSV files
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
+app.include_router(sources_router(connect))    # a click on a number shows where it came from
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
 
 

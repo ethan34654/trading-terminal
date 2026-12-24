@@ -16,6 +16,7 @@ import dcf
 from dcf import EQUITY_PREMIUM, LOWEST_DISCOUNT, clamp, latest_price, rnd, treasury_yield
 from shared import TICKER, add_script, clean, num
 from stock import company, company_groups
+from trails import company as how, traced
 from upcoming import fetch_dividends, payments_a_year, remember, split_one_offs
 
 GROWTH_YEARS = 5         # of the dividend's first growth rate
@@ -415,6 +416,7 @@ add_script(router, "valuation.js")
 
 
 @router.get("/api/valuation/{symbol}")
+@traced(how.valuation)
 def every_model(symbol: str):
     """Every method with its automatic numbers."""
     data = load(clean(symbol))

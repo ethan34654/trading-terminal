@@ -60,7 +60,9 @@
   }
 
   function draw(r) {
-    $("dcfHead").textContent = `${r.name} (${r.symbol}), market price ${money(r.price)}`;
+    $("dcfHead").textContent = `${r.name} (${r.symbol}), market price ${money(r.price)} `;
+    $("dcfHead").append(Object.assign(document.createElement("button"), {type: "button", className: "link", textContent: "Tell me when this value changes",
+      onclick: () => prepareAlert({kind: "value_change", symbol: r.symbol, option: "dcf"})}));
     $("dcfCases").innerHTML = r.cases.map(c => `<div><span>${c.case[0].toUpperCase() + c.case.slice(1)} case</span>
       <b>${cash(c.value)}</b><span class="${c.upside == null ? "" : tone(c.upside)}">${upside(c.upside)}</span></div>`).join("");
     $("dcfWarn").replaceChildren(...r.warnings.map(w => Object.assign(document.createElement("li"), {textContent: w})));
@@ -70,6 +72,7 @@
       row("Revenue growth, year 5", c => pct(c.rows[4].growth)) +
       row("Operating margin, year 5", c => pct(c.rows[4].margin)) +
       row("Growth after year 5", c => pct(c.terminal)) +
+      row("Discount rate (WACC)", () => pct(r.inputs.discount)) +
       row("Free cash flow, year 5 ($ millions)", c => Math.round(c.rows[4].fcf).toLocaleString("en-US")) +
       row("Share of value from after year 5", c => pct(c.terminal_share));
     drawGrid(r);
@@ -77,7 +80,7 @@
     const investments = r.includes_investments ? "Cash includes short-term investments but not long-term ones."
       : "Cash leaves out short-term investments, so this undervalues companies that hold them.";
     const treasury = r.yield_date ? `The automatic discount rate starts from the 10-year US Treasury yield, ${pct(a.risk_free, 2)} on ${day(r.yield_date)}. ` : "";
-    $("dcfNote").textContent = `Discount rate ${pct(r.inputs.discount)} in all cases. Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` + treasury +
+    $("dcfNote").textContent = `Tax ${pct(a.tax)}, beta ${a.beta.toFixed(2)}. ` + treasury +
       `Based on the fiscal year ended ${day(r.fiscal_year_end)}. ${investments} ` +
       "An estimate for learning, not investment advice.";
     $("dcfOut").hidden = false;

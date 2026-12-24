@@ -1,7 +1,8 @@
-"""Export: your portfolio and your saved lists as Excel workbooks, or one list at a time as CSV.
+"""Reports and export: a report about the open portfolio as an Excel workbook, your saved lists as a workbook, and one list at a time
+as CSV.
 
-Everything comes from trades.db and the latest prices. The portfolio lists are about the open portfolio, with amounts in its
-currency unless a column names another. Times are UTC. Nothing leaves the computer.
+report.py collects what a report says. The Excel report has every list of the portfolio behind it. Amounts are in the portfolio's
+currency unless a column names another. Times are UTC. The files are made here and nothing is sent anywhere.
 """
 import csv
 import io
@@ -17,13 +18,12 @@ from fastapi.responses import Response
 import currencies
 import portfolios
 from positions import SHARES, strike_text
+from report import collect
+from report_excel import write_book, write_report
 from shared import add_script
 from transactions import KINDS, load_log, query
 
-CELL = 32_000               # Excel holds 32,767 characters in a cell
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-FORMATS = {"money": "#,##0.00", "price": "#,##0.00##", "percent": "0.00%", "date": "yyyy-mm-dd", "time": "yyyy-mm-dd hh:mm:ss", "text": "@"}
-WIDTHS = {"money": 15, "price": 13, "percent": 11, "date": 12, "time": 20, "number": 11, "text": 18, "long": 60}
 
 
 # ------------------------------------------------------------------ the lists
@@ -54,7 +54,7 @@ class Lists:
                 for h in now["holdings"]]
         rows.append(["Cash", None, None, None, None, now["cash"], None, None, now["cash"] / total, now["currency"], None])
         return [("Stock", "text"), ("Shares", "number"), ("Average cost", "price"), ("Latest price", "price"), ("Total cost", "money"), ("Value", "money"),
-                ("Unrealized profit", "money"), ("Unrealized profit %", "percent"), ("Part of account", "percent"), ("Trades in", "text"), ("Latest price there", "price")], rows
+                ("Unrealized profit", "gain"), ("Unrealized profit %", "change"), ("Part of account", "bar"), ("Trades in", "text"), ("Latest price there", "price")], rows
 
     def trades(self):
         noted = {n["trade_id"]: n for n in self.rows("journal", "SELECT trade_id, reason, note FROM journal")}
@@ -69,7 +69,7 @@ class Lists:
         rows = [[s["symbol"], "Short", -s["qty"], s["avg"], s["price"], s["value"], s["pnl"], None, None] for s in now["shorts"]]
         rows += [[o["symbol"], f"{strike_text(o['strike'])} {o['kind']}", o["contracts"], o["avg"], o["price"], o["value"], o["pnl"], o["strike"], day(o["expiry"])] for o in now["options"]]
         return [("Stock", "text"), ("Position", "text"), ("Shares or contracts", "number"), ("Average price per share", "price"), ("Latest price per share", "price"), ("Value", "money"),
-                ("Unrealized profit", "money"), ("Strike, US dollars", "price"), ("Expires", "date")], rows
+                ("Unrealized profit", "gain"), ("Strike, US dollars", "price"), ("Expires", "date")], rows
 
     def shorts_and_options(self):
         rows = [[utc(t["ts"]), "short", t["symbol"], "", t["side"], t["qty"], t["price"], t["qty"] * t["price"], None, None, t["note"]]
@@ -135,66 +135,15 @@ def write_csv(columns, rows):
     return out.getvalue().encode("utf-8-sig")    # without the mark at the start, Excel misreads accents
 
 
-def in_parts(columns, rows):
-    """Splits a text that is too long for one cell over more rows, with the other cells repeated."""
-    for row in rows:
-        long = max((len(v) for v in row if isinstance(v, str)), default=0)
-        for at in range(0, max(long, 1), CELL):
-            yield [v[at:at + CELL] if isinstance(v, str) and len(v) > CELL else v for v in row]
-
-
-def write_book(about, sheets):
-    """about: lines for the first sheet. sheets: {name: (columns, rows) or the reason why it is missing}."""
-    try:
-        import xlsxwriter
-    except ImportError:
-        raise HTTPException(501, "Excel files need the package XlsxWriter. Close the app and start it with start.bat to install it, or export as CSV")
-    out = io.BytesIO()
-    book = xlsxwriter.Workbook(out, {"in_memory": True})
-    formats = {kind: book.add_format({"num_format": f, "valign": "top"}) for kind, f in FORMATS.items()}
-    formats["number"] = book.add_format({"valign": "top"})
-    formats["long"] = book.add_format({"text_wrap": True, "valign": "top"})
-    head, title = book.add_format({"bold": True, "bottom": 1}), book.add_format({"bold": True, "font_size": 14})
-    first = book.add_worksheet("About")
-    first.set_column(0, 0, 28)
-    first.set_column(1, 1, 90)
-    for i, (name, value) in enumerate(about):
-        first.write_string(i, 0, name, title if i == 0 else head)
-        first.write(i, 1, value, formats["money"]) if isinstance(value, float) else first.write_string(i, 1, str(value))
-    for name, found in sheets.items():
-        sheet = book.add_worksheet(name)
-        if isinstance(found, str):
-            sheet.write_string(0, 0, found)
-            continue
-        columns, rows = found
-        for c, (label, kind) in enumerate(columns):
-            sheet.write_string(0, c, label, head)
-            sheet.set_column(c, c, max(WIDTHS[kind], len(label) + 3))
-        count = 0
-        for count, row in enumerate(in_parts(columns, rows), 1):
-            for c, (value, (_, kind)) in enumerate(zip(row, columns)):
-                if value in (None, ""):
-                    continue
-                if isinstance(value, datetime | date):
-                    sheet.write_datetime(count, c, value, formats[kind])
-                elif isinstance(value, str):
-                    sheet.write_string(count, c, value, formats["long" if kind == "long" else "text"])    # never as a formula or a link
-                else:
-                    sheet.write_number(count, c, value, formats[kind])
-        sheet.freeze_panes(1, 0)
-        sheet.autofilter(0, 0, max(count, 1), len(columns) - 1)
-    book.close()
-    return out.getvalue()
-
-
-def export_router(connect, load, account, portfolio):
+def export_router(connect, load, account, portfolio, ask):
+    """ask: report.finder's. The others are from app.py, passed in because app.py imports this file."""
     router = APIRouter()
 
     def lists(con):
         return Lists(con, portfolio, lambda: load_log(connect, load, account))
 
     def send(content, name, kind):
-        if name in PORTFOLIO | BOOKS and name != "saved" and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
+        if name in {*PORTFOLIO, "portfolio"} and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
             name = "-".join([re.sub(r"[^a-z0-9]+", "-", portfolios.current().name.lower()).strip("-") or f"portfolio-{portfolios.current().id}", name])
         stamp = datetime.now().strftime("%Y-%m-%d")
         return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="trading-terminal-{name}-{stamp}.{"xlsx" if kind == EXCEL else "csv"}"', "Cache-Control": "no-store"})
@@ -207,8 +156,7 @@ def export_router(connect, load, account, portfolio):
 
     @router.get("/api/export/{book}.xlsx")
     def workbook(book: Literal["portfolio", "saved"]):
-        about = [("Trading Terminal", f"Your {'portfolio' if book == 'portfolio' else 'watchlist and saved articles'}, from a practice account with virtual money"),
-                 ("Exported", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")), ("Times", "UTC, unless a column only has a date")]
+        about = [("Exported", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")), ("Times", "UTC, unless a column only has a date")]
         sheets = {}
         with closing(connect()) as con:
             source = lists(con)
@@ -217,14 +165,16 @@ def export_router(connect, load, account, portfolio):
                     sheets[title] = getattr(source, name)()
                 except HTTPException as e:
                     sheets[title] = f"Not included: {e.detail}"
-        if book == "portfolio":
-            about += [("Prices", "Yahoo Finance. The latest price can be delayed by 15 minutes or more, or be the last close"), ("Portfolio", portfolios.current().name), ("Currency", currencies.NAMES[portfolios.current().currency])]
-            try:
-                now = portfolio()
-                about += [("Account total", float(now["total"])), ("Cash", float(now["cash"])), ("Total return", float(now["return"])), ("Realized profit", float(now["realized"]))]
-            except HTTPException as e:
-                about.append(("Account total", f"Not included: {e.detail}"))
-        return send(write_book(about, sheets), book, EXCEL)
+        if book == "saved":
+            return send(write_book([("Trading Terminal", "Your watchlist and saved articles"), *about], sheets), book, EXCEL)
+        about = [("Portfolio", portfolios.current().name), ("Currency", currencies.NAMES[portfolios.current().currency]), ("Account", "A practice account with virtual money"),
+                 *about, ("Prices", "Yahoo Finance. The latest price can be delayed by 15 minutes or more, or be the last close")]
+        try:
+            found = collect(ask)
+        except HTTPException as e:    # the lists are still worth having
+            found = None
+            about.append(("Report", f"Not included: {e.detail}"))
+        return send(write_report(found, about, sheets), book, EXCEL)
 
     @router.get("/api/export/{name}.csv")
     def one_list(name: str):

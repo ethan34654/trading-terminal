@@ -15,6 +15,7 @@ from orders import opening
 from positions import EXPIRED, FORCED, SHARES, strike_text
 from positions import written as day_text
 from shared import add_script
+from trails import account as how, traced
 
 KINDS = {"buy": "Buy", "sell": "Sell", "dividend": "Dividend", "cash": "Cash added or withdrawn", "order": "Order", "split": "Stock split", "change": "Merger or spin-off", "short": "Short sale", "option": "Option"}
 
@@ -143,6 +144,7 @@ def transactions_router(connect, load, account):
     add_script(router, "transactions.js")
 
     @router.get("/api/transactions")
+    @traced(how.transactions)
     def listing():
         return load_log(connect, load, account)
 

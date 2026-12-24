@@ -19,6 +19,7 @@ import forecast
 import xray
 from market import SPARK_STOCKS, fetch_closes
 from shared import add_script
+from trails import markets as how, traced
 from yahoo import RETRY_SECONDS
 
 YEARS = 10                 # long enough to have several big falls in it
@@ -254,6 +255,7 @@ def network_router(clean):
     add_script(router, "market_network.js")
 
     @router.get("/api/network")
+    @traced(how.network)
     def network(period: str = "1y", market: bool = True, added: str = ""):
         """market: count moves of the whole market too. added: more tickers, separated by commas."""
         found = ready()
@@ -286,6 +288,7 @@ def network_router(clean):
         return result
 
     @router.get("/api/network/stress")
+    @traced(how.network_stress)
     def stress():
         found = ready()
         if "stress" not in prices.answers:

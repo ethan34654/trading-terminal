@@ -60,7 +60,7 @@
         <p class="note dim">Buybacks and new shares don't change how many shares you own. They change how big a part of the company each one is.</p></div>
       <p id="caNote" class="note dim"></p>
     </div>`;
-  $("tradesTitle").closest("section").before(section);
+  $("journalList").closest("section").before(section);
 
   const count = (n, word = "share") => `${n.toLocaleString("en-US", {maximumFractionDigits: 4})} ${word}${n === 1 ? "" : "s"}`;
   const link = symbol => `<button class="link" data-show="${safe(symbol)}" title="Show chart">${safe(symbol)}</button>`;

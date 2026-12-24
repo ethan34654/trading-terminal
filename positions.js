@@ -279,7 +279,7 @@ const paper = (() => {
     "Trading journal": "This is about shares you own. Short sales and options are listed under Short positions and options."
   };
   const TAX_LINE = "Profits and losses from short sales and options aren't in this estimate. Most countries tax them too.";
-  const PAST_LINES = {"Tax estimate": TAX_LINE, "Recent trades": "Short sales and options are listed under Short positions and options."};
+  const PAST_LINES = {"Tax estimate": TAX_LINE};
   function lines(p, any) {
     const wanted = {...(any && LINES), ...(p.other_trades.length && PAST_LINES)};
     for (const title of $("panels").querySelectorAll("section h2")) {

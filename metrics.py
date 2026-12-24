@@ -15,6 +15,7 @@ import portfolios
 from dcf import treasury_yield
 from performance import MARKET_TIME
 from shared import add_script
+from trails import risk as how, traced
 from yahoo import OLD_PRICE_DAYS, finished_closes
 
 FUND = "SPY"    # tracks the S&P 500. Unlike the index ^GSPC, its adjusted prices count dividends, as the stocks' do
@@ -105,7 +106,7 @@ def measure(holdings, total):
 
     def row(r):
         return {"volatility": volatility(r), "beta": beta(r, market), "sharpe": sharpe(r, risk_free),
-                "sortino": sortino(r, risk_free)}
+                "sortino": sortino(r, risk_free), "average": float(np.mean(r) * YEAR)}
 
     invested = sum(h["value"] for h in holdings)
     measured = {h["symbol"]: h["value"] for h in holdings if h["symbol"] not in left_out}
@@ -132,6 +133,7 @@ def metrics_router(portfolio):
     add_script(router, "metrics.js")
 
     @router.get("/api/metrics")
+    @traced(how.metrics)
     def metrics():
         account = portfolio()
         return measure(account["holdings"], account["total"]) if account["holdings"] else {"stocks": []}

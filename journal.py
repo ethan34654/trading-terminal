@@ -4,15 +4,17 @@ Notes are kept in their own table in trades.db, by trade id, and nothing here ch
 added to a trade that is already saved, so writing one can't hold up a trade.
 """
 import time
-from collections import deque
 from contextlib import closing
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from performance import fetch_from, trading_date
+from journal_patterns import HISTORY_DAYS, INDEX, matched, patterns, shift
+from performance import MARKET_TIME, fetch_from, trading_date
+from reinvest import purchases
 from shared import add_script
-from splits import in_todays_shares
+from transactions import has
 
 # A fixed list, so that trades made for the same reason can be compared. The words are saved with each note.
 REASONS = {
@@ -33,31 +35,15 @@ def results(trades, splits, closes):
 
     trades: (date, symbol, side, qty, price, id), oldest first. The rest is as in splits.py.
     """
-    buys = {}
-    held = {}    # each stock's buys that aren't fully sold, oldest first
-    for _, symbol, side, qty, price, *trade_id in in_todays_shares(trades, splits, closes)[0]:
-        lots = held.setdefault(symbol, deque())
-        if side == "buy":
-            lots.append({"id": trade_id[0], "left": qty, "cost": qty * price, "back": 0})
-            buys.setdefault(symbol, []).append(lots[-1])
-            continue
-        while qty and lots:
-            lot = lots[0]
-            sold = min(qty, lot["left"])
-            lot["left"] -= sold
-            lot["back"] += sold * price
-            qty -= sold
-            if not lot["left"]:
-                lots.popleft()
     found = {}
-    for symbol, lots in buys.items():
-        for lot in lots:
-            if lot["left"] and not closes[symbol]:
-                found[lot["id"]] = {"error": "No price"}
-                continue
-            profit = float(lot["back"] - lot["cost"] + (lot["left"] * closes[symbol][-1][1] if lot["left"] else 0))
-            state = "sold" if not lot["left"] else "partly sold" if lot["back"] else "still held"
-            found[lot["id"]] = {"profit": profit, "cost": float(lot["cost"]), "state": state}
+    for lot in matched(trades, splits, closes)[0]:
+        rows = closes[lot["symbol"]]
+        if lot["left"] and not rows:
+            found[lot["id"]] = {"error": "No price"}
+            continue
+        profit = float(lot["back"] - lot["cost"] + (lot["left"] * rows[-1][1] if lot["left"] else 0))
+        state = "sold" if not lot["left"] else "partly sold" if lot["back"] else "still held"
+        found[lot["id"]] = {"profit": profit, "cost": float(lot["cost"]), "state": state}
     return found
 
 
@@ -67,8 +53,10 @@ class Journal:
         self.closes_and_splits = closes_and_splits
         self.router = APIRouter()
         add_script(self.router, "journal.js")
+        add_script(self.router, "journal_patterns.js")
         self.router.add_api_route("/api/journal", self.listing, methods=["GET"])
         self.router.add_api_route("/api/journal/results", self.results, methods=["GET"])
+        self.router.add_api_route("/api/journal/patterns", self.patterns, methods=["GET"])
         self.router.add_api_route("/api/journal/{trade_id}", self.save, methods=["PUT"])
 
     def connect(self):
@@ -92,6 +80,21 @@ class Journal:
         trades = [(trading_date(ts), *rest) for ts, *rest in rows]
         closes, splits = self.closes_and_splits(sorted({t[1] for t in trades}), fetch_from(trades[0][0]))
         return results(trades, splits, closes)
+
+    def patterns(self):
+        """How your sales went, habits that may cost you money, and your buys by reason. See journal_patterns.py."""
+        with closing(self.connect()) as con:
+            rows = con.execute("SELECT ts, symbol, side, qty, price, id FROM trades ORDER BY id").fetchall()
+            reasons = dict(con.execute("SELECT trade_id, reason FROM journal WHERE reason != ''"))
+            automatic = {number for (number,) in con.execute("SELECT trade_id FROM option_trades WHERE trade_id IS NOT NULL")}
+            automatic |= purchases(con) if has(con, "reinvested") else set()
+        if not rows:
+            return {}
+        trades = [(trading_date(ts), *rest) for ts, *rest in rows]
+        closes, splits = self.closes_and_splits(sorted({INDEX, *(t[1] for t in trades)}), shift(trades[0][0], -HISTORY_DAYS))
+        if not closes[INDEX]:
+            raise HTTPException(503, "The prices of the S&P 500 are unavailable right now, and your trades are compared with them")
+        return patterns(trades, splits, closes, datetime.now(MARKET_TIME).date().isoformat(), automatic, reasons, REASONS["buy"])
 
     def save(self, trade_id: int, note: Note):
         """Saves the note of a trade, or removes it if there is no reason and no text."""

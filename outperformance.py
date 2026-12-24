@@ -23,6 +23,7 @@ import index_sectors
 import portfolios
 from performance import MARKET_TIME
 from shared import add_script
+from trails import account as how, traced
 from xray import facts_for
 
 EFFECTS = ("sectors", "picks", "cash", "currency", "funds", "other", "timing", "rest")
@@ -299,6 +300,7 @@ def outperformance_router(history):
     add_script(router, "outperformance.js")
 
     @router.get("/api/outperformance")
+    @traced(how.outperformance)
     def outperformance(benchmark: str = "SPY", period: str = "all"):
         if benchmark not in index_sectors.INDEXES or period not in PERIODS:
             raise HTTPException(400, "Pick an index and a period from the list")

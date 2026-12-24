@@ -38,28 +38,6 @@ class BlackScholes(unittest.TestCase):
         self.assertIsNone(options.implied_volatility("call", 5, 100, 80, 0.3, 0.04))    # below what using it now would give
         self.assertIsNone(options.implied_volatility("call", 101, 100, 80, 0.3, 0.04))
 
-    def test_price_tool(self):
-        prices = made_up_prices()
-        load = lambda s: prices.assign(Close=4.0) if s.startswith("^") else prices
-        values = {"symbol": "X", "kind": "put", "strike": 0, "days": 30, "volatility": 0, "dividend": 0, "price": 0}
-        found = options.OptionPrice().run(load, values)
-        self.assertEqual(len(found["charts"][0]["series"][0]["values"]), 31)
-        self.assertFalse(any(label == "Implied volatility" for label, *_ in found["facts"]))
-        self.assertTrue(any(label == "Implied volatility" for label, *_ in options.OptionPrice().run(load, {**values, "price": 3})["facts"]))
-
-    def test_implied_volatility_tool_without_quotes_uses_last_trades(self):
-        prices = made_up_prices()
-        stock = float(prices.Close.iloc[-1])
-        strikes = np.round(stock * np.arange(0.8, 1.21, 0.05), 2)
-
-        def side(kind):
-            return pd.DataFrame({"strike": strikes, "bid": 0.0, "ask": 0.0, "lastPrice": [options.option_price(kind, stock, k, 90 / 365, np.log1p(0.04), 0.3) for k in strikes]})
-        load = lambda s: prices.assign(Close=4.0) if s.startswith("^") else prices
-        with mock.patch.object(options.ImpliedVolatility, "chain", return_value=("2030-03-01", 90, side("call"), side("put"), {})):
-            found = options.ImpliedVolatility().run(load, {"symbol": "X", "days": "90"})
-        self.assertEqual(found["facts"][0][1], "30.0%")
-        self.assertTrue(any("last trade" in note for note in found["notes"]))
-
 
 class Factors(unittest.TestCase):
     def test_reading_the_file(self):

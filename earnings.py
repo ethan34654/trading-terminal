@@ -18,6 +18,7 @@ import upcoming
 from performance import MARKET_TIME
 from shared import add_script, clean, num
 from stock import FUNDS, company
+from trails import company as how, traced
 from yahoo import sound
 
 REPORTS = 24             # asked from Yahoo, which includes up to 4 that are still to come
@@ -166,15 +167,6 @@ def summary(rows):
     }
 
 
-def yearly(years):
-    rows = []
-    for i, y in enumerate(years):
-        # A missing year in between would make this look like one year's growth
-        old = years[i - 1] if i and 350 <= (y["end"] - years[i - 1]["end"]).days <= 380 else {}
-        rows.append({**y, "end": y["end"].isoformat(), **{f"{k}_growth": growth(y[k], old.get(k)) for k in INCOME}})
-    return rows[::-1]
-
-
 # ------------------------------------------------------------------ page
 class Earnings:
     def __init__(self, connect):
@@ -182,7 +174,7 @@ class Earnings:
         self.stopping = threading.Event()
         self.router = APIRouter(lifespan=self.lifespan)
         add_script(self.router, "earnings.js")
-        self.router.add_api_route("/api/earnings/{symbol}", self.analysis, methods=["GET"])
+        self.router.add_api_route("/api/earnings/{symbol}", traced(how.earnings)(self.analysis), methods=["GET"])
 
     def connect(self):
         con = self.connect_trades()
@@ -248,5 +240,5 @@ class Earnings:
         rows = past_reports(reports or [], (statements or {}).get("quarters", []), saved,
                             closes(symbol, now) if reports else [], closes(MARKET, now) if reports else [])
         return {"symbol": symbol, "name": info.get("longName") or symbol, "currency": currency, "today": now.date().isoformat(),
-                "next": following, "reports": rows, "summary": summary(rows), "years": yearly((statements or {}).get("years", [])),
+                "next": following, "reports": rows, "summary": summary(rows),
                 "missing": [name for name, found in (("reports", reports), ("statements", statements)) if found is None]}

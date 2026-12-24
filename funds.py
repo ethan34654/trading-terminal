@@ -5,10 +5,11 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException
 
 import fund_holdings
+from fund_companies import SECTORS
 from shared import add_script, clean, num, words
 from stock import FUNDS, company
+from trails import company as how, traced
 from upcoming import remember
-from xray import SECTORS
 
 SHOWN = 600            # holdings sent to the page. A world fund has thousands
 SHARED_SHOWN = 100
@@ -106,6 +107,13 @@ def fund_page(symbol):
         "companies": companies[:SHOWN], "company_count": len(companies), "through": about_list(symbol, found) if companies else None}
 
 
+def common(found_a, found_b, assets_a, assets_b):
+    """fund_holdings.overlap of two funds, where the most it can be also fits what each of them invests in."""
+    result = fund_holdings.overlap(found_a, found_b)
+    result["high"] = max(result["low"], min(result["high"], most_alike(assets_a, assets_b)))
+    return result
+
+
 def compare(a, b):
     (a, info_a), (b, info_b) = open_fund(a), open_fund(b)
     if a == b:
@@ -114,9 +122,8 @@ def compare(a, b):
     for symbol, pieces in zip((a, b), found):
         if not pieces or not any(p.listing.rows for p in pieces.values()):
             raise HTTPException(404, f"No free source says what {symbol} holds, so the overlap can't be worked out")
-    result = fund_holdings.overlap(*found)
     profiles = [profile_of(s) for s in (a, b)]
-    result["high"] = max(result["low"], min(result["high"], most_alike(*(p.get("assets") for p in profiles))))
+    result = common(*found, *(p.get("assets") for p in profiles))
     about = [{"symbol": s, "name": info.get("longName") or s, "currency": info.get("currency") or "USD", "bets": bets(info), **about_list(s, pieces)}
              for s, info, pieces in zip((a, b), (info_a, info_b), found)]
     return {**result, "a": about[0], "b": about[1],
@@ -130,6 +137,7 @@ def funds_router():
     add_script(router, "funds.js")
 
     @router.get("/api/fund/{symbol}")
+    @traced(how.fund)
     def fund(symbol: str):
         return fund_page(symbol)
 

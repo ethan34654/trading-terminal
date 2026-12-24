@@ -14,6 +14,7 @@ import dcf
 from metrics import FUND, YEAR, beta, today, volatility
 from shared import add_script, clean, num
 from stock import FUNDS, company
+from trails import company as how, traced
 from yahoo import OLD_PRICE_DAYS, finished_closes
 
 HISTORY = pd.DateOffset(years=5, days=40)    # 60 whole months need the end of the month before them
@@ -179,6 +180,7 @@ add_script(router, "stock_risk.js")
 
 
 @router.get("/api/stock-risk/{symbol}")
+@traced(how.stock_risk)
 def stock_risk(symbol: str):
     symbol = clean(symbol)
     with ThreadPoolExecutor(2) as pool:

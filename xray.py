@@ -1,7 +1,7 @@
 """Portfolio X-ray: what the account really depends on, counting what its funds hold, and how its stocks move together.
 
-A fund's biggest holdings and its sectors come from Yahoo, so Apple inside SPY counts as Apple. Yahoo doesn't say which
-countries or currencies a fund depends on, so funds keep their own row there.
+look_through.py works out the exposure. This file asks Yahoo about each holding, warns about too much in one place and
+answers the page.
 """
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,26 +9,20 @@ from contextlib import closing
 
 import numpy as np
 import yfinance as yf
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from metrics import FUND, YEAR, daily_returns
-from risk import FUNDS, UNKNOWN
-from shared import add_script, num
+import funds
+import look_through
+from metrics import FUND, YEAR, daily_returns, today
+from shared import add_script
 from stock import FUNDS as FUND_KINDS, company, incomplete
+from trails import risk as how, traced
 from yahoo import RETRY_SECONDS
 
 KEEP_SECONDS = 12 * 3600
 LIMITS = {"company": 20, "sector": 40}    # percent of the whole account, until the user picks their own
 MOST_SHOWN = 15                           # stocks in the correlation table, largest first
-OTHER = "Smaller companies in your funds"
-NO_COUNTRY, NO_CURRENCY = "Unknown country", "Unknown currency"
-SECTORS = {"realestate": "Real Estate", "consumer_cyclical": "Consumer Cyclical", "basic_materials": "Basic Materials",
-           "consumer_defensive": "Consumer Defensive", "technology": "Technology", "communication_services": "Communication Services",
-           "financial_services": "Financial Services", "utilities": "Utilities", "industrials": "Industrials",
-           "energy": "Energy", "healthcare": "Healthcare"}    # Yahoo's names inside funds -> its names for stocks
-SAME_COMPANY = {"GOOG": "GOOGL", "BRK-A": "BRK-B", "FOX": "FOXA", "NWS": "NWSA", "UA": "UAA"}    # two share classes
-
 kept = {}      # symbol -> (time, facts)
 failed = {}    # symbol -> time, so an outage isn't hammered every 3 minutes
 
@@ -36,23 +30,27 @@ failed = {}    # symbol -> time, so an outage isn't hammered every 3 minutes
 # ------------------------------------------------------------------ exposure
 def fetch(symbol):
     info = company(symbol)
+    empty = {"name": symbol, "fund": False, "sector": None, "country": None, "currency": None, "sectors": {}, "assets": {}, "fee": None, "bets": False, "opened": True}
+    if info is None and kind_of(symbol) in FUND_KINDS:
+        return {**empty, "fund": True, "opened": False}    # without this, a fund would pass for one large company
     if info is None or incomplete(info):
         raise ValueError("no company data")
-    kind = info["quoteType"]
-    facts = {"name": info.get("longName") or info.get("shortName") or symbol, "fund": kind in FUND_KINDS,
-             "sector": info.get("sector"), "country": info.get("country"), "currency": info.get("financialCurrency"),
-             "companies": [], "sectors": {}, "opened": True}
+    facts = {**empty, "name": info.get("longName") or info.get("shortName") or symbol, "fund": info["quoteType"] in FUND_KINDS,
+             "sector": info.get("sector"), "country": info.get("country"), "currency": info.get("financialCurrency")}
     if facts["fund"]:
-        try:
-            data = yf.Ticker(symbol).funds_data
-            facts["companies"] = [{"symbol": str(s or "").upper(), "name": str(row["Name"]), "part": float(row["Holding Percent"])}
-                                  for s, row in data.top_holdings.iterrows() if num(row["Holding Percent"])]
-            in_stocks = num((data.asset_classes or {}).get("stockPosition"))
-            in_stocks = 1 if in_stocks is None else min(max(in_stocks, 0), 1)    # sector parts are of the fund's stocks only
-            facts["sectors"] = {SECTORS.get(s, s): part * in_stocks for s, part in (data.sector_weightings or {}).items() if num(part)}
-        except Exception:
-            facts["opened"] = False
+        profile = funds.profile_of(symbol)
+        facts["assets"] = {a["name"]: a["part"] for a in profile.get("assets", [])}
+        in_stocks = min(max(facts["assets"].get("Stocks", 0 if facts["assets"] else 1), 0), 1)    # sector parts are of the fund's stocks only
+        facts["sectors"] = {s["name"]: s["part"] * in_stocks for s in profile.get("sectors", [])}
+        facts.update(fee=funds.yearly_fee(info, profile), bets=funds.bets(info), opened=bool(profile))
     return facts
+
+
+def kind_of(symbol):
+    """What Yahoo's prices say a symbol is, such as ETF. They often still come when its company data doesn't."""
+    ticker = yf.Ticker(symbol)
+    ticker.history(period="5d")
+    return ticker.history_metadata.get("instrumentType")
 
 
 def facts_for(symbol):
@@ -71,45 +69,10 @@ def facts_for(symbol):
     return facts
 
 
-def exposure(holdings, facts):
-    """The money behind each company, sector, country and currency. Each list adds up to the value of the holdings."""
-    companies, sectors, countries, currencies = {}, {}, {}, {}
-
-    def add(parts, name, value, source, title=None):
-        row = parts.setdefault(name, {"name": name, "title": title, "value": 0, "from": {}})
-        row["value"] += value
-        row["from"][source] = row["from"].get(source, 0) + value
-
-    for h in holdings:
-        symbol, value, f = h["symbol"], h["value"], facts[h["symbol"]]
-        if f is None or not f["fund"]:
-            f = f or {"name": None, "sector": None, "country": None, "currency": None}
-            add(companies, SAME_COMPANY.get(symbol, symbol), value, symbol, f["name"])
-            add(sectors, f["sector"] or UNKNOWN, value, symbol)
-            add(countries, f["country"] or NO_COUNTRY, value, symbol)
-            add(currencies, f["currency"] or NO_CURRENCY, value, symbol)
-            continue
-        for parts in (countries, currencies):
-            add(parts, FUNDS, value, symbol)
-        for parts, inside, rest in (
-            (companies, [(SAME_COMPANY.get(c["symbol"], c["symbol"]) or c["name"], c["part"], c["name"]) for c in f["companies"]], OTHER),
-            (sectors, [(name, part, None) for name, part in f["sectors"].items()], FUNDS),
-        ):
-            scale = 1 / max(1, sum(part for _, part, _ in inside))    # rounding can take the parts just over 100%
-            for name, part, title in inside:
-                add(parts, name, value * part * scale, symbol, title)
-            left = value * (1 - scale * sum(part for _, part, _ in inside))
-            if left > value * 0.0005:
-                add(parts, rest, left, symbol)
-
-    return {name: sorted(parts.values(), key=lambda p: -p["value"]) for name, parts in
-            (("companies", companies), ("sectors", sectors), ("countries", countries), ("currencies", currencies))}
-
-
 def warnings(found, total, limits):
     """Companies and sectors that are a bigger part of the account than their limit, furthest over first."""
     over = []
-    for kind, rows, skip in (("company", found["companies"], (OTHER,)), ("sector", found["sectors"], (FUNDS, UNKNOWN))):
+    for kind, rows, skip in (("company", found["companies"], look_through.NOT_COMPANIES), ("sector", found["sectors"], look_through.NOT_SECTORS)):
         for row in rows:
             weight = row["value"] / total if total > 0 else 0
             if row["name"] not in skip and weight * 100 > limits[kind]:
@@ -159,20 +122,51 @@ def xray_router(portfolio, connect):
 
     add_script(router, "xray.js")
 
-    @router.get("/api/xray")
-    def xray():
+    def opened():
+        """The account, what Yahoo says about each holding, what is in each fund, and look_through's answer."""
         account = portfolio()
-        holdings, total = account["holdings"], account["total"]
-        with closing(table(connect())) as con:
-            limits = {**LIMITS, **dict(con.execute("SELECT kind, percent FROM xray_limits"))}
+        holdings = account["holdings"]
         symbols = [h["symbol"] for h in holdings]
         with ThreadPoolExecutor(4) as pool:
             facts = dict(zip(symbols, pool.map(facts_for, symbols)))
-        found = exposure(holdings, facts)
-        return {**found, "currency": account["currency"], "traded_in": sorted({h["currency"] for h in holdings}), "total": total, "cash": account["cash"], "limits": limits, "warnings": warnings(found, total, limits),
-                "funds": [s for s in symbols if facts[s] and facts[s]["fund"]],
-                "closed_funds": [s for s in symbols if facts[s] and not facts[s]["opened"]],
-                "unknown": [s for s in symbols if facts[s] is None]}
+        founds = look_through.open_all([s for s in symbols if facts[s] and facts[s]["fund"] and not facts[s]["bets"]])
+        return account, facts, founds, look_through.look(holdings, facts, founds, look_through.reference(founds.values()))
+
+    @router.get("/api/xray")
+    @traced(how.xray)
+    def xray():
+        account, facts, founds, found = opened()
+        holdings, total = account["holdings"], account["total"]
+        with closing(table(connect())) as con:
+            limits = {**LIMITS, **dict(con.execute("SELECT kind, percent FROM xray_limits"))}
+        rows = look_through.fund_rows(holdings, facts, founds)
+        kinds = [r for r in found["companies"] if r["name"] in look_through.NOT_COMPANIES]
+        named = [r for r in found["companies"] if r["name"] not in look_through.NOT_COMPANIES]
+        rest = named[look_through.SHOWN:]
+        return {"companies": named[:look_through.SHOWN], "smaller": {"count": len(rest), "value": sum(r["value"] for r in rest), "direct": sum(r["direct"] for r in rest)},
+                "not_companies": kinds, "sectors": found["sectors"], "countries": found["countries"], "gray": [*look_through.NOT_SECTORS, look_through.NO_COUNTRY],
+                "summary": look_through.summary(found, holdings, facts), "hidden": look_through.hidden(found, facts), "fund_rows": rows, "fees": look_through.fees(rows),
+                "currency": account["currency"], "total": total, "cash": account["cash"], "limits": limits, "warnings": warnings(found, total, limits),
+                "funds": [r["symbol"] for r in rows], "closed_funds": [r["symbol"] for r in rows if r["answered"] and not r["bets"] and not r["known"]],
+                "unknown": [h["symbol"] for h in holdings if facts[h["symbol"]] is None or not facts[h["symbol"]]["opened"]], "methods": look_through.METHODS}
+
+    @router.get("/api/xray/overlap")
+    def fund_overlaps():
+        """How much each pair of your funds has in common."""
+        account, facts, founds, _ = opened()
+        return look_through.overlaps(look_through.fund_rows(account["holdings"], facts, founds), founds, facts)
+
+    @router.get("/api/xray/moves")
+    def fund_moves(period: str = "quarter"):
+        """Which companies inside your funds moved them."""
+        if period not in look_through.PERIODS:
+            raise HTTPException(400, "Pick a period from the list")
+        account, facts, founds, found = opened()
+        rows = look_through.fund_rows(account["holdings"], facts, founds)
+        if not rows:
+            return {"moves": None}
+        returns, first, last = look_through.returns_since(look_through.to_price(found, rows), today() - look_through.PERIODS[period], account["currency"])
+        return {"moves": look_through.moves(found, rows, returns), "from": first, "to": last, "currency": account["currency"]}
 
     @router.post("/api/xray/limits")
     def set_limits(limits: Limits):
@@ -181,6 +175,7 @@ def xray_router(portfolio, connect):
         return limits
 
     @router.get("/api/correlation")
+    @traced(how.correlation)
     def correlation():
         holdings = portfolio()["holdings"]
         return together(holdings) if holdings else {"symbols": [], "count": 0, "left_out": {}}

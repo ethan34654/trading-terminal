@@ -17,9 +17,9 @@
       #epsPlot .hit{fill:transparent}
       #epsPlot g:focus{outline:none}
       #epsPlot g:hover .hit,#epsPlot g:focus-visible .hit{fill:var(--line);opacity:.5}
-      #epsReports{min-width:940px}#epsYears{min-width:560px}
+      #epsReports{min-width:940px}
       #epsReports td{vertical-align:top;white-space:nowrap}
-      #epsReports small,#epsYears small{display:block;font-size:12px}
+      #epsReports small{display:block;font-size:12px}
       #epsNote p{margin:8px 0 0;max-width:90ch;color:var(--dim)}
       #stockDcf[hidden]~:is(#stockEps,#stockVal){display:none}
     </style>
@@ -33,7 +33,7 @@
     <div id="epsOut" hidden>
       <div id="epsHead"></div>
       <div id="epsNext"></div>
-      <button type="button" id="epsCalls" class="plain" style="margin-top:10px">Read its earnings calls</button>
+      <div class="row" style="margin-top:10px"><button type="button" id="epsCalls" class="plain">Read its earnings calls</button><button type="button" id="epsYears" class="plain">Sales and profit by year</button></div>
       <div id="epsPast">
         <div id="epsStats"></div>
         <h3>Profit per share against what analysts expected</h3>
@@ -41,10 +41,6 @@
         <div id="epsPlot"></div>
         <h3 id="epsReportsTitle">Every report</h3>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="epsReportsTitle"><table id="epsReports"></table></div>
-      </div>
-      <div id="epsGrowth">
-        <h3>Growth by fiscal year</h3>
-        <table id="epsYears"></table>
       </div>
       <div id="epsNote" class="note"></div>
     </div>`;
@@ -113,7 +109,6 @@
     $("epsHead").textContent = r.name === r.symbol ? r.symbol : `${r.name} (${r.symbol})`;
     drawNext(r);
     $("epsPast").hidden = !rows.length;
-    $("epsGrowth").hidden = !r.years.length;
     $("epsOut").hidden = false;    // before the plot, which needs its width
     if (rows.length) {
       const stat = (name, value, detail) => `<div><span>${name}</span><b>${value}</b>${detail}</div>`;
@@ -133,19 +128,16 @@
           <td>${big(e.sales)}${small(e.expected_sales == null ? "" : `expected ${big(e.expected_sales)}`)}</td><td>${change(e.sales_surprise)}</td><td>${change(e.sales_growth)}</td>
           <td>${change(e.day)}</td><td>${change(e.market)}</td><td>${change(e.week)}</td></tr>`).join("");
     }
-    const cell = (value, growth) => `<td>${value}<small>${growth == null ? "" : change(growth)}</small></td>`;
-    $("epsYears").innerHTML = "<tr><th>Fiscal year ended</th><th>Sales</th><th>Profit</th><th>Profit per share</th></tr>" + r.years.map(y =>
-      `<tr><td>${day(y.end)}</td>${cell(big(y.sales), y.sales_growth)}${cell(big(y.profit), y.profit_growth)}${cell(y.eps == null ? "n/a" : y.eps.toFixed(2), y.eps_growth)}</tr>`).join("");
     const tracked = rows.some(e => e.expected_sales != null);
     $("epsNote").innerHTML = [
       rows.length && !tracked && (r.currency === "USD"
         ? `Sales surprises start with the next report. Free data has no past sales estimates, so the app now saves the estimate for ${safe(r.symbol)} before each report and compares it afterwards.`
         : `There are no sales surprises, because ${safe(r.symbol)} reports in ${safe(r.currency)} and Yahoo doesn't say which currency its estimates are in.`),
-      rows.length && "Profit per share here is the figure analysts follow, which often leaves out one-time items. The yearly table uses the official one, so the two can differ.",
+      rows.length && "Profit per share here is the figure analysts follow, which often leaves out one-time items. Financial statements have the official one, so the two can differ.",
       rows.length && "The first day compares the last close before the report with the first close after it. When the time isn't known, it covers both days the news could have moved. A few reports are too few to predict the next one.",
-      "Growth shows n/a when the earlier number is missing or was a loss.",
+      rows.length && "Growth shows n/a when the earlier number is missing or was a loss.",
       r.missing.includes("reports") && "Yahoo's past reports are unavailable right now. The app asks again after 15 minutes.",
-      r.missing.includes("statements") && "Yahoo's sales and yearly figures are unavailable right now. The app asks again after 15 minutes.",
+      r.missing.includes("statements") && "Yahoo's sales figures are unavailable right now. The app asks again after 15 minutes.",
     ].filter(Boolean).map(text => `<p>${text}</p>`).join("");
   }
 
@@ -179,6 +171,7 @@
   }).observe($("epsPlot"));
 
   $("epsCalls").onclick = () => companyResearch.open(shown.symbol, "calls");
+  $("epsYears").onclick = () => companyResearch.open(shown.symbol, "statements");
   $("eps").onsubmit = e => { e.preventDefault(); run(); };
   addClear($("eps").querySelector("button"), $("epsOut"), $("epsMsg"), clear);
   $("epsSymbol").oninput = clear;

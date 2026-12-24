@@ -11,6 +11,7 @@ from yfinance.data import YfData
 
 from market import SPARK_STOCKS, SPARK_URL, changes
 from shared import add_script, num
+from trails import markets as how, traced
 from yahoo import Together, get_json
 
 KEEP_SECONDS = 5 * 60
@@ -90,6 +91,7 @@ def load():
 
 
 @router.get("/api/world")
+@traced(how.world)
 def world():
     try:
         return answers.get("world", load)

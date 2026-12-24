@@ -115,7 +115,7 @@
   });
 
   add({
-    id: "trades", name: "Recent trades", group: "Portfolio", size: [6, 7], on: ["portfolio"], open: openAt("portfolio", "trades"),
+    id: "trades", name: "Recent trades", group: "Portfolio", size: [6, 7], on: ["portfolio"], open: () => { $("txKind").value = "trades"; $("txKind").dispatchEvent(new Event("input")); openAt("portfolio", "txBox")(); },
     async draw(box) {
       await nextAccount();
       list(box, ["Stock", "Side", "Shares", "Price", "Time"], recentTrades.slice(0, 20).map(([time, symbol, side, qty, , , currency, price]) =>
@@ -180,7 +180,7 @@
     async draw(box, {get}) {
       const r = await get("/api/alerts");
       list(box, ["Stock", "What happened", "When"], r.done.slice(0, 20).map(a =>
-        row(a.symbol ? stock(a.symbol) : "Your account", a.message, when(a.fired))),
+        row(a.symbol ? stock(a.symbol) : a.kind.startsWith("economy") ? "Economy" : "Your account", a.message, when(a.fired))),
         r.on.length ? "None yet." : "No alerts are on. You can set them on the Trade tab.", {className: "words"});
       return `${r.on.length} ${r.on.length === 1 ? "alert is" : "alerts are"} on`;
     }
@@ -234,7 +234,7 @@
   });
 
   add({
-    id: "earnings", name: "Next earnings reports", group: "Markets and news", size: [6, 8], every: 60, on: ["traded", "watchlistchanged"], open: openAt("portfolio", "earnTable"),
+    id: "earnings", name: "Next earnings reports", group: "Markets and news", size: [6, 8], every: 60, on: ["traded", "watchlistchanged"], open: openAt("news", "calBox"),
     async draw(box, {get}) {
       const {reports} = (await get("/api/upcoming")).earnings;
       list(box, ["Stock", "Report date", "Date is"], reports.map(e =>
