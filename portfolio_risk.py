@@ -108,7 +108,7 @@ def by_holding(holdings):
     last = past.index[-1].strftime("%Y-%m-%d")
     return {"stocks": sorted(rows, key=lambda r: -r["risk"]), "sectors": sorted(by_sector.values(), key=lambda r: -r["risk"]),
             "volatility": found["volatility"], "separately": found["separately"],
-            "worst": worst and {"days": worst["days"], "loss": worst["loss"], "from": longer.index[0].strftime("%Y-%m-%d")},
+            "no_sector": [s for s in weights.index if sectors[s] is None], "worst": worst and {"days": worst["days"], "loss": worst["loss"], "from": longer.index[0].strftime("%Y-%m-%d")},
             "from": past.index[0].strftime("%Y-%m-%d"), "to": last, "left_out": left_out,
             "method": method("Risk contribution", "Part of the risk = weight × covariance with the mix ÷ variance of the mix. "
                              "Part of the worst days = weight × the stock's average return on those days ÷ the mix's average return on them.", [

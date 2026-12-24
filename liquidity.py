@@ -25,7 +25,6 @@ MONTH = 21
 SHARES = (0.05, 0.10, 0.20)    # of a day's trading that you could be without pushing the price a lot
 SIZES = (1, 10, 100, 1000, 10000)
 SOLD = 0.95                 # of the money, for "most of it"
-MOST_DAYS = 60              # in the chart
 MOST_COST = 1.0
 
 # key: (name, what it means)
@@ -100,10 +99,7 @@ def together(rows, share, size):
         slowest = max(stocks, key=lambda s: s["markets"][key]["days"])
         markets.append({"key": key, "name": name, "what": what, "days": slowest["markets"][key]["days"], "slowest": slowest["symbol"],
                         "most_days": days_for_most(stocks, key), "in_a_day": sold_by(stocks, key, 1), "cost": money / whole, "money": money})
-    longest = min(max(int(np.ceil(max(m["days"] for m in markets))), 5), MOST_DAYS)
-    steps = list(range(longest + 1))
-    return {"size": size, "value": whole, "stocks": sorted(stocks, key=lambda s: -s["markets"]["ordinary"]["days"]), "markets": markets,
-            "curve": {"days": steps, **{k: [sold_by(stocks, k, d) for d in steps] for k in MARKETS}}}
+    return {"size": size, "value": whole, "stocks": sorted(stocks, key=lambda s: -s["markets"]["ordinary"]["days"]), "markets": markets}
 
 
 def measure(holdings, total, history, own, share=0.10):

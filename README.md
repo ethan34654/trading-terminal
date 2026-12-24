@@ -60,7 +60,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
 - **Performance attribution:** how much of the difference between you and the S&P 500, S&P/TSX 60 or Nasdaq 100 came from sectors, stock picks, cash and currencies, by month, sector and stock.
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
-- **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
+- **Portfolio analytics:** the efficient frontier, value at risk and expected shortfall, which stocks add the most risk, factor exposure, how easily your stocks could be sold, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
 - **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
 - **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
@@ -366,10 +366,13 @@ Click **Suggest a mix** for a steadier way to split the money you have in stocks
 
 ### Portfolio analytics
 
-One section of the Portfolio tab with seven views. All of them use past prices, and none of them trades.
+One section of the Portfolio tab with nine views. All of them use past prices, and none of them trades.
 
 - **Efficient frontier:** pick up to 15 stocks to see 5,000 random ways to split money over them, and the mixes with the least risk for their return. A slider picks the risk you accept, and the mix can become your rebalancing targets. Past averages say little about future returns, so you can switch to the return that is fair for each stock's risk (CAPM), and a check on the past year shows how such a mix really did.
-- **Risk by holding and factor exposure:** which stocks add the most risk, and how your stocks lean towards size, value, momentum and other factors.
+- **Value at risk:** the loss that only the worst 1 in 10, 20, 40 or 100 days, weeks or months pass (VaR), and the average loss when they do (expected shortfall). It is worked out in three ways, and a check on up to five past years shows whether limits set the same way would have held. Nothing here is the most you can lose.
+- **Risk by holding:** each stock's and sector's part of your ups and downs and of your worst days, and what selling a stock would do to the whole.
+- **Factor exposure:** how your stocks lean towards the market, size, value, quality, investment and momentum, how much of your risk each one is, and what changes in interest rates, oil, the dollar and credit usually did to them.
+- **Liquidity:** how long selling would take and what it could cost, on ordinary days, in a quiet market and in a crisis, also for an account up to 10,000 times larger. The cost is an estimate from volume and volatility. The gap between buying and selling prices isn't in free data, so it is left out.
 - **Stress test:** what past crashes would have done to today's holdings, or a fall you make up. A stock that wasn't trading in a crash gets the market's fall times its beta, marked as an estimate.
 - **Drawdowns and rolling returns:** falls from a high, and returns over 30 days, 90 days and a year.
 - **Tax-loss harvesting:** your holdings at a loss and what selling them would do to this year's tax. It uses your answers from the tax estimate.
@@ -863,7 +866,7 @@ This project is for education only and is not investment advice.
 | `report_excel.py`, `report_slides.py` | Write the Excel and PowerPoint files |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `analytics.py`, `analytics.js` | Portfolio analytics: the section and what its views share |
-| `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
+| `frontier.py`, `value_at_risk.py`, `portfolio_risk.py`, `liquidity.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, value at risk, risk by holding and factors, liquidity, stress test, drawdowns and rolling returns, tax-loss harvesting |
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
 | `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
