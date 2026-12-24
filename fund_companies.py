@@ -131,16 +131,26 @@ def read_ishares(text):
     return shares_of(rows), date
 
 
+def ishares_file(symbol):
+    """The text of an iShares fund's daily list, from the US site or for .TO the Canadian one. None if there is no such fund. bond_lists.py reads it too."""
+    if symbol.endswith(CANADA):
+        site, name = "https://www.blackrock.com", symbol.removesuffix(CANADA)
+        page = ishares_funds(site, "/ca/investors/en/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/ca-one/product-screener-backend-config").get(name)
+        address = f"/1464253357814.ajax?fileType=csv&fileName={quote(name)}_holdings&dataType=fund"
+    else:
+        site, address = "https://www.ishares.com", "/latest-holdings.csv"
+        page = ishares_funds(site, "/us/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/us-ishares/ishares-product-screener-backend-config").get(symbol)
+    return page and get(f"{site}{page}{address}").decode("utf-8", "replace")
+
+
 def ishares_us(symbol):
-    site = "https://www.ishares.com"
-    page = ishares_funds(site, "/us/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/us-ishares/ishares-product-screener-backend-config").get(symbol)
-    return page and (*read_ishares(get(f"{site}{page}/latest-holdings.csv").decode("utf-8", "replace")), "iShares")
+    text = ishares_file(symbol)
+    return text and (*read_ishares(text), "iShares")
 
 
 def ishares_canada(symbol):
-    site, name = "https://www.blackrock.com", symbol.removesuffix(CANADA)
-    page = ishares_funds(site, "/ca/investors/en/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/ca-one/product-screener-backend-config").get(name)
-    return page and (*read_ishares(get(f"{site}{page}/1464253357814.ajax?fileType=csv&fileName={quote(name)}_holdings&dataType=fund").decode("utf-8", "replace")), "iShares Canada")
+    text = ishares_file(symbol)
+    return text and (*read_ishares(text), "iShares Canada")
 
 
 # ------------------------------------------------------------------ Vanguard
