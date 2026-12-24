@@ -29,7 +29,7 @@ main{max-width:1720px;margin:auto;padding:0 16px 16px}
 #today:empty{display:none}
 #account small,#totalName{display:block;color:var(--dim);font-size:12px}
 #summary{display:flex;gap:20px;white-space:nowrap}
-#theme{flex:none;order:9;width:36px;height:36px;padding:8px;margin-left:-8px}
+#theme{flex:none;order:9;width:32px;height:32px;padding:6px;margin-left:-8px}
 #theme svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 :root[data-theme=light] #theme .sun,:root:not([data-theme=light]) #theme .moon{display:none}
 @media (max-width:1000px){#summary{display:none}}
@@ -39,7 +39,6 @@ main{max-width:1720px;margin:auto;padding:0 16px 16px}
   #worth{order:2;flex:1 1 60%;display:flex;align-items:baseline;flex-wrap:wrap}
   #totalName{display:none}
   #top{top:-46px}
-  #tape{display:none}
   #theme{margin:0}
 }
 @media (max-height:480px){#top{position:static}}
@@ -51,6 +50,7 @@ main{max-width:1720px;margin:auto;padding:0 16px 16px}
 #tape b{color:var(--dim);font-weight:600}
 #marketState:not(:empty)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--faint)}
 #marketState.open{color:var(--up)}#marketState.open::before{background:var(--up)}
+@media (max-width:760px){#tape{display:none}}
 #keysOpen{width:18px;height:18px;border:1px solid var(--edge)!important;color:var(--dim)!important;line-height:1}
 #keys{width:min(520px,calc(100vw - 32px));padding:16px 20px;background:var(--panel);color:var(--text);border:1px solid var(--dim);border-radius:6px}
 #keys::backdrop{background:#0009}
@@ -105,7 +105,9 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 #quoteDay,#updated,#cost{color:var(--dim)}#quoteDay{white-space:pre-wrap}
 #updated{margin-left:auto}
 #watchSection{container-type:inline-size}
+#panel-trade .half input[id$=ymbol]{width:170px}
 @container (max-width:460px){
+  #watchlist th{white-space:nowrap}
   #watchlist :is(th,td):nth-child(4){display:none}    /* the change in dollars, next to the one in percent */
   #watchlist .monthLine{width:56px}
   #watchSymbol{width:100%}#watch label{flex:1 1 100%}
@@ -144,7 +146,9 @@ th:first-child,td:first-child{text-align:left}
 #watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
 .plain{background:none;color:var(--text);border:1px solid var(--line)}
 .link{background:none;color:var(--text);padding:0;text-decoration:underline}
-button[title="Open this stock"]{color:var(--link)!important;text-decoration:none}button[title="Open this stock"]:hover{filter:none;text-decoration:underline}
+/* What opens a stock, or something else in a table, is blue. Underlined is for the rest, such as a link in a sentence */
+:is(td,th) .link:not([data-kind]),.link[data-symbol],button[title="Open this stock"]{color:var(--link);text-decoration:none}
+:is(td,th) .link:not([data-kind]):hover:enabled,.link[data-symbol]:hover:enabled,button[title="Open this stock"]:hover:enabled{filter:none;text-decoration:underline}
 button:disabled{opacity:.5;cursor:default}
 h2{font-size:15px;margin:0 0 8px}
 #msg{min-height:20px;color:var(--act)}
@@ -153,7 +157,7 @@ h2{font-size:15px;margin:0 0 8px}
 
 /* Shared looks. A new section gets these by itself */
 section h3,section h4{font-size:13px;margin:16px 0 6px}
-section p{margin:8px 0;max-width:90ch}
+section p{margin:8px 0;max-width:115ch;text-wrap:pretty}
 ::placeholder{color:var(--faint);opacity:1}
 input[type=range]{accent-color:var(--act);padding:0;background:none;border:0}
 /* In a form, the name of each box is above it */
@@ -181,7 +185,7 @@ button:hover:enabled{filter:brightness(1.1)}
 :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--act);outline-offset:1px}
 summary{width:fit-content;cursor:pointer}
 summary:hover{color:var(--act)}
-section h2+p:not([id]){color:var(--dim);margin:0 0 12px;max-width:90ch}
+section h2+p:not([id]){color:var(--dim);margin:0 0 10px;max-width:115ch}
 section [role=status]:empty{min-height:0!important;margin:0!important}    /* no gap where a message could come */
 section div[role=status]:empty:has(+:not([hidden])){margin-bottom:12px!important}
 form.row{column-gap:12px}
@@ -316,7 +320,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   .pie li b { font-weight: 600; }
   .pie li span { text-align: right; }
   .pie li span:last-child { color: var(--dim); }
-  .pie .name { padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; }
+  .pie .name { padding: 0; background: none; font: inherit; font-weight: 600; text-align: left; }
   .pie .name:hover:enabled { filter: none; text-decoration: underline; }
   /* The black box with a white edge over a chart, a part of a pie or a dot. showBubble puts it on the page */
   .bubble { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; max-width: min(340px, calc(100vw - 16px)); text-align: center; text-wrap: balance; background: #000; color: #fff; border: 2px solid #fff; padding: 8px 14px; border-radius: 12px; font-size: 14px; box-shadow: 0 6px 18px #0008; --up: #4cc9a0; --down: #f0776c; }

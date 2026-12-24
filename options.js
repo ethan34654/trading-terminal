@@ -39,6 +39,7 @@
     #otBox .row{align-items:center}
     #otBox h3,#osTrade p{margin-top:8px}
     #osCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+    @media (min-width:1100px){#osCards{grid-template-columns:repeat(3,minmax(0,1fr))}}
     #osCards button{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;align-items:center;align-content:center;padding:10px 12px;background:var(--bg);color:var(--dim);border:1px solid var(--line);border-radius:6px;font-weight:400;font-size:13px;text-align:left}
     #osCards button:hover:enabled{filter:none;border-color:var(--dim)}
     #osCards button[aria-pressed=true]{border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}

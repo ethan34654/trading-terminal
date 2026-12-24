@@ -12,9 +12,10 @@ from yahoo import sound
 KEEP_SECONDS = 150    # the page asks again every 3 minutes
 INDEX = "^GSPC"       # its trading hours are those of US stocks, with holidays and half days
 # Yahoo's name -> (name on the page, the tab with more about it, digits)
-ITEMS = {INDEX: ("S&P 500", "market", 2), "^IXIC": ("Nasdaq", "market", 2), "^DJI": ("Dow", "market", 2), "^GSPTSE": ("TSX", "market", 2),
+ITEMS = {INDEX: ("S&P 500", "market", 2), "^IXIC": ("Nasdaq", "market", 2), "^GSPTSE": ("TSX", "market", 2),
          "^VIX": ("VIX", "market", 2), "^TNX": ("US 10Y", "bonds", 2), "CAD=X": ("USD/CAD", "currencies", 4),
-         "CL=F": ("Oil", "commodities", 2), "GC=F": ("Gold", "commodities", 2)}
+         "CL=F": ("Oil", "commodities", 2), "GC=F": ("Gold", "commodities", 2),
+         "^DJI": ("Dow", "market", 2)}    # a narrow window shows as many as fit, from the first
 
 
 def fetch(symbol):

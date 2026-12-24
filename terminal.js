@@ -72,7 +72,14 @@
       const sections = [...list.parentElement.querySelectorAll(":scope>section")];
       const here = sections.findLast(s => s.getBoundingClientRect().top <= line) || sections[0];
       const title = here.querySelector("h2").textContent.trim();
-      for (const b of list.querySelectorAll(".group button")) b.toggleAttribute("aria-current", b.textContent === title);
+      for (const b of list.querySelectorAll(".group button")) {
+        if (b.textContent !== title) b.removeAttribute("aria-current");
+        else if (!b.hasAttribute("aria-current")) {
+          b.setAttribute("aria-current", "true");
+          const box = b.closest(".jump>div"), room = box.clientHeight;    // the list scrolls by itself on a low screen
+          if (b.offsetTop < box.scrollTop || b.offsetTop + b.offsetHeight > box.scrollTop + room) box.scrollTop = b.offsetTop - room / 2;
+        }
+      }
     }
   }
   const markSoon = () => { if (!waiting) { waiting = true; requestAnimationFrame(markSection); } };
@@ -90,6 +97,8 @@
     alerts.classList.add("half");
     $("search").closest("section").after(watch, orders, alerts);
   });
+
+  $("msg").before($("cost"));    // after the button for shorting
 
   // The first visit shows the stock you had open last, or your largest holding
   const trade = $("panel-trade");

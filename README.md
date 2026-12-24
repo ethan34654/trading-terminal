@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fourteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+A market bar, the portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fourteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
@@ -31,6 +31,8 @@ The portfolio switcher, a search box and your account total are at the top of th
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
+- **Market bar:** the S&P 500, Nasdaq, TSX, VIX, 10-year yield, USD/CAD, oil and gold at the very top, and whether the US market is open. Click one to open its tab.
+- **Keyboard shortcuts:** press **G** and then a letter to open a tab, such as **G T** for Trade. Press **?** for the whole list.
 - **Price charts:** candles of 1 day, 1 hour or 1 minute, with a moving average of 20 candles.
 - **Compare stocks and indexes:** up to six of them as lines that start together at 0%, from 1 month to 40 years.
 - **Seasonality:** how a stock usually did in each month of the year, how many years are behind that, and whether it could be luck.
