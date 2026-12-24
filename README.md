@@ -64,7 +64,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
 - **Portfolio X-ray:** your account by company, sector, country and currency, looking inside the funds you own, with warnings when too much is in one place and a table of how your stocks move together.
 - **Monte Carlo simulator:** 10,000 possible futures for your account, with the chance of reaching an amount you choose.
-- **Suggested mix:** a steadier way to split your money between the stocks you own and watch, with a check on prices it hasn't seen.
+- **Suggested mix:** five methods (lowest risk, risk parity, maximum diversification, mean-variance and Black-Litterman) that split your money between the stocks you own and watch, within limits you set, with a check on prices they haven't seen.
 - **Rebalancing:** set a target for each stock and see the trades that get you there.
 - **Watchlist:** the latest price and daily change for up to 50 stocks.
 - **Company research:** income statement, balance sheet, cash flow and ratios by year or quarter, what analysts expect, what was said on its earnings calls, who owns the company, and its SEC filings.
@@ -286,7 +286,7 @@ The rates are for 2026, or the tax year that starts in 2026, and are used for ev
 
 ### Rebalancing
 
-You pick the percentages here. **Suggested mix** is the other way around: the app picks them, looking for the split of your stocks that moves up and down the least.
+You pick the percentages here. **Suggested mix** is the other way around: the app picks them, by a method you choose, and can send them here as your targets.
 
 Type a target percentage for each stock and click **Suggest trades**. The table shows what you own now, and each change in shares, in money and as a percentage of the shares you own. Percentages are of the whole account, and what is left over is cash. A stock without a target stays as it is, and you can add stocks you don't own yet. Trades are in whole shares and never cost more than you have. It never trades for you, and it remembers your targets.
 
@@ -357,12 +357,16 @@ The biggest drop is the largest fall from a high to a later low since your first
 
 ### Suggested mix
 
-Click **Suggest a mix** for a steadier way to split the money you have in stocks, from the ones you own and watch. It never trades.
+Click **Suggest a mix** to split the money you have in stocks over the ones you own and watch. Five methods answer at once, and the buttons switch between them. It never trades, but **Use as my rebalancing targets** sends a mix to Rebalance.
 
-- **The table** shows the shares you own now and what they are worth, the suggested part, and how many shares to buy or sell. The change is also a percentage of the shares you own, and a stock you don't own yet says "New".
-- **The goal** is the lowest volatility. Past returns are ignored, because they say little about future ones.
-- **Limits:** at most 25% in one stock, or 40% with three to five stocks. It needs at least three.
-- **The fair check** picks a mix from the year before and measures it on the past year, next to your mix and an equal split. The suggestion always looks good on the prices it was chosen from, so trust this check more.
+- **Lowest risk** is the split that moved up and down the least.
+- **Risk parity** lets every stock add the same amount of risk, so calm stocks get more money.
+- **Maximum diversification** favors stocks that move differently from each other, compared with how much each swings alone.
+- **Mean-variance** finds the highest expected return for the risk you accept, which is that of your mix today unless you type another. The expected return is the one that is fair for each stock's risk (CAPM), or the past average.
+- **Black-Litterman** starts from what the market owns and the returns that implies, then leans towards your own expectations, such as "KO returns 12%" or "NVDA beats AAPL by 5%". How sure you are decides how far. Without any, it follows the market.
+- **Limits:** the most and least in one stock, the most in a sector, the cash to keep, and a range for any single stock, sector or type of investment. Funds count as what they hold. Without your own limit, one stock gets at most 25%, or 40% with three to five stocks. If the limits can't all be met, it says which one to loosen. It needs at least three stocks. Limits and expectations are kept in your browser for each portfolio.
+- **The fair check** picks each mix from the year before and measures it on the past year, next to your mix and an equal split. A mix always looks good on the prices it was chosen from, so trust this check more.
+- **Inputs and formulas** at the bottom lists every input, where it came from, and the formula of each method.
 
 ### Portfolio analytics
 
@@ -835,7 +839,8 @@ This project is for education only and is not investment advice.
 | `index_sectors.py` | How big each sector was in an index on every past day, and what it returned |
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
-| `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
+| `mixes.py` | The mathematics of the five methods of Suggested mix, and the limits they share |
+| `optimize.py`, `optimize.js` | Suggested mix: its inputs, limits, fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
 | `positions.py` | What short positions and options are worth, how much cash backs them, and how they follow splits and dividends |
 | `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
@@ -900,7 +905,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
