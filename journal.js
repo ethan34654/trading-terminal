@@ -1,13 +1,10 @@
-// Trading journal: a note for each trade, and which reasons worked. Uses $, api, money, accountMoney, tone, table, tradeList and clock from index.html.
+// Trading journal: a note for each trade, and how each buy turned out. journal_patterns.js adds the patterns. Uses $, api, money, accountMoney, tone, table, tradeList and clock from index.html.
 (() => {
-  // A reason gets a result once it has this many buys, in this many stocks, each made at least this many days ago
-  const ENOUGH_BUYS = 10, ENOUGH_STOCKS = 5, ENOUGH_DAYS = 30;
-
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
-      #journalIntro,#journalCount,#journalReasonsNote,#journalList .dim{color:var(--dim)}
-      #journalIntro,#journalReasonsNote{margin:0 0 10px;max-width:90ch}
+      #journalIntro,#journalCount,#journalList .dim{color:var(--dim)}
+      #journalIntro{margin:0 0 10px;max-width:90ch}
       #journalMsg{min-height:20px;margin:4px 0;color:var(--act)}
       .journalForm{border-left:3px solid var(--act);padding:2px 0 2px 12px;margin:12px 0}
       .journalForm p{margin:0 0 8px;font-weight:600}
@@ -17,8 +14,6 @@
       #journalList{table-layout:fixed;min-width:720px}    /* fixed widths, because measuring thousands of rows is slow */
       #journalList th:nth-child(1){width:110px}#journalList th:nth-child(2){width:210px}#journalList th:nth-child(4){width:150px}#journalList th:nth-child(5){width:110px}
       #journalList .text{white-space:pre-wrap;overflow-wrap:anywhere}
-      #journal h3{font-size:14px;margin:18px 0 4px}
-      #journalReasons th:last-child,#journalReasons td:last-child{text-align:left;padding-left:24px}
     </style>
     <div id="journal">
       <h2>Trading journal</h2>
@@ -32,9 +27,6 @@
         </select>
       </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Trades and their notes"><table id="journalList"></table></div>
-      <p id="journalReasonsNote" class="note"></p>
-      <h3 id="journalReasonsHead" hidden>Which reasons worked</h3>
-      <table id="journalReasons"></table>
     </div>`;
   $("panel-portfolio").append(section);
 
@@ -78,6 +70,7 @@
         draw();
         loadTrades().catch(() => {});    // also drops a list that was asked for before this was saved
         saved(row || trade, note);
+        document.dispatchEvent(new Event("journalnote"));    // journal_patterns.js listens for this
       } catch (e) {
         status.textContent = e.message;
       }
@@ -115,11 +108,6 @@
   }
 
   function draw() {
-    drawList();
-    drawReasons();
-  }
-
-  function drawList() {
     const noted = trades.filter(t => t.reason || t.note).length;
     $("journalCount").textContent = trades.length ? `${noted} of ${trades.length} ${trades.length === 1 ? "trade has" : "trades have"} a note. Newest first.` : "";
     const shown = trades.slice(0, Number($("journalShown").value));
@@ -128,31 +116,6 @@
       <td>${t.reason ? `<strong>${safe(t.reason)}</strong>` : ""}${t.note ? `<div class="text">${safe(t.note)}</div>` : ""}${t.reason || t.note ? "" : `<span class="dim">No note yet</span>`}</td>
       <td>${resultOf(t)}</td>
       <td><button class="plain" data-note="${t.id}" aria-label="${t.reason || t.note ? "Edit" : "Add"} note: ${did(t)}, ${day(t)}">${t.reason || t.note ? "Edit" : "Add note"}</button></td>`]));
-  }
-
-  function drawReasons() {
-    const buys = trades.filter(t => t.side === "buy");
-    const used = reasons.buy.filter(r => buys.some(t => t.reason === r));
-    const without = buys.filter(t => !t.reason).length;
-    $("journalReasonsNote").textContent = !buys.length ? "Your buys are compared here by reason."
-      : `A few trades can go well or badly by luck, so a reason gets a result only after ${ENOUGH_BUYS} buys in at least ${ENOUGH_STOCKS} different stocks, each made ${ENOUGH_DAYS} or more days ago. Even then, a rising market can make every reason look good.` +
-        (without ? ` ${without} ${without === 1 ? "buy has" : "buys have"} no reason yet.` : "");
-    $("journalReasonsHead").hidden = $("journalReasons").hidden = !used.length;
-    table($("journalReasons"), ["Reason", "Buys", `${ENOUGH_DAYS}+ days old`, "Result"], used.map(reason => {
-      const all = buys.filter(t => t.reason === reason);
-      const old = all.filter(t => Date.now() - time(t) >= ENOUGH_DAYS * 24 * 3600 * 1000);
-      return `<tr><td>${safe(reason)}</td><td>${all.length}</td><td>${old.length}</td><td>${verdict(old)}</td></tr>`;
-    }));
-  }
-
-  function verdict(old) {
-    const stocks = new Set(old.map(t => t.symbol)).size;
-    if (old.length < ENOUGH_BUYS || stocks < ENOUGH_STOCKS) return "Too early to say";
-    const known = old.map(t => results[t.id]);
-    if (known.some(r => !r)) return "…";
-    if (known.some(r => r.error)) return "Some prices are missing";
-    const profit = known.reduce((sum, r) => sum + r.profit, 0), cost = known.reduce((sum, r) => sum + r.cost, 0);
-    return `${known.filter(r => r.profit > 0).length} of ${known.length} made money, <span class="${tone(profit)}">${signed(profit)} (${percent(profit, cost)}) in total</span>`;
   }
 
   async function loadTrades() {
@@ -192,7 +155,7 @@
     }
   }
 
-  $("journalShown").onchange = drawList;
+  $("journalShown").onchange = draw;
   $("journalList").onclick = e => {
     const id = Number(e.target.dataset.note);
     if (!id || editor.busy()) return;
