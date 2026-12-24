@@ -73,7 +73,14 @@
   // Shown above the tabs, so a warning isn't missed on another tab
   const banner = document.createElement("div");
   banner.hidden = true;
-  banner.innerHTML = `<span id="xrayBanner" class="down"></span> <button class="link">See the X-ray</button>`;
+  banner.id = "xrayNotice";
+  banner.innerHTML = `<span id="xrayBanner"></span> <button type="button" class="link">See the X-ray</button> <button type="button" class="link" data-hide>Hide</button>`;
+  const hidden = `hiddenWarning ${shownPortfolio.id}`;    // which warning you hid. Another one shows again
+  let about = "";
+  banner.querySelector("[data-hide]").onclick = () => {
+    banner.hidden = true;
+    try { localStorage.setItem(hidden, about); } catch { /* it comes back with the next update */ }
+  };
   banner.querySelector("button").onclick = () => { goToTab("portfolio"); bringUp(section, {behavior: "smooth"}); };
   $("stale").after(banner);
 
@@ -109,7 +116,10 @@
     const n = r.warnings.length;
     $("xrayWarn").innerHTML = n ? r.warnings.map(w => `<li>${warning(w, r)}</li>`).join("")
       : r.companies.length ? `<li class="fine">No company or sector is above your limits.</li>` : "";
-    banner.hidden = !n;
+    about = r.warnings.map(w => w.name).sort().join("|");
+    let seen = null;
+    try { seen = localStorage.getItem(hidden); } catch { /* then it shows */ }
+    banner.hidden = !n || seen === about;
     if (n) $("xrayBanner").textContent = `Concentration warning: ${r.warnings[0].name} is ${pct(r.warnings[0].weight)} of your account${n > 1 ? `, and ${n - 1} more` : ""}.`;
     if (!$("xrayLimits").contains(document.activeElement)) {
       $("limitCompany").value = r.limits.company;

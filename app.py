@@ -72,6 +72,7 @@ from splits import restate
 from stock import details
 from stock_risk import router as stock_risk_router
 from suggest import Unavailable, suggest
+from tape import tape_router
 from tax import tax_router
 from technical import technical_router
 from transactions import transactions_router
@@ -353,6 +354,7 @@ def stock(symbol: str):
 
 
 app.include_router(look_router(clean, history))    # logos and small price lines
+app.include_router(tape_router())    # the market bar above everything, and what else makes the page a terminal
 app.include_router(stock_risk_router)    # equity, asset and debt beta of the stock on the chart
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
 app.include_router(compare_chart_router)    # stocks and indexes as lines from the same start

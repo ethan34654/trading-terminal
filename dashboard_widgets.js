@@ -136,7 +136,7 @@
 
   // The page doesn't say when it has new watchlist prices, only when a stock is added or removed
   new MutationObserver(() => document.dispatchEvent(new Event("watchlistdrawn"))).observe($("watchlist"), {childList: true});
-  let watchedAt = 0;
+  let watchedAt = $("watchlist").querySelector("th") ? Date.now() : 0;    // the list can be there before this runs
   document.addEventListener("watchlistdrawn", () => watchedAt = Date.now());
   add({
     id: "watchlist", name: "Watchlist", group: "Stocks", size: [6, 7], on: ["watchlistdrawn"], open: openAt("trade", "watchlist"),
