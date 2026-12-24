@@ -11,6 +11,7 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
 
 from shared import add_script, clean, num
+from trails import company as how, traced
 from yahoo import with_todays_close
 
 MM = 1_000_000
@@ -251,7 +252,7 @@ def assumptions(data, risk_free, growth=None, discount=None, terminal=None):
         },
         "terminal": {"bear": terminal - 0.005, "base": terminal, "bull": terminal + 0.005},
         "discount": max(wacc, LOWEST_DISCOUNT) if discount is None else discount,
-        "raised_from": wacc if discount is None and wacc < LOWEST_DISCOUNT else None,
+        "wacc": wacc, "raised_from": wacc if discount is None and wacc < LOWEST_DISCOUNT else None,
         "tax": tax, "da": da, "capex": capex, "beta": beta, "equity_cost": equity_cost, "debt_cost": debt_cost,
         "risk_free": risk_free,
     }
@@ -339,6 +340,7 @@ add_script(router, "dcf.js")
 
 
 @router.get("/api/dcf/{symbol}")
+@traced(how.dcf)
 def dcf(
     symbol: str,
     growth: float | None = Query(None, ge=-50, le=100),
@@ -356,6 +358,9 @@ def dcf(
         "symbol": symbol, "name": data["name"], "price": data["price"], "fiscal_year_end": last["period_end"],
         "inputs": {"growth": a["growth"]["base"][0], "discount": a["discount"], "terminal": a["terminal"]["base"]},
         "assumptions": {k: a[k] for k in ("tax", "da", "capex", "beta", "equity_cost", "debt_cost", "risk_free")},
+        # The rest of what the values were worked out from, in millions. trails.company shows it
+        "basis": {"revenue": last["revenue"], "debt": last["total_debt"] or 0, "cash": last["cash_and_investments"] or last["cash"] or 0, "shares": data["shares"], "wacc": a["wacc"],
+                  "typed": discount is not None, "premium": EQUITY_PREMIUM, "lowest": LOWEST_DISCOUNT, "stand_in": RISK_FREE, "capex_ratio": TERM_CAPEX},
         "yield_date": yield_date,
         "includes_investments": bool(last["cash_and_investments"]),
         "cases": cases, "sensitivity": sensitivity(data, a), "warnings": warnings(data, a, cases, yield_date),

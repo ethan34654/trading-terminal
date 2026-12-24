@@ -14,6 +14,7 @@ from extended_hours import QUOTES
 from performance import MARKET_TIME
 from shared import TICKER, add_script, num
 from trails import DELAYED, MISSING, PRICE, YAHOO, detail, figure
+from trails.company import glance
 from yahoo import Together
 
 LATE = 5 * 60          # seconds. In market hours, a price older than this gets a mark
@@ -64,7 +65,7 @@ def price_trail(symbols, found, now):
         figure("Change", "Latest price − closing price of the trading day before", source=YAHOO, rows=changed, notes=["Not adjusted for dividends."],
                missing="With fewer than two days of prices, it shows n/a."),
         figure("Change %", "Change ÷ closing price of the trading day before", source=YAHOO, rows=changed, missing="With fewer than two days of prices, it shows n/a."),
-        figure("Past month", "Closing prices of the past month", kind=PRICE, source=YAHOO),
+        figure("Past month", "Closing prices of the past month", kind=PRICE, source=YAHOO), *glance(),
     ]
 
 

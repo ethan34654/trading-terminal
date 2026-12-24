@@ -23,6 +23,7 @@ import economy
 from metrics import YEAR, today
 from shared import add_script, num
 import yahoo
+from trails import markets as how, traced
 from yahoo import OLD_PRICE_DAYS, RETRY_SECONDS, finished_closes, plain_days, sound
 
 YEARS = 10
@@ -283,6 +284,7 @@ add_script(router, "commodities.js")
 
 
 @router.get("/api/commodities")
+@traced(how.commodities)
 def commodities():
     prices = load_all()
     if not any(key in prices for key in ORDER):
@@ -291,6 +293,7 @@ def commodities():
 
 
 @router.get("/api/commodities/{key}")
+@traced(how.commodity)
 def commodity(key: str):
     """The past volatility of one commodity, and its futures contracts."""
     if key not in ORDER:

@@ -17,6 +17,7 @@ import look_through
 from metrics import FUND, YEAR, daily_returns, today
 from shared import add_script
 from stock import FUNDS as FUND_KINDS, company, incomplete
+from trails import risk as how, traced
 from yahoo import RETRY_SECONDS
 
 KEEP_SECONDS = 12 * 3600
@@ -132,6 +133,7 @@ def xray_router(portfolio, connect):
         return account, facts, founds, look_through.look(holdings, facts, founds, look_through.reference(founds.values()))
 
     @router.get("/api/xray")
+    @traced(how.xray)
     def xray():
         account, facts, founds, found = opened()
         holdings, total = account["holdings"], account["total"]
@@ -173,6 +175,7 @@ def xray_router(portfolio, connect):
         return limits
 
     @router.get("/api/correlation")
+    @traced(how.correlation)
     def correlation():
         holdings = portfolio()["holdings"]
         return together(holdings) if holdings else {"symbols": [], "count": 0, "left_out": {}}

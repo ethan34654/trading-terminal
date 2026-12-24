@@ -23,6 +23,7 @@ from performance import MARKET_TIME
 from rotation import rotation
 from screener import MAX_PAGES, PAGE, fetch_page, last_session_end
 from shared import add_script
+from trails import markets as how, traced
 from yahoo import get_json, sound, with_todays_close
 
 KEEP_SECONDS = 10 * 60      # while the market is open, and before trying again after a failure
@@ -225,7 +226,7 @@ class Market:
         self.router = APIRouter()
         add_script(self.router, "market.js")
         add_script(self.router, "rotation.js")
-        self.router.add_api_route("/api/market", self.overview, methods=["GET"])
+        self.router.add_api_route("/api/market", traced(how.market)(self.overview), methods=["GET"])
         self.router.add_api_route("/api/market/companies", self.sector_companies, methods=["GET"])
 
     def due(self, now):

@@ -14,6 +14,7 @@ import football_field
 from company_research import debt, long, statements
 from company_research.common import head
 from shared import add_script
+from trails import company as how, traced
 from valuation import NoValue, load
 
 SCORE = "Bankruptcy risk score"
@@ -118,6 +119,7 @@ def measures():
 
 
 @router.get("/api/company-numbers/{symbol}")
+@traced(how.company_numbers)
 def numbers(symbol: str):
     symbol, info = debt.open_patiently(symbol)
     no_cover, no_score = debt.kinds(symbol, info)

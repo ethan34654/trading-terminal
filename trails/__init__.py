@@ -5,6 +5,7 @@ the number. sources.js finds the number by that name, so clicking it shows the s
 The functions in this folder take an answer that is already worked out and only describe it. They never change a number.
 """
 import logging
+from functools import wraps
 
 from shared import method
 
@@ -15,8 +16,8 @@ FRED = "FRED, Federal Reserve Bank of St. Louis"
 YOURS = "Your trades"
 APP = "This app"
 
-# What a number is. The first four are shared.method's
-PRICE, PUBLISHED, CALCULATED, CHOICE, ESTIMATE = "market price", "published data", "calculated", "your choice", "estimate"
+# What a number is. The first four are shared.method's. An assumption is a number that the app fixes
+PRICE, PUBLISHED, CALCULATED, CHOICE, ESTIMATE, ASSUMPTION = "market price", "published data", "calculated", "your choice", "estimate", "assumption"
 
 DELAYED, ESTIMATED, MISSING = "delayed", "estimated", "missing"    # the quiet marks next to a number
 
@@ -52,10 +53,22 @@ def left_out(names):
     return {"mark": MISSING, "why": "Left out: " + "; ".join(f"{s}, because {why}" for s, why in names.items())} if names else {}
 
 
-def explained(answer, describe, *more):
+def explained(answer, describe):
     """The answer with its trail. A mistake in a description must never cost anyone the numbers, so it is only logged."""
+    if not isinstance(answer, dict):
+        return answer
     try:
-        return {**answer, "trail": describe(answer, *more)}
+        return {**answer, "trail": describe(answer)}
     except Exception:
         log.exception("No trail for an answer: %s failed", describe.__name__)
         return answer
+
+
+def traced(describe):
+    """For the line below @router.get(...): what the endpoint answers also gets its trail."""
+    def around(endpoint):
+        @wraps(endpoint)
+        def answer(*args, **kwargs):
+            return explained(endpoint(*args, **kwargs), describe)
+        return answer
+    return around

@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 import currencies
 from performance import MARKET_TIME
 from shared import add_script
+from trails import account as how, traced
 from yahoo import RETRY_SECONDS
 
 KEEP_SECONDS = 12 * 3600     # these change rarely, and the page can ask far more often
@@ -231,6 +232,7 @@ def upcoming_router(connect, portfolio):
     add_script(router, "upcoming.js")
 
     @router.get("/api/upcoming")
+    @traced(how.upcoming)
     def listing():
         return load_upcoming(connect, portfolio)
 

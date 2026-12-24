@@ -8,7 +8,8 @@
   // Where two answers describe the same number, the first one here counts
   const PLACES = [
     ["/api/sources/prices", "section:has(>#holdings),#watchSection,#ticker,.dashItem[aria-label=Watchlist]"],
-    ["/api/portfolio", "section:has(>#holdings),#worth,#summary,.dashItem[aria-label=Holdings]"],
+    ["/api/sources/prices", ".glance"],
+    ["/api/portfolio", "section:has(>#holdings),#worth,#summary,#posStats,#flowTable,.dashItem[aria-label=Holdings]"],
     ["/api/performance", "#perfStats"],
     ["/api/attribution", "#gainTable"],
     ["/api/benchmarks", "#benchTable"],
@@ -20,21 +21,25 @@
     ["/api/factor-exposure", "#an-factors"],
     ["/api/liquidity", "#an-liquidity"],
     ["/api/stress", "#an-stress"],
-    ["/api/drawdown", "#an-drawdown"],
+    ["/api/drawdown", "#an-falls,#an-rolling"],
     ["/api/frontier", "#an-frontier"],
     ["/api/harvest", "#an-harvest"],
     ["/api/xray", "#xray"],
     ["/api/correlation", "#corrTable", "Correlation"],
     ["/api/montecarlo", "section:has(#mcTable)"],
+    ["/api/optimize", "#optGrid", "Part of the mix"],
     ["/api/optimize", "section:has(#optTable)"],
+    ["/api/transactions", "#txTable"],
+    ["/api/corporate-actions", "#caShares"],
     ["/api/tax", "section:has(#taxStats)"],
-    ["/api/upcoming", "#earnTable,section:has(#divStats)"],
+    ["/api/upcoming", "section:has(#divStats)"],
     ["/api/stock/", "section:has(#stockGroups)"],
     ["/api/stock-risk/", "#sr"],
     ["/api/dcf/", "section:has(#dcfTable)", "Value per share"],
+    ["/api/valuation/", "#valDetail", "Value per share"],
     ["/api/valuation/", "section:has(#valAll),section:has([data-field])"],
     ["/api/short-interest/", "section:has([data-short])"],
-    ["/api/earnings/", "section:has(#epsYears)"],
+    ["/api/earnings/", "section:has(#epsStats)"],
     ["/api/dividend-center/", "section:has(#dcStats)"],
     ["/api/company/*/statements", "#coPart-statements", "Reported figure"],
     ["/api/company/*/estimates", "#coPart-estimates", "Analysts' estimate"],
@@ -49,10 +54,15 @@
     ["/api/options/strategy", "section:has(#osFacts)", "Profit or loss"],
     ["/api/options/surface/", "section:has(#vsFacts)", "Implied volatility"],
     ["/api/market", "#panel-market"],
+    ["/api/network", "#netInfo", "Correlation"],
+    ["/api/network/stress", "#netStress,#netUp,#netDown", "Correlation"],
+    ["/api/network", "#netSectors", "Correlation"],
+    ["/api/suggestions", "#ideasList"],
     ["/api/world", "#world", "Index level"],
     ["/api/economy/prices", "#panel-economy"],
     ["/api/economy/calendar", "#economyEvents,#economyResults", "Announcement"],
-    ["/api/economy", "#panel-economy"],
+    ["/api/economy/countries", "#economyGlance"],
+    ["/api/economy", "#panel-economy", "Economic figure"],
     ["/api/bonds/curves", "section:has(#curveFacts)", "Yield"],
     ["/api/bonds/spreads", "section:has(#spreadNumbers)"],
     ["/api/bonds/find", "section:has(#bondFound)"],
@@ -97,8 +107,8 @@
     #trail table{margin:8px 0}
     #trail td{padding:5px 0;vertical-align:top;border-color:var(--line)}
     #trail td:first-child{padding-right:12px}
-    #trail td:last-child:not(:first-child){font-weight:600;overflow-wrap:anywhere}
-    #trail td.text{font-weight:400!important}
+    #trail td:last-child:not(:first-child){font-weight:600;white-space:nowrap}
+    #trail td.text:last-child:not(:first-child){font-weight:400;white-space:normal;overflow-wrap:anywhere;min-width:110px}
     #trail small{display:block;color:var(--dim);font-weight:400}
     #trail footer{display:flex;gap:16px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
     #trail footer button,#trail td button{padding:0;background:none;color:var(--link);font-weight:400;text-align:left}
@@ -185,17 +195,20 @@
   function find(target) {
     const found = target.closest && !target.closest("a,button,input,select,label,summary,textarea,svg,.bubble,#trail") && spot(target);
     if (!found?.number) return null;
+    let general = null;    // a figure that knows its rows, but not this one, only counts if no other place has it
     for (const place of PLACES) {
       const answer = answers.get(place.key);
       if (!answer || !found.number.closest(place.where)) continue;
       for (const label of found.labels) {
         const figure = named(answer.figures, label);
-        if (figure) return {...found, answer, figure, row: detailOf(figure, ...found.rows)};
+        const row = figure && detailOf(figure, ...found.rows);
+        if (figure && (row || !figure.rows)) return {...found, answer, figure, row};
+        if (figure) general ||= {...found, answer, figure, row};
       }
       const other = place.other && answer.figures.get(plain(place.other));
-      if (other && found.number.closest("table")) return {...found, answer, figure: other, row: detailOf(other, ...found.rows)};
+      if (other && !general && found.number.closest("table")) return {...found, answer, figure: other, row: detailOf(other, ...found.rows)};
     }
-    return null;
+    return general;
   }
 
   // ---------------------------------------------------------------- the signs, and what can be reached with the keyboard
@@ -273,7 +286,7 @@
     if (/^[A-Z]{3}$/.test(unit)) return Math.abs(value) >= 1e6 ? `${big(value)} ${unit}` : money(value, unit);
     return big(value);
   }
-  const KINDS = {"market price": "Market price", "published data": "Published data", calculated: "Calculated", "your choice": "Your choice", estimate: "Estimate"};
+  const KINDS = {"market price": "Market price", "published data": "Published data", calculated: "Calculated", "your choice": "Your choice", estimate: "Estimate", assumption: "Assumption"};
   const WHY = {delayed: "This number is late.", estimated: "This is an estimate, not a reported number.", missing: "Something is missing here."};
   const dated = d => /^\d{4}-\d\d-\d\d/.test(d) ? day(d) : d;
 
@@ -287,7 +300,7 @@
 
   function draw() {
     const a = about(), can = name => named(shown.answer.figures, name), here = path.at(-1).figure;
-    const line = [a.kind, a.source && `from ${a.source}`, a.as_of && `data up to ${dated(a.as_of)}`].filter(Boolean).join(", ");
+    const line = [a.kind, a.source && `from ${a.source.replace(/^(Your|What|The|Bond|Futures|Option|Prices|Past|Reports|Shares|Fund|Growth) /, w => w.toLowerCase())}`, a.as_of && `data up to ${dated(a.as_of)}`].filter(Boolean).join(", ");
     box.innerHTML = `<header><b id="trailName">${safe(a.name)}${a.row && plain(a.row) !== plain(a.name) ? `, ${safe(a.row)}` : ""}</b>${a.value ? `<span>${safe(a.value)}</span>` : ""}</header>
       <p>${safe(line)}</p>
       ${a.mark ? `<p><span class="sign" data-mark="${safe(a.mark)}"></span>${safe(a.why)}</p>` : ""}

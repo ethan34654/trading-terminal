@@ -18,6 +18,7 @@ import upcoming
 from performance import MARKET_TIME
 from shared import add_script, clean, num
 from stock import FUNDS, company
+from trails import company as how, traced
 from yahoo import sound
 
 REPORTS = 24             # asked from Yahoo, which includes up to 4 that are still to come
@@ -173,7 +174,7 @@ class Earnings:
         self.stopping = threading.Event()
         self.router = APIRouter(lifespan=self.lifespan)
         add_script(self.router, "earnings.js")
-        self.router.add_api_route("/api/earnings/{symbol}", self.analysis, methods=["GET"])
+        self.router.add_api_route("/api/earnings/{symbol}", traced(how.earnings)(self.analysis), methods=["GET"])
 
     def connect(self):
         con = self.connect_trades()

@@ -11,6 +11,7 @@ from earnings import fetch_statements
 from performance import MARKET_TIME
 from shared import add_script, num
 from stock import FUNDS, company
+from trails import company as how, traced
 from upcoming import fetch_calendar, forecast, payments_a_year, remember, split_one_offs
 from valuation import clean
 
@@ -193,6 +194,7 @@ def dividend_center_router(portfolio):
     add_script(router, "dividend_center.js")
 
     @router.get("/api/dividend-center/{symbol}")
+    @traced(how.dividend_center)
     def center(symbol: str):
         symbol = clean(symbol)
         found, checked = remember(("all payments", symbol), lambda: fetch_payments(symbol))

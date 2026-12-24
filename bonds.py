@@ -25,6 +25,7 @@ import fund_companies
 import portfolios
 from shared import add_script, num
 from stock import FUNDS, company
+from trails import markets as how, traced
 from upcoming import remember
 
 SHOWN = 50
@@ -302,6 +303,7 @@ def bonds_router(connect, portfolio):
     everything.kept = None, {}, None
 
     @router.get("/api/bonds/curves")
+    @traced(how.curves)
     def curves(day: date | None = None):
         """The newest yield curve of each country, and its curve on an earlier day."""
         found, failed = rates.curves()
@@ -330,6 +332,7 @@ def bonds_router(connect, portfolio):
         return bond_rates.history(found[country], bond_rates.HISTORY[country], since)
 
     @router.get("/api/bonds/spreads")
+    @traced(how.spreads)
     def spreads():
         """What companies pay over the government, by rating."""
         found, failed = rates.spreads()
@@ -348,6 +351,7 @@ def bonds_router(connect, portfolio):
         return {"day": day, "us": by_industry(b for b in bonds.values() if b["kind"] == "company"), "canada": by_industry(b for b in bonds.values() if b["kind"] == "canada company")}
 
     @router.get("/api/bonds/find")
+    @traced(how.bonds_found)
     def find(kind: str = "usd", text: str = "", group: str = "", low: float = 0, high: float = 200, least: float | None = None, sort: str = "size", more: int = 0):
         if kind not in KINDS or sort not in SORTS or group and group not in bond_lists.GROUPS:
             raise HTTPException(400, "Pick from the lists")

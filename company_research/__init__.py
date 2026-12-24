@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter
 
 from shared import add_script
+from trails import company as how, traced
 
 from . import credit, debt, estimates, filings, peers, statements
 from .calls import Calls
@@ -23,12 +24,12 @@ def company_research_router(connect):
     for name in SCRIPTS:
         add_script(router, f"{name}.js", Path(__file__).parent, f"/company_research/{name}.js")
 
-    router.add_api_route("/api/company/{symbol}/statements", statements.report, methods=["GET"])
-    router.add_api_route("/api/company/{symbol}/estimates", estimates.report, methods=["GET"])
+    router.add_api_route("/api/company/{symbol}/statements", traced(how.statements)(statements.report), methods=["GET"])
+    router.add_api_route("/api/company/{symbol}/estimates", traced(how.estimates)(estimates.report), methods=["GET"])
     router.add_api_route("/api/company/{symbol}/filings", filings.report, methods=["GET"])
-    router.add_api_route("/api/company/{symbol}/peers", peers.report, methods=["GET"])
-    router.add_api_route("/api/company/{symbol}/debt", debt.report, methods=["GET"])
-    router.add_api_route("/api/company/{symbol}/credit", credit.report, methods=["GET"])
+    router.add_api_route("/api/company/{symbol}/peers", traced(how.peers)(peers.report), methods=["GET"])
+    router.add_api_route("/api/company/{symbol}/debt", traced(how.debt)(debt.report), methods=["GET"])
+    router.add_api_route("/api/company/{symbol}/credit", traced(how.credit)(credit.report), methods=["GET"])
     router.add_api_route("/api/company/{symbol}/credit/scenario", credit.own_scenario, methods=["GET"])
     router.include_router(ownership.router)
     router.include_router(Calls(connect).router)

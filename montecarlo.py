@@ -18,6 +18,7 @@ import portfolios
 from dcf import EQUITY_PREMIUM, treasury_yield
 from metrics import FUND, MOST_LEFT_OUT, YEAR, beta, today, volatility, why_left_out
 from shared import add_script
+from trails import risk as how, traced
 from yahoo import finished_closes
 
 RUNS = 10_000
@@ -153,6 +154,7 @@ def montecarlo_router(portfolio):
     add_script(router, "montecarlo.js")
 
     @router.post("/api/montecarlo")
+    @traced(how.montecarlo)
     def montecarlo(plan: Plan):
         account = portfolio()
         if not account["holdings"]:

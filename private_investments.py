@@ -23,6 +23,7 @@ import portfolios
 from metrics import YEAR
 from shared import add_script, num
 from stock import company, over
+from trails import markets as how, traced
 from upcoming import remember
 from yahoo import finished_closes
 
@@ -286,6 +287,7 @@ def private_investments_router(connect, portfolio):
     add_script(router, "private_investments.js")
 
     @router.get("/api/private/listed")
+    @traced(how.private_listed)
     def listed():
         found = remember(("listed private", str(date.today())), load_listed)[0]
         if not found:
@@ -293,6 +295,7 @@ def private_investments_router(connect, portfolio):
         return found
 
     @router.get("/api/private/mine")
+    @traced(how.private_mine)
     def mine():
         home = portfolios.current().currency
         rows = everything(connect, home)

@@ -27,6 +27,7 @@ from market import changes
 from performance import MARKET_TIME
 from shared import add_script, num
 from stock import company
+from trails import markets as how, traced
 from upcoming import remember
 from xray import facts_for
 from yahoo import Together, sound
@@ -435,6 +436,7 @@ def currency_market_router(economy, portfolio):
         return together.get("rates", load)
 
     @router.get("/api/currency-market")
+    @traced(how.currencies)
     def overview(base: str = "USD"):
         """All currencies measured in one of them."""
         table = values()
@@ -443,6 +445,7 @@ def currency_market_router(economy, portfolio):
         return {"base": base, "names": NAMES, "rows": ranking(table, base), "correlations": correlations(table, base), "failed": [c for c in NAMES if c not in table]}
 
     @router.get("/api/currency-market/interest")
+    @traced(how.currency_interest)
     def rates_now():
         rates, failed = interest_rates()
         return {"rates": {code: {k: v for k, v in rate.items() if k != "points"} for code, rate in rates.items()}, "none": NO_RATE, "names": NAMES, "failed": failed}
@@ -456,18 +459,21 @@ def currency_market_router(economy, portfolio):
         return (table[one] / table[other]).dropna()
 
     @router.get("/api/currency-market/pair")
+    @traced(how.currency_pair)
     def pair(one: str, other: str):
         series = one_pair(one, other)
         rates, _ = interest_rates()
         return {"one": one, "other": other, **pair_facts(series), "interest": {c: rates.get(c) for c in (one, other)}}
 
     @router.get("/api/currency-market/forward")
+    @traced(how.currency_forward)
     def forward(one: str, other: str):
         series = one_pair(one, other)
         return {"one": one, "other": other, "rate": float(series.iloc[-1]), "rate_day": f"{series.index[-1]:%Y-%m-%d}", "past": as_rows(series.tail(YEAR)),
                 **forwards(one, other, float(series.iloc[-1]), interest_rates()[0], datetime.now(MARKET_TIME).date())}
 
     @router.get("/api/currency-market/exposure")
+    @traced(how.currency_exposure)
     def exposed():
         account = portfolio()
         holdings, own = account["holdings"], account["currency"]

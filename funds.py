@@ -8,6 +8,7 @@ import fund_holdings
 from fund_companies import SECTORS
 from shared import add_script, clean, num, words
 from stock import FUNDS, company
+from trails import company as how, traced
 from upcoming import remember
 
 SHOWN = 600            # holdings sent to the page. A world fund has thousands
@@ -136,6 +137,7 @@ def funds_router():
     add_script(router, "funds.js")
 
     @router.get("/api/fund/{symbol}")
+    @traced(how.fund)
     def fund(symbol: str):
         return fund_page(symbol)
 

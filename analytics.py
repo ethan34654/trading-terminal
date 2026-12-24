@@ -15,6 +15,7 @@ from performance import fetch_from, trading_date
 from portfolios import current
 from shared import add_script
 from tax import exchange_rates, who
+from trails import risk as how, traced
 
 SCRIPTS = ("analytics", "frontier", "value_at_risk", "portfolio_risk", "liquidity", "stress", "drawdown", "harvest")
 
@@ -33,34 +34,41 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
         return now
 
     @router.post("/api/frontier")
+    @traced(how.frontier)
     def explore(ask: frontier.Ask):
         now = portfolio()
         return frontier.explore(ask, now["holdings"], now["total"], clean)
 
     @router.get("/api/value-at-risk")
+    @traced(how.value_at_risk)
     def loss_limits(confidence: float = 0.95, days: int = 1, years: int = 5):
         now = owned()
         return value_at_risk.measure(now["holdings"], now["total"], confidence, days, years)
 
     @router.get("/api/risk-by-holding")
+    @traced(how.by_holding)
     def risk_by_holding():
         return portfolio_risk.by_holding(owned()["holdings"])
 
     @router.get("/api/factor-exposure")
+    @traced(how.factors)
     def factor_exposure():
         return portfolio_risk.by_factor(owned()["holdings"])
 
     @router.get("/api/liquidity")
+    @traced(how.liquidity)
     def ease_of_selling(share: float = 0.10):
         now = owned()
         return liquidity.measure(now["holdings"], now["total"], history, now["currency"], share)
 
     @router.get("/api/stress")
+    @traced(how.stress)
     def stress_test():
         now = owned()
         return stress.stress(now["holdings"], now["total"])
 
     @router.get("/api/drawdown")
+    @traced(how.drawdown)
     def drawdowns(of: str = "mix", years: int = 5):
         if of == "account":
             return drawdown.of_account(performance()["points"])
@@ -69,6 +77,7 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
         return drawdown.of_mix(owned()["holdings"], years)
 
     @router.get("/api/harvest")
+    @traced(how.harvest)
     def tax_losses(country: str, income: float = 0, choice: str = "", state: float = 0, gains_rate: float = 0, dividends_rate: float = 0,
                    us_rate: float = 30, picked: str | None = None):
         """picked: the stocks to sell, separated by commas. Without it, every stock at a loss."""

@@ -64,7 +64,10 @@ def portfolio(p):
                missing="A dividend that Yahoo doesn't list isn't paid into your cash."),
         figure("Today's change", "Account value now − at the close of the trading day before, without cash you added or removed",
                [(name_of(s), s["amount"], "money", CALCULATED, "Its part of the change", today["date"]) for s in today["stocks"][:12]] if today else [], as_of=today and today["date"]),
-        figure("Avg cost", AVERAGE, source=YOURS, rows=rows(lambda h: detail([("Shares", h["qty"], "number", CALCULATED, YOURS, None),
+        figure("Profit or loss so far", "Value now − what you paid for each option, and what you got for each short sale − buying it back now", source=f"{YOURS}, prices from {YAHOO}", notes=["An option without a price is estimated with the Black-Scholes formula and marked."]),
+        figure("Closing it all", "What closing your short positions and options would bring in or cost at the latest prices", source=YAHOO), figure("Cash that backs it", "Cash set aside for buying back short shares and for sold options", source=YOURS),
+        figure("Net", "Added − withdrawn + dividends", source=YOURS), figure("Added", "Cash you added", source=YOURS), figure("Withdrawn", "Cash you took out", source=YOURS),
+        figure("Shares", "Bought − sold, with splits, mergers and spin-offs", source=YOURS), figure("Avg cost", AVERAGE, source=YOURS, rows=rows(lambda h: detail([("Shares", h["qty"], "number", CALCULATED, YOURS, None),
             ("Paid for them", h["qty"] * h["avg"], "money", CALCULATED, YOURS, None)]))),
         figure("Price", "The latest price" + (f", in {own} at the exchange rate of the same day" if len(by_currency) > 1 else ""), kind=PRICE, source=YAHOO, missing=NO_PRICE, rows=rows(price_row)),
         figure("Value", "Shares × latest price", missing=NO_PRICE, rows=rows(lambda h: detail([("Shares", h["qty"], "number", CALCULATED, YOURS, None), ("Price", h["price"], "money", PRICE, YAHOO, h["price_date"])]))),
@@ -178,7 +181,9 @@ def upcoming(r):
     basis = {"latest": "The latest payment, repeated", "same": "The same payments as a year ago"}
     failed = {"missing": "A stock without dividend data is left out and named below the table."}
     reports = {e["symbol"]: detail(mark=None if e["confirmed"] else ESTIMATED, why="" if e["confirmed"] else "Yahoo gives this date without the company having confirmed it.") for e in r["earnings"]["reports"]}
+    due = d.get("next") if isinstance(d.get("next"), dict) else None
     return [
+        figure("Next one", "The nearest day by which you must own the stock", kind=PUBLISHED if due and due.get("listed") else ESTIMATE, source=f"{YAHOO}'s calendar and past dividends", as_of=checked), figure("Shares", "Shares you own now", source=YOURS), figure("How it's worked out", ""),
         figure("Report date", "The next earnings report", kind=PUBLISHED, source=f"{YAHOO}'s calendar", as_of=checked, rows=reports, missing="A stock without a date is named below the table."),
         figure("Expected profit per share", "Average of the analysts' estimates", kind=PUBLISHED, source=f"Analysts, collected by {YAHOO}", as_of=checked),
         figure("Could pay over the next 12 months", "Sum over your stocks of shares × expected dividends a share", [(s, x["income"], "money", ESTIMATE, f"{x['qty']} shares, {len(x['payments'])} payments", None) for s, x in shares.items()],
@@ -216,4 +221,13 @@ def tax(r):
         figure("Gains", "Sales above their cost, added up", source=YOURS), figure("Losses", "Sales below their cost, added up", source=YOURS),
         figure("Losses to use in later years", "Losses that this year's gains didn't use up", source=rules),
         figure("Sold for", "Shares × selling price", source=YOURS), figure("Cost", "What the shares sold had cost, in the way your country counts it", source=YOURS), figure("Gain or loss", "Sold for − cost", source=YOURS),
+    ]
+
+
+def transactions(r):
+    return [
+        figure("Price", "What you typed or the market price at that moment. For a dividend, the amount a share", source=f"{YOURS}, and dividends from {YAHOO}"), figure("Price since then", "Latest price ÷ price of the trade − 1, with splits taken into account", source=YAHOO),
+        figure("Cash after", "Cash before + or − this amount", [("Starting cash", r["start"], "money", CHOICE, "This portfolio", None), ("Cash at the end", r["cash"], "money", CALCULATED, "After every entry", None)],
+               ["Added up from every entry, this " + ("matches" if r["matches"] else "doesn't match") + " the cash of your account."], **({} if r["matches"] else {"mark": MISSING, "why": "The entries don't add up to your cash."})),
+        figure("Cash", "Shares × price, or the cash you moved", source=YOURS),
     ]

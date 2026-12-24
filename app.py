@@ -72,6 +72,7 @@ from events import events_router
 from market import Market
 from market_network import network_router
 from shared import add_script, answer_errors, clean, written
+from sources import sources_router
 from splits import restate
 from stock import details
 from stock_risk import router as stock_risk_router
@@ -79,6 +80,7 @@ from suggest import Unavailable, suggest
 from tape import tape_router
 from tax import tax_router
 from technical import technical_router
+from trails import account as about_account, company as about_company, markets as about_markets, risk as about_risk, traced
 from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
@@ -354,6 +356,7 @@ add_script(app, "stock.js")
 
 
 @app.get("/api/stock/{symbol}")
+@traced(about_company.stock)
 def stock(symbol: str):
     """A stock's price over the past year, its financial ratios and what the company does."""
     symbol = clean(symbol)
@@ -374,6 +377,7 @@ add_script(app, "backtest.js")
 
 
 @app.get("/api/backtest/{symbol}")
+@traced(about_company.backtest)
 def run_backtest(symbol: str, period: str = "5y", fast: int = 1, slow: int = 20):
     symbol = clean(symbol)
     if period not in ("1y", "2y", "5y", "10y"):
@@ -398,6 +402,7 @@ add_script(app, "suggest.js")
 
 
 @app.get("/api/suggestions")
+@traced(about_markets.suggestions)
 def suggestions():
     """Stocks that pass the rules in suggest.py, with whole-share amounts that fit the available cash. In US dollars, like the stocks."""
     with closing(connect()) as con:
@@ -446,7 +451,6 @@ def shares_only():
     return {**now, "cash": now["cash"] + now["others"]}
 
 
-@app.get("/api/portfolio")
 def portfolio():
     mine = portfolios.current()
     saved, data = load_traded()
@@ -494,6 +498,9 @@ def portfolio():
             "splits": [s for s in now["splits"] if s["symbol"] in held or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
 
 
+app.get("/api/portfolio")(traced(about_account.portfolio)(portfolio))    # portfolio() itself, which other files use, stays without the trail
+
+
 app.include_router(company_research_router(connect))    # statements, estimates, owners and filings
 app.include_router(funds_router())    # what funds hold and cost, and their overlap
 app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
@@ -533,7 +540,6 @@ def account_history():
             "dividends": now["dividends"], "short_dividends": book.dividends, "missing": [s for s in symbols if not closes[s]]}
 
 
-@app.get("/api/performance")
 def performance():
     """Daily account value and S&P 500 comparison since the first trade."""
     past = account_history()
@@ -547,10 +553,12 @@ def performance():
             "missing": past["missing"]}
 
 
+app.get("/api/performance")(traced(about_account.performance)(performance))
+
+
 add_script(app, "risk.js")
 
 
-@app.get("/api/risk")
 def risk():
     """Each stock's, sector's and cash's part of the account, and its biggest drop since the first trade."""
     now = shares_only()
@@ -568,6 +576,9 @@ def risk():
             points[-1]["account"] = now["total"]
         result.update(first_trade=history["first_trade"], drop=biggest_drop(points))
     return result
+
+
+app.get("/api/risk")(traced(about_risk.overview)(risk))
 
 
 app.include_router(metrics_router(shares_only))
@@ -634,6 +645,7 @@ app.include_router(transactions_router(connect, load_traded, account))    # ever
 app.include_router(export_router(connect, load_traded, account, portfolio, finder(app)))    # reports, and Excel and CSV files
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
+app.include_router(sources_router(connect))    # a click on a number shows where it came from
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
 
 

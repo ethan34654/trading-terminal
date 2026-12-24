@@ -14,6 +14,7 @@ from performance import fetch_from, trading_date
 from shared import add_script
 from tax_countries import COUNTRIES, NOT_ADVICE
 from tax_lots import DAYS, shift
+from trails import account as how, traced
 
 
 def exchange_rates(currency, start, own="USD"):
@@ -96,6 +97,7 @@ def tax_router(connect, clean, load, account):
         return {code: describe(c) for code, c in COUNTRIES.items()}
 
     @router.get("/api/tax")
+    @traced(how.tax)
     def estimate(country: str, income: float = 0, choice: str = "", state: float = 0, gains_rate: float = 0, dividends_rate: float = 0,
                  us_rate: float = 30, symbol: str = "", qty: int = 0):
         """The tax so far. With a symbol and qty, also what selling those shares now would add."""

@@ -27,6 +27,7 @@ from mixes import (CONFIDENCE, LEAST, METHODS, Group, Impossible, Rules, best_tr
                    highest_return, lowest_risk, market_returns, most_diversified, risk_of, risk_parity, risk_parts, steadiest, without_crumbs)
 from shared import add_script, method, num, written
 from stock import company
+from trails import risk as how, traced
 from xray import facts_for
 
 MIN_STOCKS = 3
@@ -336,6 +337,7 @@ def optimize_router(portfolio, connect):
     add_script(router, "optimize.js")
 
     @router.post("/api/optimize")
+    @traced(how.optimize)
     def suggest_mix(ask: Ask):
         watched = []
         if ask.stocks == "all":

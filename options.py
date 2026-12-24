@@ -20,6 +20,7 @@ from forecast import load
 from forecast_models.options import CLOSE, greeks, implied_volatility, option_price, quote, safe_rate
 from performance import MARKET_TIME
 from shared import add_script
+from trails import markets as how, traced
 
 SHARES = 100            # per contract
 CHAIN_SECONDS = 300     # Yahoo's prices are 15 minutes old anyway
@@ -379,10 +380,12 @@ def options_router(clean):
         return [{"key": key, **{part: s[part] for part in ("name", "legs", "about", "when")}} for key, s in STRATEGIES.items()]
 
     @router.get("/api/options/chain/{symbol}")
+    @traced(how.chain)
     def chain(symbol: str, expiry: str | None = None):
         return get_chain(clean(symbol), expiry)
 
     @router.post("/api/options/strategy")
+    @traced(how.strategy)
     def strategy(ask: Ask):
         if ask.strategy not in STRATEGIES:
             raise HTTPException(400, "Unknown strategy")

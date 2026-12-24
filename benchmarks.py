@@ -20,6 +20,7 @@ import portfolios
 from dcf import treasury_yield
 from metrics import FUND, YEAR, beta, sharpe, sortino, volatility
 from performance import MARKET_TIME
+from trails import account as how, traced
 from yahoo import OLD_PRICE_DAYS, plain_days, sound
 from shared import add_script
 
@@ -173,6 +174,7 @@ def benchmarks_router(connect, performance):
     add_script(router, "benchmarks.js")
 
     @router.get("/api/benchmarks")
+    @traced(how.benchmarks)
     def compare():
         with closing(connect()) as con:
             picked = chosen(con)

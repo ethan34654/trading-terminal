@@ -32,6 +32,7 @@ from market import SPARK_STOCKS, changes, fetch_closes
 from screener import MAX_PAGES, PAGE, fetch_page
 from shared import add_script, clean, num
 from stock import FUNDS, company, over
+from trails import markets as how, traced
 from upcoming import remember
 from yahoo import finished_closes, get_json
 
@@ -365,6 +366,7 @@ def real_estate_router(connect, portfolio):
         return [value_of(q, figures.get(q["symbol"])) for q in quotes]
 
     @router.get("/api/reits")
+    @traced(how.reits)
     def overview():
         """Every US-listed REIT above a billion dollars, the middle of each kind, and how all of them did."""
         everyone = reit_list()
@@ -383,6 +385,7 @@ def real_estate_router(connect, portfolio):
                 "at": max(r["at"] or 0 for r in rows), "missing": [r["symbol"] for r in rows if r["until"] is None and r["comparable"] and r["kind"] != LENDERS], "method": METHOD}
 
     @router.get("/api/reits/{symbol}")
+    @traced(how.reit)
     def one(symbol: str):
         """One REIT with the steps from its profit to its FFO, and its FFO and dividends over the years."""
         symbol = clean(symbol)
@@ -417,10 +420,12 @@ def real_estate_router(connect, portfolio):
         return {**row, "steps": steps, "years": years, "inputs": {"year": year, "balance": balance}, "why": why, "method": METHOD}
 
     @router.get("/api/housing")
+    @traced(how.housing)
     def home_prices():
         return housing()
 
     @router.get("/api/real-estate/mine")
+    @traced(how.real_estate_mine)
     def my_real_estate():
         account = portfolio()
         return mine(account, private_investments.everything(connect, account["currency"]))
