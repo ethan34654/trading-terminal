@@ -23,18 +23,22 @@
       #why label{display:grid;gap:4px;color:var(--dim)}#why label select{color:var(--text)}
       #whyHead{font-size:18px}
       #whyMsg{color:var(--act)}#whyMsg.wait{color:var(--dim)}
-      .whyStep{display:grid;grid-template-columns:minmax(150px,290px) 1fr 92px;gap:4px 16px;align-items:center;padding:7px 0}
-      .whyStep.end{border-top:1px solid var(--line);font-weight:600}
+      .whyStep{display:grid;grid-template-columns:minmax(150px,290px) 1fr 92px;gap:0 20px;align-items:center}
+      .whyStep>span{padding:7px 0}
+      .whyStep.end{font-weight:600}.whyStep.end>*{border-top:1px solid var(--line)}
       .whyStep small{display:block}
       .whyStep>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-      .whyBar{position:relative;height:18px}
-      .whyBar i{position:absolute;top:0;height:100%;border-radius:3px;min-width:2px}
+      .whyBar{position:relative;align-self:stretch;min-height:36px;border:solid var(--line);border-width:0 1px}
+      .whyStep:first-child .whyBar{border-top-width:1px}.whyStep.end .whyBar{border-bottom-width:1px}
+      .whyBar i{position:absolute;top:50%;height:18px;translate:0 -50%;border-radius:3px;min-width:2px}
       .whyBar i.up{background:var(--up)}.whyBar i.down{background:var(--down)}.whyBar i.all{background:var(--edge)}
-      .whyBar b{position:absolute;top:-7px;bottom:-7px;width:1px;background:var(--edge)}
+      .whyBar b{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}.whyBar b.zero{background:var(--edge)}
+      .whyScale{position:relative;height:22px;color:var(--dim);font-size:12px}
+      .whyScale span{position:absolute;top:5px;translate:-50% 0;white-space:nowrap}
       #whyColumns{display:grid;grid-template-columns:auto 1fr;gap:0 8px;margin-top:8px}
       #whyAxis{position:relative;width:52px;color:var(--dim);font-size:12px}
       #whyAxis span{position:absolute;right:0;translate:0 -50%}
-      #whyPlot{position:relative;display:flex;height:240px}
+      #whyPlot{position:relative;display:flex;height:240px;border:1px solid var(--line)}
       #whyPlot>hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid var(--grid)}#whyPlot>hr.zero{border-color:var(--edge)}
       #whyPlot button{position:relative;flex:1;min-width:0;padding:0;background:none;border-radius:0;cursor:default}
       #whyPlot button:is(:hover,:focus-visible){background:var(--hover)}
@@ -52,7 +56,8 @@
       .whyLine i{position:absolute;height:100%}.whyLine i.up{background:var(--up);border-radius:0 4px 4px 0}.whyLine i.down{background:var(--down);border-radius:4px 0 0 4px}
       .whyLine b{position:absolute;top:-3px;height:14px;width:1px;background:var(--dim)}
       #whyNote{max-width:90ch;margin-top:16px}
-      @media (max-width:640px){.whyStep{grid-template-columns:1fr auto}.whyStep .whyBar{grid-row:2;grid-column:1/-1;height:12px}}
+      @media (max-width:640px){.whyStep{grid-template-columns:1fr auto}.whyStep .whyBar{grid-row:2;grid-column:1/-1;min-height:26px;border-width:1px!important}
+        .whyBar i{height:12px}.whyStep.end>span{border:0}.whyScale{grid-column:1/-1}.whyScale span:first-child{translate:0}.whyScale span:last-child{translate:-100% 0}}
     </style>
     <h2>Why you beat or trailed an index</h2>
     <p>Splits the difference between your return and an index into its reasons.</p>
@@ -95,6 +100,14 @@
     return text + (best?.[1] > 0 ? ` What helped most: ${name(best[0])}, ${points(best[1])}.` : "") + (worst?.[1] < 0 ? ` What cost most: ${name(worst[0])}, ${points(worst[1])}.` : "");
   }
 
+  // Round numbers for the lines of a chart, and its ends, which are the first and the last of them
+  function scale(low, high) {
+    const raw = (high - low) / 4 || 0.001, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(n => n * ten).find(n => n >= raw * 0.999);
+    const first = Math.floor(low / step + 1e-9), last = Math.max(first + 1, Math.ceil(high / step - 1e-9)), digits = Math.max(0, -Math.floor(Math.log10(step * 100) + 1e-9));
+    const ticks = Array.from({length: last - first + 1}, (_, i) => (first + i) * step || 0);
+    return {ticks, low: ticks[0], high: ticks.at(-1), write: n => `${n > 0 ? "+" : ""}${fixed(n * 100, digits)}%`};
+  }
+
   // From the index's return, one reason at a time, to yours
   function drawSteps(r) {
     let at = r.index;
@@ -106,10 +119,12 @@
       at += n;
     }
     steps.push({name: "Your account", from: 0, to: r.yours, whole: true, end: true});
-    const ends = steps.flatMap(s => [s.from, s.to]), low = Math.min(...ends), span = Math.max(...ends) - low || 1, x = n => (n - low) / span * 100;
+    const ends = steps.flatMap(s => [s.from, s.to]), {ticks, low, high, write} = scale(Math.min(...ends), Math.max(...ends)), span = high - low, x = n => (n - low) / span * 100;
+    const lines = ticks.map(n => `<b class="${n ? "" : "zero"}" style="left:${x(n)}%"></b>`).join("");
     $("whySteps").innerHTML = steps.map(s => `<div class="whyStep ${s.end ? "end" : ""}"><span>${s.name}${s.about ? `<small>${s.about}</small>` : ""}</span>
-      <div class="whyBar"><b style="left:${x(0)}%"></b><i class="${s.whole ? "all" : tone(s.n)}" style="left:${x(Math.min(s.from, s.to))}%;width:${Math.abs(s.to - s.from) / span * 100}%"></i></div>
-      <span>${s.whole ? signedPct(s.to, 2) : colored(s.n)}</span></div>`).join("");
+      <div class="whyBar">${lines}<i class="${s.whole ? "all" : tone(s.n)}" style="left:${x(Math.min(s.from, s.to))}%;width:${Math.abs(s.to - s.from) / span * 100}%"></i></div>
+      <span>${s.whole ? signedPct(s.to, 2) : colored(s.n)}</span></div>`).join("") +
+      `<div class="whyStep" aria-hidden="true"><span></span><div class="whyScale">${ticks.map(n => `<span style="left:${x(n)}%">${write(n)}</span>`).join("")}</div><span></span></div>`;
   }
 
   const partsOf = effects => PARTS.map(p => ({...p, n: p.keys.reduce((sum, key) => sum + effects[key], 0)}));
@@ -123,12 +138,10 @@
       return {...p, pieces, up, down, gap: p.yours - p.index};
     });
     let top = Math.max(0.001, ...columns.map(c => c.up)), bottom = Math.min(0, ...columns.map(c => c.down));
-    const raw = (top - bottom) / 4, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(n => n * ten).find(n => n >= raw);
-    top = Math.ceil(top / step) * step;
-    bottom = Math.floor(bottom / step) * step;
-    const y = n => (top - n) / (top - bottom) * 100, digits = Math.max(0, -Math.floor(Math.log10(step * 100) + 1e-9));
-    const ticks = Array.from({length: Math.round((top - bottom) / step) + 1}, (_, i) => Math.round((bottom + i * step) / step) * step);
-    $("whyAxis").innerHTML = ticks.map(n => `<span style="top:${y(n)}%">${n > 0 ? "+" : ""}${fixed(n * 100 || 0, digits)}</span>`).join("");
+    const {ticks, write, ...ends} = scale(bottom, top);
+    ({low: bottom, high: top} = ends);
+    const y = n => (top - n) / (top - bottom) * 100;
+    $("whyAxis").innerHTML = ticks.map(n => `<span style="top:${y(n)}%">${write(n)}</span>`).join("");
     $("whyPlot").innerHTML = ticks.map(n => `<hr class="${n ? "" : "zero"}" style="top:${y(n)}%">`).join("") + columns.map((c, i) =>
       `<button type="button" data-at="${i}" aria-label="${c.name}: ${points(c.gap)} points against the index">${c.pieces.map(p => `<i style="top:${y(p.to)}%;height:${y(p.from) - y(p.to)}%;background:${p.color}"></i>`).join("")}<em style="top:${y(c.gap)}%"></em></button>`).join("");
     const every = Math.ceil(columns.length / Math.max(2, Math.floor((section.clientWidth - 90) / 84)));
