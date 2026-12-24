@@ -48,7 +48,7 @@
     moves.draw = (W, H) => {
       const values = all.moves.map(m => m.part * 100), f = frame(W, H, [Math.min(0, ...values) * 1.1, Math.max(0, ...values) * 1.1], v => `${points(v, 0)}%`);
       slot = i => f.across((i + 0.5) / values.length);
-      return f.grid + values.map((v, i) => column(slot(i) - 12, 24, f.up(0), f.up(v), v < 0 ? "var(--down)" : "var(--up)")).join("") + names(all.moves.map((m, i) => [slot(i), m.points ? points(m.points, 0) : "0"]), H, 20);
+      return names(all.moves.map((m, i) => [slot(i), m.points ? points(m.points, 0) : "0"]), H, 20) + f.grid + values.map((v, i) => column(slot(i) - 12, 24, f.up(0), f.up(v), v < 0 ? "var(--down)" : "var(--up)")).join("");
     };
     moves.point = x => { const m = all.moves[near(all.moves.map((_, i) => slot(i)), x)]; return `Yields ${m.points ? `${m.points > 0 ? "rise" : "fall"} by ${Math.abs(m.points)} point${Math.abs(m.points) === 1 ? "" : "s"}` : "stay"}: ${signed(m.part * all.value)}, ${points(m.part * 100, 1)}%`; };
     moves.again();
@@ -60,8 +60,8 @@
       const f = frame(W, H, [0, Math.max(...r.payments.map(y => y.coupons + y.face)) * 1.05], v => v >= 1000 ? `${+(v / 1000).toFixed(1)}K` : fixed(v, 0)), first = r.payments[0].year, n = r.payments.at(-1).year - first + 1;
       year = y => f.across((y - first + 0.5) / n);
       const wide = Math.max(1, Math.min(24, (f.across(1) - f.across(0)) / n * 0.7));
-      return f.grid + r.payments.map(y => (y.face ? `<rect x="${year(y.year) - wide / 2}" y="${f.up(y.coupons)}" width="${wide}" height="${f.up(0) - f.up(y.coupons)}" fill="${BLUE}"/>${column(year(y.year) - wide / 2, wide, f.up(y.coupons) - 2, f.up(y.coupons + y.face), ORANGE)}`
-        : column(year(y.year) - wide / 2, wide, f.up(0), f.up(y.coupons), BLUE))).join("") + names(r.payments.map(y => [year(y.year), y.year]), H, 44);
+      return names(r.payments.map(y => [year(y.year), y.year]), H, 44) + f.grid + r.payments.map(y => (y.face ? `<rect x="${year(y.year) - wide / 2}" y="${f.up(y.coupons)}" width="${wide}" height="${f.up(0) - f.up(y.coupons)}" fill="${BLUE}"/>${column(year(y.year) - wide / 2, wide, f.up(y.coupons) - 2, f.up(y.coupons + y.face), ORANGE)}`
+        : column(year(y.year) - wide / 2, wide, f.up(0), f.up(y.coupons), BLUE))).join("");
     };
     pays.point = x => { const y = r.payments[near(r.payments.map(y => year(y.year)), x)]; return `${y.year}: ${accountMoney(y.coupons)} in coupons${y.face ? ` and ${accountMoney(y.face)} of face value back` : ""}`; };
     if (r.payments.length) pays.again();
@@ -74,7 +74,10 @@
     pie($("mineRatings"), [...[...parts].map(([name, value]) => ({name, value, color: RATING[name]})), ...(funds ? [{name: "Bond funds", value: funds, color: "#9887ef", last: true}] : [])], "Your bonds by rating", accountMoney);
   }
 
-  const again = whenOpen(message, async () => draw(await api("/api/bonds/mine")));
+  const again = whenOpen(message, async () => {
+    const r = await api("/api/bonds/mine");
+    steady(message.closest("section"), () => draw(r));    // you may be typing a face value
+  }, 3 * 60 * 1000);    // your bond funds follow their prices
   for (const event of ["bondschanged", "traded"]) document.addEventListener(event, again);
   const change = async work => {
     try {

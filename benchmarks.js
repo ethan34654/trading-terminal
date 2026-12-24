@@ -187,6 +187,11 @@
       $("libraryNote").textContent = `Couldn't load the library: ${sentence(e.message)} Close this and open it again to retry.`;
     }
   };
+  keepFresh($("benchLibrary"), 180, async () => {
+    if (!libraryLoaded) return;
+    libraryLoaded = false;
+    await $("benchLibrary").ontoggle();
+  });
   $("libraryTable").onchange = e => { const {value, checked} = e.target; pick(old => checked ? [...old, value] : old.filter(n => n !== value)); };
 
   async function updateFunds() {
@@ -203,7 +208,7 @@
     }
   }
 
-  document.addEventListener("autorefresh", updateFunds);
+  keepFresh($("benchMsg").closest("section"), 3, updateFunds);
   document.addEventListener("traded", updateFunds);
   document.addEventListener("cashchanged", updateFunds);
   updateFunds();

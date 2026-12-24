@@ -22,7 +22,7 @@
       <div id="rcNotes"></div>`,
     load: () => api("/api/risk-by-holding"),
     draw(r) {
-      const top = r.stocks[0], most = Math.max(...[...r.stocks, ...r.sectors].map(s => Math.max(s.money, s.risk, s.worst_days || 0)));
+      const top = r.stocks[0], grid = barGrid(0, Math.max(...[...r.stocks, ...r.sectors].map(s => Math.max(s.money, s.risk))), pctTick);
       $("rcHead").textContent = r.stocks.length === 1 ? `All of the risk comes from ${top.symbol}, the only stock you hold.`
         : `${top.symbol} adds the most risk: it is ${pct(top.money, 0)} of your money in stocks and ${pct(top.risk, 0)} of the risk.`;
       $("rcStats").innerHTML = [
@@ -31,12 +31,12 @@
         ["Removed by spreading", pct(1 - r.volatility / r.separately, 0), "because they don't all move together"],
         ...(r.worst ? [["Average loss on the worst days", pct(r.worst.loss), `of your stocks, on the worst ${r.worst.days} days since ${day(r.worst.from)}`]] : []),
       ].map(stat).join("");
-      const bar = (n, color) => `<div class="anBar" style="width:${Math.max(n, 0) / most * 100}%;background:${color}"></div>`;
-      const bars = s => `<td>${bar(s.money, MARKET)}${bar(s.risk, YOURS)}</td><td>${pct(s.money)}</td><td><b>${pct(s.risk)}</b></td>`;
+      const bar = (n, color) => `<div class="anBar" style="width:${grid.at(Math.max(n, 0))}%;background:${color}"></div>`;
+      const bars = s => `<td>${grid.lines}${bar(s.money, MARKET)}${bar(s.risk, YOURS)}</td><td>${pct(s.money)}</td><td><b>${pct(s.risk)}</b></td>`;
       const size = s => { const n = s.risk / s.money; return `<td class="${n >= 1.25 ? "down" : n <= 0.8 ? "up" : ""}">${fixed(n, 1)}×</td>`; };
-      table($("rcTable"), ["Stock", "", "Money", "Risk", "Risk for its size", "Loss on the worst days", "Own volatility", "Volatility of all if you sold it"], r.stocks.map(s =>
+      table($("rcTable"), ["Stock", grid.head, "Money", "Risk", "Risk for its size", "Loss on the worst days", "Own volatility", "Volatility of all if you sold it"], r.stocks.map(s =>
         `<tr><td>${s.symbol}</td>${bars(s)}${size(s)}<td>${pct(s.worst_days)}</td><td>${pct(s.volatility)}</td><td>${r.stocks.length > 1 ? `${pct(s.without)} <span class="anDim">(${signedPoints(s.without - r.volatility)})</span>` : "none left"}</td></tr>`));
-      table($("rcSectors"), ["Sector", "", "Money", "Risk", "Risk for its size", "Stocks"], r.sectors.map(s => `<tr><td>${safe(s.name)}</td>${bars(s)}${size(s)}<td>${s.symbols.join(", ")}</td></tr>`));
+      table($("rcSectors"), ["Sector", grid.head, "Money", "Risk", "Risk for its size", "Stocks"], r.sectors.map(s => `<tr><td>${safe(s.name)}</td>${bars(s)}${size(s)}<td>${s.symbols.join(", ")}</td></tr>`));
       $("rcNotes").innerHTML = notes([
         "The parts add up to 100%. A stock adds more when it swings a lot, or when it moves together with the rest of your stocks.",
         r.stocks.some(s => s.risk < 0) && "A negative part means the stock usually moved against the others and made the whole steadier.",
@@ -98,19 +98,18 @@
         ["Risk from your own picks", pct(1 - explained, 0), "news about single companies. More different stocks lower it"],
       ].map(stat).join("");
       // One line for each row: a dot with its likely range, on one scale for the whole table
-      const track = rows => {
-        const low = Math.min(0, ...rows.map(f => f.low)), high = Math.max(0, ...rows.map(f => f.high)), room = (high - low) * 0.04 || 1;
-        const at = v => (v - low + room) / (high - low + 2 * room) * 100;
-        return (f, value) => `<td class="track"><div class="fxTrack"><i class="zero" style="left:${at(0)}%"></i><i class="range" style="left:${at(f.low)}%;width:${at(f.high) - at(f.low)}%"></i><i class="dot ${f.clear ? "" : "unclear"}" style="left:${at(value)}%"></i></div></td>`;
+      const track = (rows, write) => {
+        const {at, lines, head} = barGrid(Math.min(0, ...rows.map(f => f.low)), Math.max(0, ...rows.map(f => f.high)), write);
+        return {head, lines, draw: (f, value) => `<td class="track">${lines}<div class="fxTrack"><i class="zero" style="left:${at(0)}%"></i><i class="range" style="left:${at(f.low)}%;width:${at(f.high) - at(f.low)}%"></i><i class="dot ${f.clear ? "" : "unclear"}" style="left:${at(value)}%"></i></div></td>`};
       };
-      const line = track(factors), most = Math.max(...factors.map(f => f.risk), 1 - explained);
-      const part = n => `<td class="part">${n > 0 ? `<div class="anBar" style="width:${n / most * 100}%;background:${YOURS}"></div>` : ""}</td><td>${pct(n, 0)}</td>`;
-      table($("fxRows"), ["Factor", "", "Exposure", "", "Part of the risk", "Return from it, a year"], [
-        ...factors.map(f => `<tr><td>${label(f.name)}<small>${LIKE[f.name][0]}</small></td>${line(f, f.value)}<td><b>${two(f.value)}</b></td>${part(f.risk)}<td>${change(f.earned)}</td></tr>`),
-        `<tr><td>Your own picks<small>What the factors don't explain</small></td><td class="track"></td><td></td>${part(1 - explained)}<td>${change(alpha)}</td></tr>`]);
-      const react = track(r.economy);
-      table($("fxEconomy"), ["Change", "", "Your stocks", "Likely range"], r.economy.map(e =>
-        `<tr><td>${e.name}<small>${e.what}</small></td>${react(e, e.effect)}<td class="${e.clear ? "" : "anDim"}"><b>${signed(e.effect)}</b></td><td>${signed(e.low)} to ${signed(e.high)}</td></tr>`),
+      const line = track(factors, (v, digits) => fixed(v, digits)), parts = barGrid(0, Math.max(...factors.map(f => f.risk), 1 - explained), pctTick);
+      const part = n => `<td class="part">${parts.lines}${n > 0 ? `<div class="anBar" style="width:${parts.at(n)}%;background:${YOURS}"></div>` : ""}</td><td>${pct(n, 0)}</td>`;
+      table($("fxRows"), ["Factor", line.head, "Exposure", parts.head, "Part of the risk", "Return from it, a year"], [
+        ...factors.map(f => `<tr><td>${label(f.name)}<small>${LIKE[f.name][0]}</small></td>${line.draw(f, f.value)}<td><b>${two(f.value)}</b></td>${part(f.risk)}<td>${change(f.earned)}</td></tr>`),
+        `<tr><td>Your own picks<small>What the factors don't explain</small></td><td class="track">${line.lines}</td><td></td>${part(1 - explained)}<td>${change(alpha)}</td></tr>`]);
+      const react = track(r.economy, signedTick);
+      table($("fxEconomy"), ["Change", react.head, "Your stocks", "Likely range"], r.economy.map(e =>
+        `<tr><td>${e.name}<small>${e.what}</small></td>${react.draw(e, e.effect)}<td class="${e.clear ? "" : "anDim"}"><b>${signed(e.effect)}</b></td><td>${signed(e.low)} to ${signed(e.high)}</td></tr>`),
         "Yahoo didn't send enough prices for this. Try again in 15 minutes.");
       table($("fxTable"), ["Stock", "Part of your stocks", ...factors.map(f => label(f.name)), "Moves explained"], r.stocks.map(s =>
         `<tr><td>${s.symbol}</td><td>${pct(s.money)}</td>${s.factors.map(f => `<td class="${f.clear ? "" : "anDim"}">${two(f.value)}</td>`).join("")}<td>${pct(s.explained, 0)}</td></tr>`));

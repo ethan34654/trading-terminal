@@ -7,12 +7,13 @@
     <style>
       #flow h3{margin:0}
       #flowHead{margin:18px 0 4px;padding-top:14px;border-top:1px solid var(--line);gap:12px}
-      #flowPlot{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:150px;border-bottom:1px solid var(--line);margin-top:8px}
-      #flowPlot div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline-offset:-2px}
+      #flowPlot{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:150px;border:1px solid var(--frame);margin:12px 0 0 60px}
+      #flowPlot hr{position:absolute;inset-inline:0;margin:0;border:0;border-top:1px solid var(--grid)}#flowPlot em{position:absolute;right:calc(100% + 8px);translate:0 -50%;color:var(--dim);font-size:12px;font-style:normal;white-space:nowrap}
+      #flowPlot div{position:relative;border-left:1px solid var(--grid);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline-offset:-2px}
       #flowPlot div:hover,#flowPlot div:focus-visible{background:rgba(142,163,181,.1)}
       #flowPlot i{display:block;width:24px;max-width:70%;background:var(--up);border-radius:4px 4px 0 0}
       #flowPlot b{font-weight:600;font-size:12px;margin-bottom:2px;white-space:nowrap}
-      #flowAxis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center;color:var(--dim);font-size:12px;margin:4px 0 0}
+      #flowAxis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center;color:var(--dim);font-size:12px;margin:4px 0 0 60px}
       #flowTable{margin-top:8px}#flowTable td{white-space:nowrap}
     </style>
     <div id="flowHead" class="row">
@@ -55,14 +56,14 @@
       ...p.cash_changes.map(c => ({...c, kind: c.amount > 0 ? "added" : "removed"})),
       ...p.dividends.map(d => ({...d, kind: "dividends"})),
     ], size);
-    const bars = rows.slice(-BARS), most = Math.max(...bars.map(r => r.dividends));
+    const bars = rows.slice(-BARS), most = Math.max(...bars.map(r => r.dividends)), {ticks, high} = roundTicks(0, most * 1.12);    // room for the number above the longest bar
     $("flowTitle").textContent = "Cash flow";
     $("flowChart").hidden = !most;
     const sum = bars.reduce((n, r) => n + r.dividends, 0);
     const rest = `Dividend income: ${money(sum)} in the ${bars.length === 1 ? (size === 4 ? "year" : "month") : `${bars.length} ${size === 4 ? "years" : "months"}`} shown.`;
     $("flowTip").textContent = rest;
-    $("flowPlot").innerHTML = bars.map(r => `<div tabindex="0" role="img" data-tip="${name(r.key)}: ${money(r.dividends)} in dividends" aria-label="${name(r.key)}: ${money(r.dividends)} in dividends">
-      ${r.dividends === most ? `<b>${money(most)}</b>` : ""}<i style="height:${most ? r.dividends / most * 120 : 0}px"></i></div>`).join("");
+    $("flowPlot").innerHTML = ticks.map(v => `<hr style="bottom:${v / high * 100}%"><em aria-hidden="true" style="top:${100 - v / high * 100}%">${tickMoney(v)}</em>`).join("") + bars.map(r => `<div tabindex="0" role="img" data-tip="${name(r.key)}: ${money(r.dividends)} in dividends" aria-label="${name(r.key)}: ${money(r.dividends)} in dividends">
+      ${r.dividends === most ? `<b>${money(most)}</b>` : ""}<i style="height:${r.dividends / high * 100}%"></i></div>`).join("");
     $("flowAxis").innerHTML = bars.map((r, i) => `<span>${name(r.key, true)}${size === 7 && (i === 0 || r.key.endsWith("-01")) ? `<br>${r.key.slice(0, 4)}` : ""}</span>`).join("");
     $("flowPlot").onpointerover = $("flowPlot").onfocusin = e => {
       const bar = e.target.closest("[data-tip]");

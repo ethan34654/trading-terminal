@@ -12,12 +12,13 @@
       .srBars>*{padding:7px 0}
       .srTrack,.srOne{margin-right:84px}    /* room for the number after the longest bar */
       .srTrack{position:relative;height:34px}
+      .srTrack .barLines{inset-block:0}
       .srTrack span{position:absolute;top:8px;height:18px}
       .srTrack em{position:absolute;top:8px;line-height:18px;z-index:1;font-style:normal;white-space:nowrap;background:var(--panel)}    /* over the market's line */
       .srTrack::before,.srTrack::after{content:"";position:absolute;top:0;bottom:0;left:var(--one);border-left:2px solid var(--dim)}
       .srTrack::before{left:var(--zero);border-left:1px solid var(--edge)}
       .srOne{position:relative;height:20px;padding:0!important;color:var(--dim)}
-      .srOne span{position:absolute;left:var(--one);translate:-50%;white-space:nowrap}
+      .srOne>span{position:absolute;left:var(--one);translate:-50%;white-space:nowrap}
       .srPaid{display:flex;gap:2px;height:18px;margin:8px 0}
       .srPaid span{border-radius:3px;min-width:3px}
       .srPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:0 28px}
@@ -55,9 +56,9 @@
     const c = r.capital, equity = r.equity_beta, asset = c.asset, risky = c.debt_beta.value;
     if (equity == null) return "";
     const values = [0, equity, asset ?? 0, risky ?? 0], low = Math.min(...values), high = Math.max(1.25, ...values);
-    const start = low < 0 ? low * 1.3 - 0.1 : 0, room = high - start, at = v => (v - start) / room * 100;
+    const {at, lines, scale} = barGrid(low < 0 ? low * 1.3 - 0.1 : 0, high, (v, digits) => fixed(v, digits));
     const part = (from, to, color, gap = "0px") => `<span style="left:calc(${at(Math.min(from, to))}% + ${gap});width:calc(${Math.abs(at(to) - at(from))}% - ${gap});background:var(--${color});border-radius:3px"></span>`;
-    const row = (name, value, parts, write = two(value)) => `<div>${name}</div><div class="srTrack">${parts}<em style="left:calc(${at(Math.max(value, 0))}% + 8px)">${write}</em></div>`;
+    const row = (name, value, parts, write = two(value)) => `<div>${name}</div><div class="srTrack">${lines}${parts}<em style="left:calc(${at(Math.max(value, 0))}% + 8px)">${write}</em></div>`;
     const added = asset != null && c.debt > 0 && asset >= 0;
     const lenders = c.asset == null ? 0 : c.debt / (c.debt + c.equity);
     return `<h3>${asset == null ? "Its beta next to the market" : "What is behind the beta"}</h3>
@@ -67,6 +68,7 @@
         ${row("Equity beta", equity, added ? part(0, asset, "business") + part(asset, equity, "debt", "2px") : part(0, equity, "business"))}
         ${asset == null ? "" : row("Asset beta", asset, part(0, asset, "business"))}
         ${risky == null ? "" : row("Debt beta", risky, part(0, risky, "debt"), `about ${two(risky)}`)}
+        <div></div><div class="srOne">${scale}</div>
       </div>
       ${added ? '<div class="key"><span><i class="block" style="background:var(--business)"></i>The business</span><span><i class="block" style="background:var(--debt)"></i>Its debt</span></div>' : ""}
       ${added ? `<h3>How much of the company is debt</h3><div class="srPaid" role="img" aria-label="Shareholders ${pct(1 - lenders)}, lenders ${pct(lenders)}"><span style="flex:${1 - lenders};background:var(--edge)"></span><span style="flex:${lenders};background:var(--debt)"></span></div>
@@ -91,6 +93,7 @@
     // The line stops where it would leave the chart
     const ends = (m.beta ? [(-Y - m.level) / m.beta, (Y - m.level) / m.beta].sort((a, b) => a - b) : [-X, X]).map(v => Math.max(-X, Math.min(X, v)));
     box.innerHTML = `<svg viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${m.points.length} months of ${safe(drawn.symbol)} against the S&amp;P 500. The line through them has a slope of ${two(m.beta)}. The table below lists every month.">
+      ${plotBox(left, top, wide - right, tall - bottom)}
       ${ticks(Y).map(v => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v ? "grid" : "edge"})"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${pct(v, 0)}</text>`).join("")}
       ${ticks(X).map(v => `<line x1="${x(v)}" x2="${x(v)}" y1="${top}" y2="${tall - bottom}" stroke="var(--${v ? "grid" : "edge"})"/><text x="${x(v)}" y="${tall - bottom + 16}" text-anchor="middle">${pct(v, 0)}</text>`).join("")}
       <text x="${(left + wide) / 2}" y="${tall - 4}" text-anchor="middle">S&amp;P 500 that month (across), ${safe(drawn.symbol)} (up)</text>
@@ -221,7 +224,8 @@
     }
   }
 
-  // The chart writes its price here whenever it loads or refreshes. Betas hardly move in a day, so once is enough for each stock, unless Yahoo left something out
+  // The chart writes its price here whenever it loads or refreshes. Betas hardly move in a day, so every hour is enough, unless Yahoo left something out
   new MutationObserver(() => { if (current && (missing || current !== shownSymbol)) load(current); }).observe($("quote"), {childList: true});
   if (current) load(current);
+  keepFresh($("srBody"), 60, () => load(current));
 })();

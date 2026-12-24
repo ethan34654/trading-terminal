@@ -14,8 +14,8 @@
     .peerBars>b,#stockGroups .peerBars>b{font-size:14px;text-align:right;font-weight:400}
     .peerBars>.own,#stockGroups .peerBars>b.own{font-weight:600}
     .peerBars>hr{grid-column:1/-1;width:100%;margin:2px 0;border:0;border-top:1px solid var(--line)}
-    .peerBar{position:relative;height:14px}
-    .peerBar i{position:absolute;top:0;bottom:0;min-width:2px;border-radius:2px;background:var(--edge)}
+    .peerBar{position:relative;align-self:stretch;min-height:18px}.peerBar .barLines{inset-block:-3px}
+    .peerBar i{position:absolute;top:50%;height:14px;translate:0 -50%;min-width:2px;border-radius:2px;background:var(--edge)}
     .peerBar .own{background:var(--act)}
     .peerBar .middle{background:#338ced}
     .peerBar .cut{mask:linear-gradient(90deg,#000 80%,#0000)}
@@ -64,15 +64,15 @@
     if (!values.length) return `<p>There is no figure to show.</p>`;
     // One extreme competitor would squeeze the others, so a bar far longer than the company's and the medians' is cut short
     const usual = CUT * Math.max(...top.map(x => Math.abs(x.value ?? 0))) || Infinity;
-    const high = Math.min(usual, Math.max(0, ...values)), low = Math.min(usual, -Math.min(0, ...values)), room = high + low || 1, zero = low / room * 100;
+    const high = Math.min(usual, Math.max(0, ...values)), low = Math.min(usual, -Math.min(0, ...values)), grid = barGrid(-low, high, (v, digits) => m.kind === "times" ? `${fixed(v, digits)}×` : m.kind === "number" ? fixed(v, digits) : (m.kind === "change" ? signedTick : pctTick)(v, digits)), {at} = grid;
     const line = x => {
-      const v = x.value, end = v == null ? 0 : Math.min(Math.abs(v), v < 0 ? low : high) / room * 100, cut = v > high || v < -low;
+      const v = x.value, end = v == null ? 0 : Math.max(grid.low, Math.min(v, grid.high)), cut = v > grid.high || v < grid.low;
       return `<span class="${x.look === "own" ? "own" : ""}" title="${safe(x.title || x.name)}">${safe(x.name)}</span>
-        <div class="peerBar" aria-hidden="true">${v == null ? "" : `<i class="${x.look || ""}${cut ? ` cut${v < 0 ? " less" : ""}` : ""}" style="left:${v < 0 ? zero - end : zero}%;width:${end}%"></i>`}</div>
+        <div class="peerBar" aria-hidden="true">${grid.lines}${v == null ? "" : `<i class="${x.look || ""}${cut ? ` cut${v < 0 ? " less" : ""}` : ""}" style="left:${at(Math.min(end, 0))}%;width:${Math.abs(at(end) - at(0))}%"></i>`}</div>
         <b class="${x.look === "own" ? "own" : ""}">${write(m, v)}</b>`;
     };
-    return `<div class="peerBars">${top.map(line).join("")}${each.length ? "<hr>" : ""}${each.map(line).join("")}</div>
-      <p>${sentence(r, m)}${values.some(v => v > high || v < -low) ? " A bar that fades out is too long to fit." : ""}</p>`;
+    return `<div class="peerBars">${top.map(line).join("")}${each.length ? "<hr>" : ""}${each.map(line).join("")}<span></span>${grid.scale}</div>
+      <p>${sentence(r, m)}${values.some(v => v > grid.high || v < grid.low) ? " A bar that fades out is too long to fit." : ""}</p>`;
   }
 
   function sentence(r, m) {

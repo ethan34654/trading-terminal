@@ -58,9 +58,11 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     // Names at the ends of the lines, where they don't run into each other. The legend has them all
     const ends = right < 50 || series.length < 2 ? [] : series.map(s => ({s, p: s.points.findLast(p => p.value != null)})).filter(e => e.p).map(e => ({...e, y: y(e.p.value)}));
     const clear = ends.filter(e => ends.every(o => o === e || Math.abs(o.y - e.y) >= 14));
+    const shownDates = dates.filter(d => x(d) > left + 14 && x(d) < wide - 18);
     box.innerHTML = `<svg viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${safe(label)}. The table below has every number.">
+      ${plotBox(left, top, wide - right, tall - bottom, shownDates.map(x))}
       ${marks.map((v, i) => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v ? "grid" : "edge"})"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${names[i]}</text>`).join("")}
-      ${dates.filter(d => x(d) > left + 14 && x(d) < wide - 18).map(d => `<line x1="${x(d)}" x2="${x(d)}" y1="${tall - bottom}" y2="${tall - bottom + 4}" stroke="var(--edge)"/><text x="${x(d)}" y="${tall - 6}" text-anchor="middle">${written(d)}</text>`).join("")}
+      ${shownDates.map(d => `<text x="${x(d)}" y="${tall - 6}" text-anchor="middle">${written(d)}</text>`).join("")}
       ${guides.map(([v]) => `<line x1="${left}" x2="${wide - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="6 4"/>`).join("")}
       <line data-cross y1="${top}" y2="${tall - bottom}" stroke="var(--dim)" visibility="hidden"/>
       ${series.map(line).join("")}
@@ -302,6 +304,15 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     $("cnMsg").textContent = none ? loaded.get(picked[0]).problem : "";
     draw();
   }
+
+  keepFresh($("cnOut"), 180, async () => {
+    const id = latest, found = await Promise.all(picked.map(async s => [s, await api(`/api/company-numbers/${encodeURIComponent(s)}`)]));
+    if (id !== latest) return;
+    return () => {
+      found.forEach(([s, r]) => loaded.set(s, r));
+      draw();
+    };
+  }, $("cnMsg"));
 
   $("cnForm").onsubmit = e => {
     e.preventDefault();

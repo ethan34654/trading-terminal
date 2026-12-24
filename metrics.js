@@ -80,7 +80,7 @@
     }
   }
 
-  document.addEventListener("autorefresh", update);
+  keepFresh($("metricMsg").closest("section"), 3, update);
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();

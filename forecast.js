@@ -88,7 +88,7 @@
 
   // Round steps for an axis between two values
   function ticks(low, high) {
-    const raw = (high - low) / 4 || 1, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * size).find(s => s >= raw);
+    const raw = (high - low) / 6 || 1, size = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * size).find(s => s >= raw);
     const first = Math.ceil(low / step - 1e-9);
     return Array.from({length: Math.floor(high / step + 1e-9) - first + 1}, (_, i) => (first + i) * step);
   }
@@ -121,10 +121,10 @@
         const has = c.band.low.map((v, i) => i).filter(i => c.band.low[i] !== null);
         band = `<path d="M${has.map(i => `${x(i).toFixed(1)},${y(c.band.high[i]).toFixed(1)}`).join("L")}L${has.reverse().map(i => `${x(i).toFixed(1)},${y(c.band.low[i]).toFixed(1)}`).join("L")}Z" fill="${c.band.color}" opacity=".18"/>`;
       }
-      const every = Math.ceil(c.at.length * 90 / (W - LEFT - RIGHT));    // so the dates don't touch
+      const every = Math.ceil(c.at.length * 90 / (W - LEFT - RIGHT)), named = c.at.filter((_, n) => n % every === 0);    // so the dates don't touch
       box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${safe(c.label)}">` +
         ticks(low, high).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${c.axis(v)}</text>`).join("") +
-        c.at.filter((_, n) => n % every === 0).map(([i, text]) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${i > c.count * 0.93 ? "end" : i < c.count * 0.05 ? "start" : "middle"}">${safe(text)}</text>`).join("") +
+        plotBox(LEFT, TOP, W - RIGHT, H - BOTTOM, named.map(([i]) => x(i))) + named.map(([i, text]) => `<text x="${x(i)}" y="${H - 6}" text-anchor="${i > c.count * 0.93 ? "end" : i < c.count * 0.05 ? "start" : "middle"}">${safe(text)}</text>`).join("") +
         band + (c.split === undefined ? "" : `<line class="grid" style="stroke:var(--dim)" stroke-dasharray="3 4" x1="${x(c.split)}" x2="${x(c.split)}" y1="${TOP}" y2="${H - BOTTOM}"/>`) +
         c.series.map(s => `<path d="${path(s.values)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" ${DASH[s.style] ? `stroke-dasharray="${DASH[s.style]}"` : ""}/>`).join("") +
         (c.ends || []).map((e, n) => {
@@ -312,6 +312,35 @@
     $("fcMsg").textContent = "";
   }
 
+  const begin = models => api("/api/forecast/runs", {symbol: whole() ? "" : $("fcSymbol").value, portfolio: whole(), kind: $("fcKind").value, horizon: Number($("fcHorizon").value), years: Number($("fcYears").value), models});
+  const leftOut = r => Object.entries(r.errors).map(([name, why]) => `${name} was left out: ${why}.`).join(" ");
+  // Waits for the result of a run, or stops when latest is no longer id
+  async function follow(run, id, show = () => {}) {
+    running = run.id;
+    while (true) {
+      await new Promise(done => setTimeout(done, POLL_MS));
+      if (id !== latest) return;
+      const now = await api(`/api/forecast/runs/${run.id}`);
+      if (id !== latest) return;
+      if (now.error) throw new Error(now.error);
+      if (now.result) return now.result;
+      if (now.progress.name) show(now.progress);
+    }
+  }
+  // The tests take minutes of hard work and only use finished days, so a result on screen is renewed twice a day
+  keepFresh($("fcOut"), 12 * 60, async () => {
+    if (running) return;
+    const id = latest, key = picked.key, run = await begin(boxes().filter(b => b.checked).map(b => b.value));
+    if (id !== latest) return void api(`/api/forecast/runs/${run.id}`, null, "DELETE").catch(() => {});
+    let found;
+    try { found = await follow(run, id); } finally { if (id === latest) running = null; }
+    return found && id === latest && (() => {
+      draw(found);
+      const same = found.ordered.find(m => m.key === key);    // the model you were looking at
+      if (same) { picked = same; drawPicked(); }
+    });
+  }, $("fcMsg"));
+
   $("fcForm").onsubmit = async e => {
     e.preventDefault();
     if (!offered) return;
@@ -323,30 +352,20 @@
     }
     $("fcMsg").textContent = "Getting past prices…";
     try {
-      const run = await api("/api/forecast/runs", {symbol: whole() ? "" : $("fcSymbol").value, portfolio: whole(), kind: $("fcKind").value, horizon: Number($("fcHorizon").value), years: Number($("fcYears").value), models});
+      const run = await begin(models);
       if (id !== latest) {
         api(`/api/forecast/runs/${run.id}`, null, "DELETE").catch(() => {});
         return;
       }
-      running = run.id;
-      while (true) {
-        await new Promise(done => setTimeout(done, POLL_MS));
-        if (id !== latest) return;
-        const now = await api(`/api/forecast/runs/${run.id}`);
-        if (id !== latest) return;
-        if (now.error) throw new Error(now.error);
-        if (now.result) {
-          stop();
-          draw(now.result);
-          $("fcMsg").textContent = Object.entries(now.result.errors).map(([name, why]) => `${name} was left out: ${why}.`).join(" ");
-          return;
-        }
-        if (now.progress.name) {
-          $("fcBar").hidden = false;
-          $("fcBar").firstChild.style.width = pct(now.progress.part);
-          $("fcMsg").textContent = `Testing ${now.progress.name} on past prices, ${pct(now.progress.part, 0)} done. This can take a few minutes, and the rest of the app keeps working.`;
-        }
-      }
+      const found = await follow(run, id, ({name, part}) => {
+        $("fcBar").hidden = false;
+        $("fcBar").firstChild.style.width = pct(part);
+        $("fcMsg").textContent = `Testing ${name} on past prices, ${pct(part, 0)} done. This can take a few minutes, and the rest of the app keeps working.`;
+      });
+      if (id !== latest) return;
+      stop();
+      draw(found);
+      $("fcMsg").textContent = leftOut(found);
     } catch (err) {
       if (id !== latest) return;
       stop();
@@ -395,26 +414,35 @@
     show();
     addClear(form.querySelector("button"), out, message, wipe);
 
+    const ask = () => api(`/api/forecast/reports/${pick.value}`, Object.fromEntries([...inputs.querySelectorAll("[name]")].map(b => [b.name, b.value.trim() || chosen().inputs.find(i => i.name === b.name).value])));
+    keepFresh(out, 60, async () => {
+      const id = request, r = await ask();
+      return id === request && (() => drawReport(r));
+    }, message);
+    function drawReport(r) {
+      const minus = text => String(text).replace(/(^|[\s(])-(?=[\d$])/g, "$1−");    // as in the rest of the app
+      const part = (tag, text) => text ? `<${tag}>${safe(text)}</${tag}>` : "";
+      out.innerHTML = (r.headline ? `<div class="fcHead">${safe(r.headline)}</div>` : "") +
+        (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(minus(value))}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
+        (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[s.color ?? i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="read"></div>`).join("") +
+        (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(minus(cell ?? "n/a"))}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
+        (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
+      out.hidden = false;
+      const plots = out.querySelectorAll(".plot");
+      (r.charts || []).forEach((c, i) => lines(plots[i], plots[i].nextElementSibling, {
+        count: c.dates.length, when: n => day(c.dates[n]), at: dates(c.dates), format: FORMATS[c.format], axis: c.format === "percent" ? v => +(v * 100).toFixed(2) + "%" : FORMATS[c.format], label: c.title,
+        series: c.series.map((s, n) => ({...s, color: COLORS[s.color ?? n]})), idle: "Point at the chart for a day's values."
+      }));
+    }
+
     form.onsubmit = async e => {
       e.preventDefault();
       const id = ++request;
       message.textContent = "Working…";
       try {
-        const r = await api(`/api/forecast/reports/${pick.value}`, Object.fromEntries([...inputs.querySelectorAll("[name]")].map(b => [b.name, b.value.trim() || chosen().inputs.find(i => i.name === b.name).value])));
+        const r = await ask();
         if (id !== request) return;
-        const minus = text => String(text).replace(/(^|[\s(])-(?=[\d$])/g, "$1−");    // as in the rest of the app
-        const part = (tag, text) => text ? `<${tag}>${safe(text)}</${tag}>` : "";
-        out.innerHTML = (r.headline ? `<div class="fcHead">${safe(r.headline)}</div>` : "") +
-          (r.facts ? `<div class="fcFacts">${r.facts.map(([label, value, why]) => `<div><span class="dim">${safe(label)}</span><b>${safe(minus(value))}</b>${part("small", why)}</div>`).join("")}</div>` : "") +
-          (r.charts || []).map(c => `${part("h3", c.title)}<div class="fcKey">${c.series.map((s, i) => `<span>${mark({color: COLORS[s.color ?? i]})}${safe(s.name)}</span>`).join("")}</div><div class="plot"></div><div class="read"></div>`).join("") +
-          (r.tables || []).map(t => `${part("h3", t.title)}<div class="wide"><table><tr>${t.head.map(h => `<th>${safe(h)}</th>`).join("")}</tr>${t.rows.map(row => `<tr>${row.map(cell => `<td>${safe(minus(cell ?? "n/a"))}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") +
-          (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
-        out.hidden = false;
-        const plots = out.querySelectorAll(".plot");
-        (r.charts || []).forEach((c, i) => lines(plots[i], plots[i].nextElementSibling, {
-          count: c.dates.length, when: n => day(c.dates[n]), at: dates(c.dates), format: FORMATS[c.format], axis: c.format === "percent" ? v => +(v * 100).toFixed(2) + "%" : FORMATS[c.format], label: c.title,
-          series: c.series.map((s, n) => ({...s, color: COLORS[s.color ?? n]})), idle: "Point at the chart for a day's values."
-        }));
+        drawReport(r);
         message.textContent = "";
       } catch (err) {
         if (id !== request) return;

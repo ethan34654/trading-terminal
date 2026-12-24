@@ -58,16 +58,16 @@
   function bars(box, read, models, idle) {
     const draw = () => {
       const W = Math.max(box.clientWidth, 300), ROW = 26, NAME = W < 560 ? 130 : 210, PAD = 56, TOP = 20;
-      const low = Math.min(0, ...models.map(m => m.skill)), high = Math.max(0, ...models.map(m => m.skill)), span = high - low || 1;
-      const x = v => NAME + PAD + (v - low) / span * (W - NAME - 2 * PAD), zero = x(0), H = TOP + models.length * ROW + 4;
+      const {ticks, low, high, digits} = roundTicks(Math.min(0, ...models.map(m => m.skill)), Math.max(0, ...models.map(m => m.skill))), span = high - low;
+      const x = v => NAME + PAD + (v - low) / span * (W - NAME - 2 * PAD), zero = x(0), bottom = TOP + models.length * ROW + 4, H = bottom + 20;
       const letters = Math.floor(NAME / 7);
       box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${safe(models.map(m => `${m.name} ${signed(m.skill)}`).join(", "))}">
-        <text x="${zero - 6}" y="12" text-anchor="end">${zero > NAME + 110 ? "Larger errors" : ""}</text><text x="${zero + 6}" y="12">${W - zero > 110 ? "Smaller errors" : ""}</text>` + models.map((m, i) => {
+        <text x="${zero - 6}" y="12" text-anchor="end">${zero > NAME + 110 ? "Larger errors" : ""}</text><text x="${zero + 6}" y="12">${W - zero > 110 ? "Smaller errors" : ""}</text>` + plotBox(NAME, TOP, W - 1, bottom, ticks.map(x)) + ticks.map(v => `<text x="${x(v)}" y="${H - 5}" text-anchor="middle">${signedTick(v, digits)}</text>`).join("") + models.map((m, i) => {
         const y = TOP + i * ROW, to = x(m.skill), wide = Math.abs(to - zero), r = Math.min(4, wide), up = m.skill >= 0, side = up ? 1 : -1;
         const shape = `M${zero},${y + 5}h${side * (wide - r)}q${side * r},0 ${side * r},${r}v${16 - 2 * r}q0,${r} ${-side * r},${r}h${-side * (wide - r)}z`;
         return `<g data-i="${i}"><rect class="hit" x="0" y="${y}" width="${W}" height="${ROW}" fill="transparent"/><text class="name" x="0" y="${y + 17}">${safe(m.name.length > letters ? m.name.slice(0, letters - 1) + "…" : m.name)}</text>
           <path d="${shape}" fill="var(--${up ? "up" : "down"})"/><text x="${to + side * 6}" y="${y + 17}" text-anchor="${up ? "start" : "end"}">${signed(m.skill)}</text></g>`;
-      }).join("") + `<line x1="${zero}" x2="${zero}" y1="${TOP}" y2="${H}" stroke="var(--dim)"/></svg>`;
+      }).join("") + `<line x1="${zero}" x2="${zero}" y1="${TOP}" y2="${bottom}" stroke="var(--dim)"/></svg>`;
       read.textContent = idle;
       box.firstChild.onpointermove = e => {
         const m = models[e.target.closest("g")?.dataset.i];
@@ -151,6 +151,8 @@
     }
     load();
   };
+
+  keepFresh($("mrSaved").closest("section"), 30, () => { if (!job) return load(); });
 
   // ---- tests, with the lab's own runs: one stock and a few models at a time
   let job = null;

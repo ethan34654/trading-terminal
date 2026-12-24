@@ -24,7 +24,7 @@ MATURITIES = {"3 Mo": 0.25, "6 Mo": 0.5, "1 Yr": 1, "2 Yr": 2, "3 Yr": 3, "5 Yr"
 SHORTEST = 1                                # year. Yields of bonds that are nearly due jump around and say little
 SPANS = (3, 5, 8, 12)                       # years to maturity, where one group of similar bonds ends and the next begins
 FEWEST = 20                                 # bonds that a median needs
-KEEP_SECONDS = 12 * 3600
+KEEP_SECONDS = 6 * 3600     # iShares publishes the lists once a day
 CUT_AT = 32                                 # signs. Longer names are cut off in the lists
 
 # How names differ between a company and the part of it that borrows. Such a part has the company's name and only these words after it

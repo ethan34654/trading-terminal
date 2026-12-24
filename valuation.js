@@ -286,5 +286,5 @@
     else typed[open].use = boxes.filter(b => b.checked).map(b => b.dataset.use).join() || "none";
     recalculate();
   };
-  document.addEventListener("autorefresh", update);
+  keepFresh($("valOut"), 3, update);
 })();

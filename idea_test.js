@@ -123,7 +123,7 @@
       `<tr><td>${day(p.date)}</td><td>${p.stocks.map(s => `${s.symbol} ${s.score}`).join(", ") || "None passed, all in cash"}</td></tr>`));
   }
 
-  // Only runs when asked, never on the automatic refresh, because it downloads years of prices for every stock.
+  // Runs when asked. A result that stays on screen is worked out again twice a day, because it downloads years of prices for every stock.
   $("itForm").onsubmit = async e => {
     e.preventDefault();
     const id = ++latest;
@@ -151,5 +151,9 @@
     $("itMsg").textContent = "";
   }
   addClear($("itForm").querySelector("button"), $("itOut"), $("itMsg"), clear);
+  keepFresh($("itOut"), 12 * 60, async () => {
+    const id = latest, r = await api(`/api/idea-test?years=${$("itYears").value}`);
+    return id === latest && (() => draw(r));
+  }, $("itMsg"));
   $("itYears").onchange = clear;    // a result for another period than the one in the box would be easy to misread
 })();

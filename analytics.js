@@ -134,6 +134,13 @@ const analytics = (() => {
     Object.values(views).forEach(v => { v.stale = true; });
     if (open && views[open].load) update(views[open]);
   }
+  // The open view follows the prices. It works on daily ones, so it doesn't need to be quick
+  keepFresh($("anViews"), 30, async () => {
+    const v = views[open];
+    if (!v?.load || v.stale || v.body.hidden) return;
+    const id = v.request, r = await v.load();
+    return id === v.request && v.key === open && (() => v.draw(r));
+  }, () => views[open].message);
   document.addEventListener("traded", changed);
   document.addEventListener("cashchanged", changed);
 

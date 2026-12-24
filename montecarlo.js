@@ -67,7 +67,7 @@
     const years = Array.from({length: Math.floor(r.years / every) + 1}, (_, i) => i * every);
     const goal = r.target <= max ? `<line class="goal" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(r.target)}" y2="${y(r.target)}"/><text class="goalText" x="${LEFT + 4}" y="${y(r.target) - 5}">Your goal, ${short(r.target)}</text>` : "";
     $("mcFan").innerHTML = svg("Range of simulated account values over time", ticks(max).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`).join("") +
-      years.map(n => `<text x="${x(n * 12)}" y="${H - 8}" text-anchor="middle">${n ? n : "Now"}</text>`).join("") +
+      plotBox(LEFT, TOP, W - RIGHT, H - BOTTOM, years.map(n => x(n * 12))) + years.map(n => `<text x="${x(n * 12)}" y="${H - 8}" text-anchor="middle">${n ? n : "Now"}</text>`).join("") +
       `<path d="${area(c.bands[5], c.bands[95])}" fill="${COLOR}" opacity=".18"/><path d="${area(c.bands[25], c.bands[75])}" fill="${COLOR}" opacity=".3"/>
        ${goal}<path d="${line(c.bands[50])}" fill="none" stroke="${COLOR}" stroke-width="2" stroke-linejoin="round"/>
        <line id="mcCross" y1="${TOP}" y2="${H - BOTTOM}" stroke="var(--text)" visibility="hidden"/>`);
@@ -103,7 +103,7 @@
     const labels = Array.from({length: n}, (_, i) => i).filter(i => i % every === 0 && i < n - 1);
     const at = x(r.target), inside = at >= LEFT && at <= W - RIGHT - slot, flip = at > W * 0.65;
     $("mcBars").innerHTML = svg("How many simulated runs ended at each value", ticks(max).map(p => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(p)}" y2="${y(p)}"/><text x="${LEFT - 8}" y="${y(p) + 4}" text-anchor="end">${+(p * 100).toFixed(1)}%</text>`).join("") +
-      half("mcLoss", 0, even, "var(--down)") + half("mcGain", even, W, "var(--up)") + labels.map(i => `<text x="${LEFT + i * slot}" y="${H - 8}" text-anchor="middle">${short(from + i * width)}</text>`).join("") +
+      plotBox(LEFT, TOP, W - RIGHT, H - BOTTOM, labels.map(i => LEFT + i * slot)) + half("mcLoss", 0, even, "var(--down)") + half("mcGain", even, W, "var(--up)") + labels.map(i => `<text x="${LEFT + i * slot}" y="${H - 8}" text-anchor="middle">${short(from + i * width)}</text>`).join("") +
       (inside ? `<line class="goal" x1="${at}" x2="${at}" y1="${TOP - 8}" y2="${H - BOTTOM}"/><text class="goalText" x="${at + (flip ? -6 : 6)}" y="${TOP - 6}" text-anchor="${flip ? "end" : "start"}">Your goal, ${short(r.target)}</text>` : "") +
       parts.map((_, i) => `<rect data-i="${i}" x="${LEFT + i * slot}" y="${TOP}" width="${slot}" height="${H - TOP - BOTTOM}" fill="transparent"/>`).join(""));
     const idle = `Each bar is the part of the runs that ended in that range. Red is less than the ${whole(r.put_in)} you put in, and green is more. The last bar holds everything above it. Point at a bar for its numbers.`;
@@ -167,6 +167,16 @@
   document.addEventListener("portfolio", suggest);
   suggest();
 
+  const ask = () => api("/api/montecarlo", {target: Number($("mcTarget").value), years: Number($("mcYears").value), monthly: Number($("mcMonthly").value)});
+  let shownFor = null;    // the numbers in the boxes that the result is for
+  const typed = () => ["mcTarget", "mcYears", "mcMonthly"].map(id => $(id).value).join();
+  keepFresh($("mcOut"), 60, async () => {
+    const id = latest;
+    if (typed() !== shownFor) return;    // you are about to ask for something else
+    const r = await ask();
+    return id === latest && typed() === shownFor && (() => draw(r));
+  }, $("mcMsg"));
+
   $("mcForm").onsubmit = async e => {
     e.preventDefault();
     const id = ++latest;
@@ -174,8 +184,9 @@
     button.disabled = true;
     $("mcMsg").textContent = "Simulating… The first run of the day downloads up to 10 years of prices.";
     try {
-      const r = await api("/api/montecarlo", {target: Number($("mcTarget").value), years: Number($("mcYears").value), monthly: Number($("mcMonthly").value)});
+      const wanted = typed(), r = await ask();
       if (id !== latest) return;
+      shownFor = wanted;
       draw(r);
       $("mcMsg").textContent = "";
     } catch (error) {

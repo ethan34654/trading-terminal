@@ -71,8 +71,9 @@
     let lines = "";
     for (let i = 0; low + i * step <= high + step / 2; i++) {
       const v = low + i * step;
-      lines += `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(step < 0.1 ? 2 : step % 1 ? (step === 0.25 ? 2 : 1) : 0)}</text>`;
+      lines += `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${Math.abs(v) < 1e-9 ? "edge" : "grid"})"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(step < 0.1 ? 2 : step % 1 ? (step === 0.25 ? 2 : 1) : 0)}</text>`;
     }
+    lines += plotBox(left, top, width - 1, height - bottom, list.map((_, i) => left + slot * (i + 0.5)));
     const every = Math.ceil(64 / slot);
     $("epsPlot").innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="Actual and expected profit per share for the last ${list.length} reports. The table below has every number.">${lines}` +
       list.map((r, i) => {
@@ -162,6 +163,11 @@
       if (id === latest) $("epsMsg").textContent = e.message;
     }
   }
+
+  keepFresh($("epsOut"), 60, async () => {
+    const id = latest, r = await api(`/api/earnings/${encodeURIComponent(shown.symbol)}`);
+    return id === latest && (() => draw(shown = r));
+  }, $("epsMsg"));
 
   let width = 0;
   new ResizeObserver(() => {

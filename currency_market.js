@@ -28,7 +28,7 @@
       .fmScale i{width:120px;height:10px;background:linear-gradient(90deg in oklab,#2370cd,#383838,#b8383a)}
     </style>
     <section>
-      <div class="row fmHead"><h2>Currency ranking</h2><div class="row"><label for="fmBase" class="dim">Measured in</label><select id="fmBase"></select></div></div>
+      <div class="row fmHead"><h2>Currency ranking</h2><div class="row"><label for="fmBase" class="dim">Measured in</label><select id="fmBase"></select><button type="button" id="fmRefresh" class="plain">Refresh</button></div></div>
       <div id="fmRankMsg" role="status">Loading exchange rates…</div>
       <div id="fmRankBody" hidden>
         <div class="picks" id="fmPeriods" role="group" aria-label="Period of the bars"></div>
@@ -118,11 +118,9 @@
   const upper = text => text[0].toUpperCase() + text.slice(1);
   const price = v => v.toLocaleString("en-US", v < 20 ? {minimumFractionDigits: 4, maximumFractionDigits: v < 0.1 ? 6 : 4} : {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const rate = v => `${fixed(v, 2)}%`;
-  const bar = (n, low, high, look = n < 0 ? "down" : "", mark = null) => {
-    const span = high - low || 1;
-    return `<div class="fmBar"><i class="${look} ${n < 0 ? "less" : ""}" style="left:${(Math.min(n, 0) - low) / span * 100}%;width:${Math.abs(n) / span * 100}%"></i><b style="left:${-low / span * 100}%"></b>${mark === null ? "" : `<b class="now" style="left:${(mark - low) / span * 100}%"></b>`}</div>`;
-  };
-  const reach = values => [Math.min(0, ...values), Math.max(0, ...values)];
+  const bar = (n, {at, lines}, look = n < 0 ? "down" : "", mark = null) =>
+    `${lines}<div class="fmBar"><i class="${look} ${n < 0 ? "less" : ""}" style="left:${at(Math.min(n, 0))}%;width:${Math.abs(at(n) - at(0))}%"></i>${mark === null ? "" : `<b class="now" style="left:${at(mark)}%"></b>`}</div>`;
+  const gridOf = (values, write) => barGrid(Math.min(0, ...values), Math.max(0, ...values), write);
   const facts = rows => rows.map(([name, value, about, look = ""]) => `<div>${name}<b class="${look}">${value}</b>${about}</div>`).join("");
   const monthOf = (iso, every) => every === "month" ? day(iso, {month: "short", year: "numeric"}) : day(iso);
 
@@ -170,9 +168,9 @@
     const when = key === "ytd" ? "this year" : key === "day" ? "in the past day" : `in the past ${period.replace(/^1 /, "")}`;
     const words = x => `${the(x.code)} (${signedPct(x[key])})`;
     $("fmRankHead").textContent = `Strongest ${when}: ${words(rows[0])}. Weakest: ${words(rows.at(-1))}. Measured against ${the(r.base)}.`;
-    const [low, high] = reach(rows.map(x => x[key])), average = r.base === AVERAGE;
-    table($("fmRank"), ["Currency", "", ...(average ? [] : [`Price in ${r.base}`]), ...PERIODS.map(p => p[1])], rows.map(x =>
-      `<tr><td>${average ? safe(x.name) : `<button class="link" data-pair="${x.code}" title="Show its chart">${safe(x.name)}</button>`}<small>${x.code}</small></td><td>${bar(x[key], low, high)}</td>${average ? "" : `<td>${price(x.rate)}</td>`}${PERIODS.map(([k]) => `<td class="${k === key ? "on" : ""}">${change(x[k])}</td>`).join("")}</tr>`));
+    const grid = gridOf(rows.map(x => x[key]), signedTick), average = r.base === AVERAGE;
+    table($("fmRank"), ["Currency", grid.head, ...(average ? [] : [`Price in ${r.base}`]), ...PERIODS.map(p => p[1])], rows.map(x =>
+      `<tr><td>${average ? safe(x.name) : `<button class="link" data-pair="${x.code}" title="Show its chart">${safe(x.name)}</button>`}<small>${x.code}</small></td><td>${bar(x[key], grid)}</td>${average ? "" : `<td>${price(x.rate)}</td>`}${PERIODS.map(([k]) => `<td class="${k === key ? "on" : ""}">${change(x[k])}</td>`).join("")}</tr>`));
     $("fmRankNote").textContent = (average ? `The average counts all ${r.rows.length} currencies here equally. ` : "The price is what one unit of a currency costs. Click a name for its chart. ") +
       `Exchange rates from Yahoo, latest ${day(rows.map(x => x.date).sort().at(-1))}, and may be delayed. Days on which one rate was far from the days around it are left out as mistakes in the data. The Hong Kong dollar is tied to the US dollar, and China steers the yuan, so these two move little against it.`;
   }
@@ -189,8 +187,8 @@
   function drawTogether() {
     const r = ranked, c = r.correlations, rows = [...r.rows].sort((a, b) => b.volatility_year - a.volatility_year);
     ready("fmTogether");
-    const high = Math.max(...rows.flatMap(x => [x.volatility_month, x.volatility_year]));
-    table($("fmSwings"), ["Currency", "", "Past month", "Past year"], rows.map(x => `<tr><td>${safe(x.name)}</td><td>${bar(x.volatility_year, 0, high, "plainBar", x.volatility_month)}</td><td>${pct(x.volatility_month)}</td><td>${pct(x.volatility_year)}</td></tr>`));
+    const grid = gridOf(rows.flatMap(x => [x.volatility_month, x.volatility_year]), pctTick);
+    table($("fmSwings"), ["Currency", grid.head, "Past month", "Past year"], rows.map(x => `<tr><td>${safe(x.name)}</td><td>${bar(x.volatility_year, grid, "plainBar", x.volatility_month)}</td><td>${pct(x.volatility_month)}</td><td>${pct(x.volatility_year)}</td></tr>`));
     const two = v => fixed(Math.abs(v) < 0.005 ? 0 : v, 2), color = v => `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;
     const [near] = c.closest, [far] = c.furthest;
     $("fmMatrixHead").textContent = near ? `Closest: ${names[near.a]} and ${names[near.b]}, at ${two(near.value)}. Least alike: ${names[far.a]} and ${names[far.b]}, at ${two(far.value)}. Both measured against ${the(r.base)}.` : "";
@@ -226,15 +224,15 @@
       ...(r.so_far === null ? [] : [["Exchange rates, since you bought", signed(r.so_far), `on stocks priced in other currencies`, tone(r.so_far)]]),
     ]);
     $("fmShock").innerHTML = [5, 10, 20].map(n => `<button type="button" data-shock="${n}" aria-pressed="${n === chosen.shock}">${n}%</button>`).join("");
-    const most = Math.max(...r.rows.map(x => x.part), 0.0001);
+    const grid = gridOf([...r.rows.map(x => x.part), 0.0001], pctTick);
     const sources = list => list.slice(0, 4).map(f => safe(f.name)).join(", ") + (list.length > 4 ? ` and ${list.length - 4} more` : "");
     // A world fund brings dozens of currencies with a crumb each, so those share a row
     const crumbs = abroad.filter(x => x.part < 0.005), together = crumbs.length > 2;
     const rest = {code: "+", name: `${crumbs.length} smaller currencies`, from: crumbs.map(x => ({name: x.name})), value: crumbs.reduce((sum, x) => sum + x.value, 0), part: crumbs.reduce((sum, x) => sum + x.part, 0), month: null, year: null};
     const rows = together ? [...r.rows.filter(x => !crumbs.includes(x) && x !== unknown), rest, ...(unknown ? [unknown] : [])] : r.rows;
-    table($("fmMine"), ["Currency", "", "Value", "Of account", "1 month", "1 year", `A ${chosen.shock}% move`], rows.map(x => {
+    table($("fmMine"), ["Currency", grid.head, "Value", "Of account", "1 month", "1 year", `A ${chosen.shock}% move`], rows.map(x => {
       const foreign = x.code !== own && x.code !== "?";
-      return `<tr><td>${x.code === "?" ? "Not known" : safe(x.name)}<small>${sources(x.from)}</small></td><td>${bar(Math.max(x.part, 0), 0, most, foreign ? "plainBar" : "grey")}</td><td>${money(x.value, 0)}</td><td>${pct(x.part)}</td>` +
+      return `<tr><td>${x.code === "?" ? "Not known" : safe(x.name)}<small>${sources(x.from)}</small></td><td>${bar(Math.max(x.part, 0), {...grid, at: v => Math.max(0, grid.at(v))}, foreign ? "plainBar" : "grey")}</td><td>${money(x.value, 0)}</td><td>${pct(x.part)}</td>` +
         (foreign ? `<td>${x.code === "+" ? "" : change(x.month)}</td><td>${x.code === "+" ? "" : change(x.year)}</td><td>±${money(Math.abs(x.value) * size, 0)}</td>` : `<td colspan="3" class="dim">${x.code === own ? "Your portfolio's own currency" : ""}</td>`) + "</tr>";
     }));
     $("fmMineNote").textContent = `A company counts in the currency it reports its results in, so a Japanese company bought in New York counts as yen. A fund counts by what its holdings are priced in, and a fund that hedges its currencies counts in its own. ` +
@@ -288,7 +286,7 @@
 
   async function loadPair() {
     const id = ++pairId;
-    if (pair) $("fmPairMsg").textContent = "Loading…";
+    if (pair && (pair.one !== chosen.one || pair.other !== chosen.other)) $("fmPairMsg").textContent = "Loading…";
     try {
       const r = await api(`/api/currency-market/pair?one=${chosen.one}&other=${chosen.other}`);
       if (id === pairId) { pair = r; drawPair(); }
@@ -376,9 +374,9 @@
     const rows = Object.entries(interest.rates).sort((a, b) => b[1].now - a[1].now);
     if (!rows.length) { $("fmRatesMsg").textContent = "No interest rates right now. Try again in 15 minutes."; return; }
     ready("fmRates", interest.failed.length ? `No answer from ${interest.failed.join(" and ")}, so some rates are missing or older.` : "");
-    const base = interest.rates[ranked.base], [low, high] = reach(rows.map(r => r[1].now));
+    const base = interest.rates[ranked.base], grid = gridOf(rows.map(r => r[1].now), (v, digits) => `${fixed(v, digits)}%`);
     $("fmRatesHead").textContent = `Highest: ${the(rows[0][0])} at ${rate(rows[0][1].now)}. Lowest: ${the(rows.at(-1)[0])} at ${rate(rows.at(-1)[1].now)}.`;
-    table($("fmRates"), ["Currency", "", "Interest rate", ...(base ? [`Against ${ranked.base}`] : [])], rows.map(([code, r]) => `<tr><td>${safe(names[code])}<small>${upper(r.kind)}, ${monthOf(r.day, r.every)}</small></td><td>${bar(r.now, low, high, "plainBar")}</td><td>${rate(r.now)}</td>` +
+    table($("fmRates"), ["Currency", grid.head, "Interest rate", ...(base ? [`Against ${ranked.base}`] : [])], rows.map(([code, r]) => `<tr><td>${safe(names[code])}<small>${upper(r.kind)}, ${monthOf(r.day, r.every)}</small></td><td>${bar(r.now, grid, "plainBar")}</td><td>${rate(r.now)}</td>` +
       (base ? `<td>${code === ranked.base ? "" : `${r.now > base.now ? "+" : ""}${fixed(r.now - base.now, 2)} points`}</td>` : "") + "</tr>"));
     const missing = Object.keys(names).filter(c => !interest.rates[c]);
     $("fmRatesNote").textContent = `Most are what banks charge each other for 3 months, as the average of a month. For the pound it is the overnight rate, and for the rupee and the real the central bank's rate, because nothing better is free, so compare those with care. ` +
@@ -406,7 +404,14 @@
     }
     bringUpLoading($("fmMajors").closest("section"), loading);
   });
-  document.addEventListener("autorefresh", () => { if (started && isOpen()) { loadRanking(); loadMine(); loadPair(); loadForward(); } });
+  const prices = () => Promise.all([loadRanking(), loadMine(), loadPair(), loadForward()]);
+  document.addEventListener("autorefresh", () => { if (started && isOpen()) prices(); });
+  keepFresh($("fmRatesMsg").closest("section"), 180, () => { if (started) return loadRates(); });    // most are averages of a month
+  $("fmRefresh").onclick = async () => {
+    $("fmRefresh").disabled = true;
+    await Promise.all([prices(), loadRates()]);
+    $("fmRefresh").disabled = false;
+  };
   for (const event of ["traded", "cashchanged"]) document.addEventListener(event, () => { if (started) loadMine(); });
   start();
 })();

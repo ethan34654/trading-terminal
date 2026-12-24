@@ -19,8 +19,9 @@
       #ideasList .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
       #ideasList h4{font-size:14px;margin:0}
       #ideasList .ideaYear{margin:8px 0}
-      #ideasList .ideaYear svg{display:block;width:100%;height:92px;margin-top:4px;overflow:visible}
-      #ideasList .ideaYear div{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
+      #ideasList .ideaYear svg{display:block;width:100%;height:100px;overflow:visible}#ideasList .ideaYear .plotBox{vector-effect:non-scaling-stroke}.ideaYear .plotBox *{vector-effect:inherit}
+      .ideaPlot{display:grid;grid-template-columns:auto 1fr;gap:0 8px;margin:10px 0}.ideaAxis{position:relative;color:var(--dim);font-size:12px}.ideaAxis span{display:block;height:0;visibility:hidden}.ideaAxis b{position:absolute;right:0;translate:0 -50%;font-weight:400;white-space:nowrap}
+      #ideasList .ideaYear>div:last-child{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
       #ideasList ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
       #ideasList details{margin:4px 0 12px}
       #ideasList details p{margin:6px 0 0;max-width:90ch}
@@ -52,10 +53,10 @@
   // The past year as a line, in the space that a short list of weaknesses leaves
   function yearLine({symbol, year}) {
     if (!year || year.length < 2) return "";
-    const low = Math.min(...year), high = Math.max(...year), rose = year.at(-1) >= year[0];
-    const points = year.map((c, i) => `${(i / (year.length - 1) * 400).toFixed(1)},${(89 - (c - low) / (high - low || 1) * 86).toFixed(1)}`);
-    return `<div class="ideaYear"><h4>The past year</h4><svg viewBox="0 0 400 92" preserveAspectRatio="none" role="img" aria-label="${symbol} went from ${money(year[0])} to ${money(year.at(-1))}, between ${money(low)} and ${money(high)}">
-        <path d="M0,92L${points.join("L")}L400,92Z" fill="var(--${rose ? "up" : "down"})" opacity=".12"/><polyline points="${points.join(" ")}" fill="none" stroke="var(--${rose ? "up" : "down"})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+    const low = Math.min(...year), high = Math.max(...year), grid = roundTicks(low, high, 3), y = v => (grid.high - v) / (grid.high - grid.low) * 100, rose = year.at(-1) >= year[0];
+    const points = year.map((c, i) => `${(i / (year.length - 1) * 400).toFixed(1)},${y(c).toFixed(1)}`);
+    return `<div class="ideaYear"><h4>The past year</h4><div class="ideaPlot"><div class="ideaAxis" aria-hidden="true">${grid.ticks.map(v => `<span>${money(v)}</span><b style="top:${y(v)}%">${money(v)}</b>`).join("")}</div><svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="${symbol} went from ${money(year[0])} to ${money(year.at(-1))}, between ${money(low)} and ${money(high)}">
+        ${plotBox(0, 0, 400, 100, [100, 200, 300], grid.ticks.map(y))}<path d="M0,100L${points.join("L")}L400,100Z" fill="var(--${rose ? "up" : "down"})" opacity=".12"/><polyline points="${points.join(" ")}" fill="none" stroke="var(--${rose ? "up" : "down"})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg></div>
       <div><span>A year ago ${money(year[0])}</span><span>Low ${money(low)}, high ${money(high)}</span><span>Now ${money(year.at(-1))}</span></div></div>`;
   }
 
@@ -135,7 +136,7 @@
     if (current === idea) $("qty").value = shares;
   };
 
-  document.addEventListener("autorefresh", update);
+  keepFresh($("ideasMsg").closest("section"), 3, update);
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();

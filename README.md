@@ -202,7 +202,7 @@ Pick how long one candle is, then a range. Both change right away for the stock 
 | **1 hour** | 5 days to 2 years | 730 trading days, almost 3 years |
 | **1 minute** | 1, 5 or 7 trading days | About 8 trading days |
 
-Short candles show the time at the stock's own exchange and leave out dividends. The chart updates every 3 minutes, or when you click **Refresh chart**.
+Short candles show the time at the stock's own exchange and leave out dividends. The chart updates every 3 minutes (15 at night and on weekends), or when you click **Refresh chart**.
 
 ### Before and after market hours
 
@@ -498,7 +498,7 @@ Up to 5 years of reports for one company, with its next report date on top.
 - **The price after a report** is measured from the last close before it to the first close after it, and over 5 trading days, next to the S&P 500 on the first day.
 - **Sales and profit by year** opens Financial statements, where **Change on a year earlier** shows the growth.
 
-It updates only when you click **Show earnings**, and company figures are kept for 12 hours.
+It looks for changes every hour while it is on screen, and company figures are kept for 12 hours.
 
 ### Earnings reactions and dividend center
 
@@ -529,7 +529,7 @@ Click **Run the test** to see how the rules would have done. It covers only the 
 - **The list flatters the result.** The 32 companies were picked today because they are large and successful, so the comparison with holding all of them is the fairer one.
 - **Ties** are common with only two checks, and the app settles them by alphabet. The test tries 500 other orders and shows how much of the result was luck.
 
-Trading costs, taxes and interest on cash are left out. Prices are kept for 12 hours, and the test only runs when you click.
+Trading costs, taxes and interest on cash are left out. Prices are kept for 12 hours. A result that stays on screen is worked out again after that.
 
 ### Stock screener
 
@@ -540,7 +540,7 @@ Set limits on 15 figures, such as P/E, sales growth, return on equity, debt and 
 - **New matches** show above the tabs and on the Ideas tab. The stocks that pass when you save or change a screen are its starting point, so they don't cause alerts. If you open the app after a break, stocks that started passing meanwhile are announced then.
 - **Missing figures** never count as passing. Those stocks are listed separately with what is missing. If a stock couldn't be checked for a while, it is compared with the last time it could be, so coming back isn't news by itself.
 - **A stock that keeps crossing a limit** is announced at most once a day per screen.
-- **Sales growth, profit margin, debt to equity and free cash flow** aren't in Yahoo's lists, so the app looks them up per company, and only for stocks that pass your other filters. The first time can take a minute or two. After that they are kept for two days.
+- **Sales growth, profit margin, debt to equity and free cash flow** aren't in Yahoo's lists, so the app looks them up per company, and only for stocks that pass your other filters. The first time can take a minute or two. After that they are kept for a day.
 - **Free cash flow** is a part of sales, so it works for every currency. Type 0 under "At least" for companies with positive free cash flow. It says little about banks and insurers, and neither does their debt.
 - **Debt and free cash flow can differ from the stock details.** The screener works them out from the financial statements, and Yahoo's own ratios there can count them another way, such as with leases.
 
@@ -669,7 +669,7 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 
 ### Bonds
 
-The Bonds tab reads nothing until you open it. The first time takes about 15 seconds.
+The Bonds tab reads nothing until you open it. The first time takes about 15 seconds. Its free sources publish once a day, and the app looks for new numbers every few hours, or when you click **Refresh**.
 
 - **Yield curves** of the US since 1962, Canada since 2001, the euro area since 2004, and inflation-protected Treasuries since 2003. Compare them with each other or with any earlier day.
 - **Credit spreads** by rating are those of ICE BofA's bond indexes. FRED may only show their past three years. Moody's spreads go back to the 1980s, for two ratings.
@@ -693,7 +693,7 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 
 ### Commodities
 
-Nothing is downloaded until you open the tab. Prices are from the last finished trading day and are kept until the next one.
+Nothing is downloaded until you open the tab. The latest prices update every 10 minutes. Volatility and correlations use finished trading days, so they change once a day.
 
 - **Daily prices** are Yahoo's futures prices of 21 commodities, always of the nearest contract. When one contract takes over from the last, the price makes a step that nobody gained or lost. That step is in the returns and the volatility.
 - **Coal and nickel are monthly.** They are the International Monetary Fund's average price of each month, through FRED, and come out a few weeks after the month ends. Yahoo's only coal future ended in December 2025.
@@ -850,7 +850,26 @@ An alert goes off once, shows above the tabs, and can be turned on again. With *
 
 ### Automatic refresh
 
-While the page is open, whichever of its tabs you are on, the charts, portfolio, watchlist and any DCF or valuation result on screen update every 3 minutes. If the page is in a background browser tab, they update when you return to it. The news updates every hour, or when you click **Refresh news**. The backtest, the forecasts and the stock idea test update only when you run them.
+While the page is open, everything on it updates by itself. Sections only ask while they are on screen, and catch up when you scroll or switch back to them. That keeps requests to Yahoo low.
+
+| What | How often |
+|---|---|
+| Charts, portfolio, watchlist, price strip, DCF, valuation, risk numbers | 3 minutes |
+| Options | 5 minutes |
+| Commodities, exchange rates, Market tab | About 10 minutes |
+| REITs, volatility surface, company comparison, football field, rebalancing | 15 minutes |
+| Screener results, data quality, analytics, housing figures | 30 minutes |
+| News, economy, company research, earnings, funds, dividends, backtest, Monte Carlo, optimizer, stock risk, forecast tools | 1 hour |
+| Yield curves, credit spreads and interest rates abroad, which come out daily | 3 hours |
+| Prices of single bonds, which come out daily | 6 hours |
+| Seasonality, correlation network, efficient frontier, comparison with the index, which use finished days | 3 hours |
+| Stock idea test, compared forecasts | 12 hours |
+
+- **Slower sources:** the app often looks before there is anything new. Yields come out once a day, housing and most economic figures once a month, and company statements once a quarter.
+- **Nights and weekends:** outside 4 AM to 8 PM New York time on weekdays, nothing updates more than every 15 minutes.
+- **A background browser tab** updates when you return to it.
+- **If a source doesn't answer,** the old numbers stay, and the app tries again after a few minutes.
+- **What you typed or picked** stays as it was.
 
 ## Limits
 
@@ -951,6 +970,7 @@ This project is for education only and is not investment advice.
 | `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
 | `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `fresh.js` | Keeps sections on screen up to date without losing your place |
 | `bonds.py`, `bonds.js`, `my_bonds.js` | The Bonds tab |
 | `bond_lists.py`, `bond_rates.py`, `bond_math.py` | Prices of single bonds, yield curves and credit spreads, and the arithmetic of a bond |
 | `economy_countries.py` | The countries that can be added to the Economy tab |

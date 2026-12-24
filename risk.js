@@ -76,7 +76,7 @@
     if (view) [...$("anTabs").children].find(tab => tab.textContent === view).click();
     bringUp(document.querySelector(to).closest("section"), {behavior: "smooth"});
   };
-  document.addEventListener("autorefresh", update);
+  keepFresh($("riskMsg").closest("section"), 3, update);
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();

@@ -18,7 +18,7 @@ const alternatives = (() => {
     .altPlot text{fill:var(--dim);font-size:12px}.altPlot .grid{stroke:var(--grid)}.altPlot .zero{stroke:var(--edge)}
     .altLine{height:230px}
     .altBar{display:grid;grid-template-columns:minmax(50px,1fr) 58px;gap:8px;align-items:center}
-    .altBar>i{position:relative;height:12px}.altBar>i>i,.altBar>i>b{position:absolute;top:0;height:100%}.altBar>i>b{width:1px;background:var(--edge)}
+    .altBar>i{position:relative;height:12px}.altBar>i>i{position:absolute;top:0;height:100%}#reitKinds td>.barLines{right:72px}#reitKinds th .barScale{margin-right:66px}
     .altMeter{display:inline-block;width:56px;height:6px;margin-right:8px;border-radius:3px;background:var(--edge);vertical-align:middle;overflow:hidden}.altMeter i{display:block;height:100%;background:#338ced}
     #reitKinds{min-width:860px}#reitKinds th:nth-child(4),#reitKinds td:nth-child(4){width:24%}
     #reitTable{min-width:940px}#reitTable tr.shown td:first-child{box-shadow:inset 3px 0 var(--act)}
@@ -32,7 +32,7 @@ const alternatives = (() => {
   function whenOpen(message, work, fresh = 30 * 60 * 1000) {
     let at = 0, busy = null;
     const run = () => {
-      if (busy || !panel.classList.contains("open") || Date.now() - at < fresh) return busy;
+      if (busy || !panel.classList.contains("open") || Date.now() - at < fresh - 30 * 1000) return busy;    // the page's refresh doesn't come to the second
       return busy = work().then(() => at = Date.now(), e => message.textContent = `Couldn't load this at ${clock()}: ${e.message}`).finally(() => busy = null);
     };
     jobs.push(run);
@@ -52,11 +52,11 @@ const alternatives = (() => {
   const tile = (name, value, about = "") => `<div>${name}<b>${value}</b>${about}</div>`;
   const times = (v, digits = 1) => v == null ? "n/a" : `${fixed(v, digits)}×`;
   const big = (n, currency = "USD") => n == null ? "n/a" : inCurrency(n, currency, 0).replace(/[\d,.]+/, Math.abs(n).toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 1, minimumFractionDigits: 1}));
-  // A bar that goes left or right from the middle line. most: the longest of its column
-  const bar = (v, low, high) => {
-    if (v == null) return "n/a";
-    const span = high - low || 1, zero = -low / span * 100, long = Math.abs(v) / span * 100;
-    return `<div class="altBar"><i><i style="left:${v < 0 ? zero - long : zero}%;width:${long}%;background:var(--${v < 0 ? "down" : "up"})"></i><b style="left:${zero}%"></b></i>${change(v)}</div>`;
+  // A bar that goes left or right from the zero line, for a cell. The grid is that of its column
+  const bar = (v, {at, lines}) => {
+    if (v == null) return `${lines}<span>n/a</span>`;
+    const zero = at(0), long = Math.abs(at(v) - zero);
+    return `${lines}<div class="altBar"><i><i style="left:${v < 0 ? zero - long : zero}%;width:${long}%;background:var(--${v < 0 ? "down" : "up"})"></i></i>${change(v)}</div>`;
   };
   // What a number is and how it was worked out, in a list. method: the app's, {key: {name, how, source}}
   const howTo = method => `<ul>${Object.values(method).map(m => `<li><b>${safe(m.name)}:</b> ${safe(m.how)}.${m.source ? ` From ${safe(m.source)}${m.kind === "estimate" ? ", an estimate of this app" : ""}.` : ""}</li>`).join("")}</ul>`;
@@ -111,9 +111,9 @@ const alternatives = (() => {
       tile("Dividend yield", pct(m.yield), "Middle of those that own buildings"), tile("Price to FFO", times(m.p_ffo), "Estimated, middle REIT"),
       tile("Property yield", pct(m.property_yield), data.bond && m.property_yield != null ? `${fixed(Math.abs(m.property_yield - data.bond.rate) * 100, 1)} points ${m.property_yield < data.bond.rate ? "below" : "above"} the 10-year bond` : "Estimated, middle REIT"),
       tile("Debt", pct(m.debt_part, 0), "Of what the whole company is worth")].join("");
-    const all = data.kinds.map(k => k.year).filter(v => v != null), low = Math.min(0, ...all), high = Math.max(0, ...all);
-    table($("reitKinds"), ["What they own", "Market value", "This year", "Past year", "Dividend yield", "Price to FFO", "Property yield", "Debt", "Paid out"], data.kinds.map(k => `<tr><td><button type="button" class="link" data-kind-name="${k.kind}" title="Show only these below">${k.kind}</button><small>${k.count} REITs</small></td>
-      <td>${big(k.cap)}</td><td>${change(k.ytd)}</td><td>${bar(k.year, low, high)}</td><td>${pct(k.yield)}</td><td>${k.kind === LENDERS ? shown(k) : times(k.p_ffo)}</td><td>${pct(k.property_yield)}</td><td>${pct(k.debt_part, 0)}</td><td>${pct(k.payout, 0)}</td></tr>`));
+    const all = data.kinds.map(k => k.year).filter(v => v != null), grid = barGrid(Math.min(0, ...all), Math.max(0, ...all), signedTick);
+    table($("reitKinds"), ["What they own", "Market value", "This year", `Past year${grid.scale}`, "Dividend yield", "Price to FFO", "Property yield", "Debt", "Paid out"], data.kinds.map(k => `<tr><td><button type="button" class="link" data-kind-name="${k.kind}" title="Show only these below">${k.kind}</button><small>${k.count} REITs</small></td>
+      <td>${big(k.cap)}</td><td>${change(k.ytd)}</td><td>${bar(k.year, grid)}</td><td>${pct(k.yield)}</td><td>${k.kind === LENDERS ? shown(k) : times(k.p_ffo)}</td><td>${pct(k.property_yield)}</td><td>${pct(k.debt_part, 0)}</td><td>${pct(k.payout, 0)}</td></tr>`));
     $("reitHow").innerHTML = howTo(data.method);
     $("reitPicks").innerHTML = ["", ...data.kinds.map(k => k.kind)].map(k => `<button type="button" data-pick="${k}">${k || `All ${data.rows.length}`}</button>`).join("");
     $("reitMsg").textContent = `Prices from ${when(data.at)}, and figures from the latest reports. Price changes are up to the last close.` + (data.missing.length ? ` Yahoo has no statements for ${data.missing.join(", ")} yet.` : "");
@@ -142,8 +142,8 @@ const alternatives = (() => {
       r.doubt === "apart" && "Take this FFO with care: earnings minus interest, which should be close to it, gives a quite different number."].filter(Boolean).join(" ");
     $("reitDays").textContent = [r.until && `FFO is for the four quarters up to ${day(r.until)}`, r.balance_day && `debt is that of ${day(r.balance_day)}`].filter(Boolean).join(", and ") + (r.until || r.balance_day ? ". Source: Yahoo Finance." : "Source: Yahoo Finance.");
     if (!r.steps) return;
-    const most = Math.max(...r.steps.map(s => Math.abs(s[1])));
-    table($("reitSteps"), ["Step", "Amount", ""], r.steps.map(([name, v], i) => `<tr><td>${i === 3 ? `<b>${name}</b>` : name}</td><td>${v > 0 && i && i < 3 ? "+" : ""}${big(v)}</td><td><div style="height:12px;width:${Math.abs(v) / most * 100}%;min-width:${v ? 2 : 0}px;border-radius:0 3px 3px 0;background:${i === 3 ? BLUE : v < 0 ? "var(--down)" : "var(--edge)"}"></div></td></tr>`));
+    const grid = barGrid(0, Math.max(...r.steps.map(s => Math.abs(s[1]))), v => big(v));
+    table($("reitSteps"), ["Step", "Amount", grid.head], r.steps.map(([name, v], i) => `<tr><td>${i === 3 ? `<b>${name}</b>` : name}</td><td>${v > 0 && i && i < 3 ? "+" : ""}${big(v)}</td><td>${grid.lines}<div style="height:12px;width:${grid.at(Math.abs(v))}%;min-width:${v ? 2 : 0}px;border-radius:0 3px 3px 0;background:${i === 3 ? BLUE : v < 0 ? "var(--down)" : "var(--edge)"}"></div></td></tr>`));
     const against = [["Price to FFO", "p_ffo", v => times(v)], ["Dividend yield", "yield", v => pct(v)], ["Property yield", "property_yield", v => pct(v)], ["Debt", "debt_part", v => pct(v, 0)], ["FFO growth, latest year", "growth", v => pct(v)]];
     table($("reitPeers"), ["", r.symbol, kind ? `Middle of ${kind.count}` : "Middle"], against.map(([name, key, write]) => `<tr><td>${name}</td><td>${write(r[key])}</td><td>${kind ? write(kind[key]) : "n/a"}</td></tr>`));
     const now = {end: r.until, ffo: r.ffo, paid: r.dividend, now: true}, rows = [...r.years.filter(y => y.ffo != null), now], label = y => y.now ? "Now" : y.end.slice(0, 4);
@@ -153,7 +153,7 @@ const alternatives = (() => {
       const values = rows.flatMap(y => [y.ffo, y.paid || 0]), f = frame(W, H, [Math.min(0, ...values) * 1.1, Math.max(...values) * 1.08], v => own(v));
       place = i => f.across((i + 0.5) / rows.length);
       const wide = Math.min(30, W / rows.length / 4);
-      return f.grid + rows.map((y, i) => column(place(i) - wide - 1, wide, f.up(0), f.up(y.ffo), BLUE) + (y.paid ? column(place(i) + 1, wide, f.up(0), f.up(y.paid), ORANGE) : "")).join("") + names(rows.map((y, i) => [place(i), label(y)]), H);
+      return names(rows.map((y, i) => [place(i), label(y)]), H) + f.grid + rows.map((y, i) => column(place(i) - wide - 1, wide, f.up(0), f.up(y.ffo), BLUE) + (y.paid ? column(place(i) + 1, wide, f.up(0), f.up(y.paid), ORANGE) : "")).join("");
     };
     years.point = x => { const y = rows[near(rows.map((_, i) => place(i)), x)]; return `${label(y)}: FFO ${own(y.ffo)}${y.paid ? `, dividends ${own(y.paid)}, which is ${y.ffo > 0 ? pct(y.paid / y.ffo, 0) : "n/a"} of it` : ""}`; };
     years.again();

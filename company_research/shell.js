@@ -40,7 +40,7 @@ const companyResearch = (() => {
     </div>`;
   $("panel-research").prepend(section);
 
-  const parts = new Map();    // key -> {tab, box, draw, address, symbol}
+  const parts = new Map();    // key -> {tab, box, draw, address, symbol, data}
   let symbol = null, open = null;
   let round = 0;              // so a reply for an earlier company is dropped
 
@@ -80,20 +80,22 @@ const companyResearch = (() => {
     box.className = "coBars";
     const draw = () => {
       const width = Math.max(box.clientWidth, 280), height = 200, top = 22, bottom = 24;
-      const values = points.map(p => p[1] ?? 0), high = Math.max(0, ...values), low = Math.min(0, ...values);
-      const room = height - top - bottom - (low < 0 ? 16 : 0), scale = room / (high - low || 1), zero = top + high * scale;
-      const slot = width / points.length, wide = Math.min(56, slot * 0.6);
+      const values = points.map(p => p[1] ?? 0), {ticks, high, low} = roundTicks(Math.min(0, ...values), Math.max(0, ...values)), names = ticks.map(v => write(v));
+      const left = Math.max(...names.map(n => n.length)) * 7 + 14;
+      const room = height - top - bottom - (low < 0 ? 16 : 0), scale = room / (high - low), zero = top + high * scale;
+      const slot = (width - left) / points.length, wide = Math.min(56, slot * 0.6);
       const every = Math.ceil(58 / slot);    // so the labels don't run into each other
-      box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${safe(title)}. ${points.map(([l, v]) => `${l}: ${v == null ? "not available" : write(v)}`).join(", ").replace(/<[^>]*>/g, "")}">` +
+      box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${safe(title)}. ${points.map(([l, v]) => `${l}: ${v == null ? "not available" : write(v)}`).join(", ").replace(/<[^>]*>/g, "")}">` + plotBox(left, 1, width - 1, height - bottom, points.map((_, i) => left + slot * i), ticks.map(v => zero - v * scale)) +
+        ticks.map((v, i) => `<text x="${left - 8}" y="${zero - v * scale + 4}" text-anchor="end">${names[i]}</text>`).join("") +
         points.map(([label, v], i) => {
-          const x = slot * (i + 0.5), size = Math.abs(v ?? 0) * scale, up = (v ?? 0) >= 0, y = up ? zero - size : zero;
-          const r = Math.min(4, size, wide / 2), left = x - wide / 2;
-          const shape = up ? `M${left} ${zero}V${y + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${zero}z` : `M${left} ${zero}V${zero + size - r}q0 ${r} ${r} ${r}h${wide - 2 * r}q${r} 0 ${r} ${-r}V${zero}z`;
-          const said = (points.length - 1 - i) % every === 0, at = Math.max(28, Math.min(x, width - 28));    // so the outer labels aren't cut off
-          return `<g><title>${safe(label)}: ${v == null ? "not available" : write(v)}</title><rect x="${slot * i}" y="0" width="${slot}" height="${height}" fill="transparent"/>` +
+          const x = left + slot * (i + 0.5), size = Math.abs(v ?? 0) * scale, up = (v ?? 0) >= 0, y = up ? zero - size : zero;
+          const r = Math.min(4, size, wide / 2), from = x - wide / 2;
+          const shape = up ? `M${from} ${zero}V${y + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${zero}z` : `M${from} ${zero}V${zero + size - r}q0 ${r} ${r} ${r}h${wide - 2 * r}q${r} 0 ${r} ${-r}V${zero}z`;
+          const said = (points.length - 1 - i) % every === 0, at = Math.max(left + 28, Math.min(x, width - 28));    // so the outer labels aren't cut off
+          return `<g><title>${safe(label)}: ${v == null ? "not available" : write(v)}</title><rect x="${left + slot * i}" y="0" width="${slot}" height="${height}" fill="transparent"/>` +
             (v ? `<path d="${shape}" fill="${color || `var(--${up ? "up" : "down"})`}"/>` : "") +
             (said ? `<text class="value" x="${at}" y="${up ? y - 6 : zero + size + 14}" text-anchor="middle">${v == null ? "n/a" : write(v)}</text><text x="${at}" y="${height - 5}" text-anchor="middle">${safe(label)}</text>` : "") + "</g>";
-        }).join("") + `<line x1="0" x2="${width}" y1="${zero}" y2="${zero}" stroke="var(--dim)"/></svg>`;
+        }).join("") + `<line x1="${left}" x2="${width}" y1="${zero}" y2="${zero}" stroke="var(--dim)"/></svg>`;
     };
     draw();
     box.resized?.disconnect();
@@ -120,11 +122,13 @@ const companyResearch = (() => {
     const part = parts.get(key), id = round, wanted = symbol;
     if (!wanted || part.symbol === wanted) return;    // already there or on its way
     part.symbol = wanted;
+    part.data = null;
     part.box.innerHTML = '<p class="dim" role="status">Loading…</p>';
     try {
       const r = await api(part.address(wanted));
       if (id !== round) return;
       $("coName").innerHTML = `<b>${safe(r.name)}</b>${r.name === r.symbol ? "" : ` <span class="dim">${r.symbol}</span>`}`;
+      part.data = r;
       part.box.replaceChildren();
       part.draw(part.box, r, within(part.box));
     } catch (e) {
@@ -160,10 +164,24 @@ const companyResearch = (() => {
   function clear() {
     round++;
     symbol = null;
-    parts.forEach(p => { p.symbol = null; p.box.replaceChildren(); });
+    parts.forEach(p => { p.symbol = p.data = null; p.box.replaceChildren(); });
     $("coOut").hidden = true;
     $("coMsg").textContent = "";
   }
+
+  // Drawn again only if something changed, and not while you are typing in it
+  const facts = r => JSON.stringify({...r, downloaded: null});
+  keepFresh($("coOut"), 60, async () => {
+    const id = round, part = parts.get(open), wanted = symbol;
+    if (!wanted || part.symbol !== wanted || !part.data) return;
+    const r = await api(part.address(wanted));
+    if (id !== round || part !== parts.get(open) || facts(r) === facts(part.data) || part.box.contains(document.activeElement) && document.activeElement.matches("input")) return;
+    return () => {
+      part.data = r;
+      part.box.replaceChildren();
+      part.draw(part.box, r, within(part.box));
+    };
+  }, $("coMsg"));
 
   $("coForm").onsubmit = e => {
     e.preventDefault();

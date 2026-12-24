@@ -180,6 +180,7 @@
     const flip = now && x(now.x) > W * 0.7;
     box.innerHTML = `<svg width="${W}" height="${height}" role="img" aria-label="${label}">
       ${yTicks.map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${yText(v, yTicks[1] - yTicks[0])}</text>`).join("")}
+      ${plotBox(LEFT, TOP, W - RIGHT, height - BOTTOM, xTicks.map(x))}
       ${xTicks.map(v => `<text x="${x(v)}" y="${height - 6}" text-anchor="middle">${xText(v, xTicks[1] - xTicks[0])}</text>`).join("")}
       ${areas ? `<clipPath id="${id}up"><rect x="0" y="0" width="${W}" height="${Math.max(0, zero)}"/></clipPath><clipPath id="${id}down"><rect x="0" y="${zero}" width="${W}" height="${height}"/></clipPath>
         <path d="${closed}" fill="var(--up)" opacity=".16" clip-path="url(#${id}up)"/><path d="${closed}" fill="var(--down)" opacity=".16" clip-path="url(#${id}down)"/>
@@ -243,7 +244,7 @@
   }
   const expiryList = c => c.expiries.map(e => `<option value="${e.date}">${day(e.date)} (${days(e.days)})</option>`).join("");
 
-  function showChain() {
+  function showChain(first = true) {
     const c = chain;
     $("ocHead").textContent = `${c.name} (${c.symbol}), ${money(c.stock)}. Prices from ${moment(c.at)}${c.open ? "" : ", when the market last closed"}.`;
     $("ocExpiry").innerHTML = expiryList(c);
@@ -254,11 +255,11 @@
     $("ocOut").hidden = false;
     drawChain();
     if (picked && (picked.symbol !== c.symbol || picked.expiry !== c.expiry)) closeTicket();
-    strikes = typed = null;
+    if (first) strikes = typed = null;
     $("osHint").hidden = $("osCards").hidden = true;
     $("osBody").hidden = false;
     $("osAhead").max = Math.floor(c.days);
-    $("osAhead").value = Math.floor(c.days / 2);
+    if (first) $("osAhead").value = Math.floor(c.days / 2);
     buildStrategy();
   }
 
@@ -278,6 +279,16 @@
       else hideChain();
     }
   }
+  // Waits while you are buying something or typing a price, because the numbers would change under your hands
+  keepFresh($("panel-options"), 5, async () => {
+    if (!chain || picked || !$("osTrade").hidden || $("osLegs").contains(document.activeElement)) return;
+    const id = chainAsked, found = await api(`/api/options/chain/${encodeURIComponent(chain.symbol)}?expiry=${chain.expiry}`);
+    if (id !== chainAsked || !chain || picked || !$("osTrade").hidden || $("osLegs").contains(document.activeElement)) return;
+    return () => {
+      chain = found;
+      showChain(false);
+    };
+  }, () => $("ocMsg"));
   function hideChain() {
     chain = null;
     asked++;

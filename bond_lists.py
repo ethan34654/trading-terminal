@@ -19,7 +19,7 @@ import bond_math
 from fund_companies import date_in, ishares_file, number
 from upcoming import remember
 
-KEEP_SECONDS = 12 * 3600
+KEEP_SECONDS = 6 * 3600     # iShares publishes them once a day
 # Fund -> the kind of its bonds
 FUNDS = {"GOVT": "treasury", "TIP": "tips", "USIG": "company", "USHY": "high yield", "XGB.TO": "canada government", "XCB.TO": "canada company"}
 GOOD, BBB, BB, LOW, UNSURE = "A or better", "BBB", "BB", "B or lower", "Investment grade"

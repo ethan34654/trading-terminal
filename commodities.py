@@ -2,7 +2,7 @@
 contracts behind them, and which ones move together.
 
 Every source is free and needs no key:
-- Yahoo, for daily futures prices and the single contracts
+- Yahoo, for daily futures prices, the latest ones and the single contracts
 - the IMF's monthly averages through FRED, for coal and nickel. Yahoo's only coal future (MTF=F) ended in December 2025,
   and it never had one for nickel
 
@@ -18,15 +18,22 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
+from yfinance.data import YfData
 
 import economy
+import currencies
 from metrics import YEAR, today
+from performance import MARKET_TIME
 from shared import add_script, num
 import yahoo
 from trails import markets as how, traced
+from upcoming import remember
+from world import QUOTE_URL
 from yahoo import OLD_PRICE_DAYS, RETRY_SECONDS, finished_closes, plain_days, sound
 
 YEARS = 10
+LATEST_SECONDS = 9 * 60                      # between requests for the latest prices. The page asks every 10 minutes
+JUMP = 1.5                                   # a latest price this many times the last close is a mistake
 MARGIN = pd.DateOffset(years=1, days=20)     # so that the first year has the end of the one before it
 SWING_DAYS = 63                              # about three months, for the line of past volatility
 MONTHS = 60                                  # that the month-to-month numbers look back
@@ -124,6 +131,34 @@ def load_all():
     return {k: closes for k, closes in found.items() if closes is not None and len(closes) > 1}
 
 
+def fetch_latest():
+    """{id: (price, time)} of every future, with one request."""
+    names = {f"{key}=F": key for key in FUTURES}
+    reply = YfData().get_raw_json(QUOTE_URL, params={"symbols": ",".join(names)})    # yfinance has the key that Yahoo wants for this
+    found = {}
+    for q in reply["quoteResponse"]["result"]:
+        price, at, key = num(q.get("regularMarketPrice")), num(q.get("regularMarketTime")), names.get(q.get("symbol"))
+        if key and price and price > 0 and at and q.get("currency"):
+            found[key] = price / currencies.learn(q["symbol"], q["currency"])[1], at
+    if not found:
+        raise ValueError("no prices")
+    return found
+
+
+def with_latest(prices, latest):
+    """The same prices with that of the day that is still going on at the end, and the time of the newest one."""
+    found, newest = dict(prices), None
+    for key, (price, at) in latest.items():
+        closes = prices.get(key)
+        if closes is None:
+            continue
+        day = pd.Timestamp(at, unit="s", tz="UTC").tz_convert(MARKET_TIME).tz_localize(None).normalize()
+        if day > closes.index[-1] and 1 / JUMP < price / closes.iloc[-1] < JUMP:
+            found[key] = pd.concat([closes, pd.Series([price], index=pd.DatetimeIndex([day]))])
+        newest = max(newest or 0, at)
+    return found, newest
+
+
 # ------------------------------------------------------------------ working the figures out
 def before(closes, day):
     """The last price up to a day, or None if the prices only start later or have a gap of more than a month there."""
@@ -204,21 +239,24 @@ def about(key):
     return {"id": key, "name": name, "group": group, "unit": unit, "sign": sign, "digits": digits, "monthly": key in MONTHLY}
 
 
-def overview_of(prices, now):
-    """Everything the page shows at first. prices: from load_all."""
+def overview_of(prices, now, latest=None):
+    """Everything the page shows at first. prices: from load_all. latest: from fetch_latest, for prices and changes. How much
+    something swings and what moves together only use finished days."""
+    current, at = with_latest(prices, latest or {})
     rows, averages, first = [], {}, now.year - YEARS
     for key, closes in prices.items():
         monthly = key in MONTHLY
         averages[key] = month_averages(closes, now, monthly)
         if key in OTHERS:
             continue
+        finished, closes = closes, current[key]
         year = closes[closes.index > closes.index[-1] - pd.DateOffset(years=1)]
         rows.append({**about(key), "price": float(closes.iloc[-1]), "date": f"{closes.index[-1]:%Y-%m-%d}", "low": float(year.min()), "high": float(year.max()),
                      "old": (now - closes.index[-1]).days > (100 if monthly else OLD_PRICE_DAYS), "moves": moves(closes),
-                     "years": by_year(closes, first), "swing": None if monthly else swing(closes), "month_swing": month_swing(averages[key]),
+                     "years": by_year(closes, first), "swing": None if monthly else swing(finished), "month_swing": month_swing(averages[key]),
                      "points": rows_of(closes if monthly else thin(closes))})
     fresh = {k: c for k, c in prices.items() if k not in MONTHLY and (now - c.index[-1]).days <= OLD_PRICE_DAYS}    # one that ended would leave no days in common
-    return {"rows": rows, "years": list(range(first, now.year + 1)), "names": OTHERS, "missing": [about(k)["name"] for k in ORDER if k not in prices],
+    return {"rows": rows, "at": at, "years": list(range(first, now.year + 1)), "names": OTHERS, "missing": [about(k)["name"] for k in ORDER if k not in prices],
             "days": correlations(fresh, YEAR, FEW_DAYS),
             "months": correlations({k: a for k, a in averages.items() if len(a) > FEW_MONTHS}, MONTHS, FEW_MONTHS)}
 
@@ -289,7 +327,7 @@ def commodities():
     prices = load_all()
     if not any(key in prices for key in ORDER):
         raise HTTPException(502, "Neither Yahoo nor FRED sent any prices. Try again in 15 minutes")
-    return overview_of(prices, today())
+    return overview_of(prices, today(), remember(("commodity prices",), fetch_latest, LATEST_SECONDS)[0])
 
 
 @router.get("/api/commodities/{key}")

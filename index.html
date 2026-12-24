@@ -12,10 +12,10 @@ try { document.documentElement.dataset.theme = localStorage.getItem("theme") ===
 <script src="/lightweight-charts.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0a1118;--panel:#111b26;--line:#243444;--text:#e3ecf3;--dim:#8ea3b5;--up:#4cc9a0;--down:#f0776c;--act:#e8b84a;--link:#8cc2f7;--tabs:38px;
-  --grid:#1c2937;--edge:#46607a;--faint:#7389a0;--hover:#ffffff08;--mark:#1c3044;--fill:#e8b84a;--on:#0a1118;--top:112px}    /* --top: what stays above a scrolled page, measured by look.js */
+  --grid:#22313f;--frame:#3a4f63;--edge:#46607a;--faint:#7389a0;--hover:#ffffff08;--mark:#1c3044;--fill:#e8b84a;--on:#0a1118;--top:112px}    /* --grid and --frame: the lines and the border of charts. --top: what stays above a scrolled page, measured by look.js */
 /* The same colors for a light page, dark enough to read on white. The charts have theirs in LIGHT_CHART further down */
 :root[data-theme=light]{color-scheme:light;--bg:#f1f4f7;--panel:#ffffff;--line:#d5dee6;--text:#17242f;--dim:#55677a;--up:#0c7552;--down:#c0342a;--act:#8a5800;--link:#1a5fa8;
-  --grid:#e4eaf0;--edge:#a9b8c6;--faint:#66788a;--hover:#0000000a;--mark:#e0edfa;--fill:#ecb440;--on:#17242f}
+  --grid:#e1e7ee;--frame:#c6d1db;--edge:#a9b8c6;--faint:#66788a;--hover:#0000000a;--mark:#e0edfa;--fill:#ecb440;--on:#17242f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 *{scrollbar-width:thin}
@@ -203,6 +203,21 @@ section .picks>button:is([aria-selected=true],[aria-pressed=true]){color:var(--t
 .key i.block{width:10px;height:10px}
 .key i.dashed{height:0;background:none;border-top:3px dashed}
 .key svg{margin-right:6px;vertical-align:-1px}
+/* One look for every chart: thin lines at round numbers, a border and a scale. newChart, plotBox and barGrid draw them */
+.chartBox{border:1px solid var(--frame)}
+.plotBox{fill:none;stroke:var(--grid);shape-rendering:crispEdges}.plotBox .zero{stroke:var(--edge)}.plotBox rect{stroke:var(--frame)}
+.barLines{position:absolute;inset:0;border:solid var(--frame);border-width:0 1px;pointer-events:none}
+.barLines s{position:absolute;top:0;bottom:0;width:1px;background:var(--grid)}.barLines s.zero{background:var(--edge)}
+.barScale{position:relative;height:18px;color:var(--dim);font-size:12px;line-height:18px;font-weight:400;container-type:inline-size}
+.barScale span{position:absolute;top:0;translate:-50% 0;white-space:nowrap}.barScale span:first-child{translate:0}.barScale span:last-child{translate:-100% 0}
+@container (max-width:240px){.barScale span:not(:first-child,:last-child){display:none}}
+@container (max-width:75px){.barScale span:first-child{display:none}}
+/* A chart of bars that isn't in a table closes its border here, and with a line over its first bar */
+:not(th)>.barScale{border-top:1px solid var(--frame)}
+#moves h3+.move .barLines,.comBars>h3:first-child+div .barLines,.peerBars>span:first-child+.peerBar .barLines,.srOne+div+.srTrack .barLines,p+.crRow .barLines,p+.reach .barLines{border-top-width:1px}
+/* Bars that have a column of a table to themselves. The lines run through its rows, and the scale is in its head */
+td:has(>.barLines){position:relative}td>.barLines{inset-inline:6px}td>.barLines~*{position:relative}
+@media (max-width:640px){td>.barLines{inset-inline:4px}}
 .read{min-height:20px;margin-top:4px;color:var(--dim)}
 .read b{color:var(--text);font-weight:400}
 .hint{color:var(--dim)!important}    /* addClear sets this while a message line only says what the section does */
@@ -310,9 +325,10 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   #moves .move:last-child { border: 0; }
   #moves .link { justify-self: start; }
   #moves .bar { position: relative; height: 10px; }
+  #moves .barLines { inset: -14px 0; }
+  #moves .move.barAxis { padding: 2px 0; }
   #moves .bar i { position: absolute; top: 0; height: 100%; border-radius: 0 4px 4px 0; background: var(--up); }
   #moves .bar i.down { border-radius: 4px 0 0 4px; background: var(--down); }
-  #moves .bar b { position: absolute; top: -3px; width: 1px; height: 16px; background: var(--dim); }
   .pie { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; margin-top: 16px; }
   .pie svg { display: block; }
   .pie path { fill-rule: evenodd; stroke: var(--text); stroke-width: .35; stroke-linejoin: round; }
@@ -422,7 +438,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 </section>
 </div>
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
-<section><h2>Holdings</h2>
+<section><div class="row listHead"><h2>Holdings</h2><button type="button" id="holdingsRefresh" class="plain">Refresh</button></div>
   <div id="accountStats" class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
   <table id="holdings"><tr><td class="loading">Loading…</td></tr></table>
   <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
@@ -556,7 +572,7 @@ function showBubble(html, x, y, size = "") {
 }
 const hideBubble = () => bubble.hidden = true;
 
-const LIGHT_CHART = {"#111b26": "#ffffff", "#8ea3b5": "#55677a", "#1c2937": "#e4eaf0", "#243444": "#c6d1db", "#4cc9a0": "#0f8f66", "#f0776c": "#d0453a",
+const LIGHT_CHART = {"#111b26": "#ffffff", "#8ea3b5": "#55677a", "#22313f": "#e1e7ee", "#3a4f63": "#c6d1db", "#4cc9a0": "#0f8f66", "#f0776c": "#d0453a",
   "#e8b84a": "#a86f00", "#e3ecf3": "#17242f", "#ffffff": "#17242f", "#a9bac8": "#55677a", "#111b26cc": "#ffffffcc", "#c98f1e": "#a86f00", "#a585e8": "#7a55c7"};
 // Lines that are compared with each other. Seven colors that everyone can tell apart don't exist, so the last three are dashed
 // too. Each group is checked for color blindness, together with the amber of your account or by itself
@@ -564,14 +580,34 @@ const LINE_LOOKS = [{color: "#338ced"}, {color: "#d31763"}, {color: "#3bb0b0"}, 
 const isLight = () => document.documentElement.dataset.theme === "light";
 const ink = color => isLight() && LIGHT_CHART[color] || color;
 const inkAll = x => typeof x === "string" ? ink(x) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, inkAll(v)])) : x;
+// Round numbers from low to high for the lines of a chart, with the first and the last of them as its ends. digits: the decimals they need
+function roundTicks(low, high, count = 4) {
+  const raw = (high - low) / count || 0.001, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(n => n * ten).find(n => n >= raw * 0.999);
+  const first = Math.floor(low / step + 1e-9), last = Math.max(first + 1, Math.ceil(high / step - 1e-9));
+  const ticks = Array.from({length: last - first + 1}, (_, i) => (first + i) * step || 0);
+  return {ticks, low: ticks[0], high: ticks.at(-1), digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9))};
+}
+// The border of a drawn chart and the lines inside it. It goes before the marks, so they are on top. x and y: where the lines are
+const plotBox = (left, top, right, bottom, x = [], y = []) => `<g class="plotBox">${x.map(v => `<line x1="${v}" x2="${v}" y1="${top}" y2="${bottom}"/>`).join("")}${y.map(v => `<line x1="${left}" x2="${right}" y1="${v}" y2="${v}"/>`).join("")}<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></g>`;
+// The same for bars made of HTML. at(value) is a place on the scale in percent, lines go behind the bars, and scale is a row
+// with the numbers, and head the same for the head of a column. write(value, digits) writes one of them
+function barGrid(low, high, write, count) {
+  const t = roundTicks(low, high, count), at = v => (v - t.low) / (t.high - t.low) * 100;
+  const scale = `<div class="barScale" aria-hidden="true">${t.ticks.map(v => `<span style="left:${at(v)}%">${write(v, t.digits)}</span>`).join("")}</div>`;
+  return {...t, at, scale, head: `<span class="unseen">Bars</span>${scale}`, lines: `<div class="barLines" aria-hidden="true">${t.ticks.map(v => `<s class="${v ? "" : "zero"}" style="left:${at(v)}%"></s>`).join("")}</div>`};
+}
+const tickMoney = v => `${v < 0 ? "−" : ""}${currencySign(shownPortfolio.currency)}${Math.abs(v).toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 2})}`;
+const pctTick = (v, digits) => pct(v, Math.max(0, digits - 2)), signedTick = (v, digits) => signedPct(v, Math.max(0, digits - 2));
+
 const chartParts = new Map();    // {chart: [[it or one of its lines, its options for a dark page], ...]}
 // Every chart looks the same and shows everything it has, so the page scrolls normally over it. options changes that:
 // label: what it shows, for screen readers. axis: how to write a value next to it. fit: false for a chart that zooms.
 // Anything else goes to Lightweight Charts
 function newChart(box, {label, axis, fit = true, ...options} = {}) {
   options = {autoSize: true, handleScroll: false, handleScale: false, layout: {background: {color: "#111b26"}, textColor: "#8ea3b5"},
-    ...(axis && {localization: {priceFormatter: axis}}), ...options, grid: {vertLines: {visible: false}, horzLines: {color: "#1c2937"}, ...options.grid},
-    timeScale: {borderColor: "#243444", minBarSpacing: 0.01, ...options.timeScale}, rightPriceScale: {borderColor: "#243444", ...options.rightPriceScale}};    // the usual spacing can't fit many years on a phone
+    ...(axis && {localization: {priceFormatter: axis}}), ...options, grid: {vertLines: {color: "#22313f"}, horzLines: {color: "#22313f"}},
+    timeScale: {borderColor: "#3a4f63", minBarSpacing: 0.01, ...options.timeScale}, rightPriceScale: {borderColor: "#3a4f63", ...options.rightPriceScale}};    // the usual spacing can't fit many years on a phone
+  box.classList.add("chartBox");
   box.setAttribute("role", "group");    // not an image, because it has a link in it
   box.setAttribute("aria-label", label || "Chart");
   const chart = LightweightCharts.createChart(box, inkAll(options)), parts = [[chart, options]];
@@ -608,8 +644,7 @@ const chart = newChart($("chart"), {
   // Scrolling over the chart zooms it. Keep the newest candle in view then, because the price labels follow the last visible one.
   timeScale: {rightBarStaysOnScroll: true},
   handleScroll: {mouseWheel: false},
-  handleScale: true,
-  grid: {vertLines: {color: "#1c2937"}}
+  handleScale: true
 });
 const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"});
 const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
@@ -709,7 +744,7 @@ function drawChart(q) {
   chart.applyOptions({timeScale: {timeVisible: shown.interval !== "1d"}});
   $("chartNote").textContent = shown.interval === "1d" ? "" : `Times are ${q.zone} time. ` +
     (shown.interval === "1m" ? "Yahoo only keeps 1-minute prices for about a week." : "Yahoo keeps hourly prices for a little over 2 years.") +
-    " These candles leave out dividends, so older prices can differ a little from the 1-day candles. The chart updates every 3 minutes, or when you click Refresh chart.";
+    " These candles leave out dividends, so older prices can differ a little from the 1-day candles. The chart updates every 3 minutes, every 15 at night and on weekends, or when you click Refresh chart.";
   const outside = [];
   q.candles.forEach((c, i) => {
     if (c.outside && q.candles[i - 1]?.outside) outside.at(-1)[1] = i;
@@ -978,15 +1013,14 @@ function drawToday(t) {
 
 // Each stock's part of that, next to the pie chart
 function drawMoves(t) {
-  const stocks = t ? t.stocks : [], low = Math.min(0, ...stocks.map(s => s.amount)), high = Math.max(0, ...stocks.map(s => s.amount)), span = high - low || 1;
-  const at = n => (n - low) / span * 100;
+  const stocks = t ? t.stocks : [], amounts = stocks.map(s => s.amount), {at, lines, scale} = barGrid(Math.min(0, ...amounts), Math.max(0, ...amounts), tickMoney, 3);
   $("moves").classList.toggle("wide", stocks.some(s => s.name));    // "AAPL options" needs more space than "AAPL"
   $("moves").innerHTML = !stocks.length ? "" : `<h3>What moved your account ${tradingDay(t.date)}</h3>` + stocks.map(({symbol, name = symbol, amount, percent}) => {
     const color = tone(Math.round(amount * 100));
     return `<div class="move"><button type="button" class="link" data-show="${symbol}" title="Open this stock">${name}</button>
-      <div class="bar"><i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(amount) / span * 100}%"></i><b style="left:${at(0)}%"></b></div>
+      <div class="bar">${lines}<i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(at(amount) - at(0))}%"></i></div>
       <span class="${color}">${signed(amount)}</span><span>${percent === null ? "" : change(percent / 100, 2)}</span></div>`;
-  }).join("");
+  }).join("") + `<div class="move barAxis"><span></span>${scale}</div>`;
 }
 
 let portfolioProblem = "";
@@ -1130,6 +1164,11 @@ $("period").onchange = () => {
   if (asked) load(asked);
 };
 $("chartRefresh").onclick = refreshChart;
+$("holdingsRefresh").onclick = async () => {
+  $("holdingsRefresh").disabled = true;
+  await refresh();
+  $("holdingsRefresh").disabled = false;
+};
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
   if (!current) return;
   try {
@@ -1149,12 +1188,17 @@ else drawChartEmpty();
 refresh();
 loadWatchlist();
 
-// Refresh everything every 3 minutes. A hidden tab waits, then catches up when you come back to it.
+// Refresh every 3 minutes, and every 15 at night and on weekends in New York, when few prices move. A hidden tab waits, then
+// catches up when you come back to it. fresh.js does the sections that need another pace.
 let timer, lastRefresh;
+function refreshWait() {
+  const now = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"})), hour = now.getHours();
+  return now.getDay() % 6 && hour >= 4 && hour < 20 ? REFRESH_MS : 5 * REFRESH_MS;    // US stocks trade from 4 AM to 8 PM, with the hours around the market's
+}
 function schedule() {
   lastRefresh = Date.now();
   clearTimeout(timer);
-  timer = setTimeout(autoRefresh, REFRESH_MS);
+  timer = setTimeout(autoRefresh, refreshWait());
 }
 function autoRefresh() {
   if (document.hidden) return;
@@ -1165,10 +1209,11 @@ function autoRefresh() {
   document.dispatchEvent(new Event("autorefresh"));   // dcf.js, performance.js and suggest.js listen for this
 }
 document.addEventListener("visibilitychange", () => {
-  if (Date.now() - lastRefresh >= REFRESH_MS) autoRefresh();
+  if (Date.now() - lastRefresh >= refreshWait()) autoRefresh();
 });
 schedule();
 </script>
+<script src="/fresh.js"></script>
 <script src="/look.js"></script>
 <script src="/elements.js"></script>
 <script src="/sources.js"></script>
