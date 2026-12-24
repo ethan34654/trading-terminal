@@ -20,6 +20,7 @@ from fastapi import APIRouter, HTTPException
 
 from orders import is_open
 from performance import MARKET_TIME
+from rotation import rotation
 from screener import MAX_PAGES, PAGE, fetch_page, last_session_end
 from shared import add_script
 from yahoo import get_json, sound
@@ -175,6 +176,13 @@ def sector_rows(prices):
     return rows
 
 
+def sector_rotation(prices):
+    """Where each sector stands against the S&P 500 and how it got there, or None without the S&P 500."""
+    if SP500 not in prices:
+        return None
+    return rotation({name: (fund, prices[fund]["close"]) for name, fund in SECTOR_FUNDS.items() if fund in prices}, prices[SP500]["close"])
+
+
 def rank(values):
     """Where the last value stands among all of them, from 0 (lowest) to 1 (highest)."""
     last, others = values[-1], values[:-1]
@@ -209,6 +217,7 @@ class Market:
         self.companies = {}    # sector -> its heatmap, until the stock lists are read again
         self.router = APIRouter()
         add_script(self.router, "market.js")
+        add_script(self.router, "rotation.js")
         self.router.add_api_route("/api/market", self.overview, methods=["GET"])
         self.router.add_api_route("/api/market/companies", self.sector_companies, methods=["GET"])
 
@@ -251,7 +260,7 @@ class Market:
         # A few stocks are in two sectors' lists, and this keeps one of each
         stocks = list({symbol: s for found in lists.values() for symbol, s in found.items()}.values())
         return {"at": at, "open": is_open(time.time()), "size": size, "stocks": stock_summary(stocks, size) if stocks else None,
-                "sectors": sector_rows(prices), "volatility": volatility(prices),
+                "sectors": sector_rows(prices), "rotation": sector_rotation(prices), "volatility": volatility(prices),
                 "failed": {"stocks": failed["stocks"], "prices": failed["prices"]}}
 
     def sector_companies(self, sector: str):

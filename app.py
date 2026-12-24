@@ -79,6 +79,7 @@ from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
 from volatility_surface import volatility_surface_router
+from world import router as world_router
 from xray import xray_router
 from yahoo import PRICES, Together, is_old, sound
 from your_stocks import your_stocks_router
@@ -604,6 +605,7 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
+app.include_router(world_router)    # stock indexes around the world
 app.include_router(network_router(clean))    # what moves together in the market
 economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
