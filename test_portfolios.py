@@ -350,8 +350,11 @@ class Accounts(unittest.TestCase):
         self.assertIn('trading-terminal-watchlist-', saved("watchlist.csv", second).headers["Content-Disposition"])    # shared by all
 
         import openpyxl
-        about = {row[0].value: row[1].value for row in openpyxl.load_workbook(io.BytesIO(saved("portfolio.xlsx", second).content))["About"]}
-        self.assertEqual((about["Portfolio"], about["Currency"], about["Cash"]), ("Canada", "Canadian dollar", 9880))
+        with patch("export.collect", side_effect=HTTPException(502, "No report in this test")):
+            book = openpyxl.load_workbook(io.BytesIO(saved("portfolio.xlsx", second).content))
+        about = {row[0].value: row[1].value for row in book["Summary"]}
+        self.assertEqual((about["Portfolio"], about["Currency"]), ("Canada", "Canadian dollar"))
+        self.assertEqual({row[0].value: row[5].value for row in book["Holdings"]}["Cash"], 9880)
 
     def test_dividends_are_reinvested_in_their_own_portfolio(self):
         second = self.add()

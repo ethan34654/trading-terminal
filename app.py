@@ -56,6 +56,7 @@ from model_record import ModelRecord
 from montecarlo import montecarlo_router
 from optimize import optimize_router
 from reactions import reactions_router
+from report import finder
 from rebalance import rebalance_router
 from reinvest import Reinvest
 from results import results_router
@@ -626,7 +627,7 @@ app.include_router(bonds_router(connect, portfolio))    # yield curves, credit s
 app.include_router(your_stocks_router(connect, portfolio, history))    # figures of your own stocks next to the empty search boxes
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
-app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files
+app.include_router(export_router(connect, load_traded, account, portfolio, finder(app)))    # reports, and Excel and CSV files
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been

@@ -16,10 +16,11 @@ from fastapi.testclient import TestClient
 
 import alerts
 import app
+import export
 import financial_calendar
 import more_alerts
 import upcoming
-from export import CELL, in_parts
+from report_excel import CELL, in_parts
 from global_search import METRICS, find_metrics, find_sectors, snippet
 from more_alerts import Account, Unclear, judge_more, weekdays_until
 from performance import MARKET_TIME
@@ -107,7 +108,8 @@ class Transactions(Whole):
 class Export(Whole):
     def book(self, name):
         import openpyxl
-        reply = self.web.get(f"/api/export/{name}.xlsx")
+        with patch.object(export, "collect", side_effect=HTTPException(502, "No report in this test")):    # test_report.py checks it
+            reply = self.web.get(f"/api/export/{name}.xlsx")
         self.assertEqual(reply.status_code, 200)
         return openpyxl.load_workbook(io.BytesIO(reply.content))
 
@@ -125,7 +127,7 @@ class Export(Whole):
         self.trade("2026-01-12", "AAA", "buy", 5, 50)
         self.web.put("/api/journal/1", json={"reason": "Looks cheap", "note": "=SUM(A1)"})
         book = self.book("portfolio")
-        self.assertEqual(book.sheetnames, ["About", "Holdings", "Transaction log", "Trades", "Shorts and options", "Short and option trades", "Orders", "Dividends", "Cash changes"])
+        self.assertEqual(book.sheetnames, ["Summary", "Holdings", "Transaction log", "Trades", "Shorts and options", "Short and option trades", "Orders", "Dividends", "Cash changes"])
         self.assertEqual([c.value for c in book["Holdings"][2]][:7], ["AAA", 5, 50, 60, 250, 300, 50])
         note = book["Trades"]["K2"]
         self.assertEqual((note.value, note.data_type), ("=SUM(A1)", "s"))    # text, and not a formula

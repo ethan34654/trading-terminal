@@ -441,7 +441,8 @@ class Options(World):
     def test_export_and_the_tax_estimate_still_work(self):
         self.short(qty=10)
         self.options(("call", 105, 1), ("put", 95, -1), expiry=LATER)
-        book = self.web.get("/api/export/portfolio.xlsx")
+        with patch("export.collect", side_effect=HTTPException(502, "No report in this test")):
+            book = self.web.get("/api/export/portfolio.xlsx")
         self.assertEqual(book.status_code, 200)
         import openpyxl
         found = openpyxl.load_workbook(io.BytesIO(book.content))

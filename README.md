@@ -16,7 +16,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, reports and export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
@@ -54,7 +54,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Smart alerts:** a message when a stock or your whole account does what you are waiting for, such as reaching a price, a new 1-year high, a coming earnings report or too much money in one stock.
 - **Trading journal:** why you made each trade, how each buy turned out, and which reasons worked once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
-- **Export:** your portfolio, or your watchlist and saved articles, as an Excel file, or one list as CSV.
+- **Reports and export:** a report about your portfolio as an Excel file or PowerPoint slides, with charts, risk, attribution, your theses and valuations. Lists can be saved as CSV.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
@@ -598,7 +598,7 @@ The machine learning models train on up to eight years of prices and again after
 - **Market regime** has two methods. The Hidden Markov Model learns three regimes from daily moves and says how sure it is. Clustering groups days with a similar 3-month return and 1-month volatility. The two can disagree, because they look at different things. A regime describes how prices have been moving, and isn't a signal to buy or sell.
 - **Pairs trading** needs a short position in one of the two stocks. You can try it with [paper money](#short-selling-and-trading-options).
 
-To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl` first. Prices are kept until the next trading day has finished.
+To add a model, add a file to `forecast_models`. `base.py` there explains how, and `python -m unittest test_forecast` checks it. `python -m unittest` runs every check, and needs `python -m pip install openpyxl httpx` first. Prices are kept until the next trading day has finished.
 
 ### Options
 
@@ -743,11 +743,19 @@ Dates and past dividends are kept for 12 hours to limit requests to Yahoo. The t
 
 In the News tab. It shows the coming earnings and dividends of the stocks you hold or watch, and economic announcements for the US and Canada. Dates that are estimates say so. Announcements are listed about three weeks ahead, in your computer's time zone.
 
-### Transaction log and export
+### Transaction log, reports and export
 
 Both are at the bottom of the Portfolio tab, and are about the portfolio that is open, in its currency. The log is worked out from your saved trades, orders, dividends and cash changes, and checks that they add up to your cash. It can't be edited.
 
-An Excel file has each list on its own sheet, and CSV files hold one list. They include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
+**Reports** ask the same functions as the page, so their numbers match it:
+
+- **Excel** has a summary, a sheet for each subject with charts, and every list. Totals and the holdings' values are formulas. The Method sheet says how each figure is worked out, where it comes from and how old it is.
+- **PowerPoint** has about 15 slides. Each title says what stands out, worked out from the figures by fixed rules.
+- **Theses** are the reasons and notes in your trading journal. Slides show the newest one of each stock you hold.
+- **Valuations** cover your 12 largest holdings that trade and report in US dollars.
+- **What can't be loaded** is left out, and the report says why. The first report of a day can take a minute.
+
+A CSV file holds one list. The files include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
 
 ### Orders
 
@@ -850,7 +858,9 @@ This project is for education only and is not investment advice.
 | `alerts.py`, `alerts.js` | Smart alerts: the conditions, the background check and their section of the page |
 | `more_alerts.py` | Alerts about the whole account, coming dates, and more prices and indicators |
 | `transactions.py`, `transactions.js` | Transaction log |
-| `export.py`, `export.js` | Excel and CSV files |
+| `export.py`, `export.js` | The lists, and their section of the page |
+| `report.py` | What a report says: its numbers, tables and sentences |
+| `report_excel.py`, `report_slides.py` | Write the Excel and PowerPoint files |
 | `journal.py`, `journal.js` | Trading journal: notes, the result of each buy and their section of the page |
 | `analytics.py`, `analytics.js` | Portfolio analytics: the section and what its views share |
 | `frontier.py`, `portfolio_risk.py`, `stress.py`, `drawdown.py`, `harvest.py` and their `.js` files | Its views: efficient frontier, risk by holding and factors, stress test, drawdowns and rolling returns, tax-loss harvesting |
@@ -904,6 +914,7 @@ This project is for education only and is not investment advice.
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
+| `test_report.py` | Checks of the Excel and PowerPoint reports |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
