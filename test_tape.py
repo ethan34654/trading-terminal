@@ -48,6 +48,23 @@ class Tape(unittest.TestCase):
             raise ValueError("no prices")
         self.assertEqual(self.ask(fetch), {"items": [], "open": None, "until": None})
 
+    def test_other_groups_leave_out_what_has_no_price(self):
+        quote = lambda s, price: {"symbol": s, "regularMarketPrice": price, "regularMarketPreviousClose": 100.0, "regularMarketTime": START}
+        reply = {"quoteResponse": {"result": [quote("XLK", 101.0), quote("XLE", 103.0), quote("^TYX", 100.5), {"symbol": "^FTSE"}]}}
+        with patch.object(tape.YfData, "get_raw_json", return_value=reply), patch.object(tape, "fetch_movers", side_effect=ValueError):
+            groups = {g["name"]: g["items"] for g in self.client.get("/api/tape/more").json()["groups"]}
+        self.assertEqual([i["name"] for i in groups["US sectors"]], ["Energy", "Technology"])    # the biggest rise first
+        self.assertAlmostEqual(groups["Also"][0]["change"], 0.5)    # percentage points
+        self.assertNotIn("World", groups)
+
+    def test_big_moves_are_really_up_or_down(self):
+        rows = {False: [("AAA", 5.0), ("BBB", 1.0)], True: [("BBB", 1.0), ("CCC-PA", -3.0), ("CCC", -2.0)]}    # by sortAsc. On a good day few fall
+        screen = lambda query, sortField, sortAsc, size: {"quotes": [
+            {"symbol": s, "regularMarketChangePercent": c, "regularMarketPrice": 10.0, "regularMarketTime": START} for s, c in rows[sortAsc]]}
+        with patch.object(tape.yf, "screen", screen):
+            found = tape.fetch_movers()["items"]
+        self.assertEqual([(i["name"], i["change"]) for i in found], [("AAA", 0.05), ("BBB", 0.01), ("CCC", -0.02)])
+
     def test_open_and_closed(self):
         hours = [START, END]
         self.assertEqual(tape.session(hours, START - 1), {"open": False, "until": START})

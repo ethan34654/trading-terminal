@@ -31,8 +31,9 @@ A market bar, the portfolio switcher, a search box and your account total are at
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
-- **Market bar:** the S&P 500, Nasdaq, TSX, VIX, 10-year yield, USD/CAD, oil and gold at the very top, and whether the US market is open. Click one to open its tab.
+- **Market bar:** the S&P 500, Nasdaq, TSX, VIX, 10-year yield, USD/CAD, oil and gold at the very top, and whether the US market is open. Click one to open its tab. Now and then it shows your own stocks, the biggest moves of large US companies, sectors, or other markets for a moment. The button next to it stops that.
 - **Keyboard shortcuts:** press **G** and then a letter to open a tab, such as **G T** for Trade. Press **?** for the whole list.
+- **Small conveniences:** click a column's name to sort your holdings or the watchlist. Trade can fill in the most shares you can buy or all you own, and has buttons for the stocks you opened last. Removing a stock from the watchlist can be undone.
 - **Price charts:** candles of 1 day, 1 hour or 1 minute, with a moving average of 20 candles.
 - **Before and after market hours:** what a US stock costs outside market hours, next to its price, in the watchlist and shaded on the 1-minute chart, so you see its reaction to earnings the same evening.
 - **Compare stocks and indexes:** up to six of them as lines that start together at 0%, from 1 month to 40 years.
