@@ -106,6 +106,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **World indexes:** 23 stock indexes of the Americas, Europe and Asia Pacific in one view, with which markets are open now.
 - **Sector rotation:** a chart of which sectors are gaining or losing strength against the S&P 500, over 3 months or a year.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
+- **Sources and calculations:** click a number to see where it came from, how old it is, whether it is a market price or an estimate, how it was worked out and every number that went in.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
 - **Model scorecard:** how the forecasting models did over all the stocks you tested, and whether saved forecasts came true.
 - **Events by stock:** earnings, dividends, splits, insider trades, analyst rating changes, company reports and news for each stock you hold or watch.
@@ -746,6 +747,23 @@ Opening the tab checks the data, at most every 30 minutes.
 - **Do two sources agree?** compares Yahoo with official figures.
 - **Model scorecard** puts together the past tests of every stock you ran the forecasting lab on. A model is compared with the simplest baseline on the same days.
 - **Saved forecasts** keeps each run's forecast of a stock and checks it once its days have passed. That is the fairest test, but it takes months to fill.
+
+### Sources and calculations
+
+Click almost any number, such as the WACC of a DCF, your value at risk or your total return. A small box shows:
+
+- what it is: a market price, published data, a calculation, an estimate, an assumption of the app or your own choice
+- its source and the last day of its data
+- the formula, and every number that went in, each with its own source and date. A blue one opens how that number was worked out, so WACC leads to the cost of equity and from there to the Treasury yield
+- what the app does when data is missing
+
+**Copy** puts all of it on the clipboard, so that you can work the number out again yourself. With the keyboard, Tab goes to a number, the arrow keys move inside a table, Enter opens the box and Escape closes it.
+
+Three small signs show only where they matter: a clock for a price that is late, ≈ for an estimate, and a broken circle for a gap in the data. Numbers without a sign have none of these.
+
+The lines in charts can't be clicked for this. A number that already opens something else keeps doing that, and its name opens the box.
+
+For developers: `trails/` describes the numbers, and `@traced(...)` below a route adds the description to its answer. A figure has the name that the page shows, which is how `sources.js` finds it. `python -m unittest test_sources` works figures out again from their inputs.
 
 ### Events by stock and saved articles
 

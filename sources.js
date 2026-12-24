@@ -299,7 +299,7 @@
   }
 
   function draw() {
-    const a = about(), can = name => named(shown.answer.figures, name), here = path.at(-1).figure;
+    const a = about(), can = name => shown.answer.figures.get(plain(name)), here = path.at(-1).figure;
     const line = [a.kind, a.source && `from ${a.source.replace(/^(Your|What|The|Bond|Futures|Option|Prices|Past|Reports|Shares|Fund|Growth) /, w => w.toLowerCase())}`, a.as_of && `data up to ${dated(a.as_of)}`].filter(Boolean).join(", ");
     box.innerHTML = `<header><b id="trailName">${safe(a.name)}${a.row && plain(a.row) !== plain(a.name) ? `, ${safe(a.row)}` : ""}</b>${a.value ? `<span>${safe(a.value)}</span>` : ""}</header>
       <p>${safe(line)}</p>
@@ -315,7 +315,7 @@
       <small style="margin-left:auto">Loaded ${shown.answer.at ? new Date(shown.answer.at).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}) : ""}</small></footer>`;
   }
   function place() {
-    const r = shown.number.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+    const r = shown.number.getBoundingClientRect(), wide = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right);
     const {offsetWidth: w, offsetHeight: h} = box, room = innerHeight - r.bottom;
     const top = room > h + 12 || room > r.top ? Math.min(r.bottom + 6, Math.max(8, innerHeight - h - 8)) : Math.max(8, r.top - h - 6);
     box.style.left = `${Math.max(8, Math.min(wide - w - 8, r.left)) + scrollX}px`;
@@ -349,7 +349,7 @@
   box.onclick = async e => {
     const {next, do: what} = e.target.dataset;
     if (next !== undefined) {
-      const input = about().inputs[next], figure = named(shown.answer.figures, input.name);
+      const input = about().inputs[next], figure = shown.answer.figures.get(plain(input.name));
       path.push({figure, row: detailOf(figure, path[0].row?.name, input.name), value: written(input)});
     } else if (what === "back") path.pop();
     else if (what === "sources") { close(); return goToTab("quality"); }
