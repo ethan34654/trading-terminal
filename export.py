@@ -1,5 +1,5 @@
-"""Reports and export: a report about the open portfolio as an Excel workbook or as slides, your saved lists as a workbook, and one
-list at a time as CSV.
+"""Reports and export: a report about the open portfolio as an Excel workbook, your saved lists as a workbook, and one list at a time
+as CSV.
 
 report.py collects what a report says. The Excel report has every list of the portfolio behind it. Amounts are in the portfolio's
 currency unless a column names another. Times are UTC. The files are made here and nothing is sent anywhere.
@@ -20,13 +20,10 @@ import portfolios
 from positions import SHARES, strike_text
 from report import collect
 from report_excel import write_book, write_report
-from report_slides import write_slides
 from shared import add_script
 from transactions import KINDS, load_log, query
 
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-SLIDES = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-ENDINGS = {EXCEL: "xlsx", SLIDES: "pptx"}
 
 
 # ------------------------------------------------------------------ the lists
@@ -146,10 +143,10 @@ def export_router(connect, load, account, portfolio, ask):
         return Lists(con, portfolio, lambda: load_log(connect, load, account))
 
     def send(content, name, kind):
-        if name in {*PORTFOLIO, "portfolio", "report"} and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
+        if name in {*PORTFOLIO, "portfolio"} and portfolios.current().id != portfolios.FIRST.id:    # so that files of two portfolios can be told apart
             name = "-".join([re.sub(r"[^a-z0-9]+", "-", portfolios.current().name.lower()).strip("-") or f"portfolio-{portfolios.current().id}", name])
         stamp = datetime.now().strftime("%Y-%m-%d")
-        return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="trading-terminal-{name}-{stamp}.{ENDINGS.get(kind, "csv")}"', "Cache-Control": "no-store"})
+        return Response(content, media_type=kind, headers={"Content-Disposition": f'attachment; filename="trading-terminal-{name}-{stamp}.{"xlsx" if kind == EXCEL else "csv"}"', "Cache-Control": "no-store"})
 
     add_script(router, "export.js")
 
@@ -178,10 +175,6 @@ def export_router(connect, load, account, portfolio, ask):
             found = None
             about.append(("Report", f"Not included: {e.detail}"))
         return send(write_report(found, about, sheets), book, EXCEL)
-
-    @router.get("/api/export/report.pptx")
-    def slides():
-        return send(write_slides(collect(ask)), "report", SLIDES)
 
     @router.get("/api/export/{name}.csv")
     def one_list(name: str):

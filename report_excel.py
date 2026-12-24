@@ -3,6 +3,7 @@
 Charts are Excel's own and read the cells next to them, and sums are formulas, so a file can be checked and changed.
 """
 import io
+from dataclasses import dataclass
 from datetime import date, datetime
 
 from fastapi import HTTPException
@@ -13,18 +14,36 @@ CELL = 32_000               # Excel holds 32,767 characters in a cell
 LINK = 2_000                # and 2,079 in a link
 CHANGE, GAIN = "+0.0%;-0.0%;0.0%", "+#,##0.00;-#,##0.00;0.00"
 FORMATS = {"money": "#,##0.00", "price": "#,##0.00##", "percent": "0.0%", "bar": "0.0%", "date": "yyyy-mm-dd", "time": "yyyy-mm-dd hh:mm:ss", "text": "@", "wide": "@", "link": "@",
-           "change": CHANGE, "tilt": CHANGE, "gain": GAIN, "ratio": "0.00", "value": "#,##0.00", "signed": "@", "right": "@", "number": "#,##0.######", "long": "@"}
-WIDTHS = {"money": 15, "price": 13, "percent": 12, "bar": 14, "date": 12, "time": 20, "number": 11, "text": 18, "wide": 30, "long": 60, "link": 50, "change": 12, "tilt": 12, "gain": 15, "ratio": 11,
-          "value": 13, "signed": 16, "right": 14}
-RIGHT = {"money", "price", "percent", "bar", "date", "time", "number", "change", "tilt", "gain", "ratio", "value", "signed", "right"}
+           "change": CHANGE, "tilt": CHANGE, "gain": GAIN, "ratio": "0.00", "value": "#,##0.00", "signed": "@", "right": "@", "number": "#,##0.######", "long": "@",
+           "minute": "yyyy-mm-dd hh:mm", "yield": "0.00%", "points": "+0.00%;-0.00%;0.00%", "jobs": "+#,##0.0;-#,##0.0;0.0"}
+WIDTHS = {"money": 15, "price": 13, "percent": 12, "bar": 14, "date": 12, "time": 20, "number": 11, "text": 18, "wide": 32, "long": 60, "link": 50, "change": 12, "tilt": 12, "gain": 15, "ratio": 11,
+          "value": 13, "signed": 16, "right": 14, "minute": 18, "yield": 12, "points": 13, "jobs": 14}
+RIGHT = {"money", "price", "percent", "bar", "date", "time", "number", "change", "tilt", "gain", "ratio", "value", "signed", "right", "minute", "yield", "points", "jobs"}
 WRAP = {"long", "wide"}
 UP, DOWN, INK, DIM, LINE, HEAD, BAR = "#0C7552", "#C0342A", "#17242F", "#55677A", "#D5DEE6", "#17242F", "#A9C9EA"
 # In a fixed order, and tested to stay apart for color-blind readers. The account is always the first
 COLORS = ["#1A5FA8", "#D08A00", "#14906A", "#8A5CC7", "#C0504A", "#4F9AD8", "#B0468F"]
 QUIET = "#9FB0BF"
 CHART_ROWS = 12             # that a chart covers, of 26 pixels each
-CHART_WIDTH = 620
-DAILY = "Daily values"      # the sheet that the line charts read
+CHART_WIDTH, GAP = 620, 14
+DAILY, HISTORY, VIX = "Daily values", "Economy by month", "VIX by day"    # the sheets that the line charts read
+# The parts of the report, and the color of their tabs
+PARTS = {"Portfolio": COLORS[0], "Market": COLORS[1], "Economy": COLORS[2], "Behind the numbers": QUIET, "Your lists": INK}
+
+
+@dataclass
+class Chart:
+    """series: (name, its column in the table, color). A series without a color is green above zero and red below it.
+    first: how many rows of the table to show. sheet: the one with the table, if it is another. dates: whether the first column has them."""
+    title: str
+    kind: str
+    table: content.Table
+    series: list
+    number: str = "0%"
+    first: int = 0
+    sheet: str = ""
+    dates: bool = False
+    lowest: float | None = None    # where the scale starts
 
 
 def in_parts(columns, rows):
@@ -112,7 +131,7 @@ class Book:
         return sheet, count
 
     # ---- sheets of the report
-    def page(self, name, title, about):
+    def page(self, name, title, about, part=None):
         sheet = self.book.add_worksheet(name)
         sheet.hide_gridlines(2)
         sheet.set_landscape()
@@ -121,6 +140,9 @@ class Book:
         sheet.set_row(0, 30)
         sheet.write_string(0, 0, title, self.look(bold=True, font_size=18))
         sheet.write_string(1, 0, about, self.look(font_color=DIM))
+        if part:
+            sheet.set_tab_color(PARTS[part])
+            sheet.write_url(2, 0, "internal:'Summary'!A1", self.look(font_color=COLORS[0], underline=1), "Back to the summary")
         sheet.widths = {}
         return sheet
 
@@ -139,20 +161,24 @@ class Book:
         lines = max(1, *(-(-(len(label) + 2) // WIDTHS[kind]) for label, kind in table.columns))
         sheet.set_row(r, 18 * lines + 4)
         for c, (label, kind) in enumerate(table.columns):
-            sheet.write_string(r, c, label, self.look(bold=True, font_color="#FFFFFF", bg_color=HEAD, text_wrap=True, valign="vcenter", **({"align": "right"} if kind in RIGHT else {"indent": 1} if c else {})))
-            self.widen(sheet, c, WIDTHS[kind])
+            sheet.write_string(r, c, label, self.look(bold=True, font_color="#FFFFFF", bg_color=HEAD, text_wrap=True, valign="vcenter", **({"align": "right"} if kind in RIGHT and c else {"align": "left", "indent": 1 if c else 0})))
+            self.widen(sheet, c, max(WIDTHS[kind], *(len(word) + 3 for word in label.split() or [""])))
         first = r + 1
         rows = list(in_parts(table.columns, table.rows))
+        kind_at = lambda i, c, kind: table.kinds[i] if table.kinds and c == 1 else kind
         for r, row in enumerate(rows, first):
-            tall = max([1, *(-(-len(v) * 1.1 // WIDTHS[k]) for v, (_, k) in zip(row, table.columns) if k in WRAP and isinstance(v, str))])
+            tall = max([1, *(-(-len(v) // WIDTHS[k]) for v, (_, k) in zip(row, table.columns) if k in WRAP and isinstance(v, str))])
             sheet.set_row(r, min(16 * tall + 4, 400))
             for c, (value, (_, kind)) in enumerate(zip(row, table.columns)):
-                self.write(sheet, r, c, value, kind, bottom=1, bottom_color=LINE, **({"indent": 1} if c and kind not in RIGHT else {}))
+                kind = kind_at(r - first, c, kind)
+                self.write(sheet, r, c, value, kind, bottom=1, bottom_color=LINE, **({} if c and kind in RIGHT else {"align": "left", "indent": 1 if c else 0}))
         last = first + len(rows) - 1
         if not rows:
             return first + 1, (first, first)
         for c, (label, kind) in enumerate(table.columns):
             self.color(sheet, kind, first, c, last, c)
+        for i, kind in enumerate(table.kinds):
+            self.color(sheet, kind, first + i, 1, first + i, 1)
         end = last + 1
         if table.total:
             for c, (label, kind) in enumerate(table.columns):
@@ -165,45 +191,47 @@ class Book:
             end += 1
         return end + 1, (first, last)
 
-    def chart(self, sheet, place, title, kind, rows, series, number="0%", legend=True, width=CHART_WIDTH, source=None, column=0, signs=()):
-        """series: (name, its column, color). rows: (first, last), with the names in column 0. place: 0 for the left one, 1 for the next.
+    def heat(self, sheet, r1, c1, r2, c2, low=0):
+        """Shades the cells by their value, from white at 0 to blue at the highest. low: the lowest possible value, which is orange."""
+        scale = {"type": "3_color_scale", "min_type": "num", "min_value": -1, "min_color": "#E3A33B", "mid_type": "num", "mid_value": 0, "max_type": "num", "max_value": 1} if low else {"type": "2_color_scale"}
+        sheet.conditional_format(r1, c1, r2, c2, {**scale, "mid_color": "#FFFFFF", "min_color": scale.get("min_color", "#FFFFFF"), "max_color": "#7FAEDD"} if low else {**scale, "min_color": "#FFFFFF", "max_color": "#7FAEDD"})
 
-        A series without a color is green above zero and red below it, and signs are its values. source: the name of the sheet with the numbers, if it is another one.
-        """
-        name = source or sheet.get_name()
-        chart = self.book.add_chart({"type": kind})
-        first, last = rows
-        for label, c, color in series:
-            one = {"name": label, "categories": [name, first, 0, last, 0], "values": [name, first, c, last, c], "gap": 60, "overlap": -5}
-            if kind == "line":
-                one["line"] = {"color": color, "width": 2.25 if c == 1 else 1.5}
+    def chart(self, sheet, one, start, r, x=0, width=CHART_WIDTH, column=0):
+        """Draws a Chart. start: the first row of its table's rows. r, column, x: where it goes, as a cell and pixels to its right."""
+        name, rows = one.sheet or sheet.get_name(), one.table.rows[:one.first or None]
+        first, last, line, single = start, start + len(rows) - 1, one.kind == "line", len(one.series) == 1
+        chart = self.book.add_chart({"type": one.kind})
+        for label, c, color in one.series:
+            drawn = {"name": label, "categories": [name, first, 0, last, 0], "values": [name, first, c, last, c], "gap": 60, "overlap": -5}
+            if line:
+                drawn["line"] = {"color": color, "width": 2.25 if color == COLORS[0] else 1.5}
             elif color:
-                one["fill"] = {"color": color}
+                drawn["fill"] = {"color": color}
             else:
-                one["points"] = [{"fill": {"color": DOWN if v is not None and v < 0 else UP}} for v in signs]
-            if len(series) == 1 and kind != "line":
-                one["data_labels"] = {"value": True, "num_format": number, "font": {"color": DIM, "size": 9}}
-            chart.add_series(one)
+                drawn["points"] = [{"fill": {"color": DOWN if (row[c] or 0) < 0 else UP}} for row in rows]
+            if single and not line:
+                drawn["data_labels"] = {"value": True, "num_format": one.number, "font": {"color": DIM, "size": 9}}
+            chart.add_series(drawn)
         text = {"color": DIM, "size": 9}
-        names, values = {"num_font": text, "line": {"color": LINE}, "label_position": "low"}, {"num_font": text, "num_format": number, "line": {"none": True}, "major_gridlines": {"visible": True, "line": {"color": "#E4EAF0", "width": 0.75}}}
-        if kind == "line":
-            names.update(date_axis=True, num_format="mmm yyyy", major_unit=max(1, (last - first) // 150), major_unit_type="months")
-            values["min"] = self.floor
-        elif kind == "bar":
-            names["reverse"] = True
-        if len(series) == 1 and kind != "line":
+        names, values = {"num_font": text, "line": {"color": LINE}, "label_position": "low"}, {"num_font": text, "num_format": one.number, "line": {"none": True}, "major_gridlines": {"visible": True, "line": {"color": "#E4EAF0", "width": 0.75}}}
+        if one.dates:
+            months = max(1, (rows[-1][0] - rows[0][0]).days // 30)
+            names.update(date_axis=True, num_format="yyyy" if months > 60 else "mmm yyyy", major_unit=1 if months > 60 else max(1, months // 6), major_unit_type="years" if months > 60 else "months")
+        if one.lowest is not None:
+            values["min"] = one.lowest
+        if single and not line:
             values.update(visible=False, major_gridlines={"visible": False})
-        if kind == "bar":    # lies on its side, and so do its axes
+        if one.kind == "bar":    # lies on its side, and so do its axes
+            names["reverse"] = True
             names, values = values, names
         chart.set_x_axis(names)
         chart.set_y_axis(values)
-        chart.set_title({"name": title, "name_font": {"size": 12, "bold": True, "color": INK}, "overlay": False, "layout": {"x": 0.02, "y": 0.03}})
-        chart.set_legend({"position": "bottom", "font": text} if legend and len(series) > 1 else {"none": True})
+        chart.show_blanks_as("span")
+        chart.set_title({"name": one.title, "name_font": {"size": 12, "bold": True, "color": INK}, "overlay": False, "layout": {"x": 0.02, "y": 0.03}})
+        chart.set_legend({"none": True} if single else {"position": "bottom", "font": text})
         chart.set_chartarea({"border": {"color": LINE}})
         chart.set_size({"width": width, "height": CHART_ROWS * 26 - 6})
-        sheet.insert_chart(2, column, chart, {"x_offset": 2 + place * (width + 14), "y_offset": 6, "object_position": 3, "description": title})
-
-    floor = None    # of the line chart's scale
+        sheet.insert_chart(r, column, chart, {"x_offset": 2 + x, "y_offset": 6, "object_position": 3, "description": one.title})
 
 
 def write_book(about, sheets):
@@ -230,11 +258,11 @@ def write_report(report, about, sheets):
     """report: from report.py, or None if there is nothing to say yet. about: (name, value) lines about the file. sheets: as in write_book."""
     book = Book()
     name = dict(about).get("Portfolio", "Portfolio")
-    first = book.page("Summary", f"{name}: portfolio report", content.headline(report) if report else "Every list of this portfolio")
-    first.set_column(0, 0, 40)
-    first.set_column(1, 1, 24)
-    first.set_column(2, 2, 3)
+    first = book.page("Summary", f"{name}: portfolio, market and economy", content.headline(report) if report else "Every list of this portfolio")
+    for c, width in ((0, 40), (1, 24), (2, 3)):
+        first.set_column(c, c, width)
     first.set_column(3, 13, 12)
+    heading = lambda r, text, color=INK: first.write_string(r, 0, text, book.look(bold=True, font_size=13, font_color=color))
     r, value_cell = 3, None
     for label, value, kind in content.facts(report) if report else []:
         book.write(first, r, 0, label, "text", font_color=DIM, bottom=1, bottom_color=LINE)
@@ -242,30 +270,47 @@ def write_report(report, about, sheets):
         book.color(first, kind, r, 1, r, 1)
         value_cell = value_cell or f"Summary!$B${r + 1}"
         r += 1
-    pages = report_pages(book, report, first) if report else []
-    r = max(r, 3 + CHART_ROWS if pages else 0) + 1
+    pages, shown = report_pages(book, report) if report else ([], {})
+    if growth := shown.get("growth"):
+        book.chart(first, *growth, 3, width=760, column=3)
+        r = max(r, 3 + CHART_ROWS)
+    r += 1
+    if small := [shown[k] for k in ("sectors", "market", "inflation") if k in shown]:
+        wide = (1260 - GAP * (len(small) - 1)) // len(small)
+        for i, one in enumerate(small):
+            book.chart(first, *one, r, x=i * (wide + GAP), width=wide)
+        r += CHART_ROWS + 1
     if report:
-        first.write_string(r, 0, "What stands out", book.look(bold=True, font_size=13))
-        for heading, sentence in content.highlights(report):
-            r += 1
-            first.write_string(r, 0, heading, book.look(bold=True))
-            first.write_string(r, 1, sentence, book.look())
-        r += 2
-        first.write_string(r, 0, "In this file", book.look(bold=True, font_size=13))
-    wanted = [*pages, *((title, f"{len(found[1]):,} {'row' if len(found[1]) == 1 else 'rows'}" if not isinstance(found, str) else found) for title, found in sheets.items())]
-    for title, what in wanted:
-        r += 1
-        first.write_url(r, 0, f"internal:'{title}'!A1", book.look(font_color=COLORS[0], underline=1), title)
-        first.write_string(r, 1, what, book.look())
-    r += 2
-    first.write_string(r, 0, "About this file", book.look(bold=True, font_size=13))
+        for part, notes in (("Portfolio", content.highlights(report)), ("Market", content.market_notes(report)), ("Economy", content.economy_notes(report))):
+            if notes:
+                heading(r, f"What stands out: {part.lower()}", PARTS[part])
+                for label, sentence in notes:
+                    r += 1
+                    first.write_string(r, 0, label, book.look(bold=True))
+                    first.write_string(r, 1, sentence, book.look())
+                r += 2
+    lists = [("Your lists", title, f"{len(found[1]):,} {'row' if len(found[1]) == 1 else 'rows'}" if not isinstance(found, str) else found) for title, found in sheets.items()]
+    top = [r, r]
+    for side, groups in enumerate((("Portfolio", "Your lists"), ("Market", "Economy", "Behind the numbers"))):    # next to each other, to keep it short
+        for group in groups:
+            if not (found := [(title, what) for g, title, what in [*pages, *lists] if g == group]):
+                continue
+            column, at = side * 6, top[side]
+            first.write_string(at, column, f"In this file: {group.lower()}", book.look(bold=True, font_size=13, font_color=PARTS[group]))
+            for at, (title, what) in enumerate(found, at + 1):
+                first.write_url(at, column, f"internal:'{title}'!A1", book.look(font_color=COLORS[0], underline=1), title)
+                first.write_string(at, column + 1 + side, what, book.look())
+            top[side] = at + 2
+    r = max(top) - 1
+    r += 1
+    heading(r, "About this file")
     for label, value in about:
         r += 1
         first.write_string(r, 0, label, book.look(font_color=DIM))
         book.write(first, r, 1, value, "money" if isinstance(value, float) else "text", align="left")
     if report and (left := content.missing_table(report)).rows:
         r += 2
-        first.write_string(r, 0, left.title, book.look(bold=True, font_size=13))
+        heading(r, left.title)
         for what, why in left.rows:
             r += 1
             first.write_string(r, 0, what, book.look(font_color=DIM))
@@ -274,6 +319,7 @@ def write_report(report, about, sheets):
     for title, found in sheets.items():
         own = title == "Holdings" and value_cell and not isinstance(found, str)
         sheet, count = book.list_sheet(title, found, holding_formulas(value_cell) if own else None)
+        sheet.set_tab_color(PARTS["Your lists"])
         if own:
             bold = lambda kind: book.kind(kind, bold=True, top=1)
             sheet.write_string(count + 1, 0, "Total", bold("text"))
@@ -282,103 +328,145 @@ def write_report(report, about, sheets):
     return book.close()
 
 
-def report_pages(book, report, first):
-    """Writes the sheets of the report. Returns (name, what is on it) of each."""
-    pages = []
+def report_pages(book, report):
+    """Writes the sheets of the report. Returns (part, name, what is on it) of each, and {name: (chart, where its table starts)} of those that the summary shows too."""
+    pages, shown = [], {}
 
-    def page(name, about, tables, charts=lambda sheet, at: 0):
-        """charts: gets where the rows of each table are, and returns how many charts it made"""
-        tables = [t for t in tables if t.rows]
+    def page(part, name, about, tables, charts=(), keep=None):
+        """keep: the name under which the summary shows the first chart. Returns the sheet and {title: (first row, last row)} of its tables."""
+        tables, charts = [t for t in tables if t.rows], [c for c in charts if c.table.rows]
         if not tables:
             return None, {}
-        sheet = book.page(name, name, about)
-        top = 3 + CHART_ROWS if charts(sheet, None) else 3
-        at = {}
+        sheet, at = book.page(name, name, about, part), {}
+        odd = len(charts) % 2    # then the first one gets a row of its own
+        r = 4 + CHART_ROWS * ((len(charts) + 1) // 2)
         for t in tables:
-            top, at[t.title] = book.table(sheet, top, t)
-            top += 1
-        charts(sheet, at)
-        pages.append((name, about))
+            r, at[t.title] = book.table(sheet, r, t)
+            r += 1
+        for i, one in enumerate(charts):
+            start = 1 if one.sheet else at[one.table.title][0]
+            row, place = divmod(i + odd if i else 0, 2)
+            book.chart(sheet, one, start, 3 + row * CHART_ROWS, x=place * (CHART_WIDTH + GAP), width=2 * CHART_WIDTH + GAP if odd and not i else CHART_WIDTH)
+            if keep and not i:
+                one.sheet = name if not one.sheet else one.sheet
+                shown[keep] = one, start
+        pages.append((part, name, about))
         return sheet, at
 
-    daily = content.daily_table(report)
-    if daily.rows:
-        lines = [(label, c, COLORS[c - 1]) for c, (label, _) in enumerate(daily.columns) if c]
-        lowest = min(min(row[1:]) for row in daily.rows)
-        book.floor = int(lowest // 10 * 10)
+    portfolio_pages(book, report, page, shown)
+    market_pages(report, page)
+    economy_pages(report, page)
+    page("Behind the numbers", "Method", "How each figure was worked out, and from what", [content.method_table(report), content.input_table(report)])
+    for name, table, about in ((DAILY, content.daily_table(report), "Growth of 100, and how far below its high each day was"), (HISTORY, content.history_table(report), "Ten years of rates, inflation and jobs"), (VIX, content.vix_table(report), "The past year")):
+        if table.rows:
+            sheet, _ = book.list_sheet(name, (table.columns, table.rows))
+            sheet.set_tab_color(PARTS["Behind the numbers"])
+            pages.append(("Behind the numbers", name, about))
+    return pages, shown
 
-        def growth(sheet, at):
-            if at is not None:
-                book.chart(sheet, 0, "Growth of 100", "line", (1, len(daily.rows)), lines, "0", width=900, source=DAILY)
-            return 1
-        page("Performance", "Your return next to your benchmarks", [content.benchmark_table(report), content.month_table(report)], growth)
-        book.chart(first, 0, "Growth of 100", "line", (1, len(daily.rows)), lines, "0", width=760, source=DAILY, column=3)
+
+def facts_table(title, facts):
+    """Single numbers, of which each has its own kind."""
+    return content.Table(title, [("Figure", "wide"), ("Value", "right")], [[name, value] for name, value, _ in facts], kinds=[kind for _, _, kind in facts])
+
+
+def portfolio_pages(book, report, page, shown):
+    mine, other = COLORS[0], QUIET
+    daily = content.daily_table(report)
+    lines, below = [], []
+    for c, (label, kind) in enumerate(daily.columns):
+        if kind == "ratio":
+            lines.append((label, c, COLORS[len(lines) % len(COLORS)]))
+        elif kind == "change":
+            below.append((label.split(",")[0], c, COLORS[len(below)]))
+    floor = int(min(min(row[c] for _, c, _ in lines) for row in daily.rows) // 10 * 10) if daily.rows else None
+    page("Portfolio", "Performance", "Your return next to your benchmarks, and the drops on the way",
+         [content.benchmark_table(report), content.rolling_table(report), content.falls_table(report), content.month_table(report)],
+         [Chart("Growth of 100", "line", daily, lines, "0", sheet=DAILY, dates=True, lowest=floor), *([Chart("How far below its high", "line", daily, below, sheet=DAILY, dates=True)] if below else [])], keep="growth")
 
     allocation = content.allocation_tables(report)
+    sector, company, country = allocation or [content.Table("", [], [])] * 3
+    page("Portfolio", "Allocation", "What the account depends on, counting what your funds hold", [content.target_table(report), sector, company, country, content.currency_table(report)],
+         [Chart("By sector", "bar", sector, [("Part of account", 2, mine)], "0.0%", first=10), Chart("By company, inside funds too", "bar", company, [("Part of account", 3, mine)], "0.0%", first=10)], keep="sectors")
 
-    def shares(sheet, at):
-        if at is not None:
-            for place, title in enumerate(("By sector", "By company, inside funds too")):
-                a, b = at[title]
-                book.chart(sheet, place, title, "bar", (a, min(b, a + 9)), [("Part of account", 2 if place == 0 else 3, COLORS[0])], "0.0%")
-        return 2
-    page("Allocation", "What the account depends on, counting what your funds hold", allocation, shares)
+    moved = content.fund_company_table(report)
+    page("Portfolio", "Funds", "What your funds cost, what they share and why they moved", [content.fund_table(report), content.overlap_table(report), content.fund_move_table(report), moved, content.hidden_table(report)],
+         [Chart("Companies that moved your funds, gain or loss", "column", moved, [("Gain or loss", 4, None)], "#,##0")])
 
-    risk = content.Table("The whole account", [("Figure", "wide"), ("Value", "right")], [])
-    by_holding, crashes = content.holding_risk_table(report), content.stress_table(report)
+    holdings, sectors = content.holding_risk_table(report), content.sector_risk_table(report)
+    parts = [("Part of the money", 1, other), ("Part of the risk", 2, mine)]
+    page("Portfolio", "Risk", "How much the account can move, and what causes it",
+         [facts_table("The whole account", content.risk_facts(report)), holdings, sectors, content.loss_table(report), content.factor_table(report), content.selling_table(report)],
+         [Chart("Money and risk by holding", "column", holdings, parts, first=12), Chart("Money and risk by sector", "column", sectors, parts)])
 
-    def dangers(sheet, at):
-        made = [bool(by_holding.rows), bool(crashes.rows)]
-        if at is not None:
-            place = 0
-            if by_holding.rows:
-                a, b = at[by_holding.title]
-                book.chart(sheet, place, "Part of the money and part of the risk", "column", (a, min(b, a + 11)), [("Part of the money", 1, QUIET), ("Part of the risk", 2, COLORS[0])])
-                place += 1
-            if crashes.rows:
-                book.chart(sheet, place, crashes.title, "column", at[crashes.title], [("S&P 500", 3, QUIET), ("Your account", 4, COLORS[0])])
-        return sum(made)
-    whole = content.risk_facts(report)
-    risk.rows = [[label, value] for label, value, _ in whole]
-    sheet, at = page("Risk", "How much the account can move, and what causes it", [risk, by_holding, crashes, content.factor_table(report)], dangers)
-    if sheet and whole:
-        for r, (_, value, kind) in enumerate(whole, at[risk.title][0]):    # each row has its own kind of number
-            book.write(sheet, r, 1, value, "right" if isinstance(value, str) else kind, bottom=1, bottom_color=LINE)
+    crashes, worst, economy = content.stress_table(report), content.worst_day_table(report), content.sensitivity_table(report)
+    page("Portfolio", "Stress test", "What today's holdings would have done in bad times", [crashes, worst, economy],
+         [Chart(crashes.title, "column", crashes, [("S&P 500", 3, other), ("Your account", 4, mine)]), Chart(economy.title, "bar", economy, [("Your stocks", 1, None)], "+0.0%;-0.0%")])
 
-    effects, profits = content.effect_table(report), content.profit_table(report)
+    together, alone = content.correlation_table(report), content.alone_table(report)
+    sheet, at = page("Portfolio", "Correlation", "Whether your holdings spread the risk or move as one", [together, alone, content.pair_table(report)],
+                     [Chart(alone.title, "column", alone, [("Correlation", 1, mine)], "0.00")])
+    if sheet and together.rows:
+        a, b = at[together.title]
+        book.heat(sheet, a, 1, b, len(together.columns) - 1, low=-1)
 
-    def causes(sheet, at):
-        if at is not None:
-            place = 0
-            if effects.rows:
-                book.chart(sheet, place, effects.title, "column", at[effects.title], [("Difference", 1, None)], "+0.0%;-0.0%", signs=[row[1] for row in effects.rows])
-                place += 1
-            if profits.rows:
-                a, b = at[profits.title]
-                book.chart(sheet, place, profits.title, "column", (a, min(b, a + 14)), [("Profit", 5, None)], "#,##0", signs=[row[5] for row in profits.rows[:15]])
-        return bool(effects.rows) + bool(profits.rows)
-    page("Attribution", "Where the return came from", [effects, profits, content.sector_effect_table(report), content.period_table(report)], causes)
+    effects, profits, picks = content.effect_table(report), content.profit_table(report), content.sector_effect_table(report)
+    page("Portfolio", "Attribution", "Where the return came from", [effects, profits, picks],
+         [Chart(effects.title, "column", effects, [("Difference", 1, None)], "+0.0%;-0.0%"), Chart(profits.title, "column", profits, [("Profit", 5, None)], "#,##0", first=15)])
 
-    page("Theses", "Why you bought what you hold", [content.thesis_table(report)])
+    mixes, weights, spread = content.mix_table(report), content.weight_table(report), content.mix_sector_table(report)
+    sheet, at = page("Portfolio", "Other mixes", "The same stocks, split in ways that aim for less risk or more return", [mixes, weights, spread],
+                     [Chart("Volatility, a year", "bar", mixes, [("Volatility", 1, mine)], "0.0%"), Chart("Biggest drop", "bar", mixes, [("Biggest drop", 3, DOWN)], "0.0%")])
+    for table in (weights, spread):
+        if sheet and table.rows:
+            a, b = at[table.title]
+            book.heat(sheet, a, 1, b, len(table.columns) - 1)
+
+    futures = content.outlook_tables(report)
+    band = [("Great, 1 in 20 is higher", 5, UP), ("Above average", 4, COLORS[5]), ("Middle", 3, mine), ("Below average", 2, COLORS[1]), ("Poor, 1 in 20 is lower", 1, DOWN)]
+    page("Portfolio", "Outlook", "The range that the account could end up in", [content.chance_table(report), *futures], [Chart(t.title, "line", t, band, "#,##0") for t in futures])
+
+    income, months = content.income_table(report), content.income_month_table(report)
+    page("Portfolio", "Income and dates", "Dividends and earnings ahead, and what the companies did", [months, income, content.earnings_table(report), content.action_table(report)],
+         [Chart(months.title, "column", months, [("Dividends", 1, mine)], "#,##0"), Chart("Dividends of the next 12 months, by stock", "bar", income, [("Expected dividends", 2, mine)], "#,##0", first=10)])
+
+    page("Portfolio", "Journal", "Why you bought, and what your trades say about you",
+         [facts_table("Your sales", content.sale_facts(report)), content.reason_table(report), content.habit_table(report), content.thesis_table(report)])
+
     values = content.valuation_table(report)
-    sheet, at = page("Valuation", "What each stock could be worth", [values, content.not_valued(report)])
+    sheet, at = page("Portfolio", "Valuation", "What each stock could be worth", [values, content.not_valued(report)])
     if sheet and values.rows:
         a, b = at[values.title]
         for sign, color in ((">", UP), ("<", DOWN)):
             sheet.conditional_format(a, 3, b, 10, {"type": "formula", "criteria": f'=AND(D{a + 1}<>"",D{a + 1}{sign}$C{a + 1})', "format": book.book.add_format({"font_color": color})})
         sheet.freeze_panes(0, 1)
 
-    sectors = content.market_sector_table(report)
 
-    def moves(sheet, at):
-        if at is not None and sectors.rows:
-            book.chart(sheet, 0, "US sectors, past month", "column", at[sectors.title], [("Month", 4, None)], "0.0%", width=900, signs=[row[4] for row in sectors.rows])
-        return bool(sectors.rows)
-    said = content.Table("In short", [("About", "wide"), ("What happened", "text")], [list(c) for c in content.commentary(report)])
-    page("Market", "Commentary made from the figures below", [said, sectors, content.price_table(report), content.economy_table(report)], moves)
-    page("News", "About your stocks and the market", [content.news_table(report)])
-    page("Method", "How each figure was worked out, and from what", [content.method_table(report), content.input_table(report)])
-    if daily.rows:
-        book.list_sheet(DAILY, (daily.columns, daily.rows))
-        pages.append((DAILY, "The days behind the charts. Every line starts at 100"))
-    return pages
+def market_pages(report, page):
+    sectors, vix = content.market_sector_table(report), content.vix_table(report)
+    page("Market", "Market", "The latest prices, and how calm the market is", [content.price_table(report), facts_table("Behind the index", content.breadth_facts(report))],
+         [Chart("VIX, the volatility that investors expect", "line", vix, [("VIX", 1, COLORS[1])], "0", sheet=VIX, dates=True)])
+    breadth = content.breadth_table(report)
+    page("Market", "Sectors", "Which parts of the US market lead", [sectors, content.rotation_table(report), breadth],
+         [Chart("US sectors, past month", "column", sectors, [("Month", 4, None)], "0.0%"), Chart("Stocks that rose and fell", "column", breadth, [("Rose", 1, UP), ("Fell", 2, DOWN)], "0")], keep="market")
+    movers = content.mover_tables(report)
+    page("Market", "Biggest moves", "Large and mid-size US stocks", movers,
+         [Chart(t.title, "bar", t, [("Change", 5, None)], "+0.0%;-0.0%", first=10) for t in movers[:2]])
+    world = content.world_table(report)
+    page("Market", "World", "Stock indexes around the world", [world], [Chart("World indexes, this year", "column", world, [("This year", 8, None)], "0%")])
+    page("Market", "News", "About your stocks and the market", [content.news_table(report)])
+
+
+def economy_pages(report, page):
+    us, ca = COLORS[0], COLORS[4]
+    history = content.history_table(report)
+    pair = lambda title, a: Chart(title, "line", history, [("US", a, us), ("Canada", a + 1, ca)], "0%", sheet=HISTORY, dates=True)
+    page("Economy", "Economy", "The United States next to Canada", [content.economy_table(report)], [pair("Inflation, past year", 7), pair("Unemployment", 9)], keep="inflation")
+    page("Economy", "Interest rates", "What money costs, and how that changed", [content.rate_table(report)], [pair("Central bank rate", 1), pair("10-year government bond", 3)])
+    months, growth = content.month_figures(report), content.growth_table(report)
+    page("Economy", "Jobs and growth", "The past year month by month, and growth by quarter", [months, growth],
+         [Chart("New jobs, thousands", "column", months, [("US", 7, us), ("Canada", 8, ca)], "#,##0"), Chart("Economic growth, past year", "column", growth, [("US", 1, us), ("Canada", 2, ca)], "0.0%")])
+    commodities, pairs = content.moving_table(report, "commodities"), content.moving_table(report, "currencies")
+    page("Economy", "Commodities, currencies", "What raw materials and currencies did", [commodities, pairs],
+         [Chart("Commodities, past year", "column", commodities, [("Year", 8, None)], "0%"), Chart("Currencies, past year", "column", pairs, [("Year", 8, None)], "0.0%")])
+    page("Economy", "Announcements", "Economic figures that came out, and those to come", content.event_tables(report))
