@@ -14,6 +14,7 @@
       .fmBar i.less{border-radius:4px 0 0 4px}.fmBar i.down{background:var(--down)}.fmBar i.plainBar{background:${ONE}}.fmBar i.grey{background:var(--dim)}
       .fmBar b{position:absolute;top:-3px;width:1px;height:18px;background:var(--dim)}.fmBar b.now{width:3px;margin-left:-1px;background:var(--act)}
       #fmRank td:nth-child(2),#fmMine td:nth-child(2),#fmSwings td:nth-child(2),#fmRates td:nth-child(2){width:30%}
+      @media (max-width:640px){#fmRank .fmBar,#fmMine .fmBar{min-width:64px}#fmRank td:nth-child(2),#fmMine td:nth-child(2){width:64px}#fmRank td:first-child,#fmMine td:first-child{white-space:nowrap}}
       #fmRank td.on{background:var(--hover);font-weight:600}
       .fmChart{height:320px}.fmSmall{height:220px}
       .fmPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 32px}.fmPair>div{min-width:0}

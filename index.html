@@ -46,14 +46,15 @@ main{max-width:1100px;margin:auto;padding:0 16px 16px}
 #nav{position:relative}
 #navOpen{display:none}
 #tabs{display:flex}
-#tabs div{display:flex}
-#tabs div+div::before{content:"";width:1px;height:20px;margin:auto 7px;background:var(--edge)}
-#tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 800px)/24,12px);border-bottom:3px solid transparent}
+#tabs div{display:contents}
+#tabs div+div::before{content:"";width:1px;height:20px;margin:auto 5px;background:var(--edge)}
+/* They share the width of the page, whichever font the computer has */
+#tabs button{position:relative;flex:1 0 auto;background:none;color:var(--dim);height:var(--tabs);padding:0 4px;border-bottom:3px solid transparent}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
 /* Where the tabs don't fit next to each other, a button with the name of the open tab shows them as a menu */
-@media (max-width:919px){
+@media (max-width:1059px){
   #navOpen{display:flex;align-items:center;gap:10px;width:100%;height:var(--tabs);padding:0 4px;background:none;color:var(--text);font-size:16px;text-align:left}
   #navOpen::before{content:"";width:18px;height:12px;border:solid var(--act);border-width:2px 0;background:linear-gradient(var(--act),var(--act)) center/100% 2px no-repeat}
   #navOpen::after{content:"";width:7px;height:7px;margin:-4px 4px 0 auto;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg}
