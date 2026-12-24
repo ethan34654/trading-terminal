@@ -57,7 +57,7 @@
   };
   const on = tool => saved.on.includes(tool) !== (tool === "sma");
   // Lines belong to the candles they were drawn on, because days, hours and minutes don't share their positions
-  const place = () => shown.interval === "1d" ? current : `${current} ${shown.interval}`;
+  const place = () => shown.interval === "1d" ? current : `${current} ${shown.interval}${outsideToo() && " with outside hours"}`;
   const lines = () => saved.lines[place()] || [];
   const unit = () => ({"1d": "day", "1h": "hour", "1m": "minute"})[shown.interval];
 
@@ -347,7 +347,7 @@
     if (!current || !FROM_APP.some(on)) return;
     const id = ++request, want = key;
     try {
-      const r = await api(`/api/technical/${encodeURIComponent(current)}?period=${shown.period}&interval=${shown.interval}`);
+      const r = await api(`/api/technical/${encodeURIComponent(current)}?period=${shown.period}&interval=${shown.interval}${outsideToo()}`);
       if (id !== request || want !== key) return;
       data = r;
       days = new Map(r.days.map(d => [d.time, d]));
@@ -361,7 +361,7 @@
 
   // The price is written here whenever the chart loads or refreshes
   function changed() {
-    const now = `${current} ${shown.period} ${shown.interval}`;
+    const now = `${current} ${shown.period} ${shown.interval} ${outsideToo()}`;
     if (now !== key) {    // one stock's lines shouldn't stay over another's candles
       key = now;
       data = picking = pointer = selected = hovered = null;

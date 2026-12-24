@@ -151,7 +151,7 @@ def technical_router(clean, history):
     add_script(router, "technical.js")
 
     @router.get("/api/technical/{symbol}")
-    def technical(symbol: str, period: str = "1y", interval: str = "1d"):
+    def technical(symbol: str, period: str = "1y", interval: str = "1d", outside: bool = False):
         symbol = clean(symbol)
         if interval not in SIZES or period not in RANGES[interval]:
             raise HTTPException(400, "Invalid period")
@@ -161,7 +161,7 @@ def technical_router(clean, history):
             return (today - timedelta(days=days)).isoformat()
 
         if interval != "1d":
-            data, price = short_candles(symbol, interval)
+            data, price = short_candles(symbol, interval, outside and interval == "1m")
             daily, _ = remember(("levels", symbol), lambda: history(symbol, start=back(LEVEL_DAYS)), LEVEL_SECONDS)
             return {"symbol": symbol, **indicators(data, seconds(within(data, period).index[0]), seconds),
                     "levels": None if daily is None else daily_levels(daily, back(LEVEL_DAYS), price)}

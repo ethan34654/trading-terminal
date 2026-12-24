@@ -104,10 +104,15 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 #quote{font-size:20px;font-weight:600}#quoteMove{font-size:14px}
 #quoteDay,#updated,#cost{color:var(--dim)}#quoteDay{white-space:pre-wrap}
 #updated{margin-left:auto}
+#extendedLine{display:flex;flex-wrap:wrap;gap:2px 18px;margin:-4px 0 8px;font-size:13px;color:var(--dim)}
+#extendedLine:empty{display:none}
+#extendedLine b{color:var(--text);font-weight:600}
+#watchlist .local{white-space:nowrap}
 #watchSection{container-type:inline-size}
 @container (max-width:460px){
   #watchlist :is(th,td):nth-child(4){display:none}    /* the change in dollars, next to the one in percent */
   #watchlist .monthLine{width:56px}
+  #watchlist :is(th,td){padding-inline:3px}
   #watchSymbol{width:100%}#watch label{flex:1 1 100%}
 }
 #watchlist td:last-child{width:36px;padding-right:0}
@@ -383,11 +388,13 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
     <div id="sizes"><span id="sizesName">One candle is</span><div class="picks" role="group" aria-labelledby="sizesName">
       <button type="button" data-size="1d">1 day</button><button type="button" data-size="1h">1 hour</button><button type="button" data-size="1m">1 minute</button>
     </div></div>
+    <div class="picks" id="outsidePick" hidden><button type="button" id="outside" aria-pressed="true">Before and after hours</button></div>
     <label>Range<select id="period"></select></label>
     <button>Show chart</button>
     <button type="button" id="chartRefresh" class="plain">Refresh chart</button>
   </form>
   <div id="ticker" hidden><span id="quote"></span><span id="quoteMove"></span><span id="quoteDay"></span><span id="updated" role="status"></span></div>
+  <div id="extendedLine"></div>
   <div id="chart"><div id="chartEmpty"></div></div>
   <p id="chartNote"></p>
   <div class="row">
@@ -611,6 +618,17 @@ const chart = newChart($("chart"), {
 });
 const candles = chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"});
 const sma = chart.addLineSeries({color: "#e8b84a", lineWidth: 1, title: "SMA 20"});
+// Shades the minutes before and after market hours, behind the candles. parts: [[first candle, last candle], ...] by position
+const shade = {parts: [], update() {}, set(parts) { this.parts = parts; this.update(); }};
+const shadeView = {zOrder: () => "bottom", renderer: () => ({draw: target => target.useMediaCoordinateSpace(({context, mediaSize}) => {
+  const time = chart.timeScale(), half = time.options().barSpacing / 2;
+  context.fillStyle = isLight() ? "#55677a14" : "#8ea3b51c";
+  for (const [from, to] of shade.parts) {
+    const [left, right] = [time.logicalToCoordinate(from), time.logicalToCoordinate(to)];
+    if (left !== null && right !== null) context.fillRect(left - half, 0, right - left + 2 * half, mediaSize.height);
+  }
+})})};
+candles.attachPrimitive({attached: p => shade.update = p.requestUpdate, paneViews: () => [shadeView]});
 if (/^#trade\/[A-Z0-9.-]{1,10}$/.test(location.hash)) $("symbol").value = location.hash.slice(7);
 const REFRESH_MS = 3 * 60 * 1000;
 const clock = () => new Date().toLocaleTimeString();
@@ -631,14 +649,19 @@ try {
 } catch { /* nothing usable was saved */ }
 let interval = "1d";    // the chosen size of a candle
 const rangeOf = {};     // {size: the range you last had with it}
+let withOutside = true;    // whether 1-minute candles include the ones before and after market hours
+try { withOutside = localStorage.getItem("outsideHours") !== "no"; } catch { /* then it is on */ }
 function chooseSize(size, period = rangeOf[size] || SIZES[size].usual) {
   interval = size;
   rangeOf[size] = period;
   $("period").replaceChildren(...Object.entries(SIZES[size].ranges).map(([value, name]) => new Option(name, value, value === period, value === period)));
   document.querySelectorAll("[data-size]").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === size));
+  $("outsidePick").hidden = size !== "1m";    // Yahoo's longer candles have too many mistakes outside market hours
+  $("outside").setAttribute("aria-pressed", withOutside);
 }
 chooseSize(lastChart?.interval || "1d", lastChart?.period);
-let shown = {symbol: $("symbol").value, period: $("period").value, interval};   // what the chart refresh reloads
+let shown = {symbol: $("symbol").value, period: $("period").value, interval, outside: withOutside};   // what the chart refresh reloads
+const outsideToo = ({interval, outside} = shown) => interval === "1m" && outside ? "&outside=true" : "";    // for the address of a request
 let asked = "";      // the stock that is open or being opened
 let opening = 0;     // charts the user asked for that are still loading
 let portfolioLoaded = false;
@@ -690,14 +713,22 @@ function drawChart(q) {
   $("chartNote").textContent = shown.interval === "1d" ? "" : `Times are ${q.zone} time. ` +
     (shown.interval === "1m" ? "Yahoo only keeps 1-minute prices for about a week." : "Yahoo keeps hourly prices for a little over 2 years.") +
     " These candles leave out dividends, so older prices can differ a little from the 1-day candles. The chart updates every 3 minutes, or when you click Refresh chart.";
+  const outside = [];
+  q.candles.forEach((c, i) => {
+    if (c.outside && q.candles[i - 1]?.outside) outside.at(-1)[1] = i;
+    else if (c.outside) outside.push([i, i]);
+  });
+  if (outside.length) $("chartNote").textContent += " The shaded parts are before and after market hours. Buying and selling here uses the price of market hours.";
   candles.setData(q.candles);
+  shade.set(outside);
   sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
 }
 
 // How the latest trading day went, from its candles. The change needs a day before it, which a range of 1 day doesn't have
 function drawDay(q) {
   const dayOf = c => typeof c.time === "string" ? c.time : Math.floor(c.time / 86400);
-  const last = q.candles.length && dayOf(q.candles.at(-1)), today = q.candles.filter(c => dayOf(c) === last), before = q.candles.at(-today.length - 1);
+  const market = q.candles.filter(c => !c.outside);
+  const last = market.length && dayOf(market.at(-1)), today = market.filter(c => dayOf(c) === last), before = market.at(-today.length - 1);
   const moved = before && q.price - before.close;
   $("quoteMove").className = before ? tone(Math.round(moved * 100)) : "";
   $("quoteMove").textContent = before ? `${signed(moved, q.currency)} (${signedPct(moved / before.close, 2)})` : "";
@@ -726,7 +757,7 @@ function drawChartEmpty(message = "") {
 }
 $("chartEmpty").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 
-const getChart = ({symbol, period, interval}) => api(`/api/quote/${encodeURIComponent(symbol)}?period=${period}&interval=${interval}`);
+const getChart = want => api(`/api/quote/${encodeURIComponent(want.symbol)}?period=${want.period}&interval=${want.interval}${outsideToo(want)}`);
 function rememberChart() {
   const now = {...shown, symbol: current};
   if (JSON.stringify(now) === JSON.stringify(lastChart)) return;
@@ -736,7 +767,7 @@ function rememberChart() {
 }
 
 async function load(symbol = $("symbol").value) {
-  const want = {symbol, period: $("period").value, interval};
+  const want = {symbol, period: $("period").value, interval, outside: withOutside};
   asked = symbol;
   const id = ++chartRequest;
   opening++;
@@ -1021,6 +1052,7 @@ async function refresh() {
 }
 
 let watchChanges = 0;
+let outsideCells = () => ["", ""];    // extended_hours.js adds the price and change before or after market hours below the ones in the watchlist
 
 function drawWatchlist() {
   drawChartEmpty();
@@ -1029,8 +1061,8 @@ function drawWatchlist() {
     const remove = `<td><button class="plain" data-remove="${w.symbol}" aria-label="Remove ${w.symbol}" title="Remove from the watchlist">✕</button></td>`;
     if (w.error) return `<tr>${stock}<td colspan="4">${w.error}</td>${remove}</tr>`;
     const change = w.change === null ? "<td>n/a</td><td>n/a</td>"
-      : `<td class="${tone(w.change)}">${signed(w.change, w.currency)}</td><td class="${tone(w.change)}">${w.percent > 0 ? "+" : ""}${fixed(w.percent, 2)}%</td>`;
-    return `<tr>${stock}<td>${monthLine(w.symbol)}</td><td>${money(w.price, w.currency)}</td>${change}${remove}</tr>`;
+      : `<td class="${tone(w.change)}">${signed(w.change, w.currency)}</td><td class="${tone(w.change)}">${w.percent > 0 ? "+" : ""}${fixed(w.percent, 2)}%${outsideCells(w)[1]}</td>`;
+    return `<tr>${stock}<td>${monthLine(w.symbol)}</td><td>${money(w.price, w.currency)}${outsideCells(w)[0]}</td>${change}${remove}</tr>`;
   }), "Nothing saved yet. Type a company or ticker above and click Add to watchlist.");
 }
 
@@ -1102,6 +1134,12 @@ $("search").onsubmit = e => { e.preventDefault(); load(); };
 $("sizes").onclick = e => {
   if (!e.target.dataset.size || e.target.dataset.size === interval) return;
   chooseSize(e.target.dataset.size);
+  if (asked) load(asked);
+};
+$("outside").onclick = () => {
+  withOutside = !withOutside;
+  try { localStorage.setItem("outsideHours", withOutside ? "yes" : "no"); } catch { /* it lasts until the page is closed */ }
+  $("outside").setAttribute("aria-pressed", withOutside);
   if (asked) load(asked);
 };
 $("period").onchange = () => {
@@ -1272,6 +1310,7 @@ for (const [name, groups] of Object.entries(GROUPS)) {
   panel[name === "portfolio" ? "append" : "prepend"](links);
 }
 </script>
+<script src="/extended_hours.js"></script>
 <script src="/terminal.js"></script>
 </body>
 </html>
