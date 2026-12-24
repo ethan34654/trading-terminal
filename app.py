@@ -76,6 +76,7 @@ from valuation import router as valuation_router
 from volatility_surface import volatility_surface_router
 from xray import xray_router
 from yahoo import PRICES, Together, is_old, sound
+from your_stocks import your_stocks_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -596,6 +597,7 @@ app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(dashboard_router(connect))    # the widgets on the dashboard
+app.include_router(your_stocks_router(connect, portfolio, history))    # figures of your own stocks next to the empty search boxes
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files

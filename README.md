@@ -155,6 +155,7 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 - **A missing number** says "Not available" with the reason, never zero. For example, a company that made a loss has no P/E.
 - **Companies that report in another currency** have no price ratios, because their figures and their US price don't match.
 - **ETFs** show their fee, yield and size instead.
+- **Two bars** show where the price is between its low and high of the past year, and what is left of $100 of sales as profit.
 
 Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
 
@@ -271,7 +272,7 @@ At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
 - **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
 
-The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more.
+The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more. Recent trades also has what each trade came to, and how far the price has moved since for stocks you still hold.
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
@@ -359,6 +360,12 @@ Splits and special dividends change your holdings and cash by themselves. Free d
   - **Interest coverage** is how many times a year of operating income pays the interest, the same number as in Risk and beta.
   - **The bankruptcy risk score** is Edward Altman's Z''-score of 1995, from four ratios of the company's books. Above 2.6 is the low-risk zone and below 1.1 the high-risk zone. It is a rough guide with many false alarms. Banks, insurers, real estate and companies that lend to their customers have none, because it wasn't made for them.
 
+### Your stocks next to the search boxes
+
+On a wide screen, most sections of Research, the option chain, the volatility surface and Suggested mix show a small table of your own stocks until you open one there, such as the highest dividend yields next to the dividend center. Click a ticker to use it in that section. In News, your stocks' latest moves are next to the articles.
+
+They cover up to 12 stocks, your largest holdings first and then your watchlist, and update every 15 minutes while you use those tabs. A dash means Yahoo has no figure.
+
 ### Chart company numbers
 
 Add up to 6 companies and pick a number: every line of the financial statements, the ratios, P/E and other multiples, or the bankruptcy risk score. Amounts can also show as the change on a year earlier, or all start at 100 to compare growth.
@@ -441,6 +448,8 @@ The app checks 32 large US companies plus your watchlist, and suggests up to fiv
 
 If nothing passes, it says so. It never places a trade. The cutoffs are reasonable starting points, and most of the score can't be tested on past prices, so treat the results as ideas to try with paper money.
 
+A small chart in each idea shows its past year, with dividends counted.
+
 To limit requests to Yahoo, company figures are kept for 6 hours. Only the prices of the suggested stocks update every 3 minutes.
 
 ### Stock idea test
@@ -497,6 +506,7 @@ In the Forecast tab. Pick a stock or **My portfolio**, price or volatility, 5, 3
 - **The chart** shows every model's forecast after the past prices. The bars on the right compare the ranges in which the price should land 8 times out of 10.
 - **The test is walk-forward.** It goes back 2, 5 or 10 years, gives each model only the prices known on that day, compares its forecast with what happened, and moves on. The tests don't overlap.
 - **The leaderboard** shows the average error (MAE), the error with large misses counting more (RMSE), how often the direction was right, how often the price landed in the range, and the Sharpe ratio of owning the stock only while the model expects a rise.
+- **Before the first run**, bars show how far each of your stocks could move in that time if it keeps swinging as it did over the past year.
 - **Baselines** take no skill, such as "the price stays the same". A model only counts as better if the difference would rarely come from luck, in at least 20 tests. Most price models don't get there, because price moves are very hard to predict. Volatility is easier.
 
 **My portfolio** treats what you own today like one stock: what that mix would have been worth on each past day, with today's percentages throughout. All the models and tests work on it.
@@ -549,6 +559,7 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 ### Options
 
 - **The chain** has bid, ask, volume, open interest and implied volatility for each strike. Prices come from Yahoo and are delayed.
+- **Before you pick a stock**, a picture of each strategy shows where it makes and loses money. Click one to choose it.
 - **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
 - **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates.
 
@@ -764,6 +775,7 @@ This project is for education only and is not investment advice.
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
 | `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
 | `company_research/` | Statements, estimates, earnings calls, owners, filings, peers and debt health, one `.py` and one `.js` file each. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
+| `your_stocks.py`, `your_stocks.js` | Figures of your own stocks in space that is still empty, and the bars in the forecasting lab |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |

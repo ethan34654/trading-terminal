@@ -95,7 +95,8 @@ th:first-child,td:first-child{text-align:left}
 .scroll{max-height:360px;overflow:auto}
 .scroll th{position:sticky;top:0;background:var(--panel);border-bottom:0;box-shadow:inset 0 -1px var(--line)}
 .listHead{justify-content:space-between;margin-bottom:8px}.listHead>*{margin:0}
-#trades{table-layout:fixed;min-width:500px}#trades th:first-child{width:36%}
+#trades{table-layout:fixed;min-width:500px}#trades th:first-child{width:24%}
+@media (max-width:640px){#trades th:first-child{width:36%}#trades :is(th,td):nth-child(n+6){display:none}}
 .up{color:var(--up)}.down{color:var(--down)}
 #watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
 .plain{background:none;color:var(--text);border:1px solid var(--line)}
@@ -774,9 +775,15 @@ function tradeCell(shares, owned, price) {
 // Trades are saved in UTC and shown in your computer's time zone, as in the transaction log
 const tradeTime = utc => new Date(utc.slice(0, 19).replace(" ", "T") + "Z").toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
 let recentTrades = [];
+// How far a stock you hold has moved since a trade. Not after a split, because the trade keeps the price of its day
+function sinceTrade([ts, symbol, , , , , , price]) {
+  const held = latestPortfolio?.holdings.find(h => h.symbol === symbol);
+  if (!held || latestPortfolio.splits.some(s => s.symbol === symbol && s.date >= ts.slice(0, 10))) return `<span class="quiet">–</span>`;
+  return change(held.local_price / price - 1);
+}
 function drawTrades() {
-  tradeList($("trades"), ["When", "Stock", "Side", "Shares", "Price"],
-    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${tradeTime(t[0])}</td><td><button type="button" class="link" data-show="${t[1]}" title="Open this stock">${t[1]}</button></td><td>${t[2][0].toUpperCase()}${t[2].slice(1)}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td>`]));
+  tradeList($("trades"), ["When", "Stock", "Side", "Shares", "Price", "Total", "Price since then"],
+    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${tradeTime(t[0])}</td><td><button type="button" class="link" data-show="${t[1]}" title="Open this stock">${t[1]}</button></td><td>${t[2][0].toUpperCase()}${t[2].slice(1)}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td><td>${accountMoney(t[3] * t[4])}</td><td>${sinceTrade(t)}</td>`]));
 }
 $("tradesShown").onchange = drawTrades;
 
@@ -892,8 +899,8 @@ async function refresh() {
     $("splits").innerHTML = [...p.holdings.filter(h => h.old_price).map(oldPrice), ...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
     recentTrades = p.trades;
-    drawTrades();
     latestPortfolio = p;
+    drawTrades();
     drawChartEmpty();
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {
@@ -1105,6 +1112,7 @@ schedule();
 <script src="/company_numbers.js"></script>
 <script src="/takeovers.js"></script>
 <script src="/short_interest.js"></script>
+<script src="/your_stocks.js"></script>
 <script src="/dashboard_widgets.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/data_quality.js"></script>
