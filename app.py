@@ -46,6 +46,7 @@ from look import day_change, look_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
+from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from practice import Practice, why_not
@@ -496,15 +497,14 @@ app.include_router(upcoming_router(connect, portfolio))    # earnings dates and 
 add_script(app, "performance.js")
 
 
-@app.get("/api/performance")
-def performance():
-    """Daily account value and S&P 500 comparison since the first trade."""
+def account_history():
+    """What compare in performance.py needs to follow the account from day to day, or None before the first trade."""
     practice.settle_expired()
     with closing(connect()) as con:
         trades = saved_trades(con)
         first_ts = positions.first_moment(con)
     if not first_ts:
-        return {"first_trade": None, "points": [], "missing": []}
+        return None
     symbols = sorted({t[1] for t in trades})
     data = market_data([SP500, *symbols], fetch_from(trading_date(first_ts)))
     closes = data[0]
@@ -513,16 +513,26 @@ def performance():
         raise HTTPException(404, f"No data for {SP500}")
     with closing(connect()) as con:
         now = account(con, *data, trades=trades)
-    # Cash added or removed before the first trade is part of the starting money
-    start = portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts)
-    later = [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts]
-    put_in = [start]
-    for _, amount in later:
-        put_in.append(put_in[-1] + amount)
     book = now["book"]
-    points = compare(together(now), book.all_closes(), sp500, start, [(d["date"], d["amount"]) for d in [*now["dividends"], *book.dividends]], later)
-    return {"first_trade": trading_date(first_ts), "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(later),
-            "missing": [s for s in symbols if not closes[s]]}
+    return {"first_trade": trading_date(first_ts), "trades": together(now), "closes": book.all_closes(), "sp500": sp500,
+            # Cash added or removed before the first trade is part of the starting money
+            "start": portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts),
+            "changes": [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
+            "dividends": now["dividends"], "short_dividends": book.dividends, "missing": [s for s in symbols if not closes[s]]}
+
+
+@app.get("/api/performance")
+def performance():
+    """Daily account value and S&P 500 comparison since the first trade."""
+    past = account_history()
+    if not past:
+        return {"first_trade": None, "points": [], "missing": []}
+    put_in = [past["start"]]
+    for _, amount in past["changes"]:
+        put_in.append(put_in[-1] + amount)
+    points = compare(past["trades"], past["closes"], past["sp500"], past["start"], [(d["date"], d["amount"]) for d in [*past["dividends"], *past["short_dividends"]]], past["changes"])
+    return {"first_trade": past["first_trade"], "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(past["changes"]),
+            "missing": past["missing"]}
 
 
 add_script(app, "risk.js")
@@ -553,6 +563,7 @@ app.include_router(optimize_router(shares_only, connect))
 app.include_router(xray_router(shares_only, connect))
 app.include_router(results_router(connect, load_traded, account))
 app.include_router(benchmarks_router(connect, performance))    # your return next to indices and funds
+app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
 app.include_router(montecarlo_router(shares_only))
 app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account))    # portfolio analytics

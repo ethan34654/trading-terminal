@@ -136,16 +136,22 @@ def read_ishares(text):
     return shares_of(rows), date
 
 
+def ishares_page(name):
+    """Where the list of a Canadian iShares fund is, such as XIU. With &asOfDate=20251231 behind it, the one of a past day."""
+    site = "https://www.blackrock.com"
+    page = ishares_funds(site, "/ca/investors/en/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/ca-one/product-screener-backend-config").get(name)
+    return page and f"{site}{page}/1464253357814.ajax?fileType=csv&fileName={quote(name)}_holdings&dataType=fund"
+
+
 def ishares_file(symbol):
     """The text of an iShares fund's daily list, from the US site or for .TO the Canadian one. None if there is no such fund. bond_lists.py reads it too."""
     if symbol.endswith(CANADA):
-        site, name = "https://www.blackrock.com", symbol.removesuffix(CANADA)
-        page = ishares_funds(site, "/ca/investors/en/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/ca-one/product-screener-backend-config").get(name)
-        address = f"/1464253357814.ajax?fileType=csv&fileName={quote(name)}_holdings&dataType=fund"
+        address = ishares_page(symbol.removesuffix(CANADA))
     else:
-        site, address = "https://www.ishares.com", "/latest-holdings.csv"
+        site = "https://www.ishares.com"
         page = ishares_funds(site, "/us/product-screener/product-screener-v3.1.jsn?dcrPath=/templatedata/config/product-screener-v3/data/en/us-ishares/ishares-product-screener-backend-config").get(symbol)
-    return page and get(f"{site}{page}{address}").decode("utf-8", "replace")
+        address = page and f"{site}{page}/latest-holdings.csv"
+    return address and get(address).decode("utf-8", "replace")
 
 
 def ishares_us(symbol):

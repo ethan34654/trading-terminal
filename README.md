@@ -16,7 +16,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
@@ -54,6 +54,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
+- **Performance attribution:** how much of the difference between you and the S&P 500, S&P/TSX 60 or Nasdaq 100 came from sectors, stock picks, cash and currencies, by month, sector and stock.
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
 - **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
@@ -287,6 +288,18 @@ Percentages count from the last close before your first trade, with dividends on
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
 **Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
+
+**Why you beat or trailed an index** splits the difference between your return and that of the S&P 500, S&P/TSX 60 or Nasdaq 100:
+
+- **Sectors:** you had more or less in a sector than the index, and that sector did better or worse than the rest.
+- **Stock picks:** your stocks did better or worse than the same sector of the index.
+- **Cash:** money that wasn't invested while the index moved.
+- **Currencies:** what exchange rates did to your holdings, minus what they did to the index. The other effects leave exchange rates out.
+- **Your funds, short positions and options, time of your trades, fees and small differences** only show if they mattered. A fund that is almost all in one sector, such as XLK, counts as part of that sector.
+
+They are worked out for every day (Brinson-Fachler) and linked over time (Cariño), so they add up to the difference exactly, also for each month. The sectors of the index are rebuilt from the companies that iShares Canada lists for the end of each month, back to June 2019, and Yahoo's daily prices. From 2024 to 2026 that stayed within 0.25 percentage points of the S&P 500 fund in every month. The first time each day takes up to half a minute, because it needs the prices of every company in the index.
+
+Other benchmarks have no free lists for past days, so they aren't offered. The same goes for the sectors that your own funds had in the past.
 
 ### ETFs and funds
 
@@ -785,6 +798,8 @@ This project is for education only and is not investment advice.
 | `currencies.py` | Exchange rates, and which currency each stock trades in |
 | `benchmarks.py`, `benchmarks.js` | Your returns against benchmarks, and the library |
 | `results.py`, `results.js` | The profit of each stock, and its section of the page |
+| `outperformance.py`, `outperformance.js` | Why you beat or trailed an index: the effects, how they add up over time, and their section of the page |
+| `index_sectors.py` | How big each sector was in an index on every past day, and what it returned |
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
