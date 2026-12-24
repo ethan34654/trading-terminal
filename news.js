@@ -9,6 +9,9 @@
       #newsMsg{min-height:20px;margin:8px 0;color:var(--dim)}
       /* Every article is a third of the box, so exactly 3 show at a time */
       #newsBox{height:33em;overflow-y:auto;border:1px solid var(--line)}
+      #newsWide{display:grid;gap:16px}
+      #newsStocks{display:none}
+      @media (min-width:900px){#newsWide:has(#newsStocks:not(:empty)):has(#newsBox:not([hidden])){grid-template-columns:minmax(0,1fr) 340px}#newsWide:has(#newsStocks:not(:empty)) #newsBox{height:37em}#newsStocks:not(:empty){display:block}}
       #newsBox article{height:33.333%;padding:0 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:2px}
       #newsBox article:last-child{border-bottom:0}
       #newsBox h3{font-size:15px;margin:0}
@@ -22,7 +25,7 @@
     <div id="newsHead" class="row"><h2 id="newsTitle">News for your stocks and the market</h2>
       <button type="button" id="newsRefresh" class="plain">Refresh news</button></div>
     <div id="newsMsg" role="status">Loading…</div>
-    <div id="newsBox" tabindex="0" role="region" aria-labelledby="newsTitle" hidden></div>`;
+    <div id="newsWide"><div id="newsBox" tabindex="0" role="region" aria-labelledby="newsTitle" hidden></div><div id="newsStocks"></div></div>`;
   $("panel-news").prepend(section);    // above the saved articles from bookmarks.js
 
   // Headlines come from other websites, so they only ever go in as text, never as HTML.

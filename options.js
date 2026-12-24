@@ -38,6 +38,13 @@
     #otBox,#osTrade{margin-top:14px;padding:4px 14px 12px;border:1px solid var(--act);border-radius:6px}
     #otBox .row{align-items:center}
     #otBox h3,#osTrade p{margin-top:8px}
+    #osCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+    #osCards button{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;align-items:center;align-content:center;padding:10px 12px;background:var(--bg);color:var(--dim);border:1px solid var(--line);border-radius:6px;font-weight:400;font-size:13px;text-align:left}
+    #osCards button:hover:enabled{filter:none;border-color:var(--dim)}
+    #osCards button[aria-pressed=true]{border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
+    #osCards svg{grid-row:1/3;overflow:hidden}
+    #osCards b{align-self:end;color:var(--text);font-size:14px;font-weight:600}
+    #osCards span{align-self:start}
     #otContracts{width:110px}
     #osLegs{max-width:720px}
     #osLegs input,#osLegs select{width:130px}
@@ -85,7 +92,8 @@
     </div>`);
   const builder = add(`
     <h2>Strategy builder</h2>
-    <p id="osHint" class="dim" role="status">Show a stock's options above first. This then works out what a strategy on that stock can make or lose.</p>
+    <p id="osHint" class="dim" role="status">Green is a profit and red a loss, from a falling stock on the left to a rising one on the right. Pick one, then show a stock's options above to see its real numbers.</p>
+    <div id="osCards" role="group" aria-label="Strategies"></div>
     <div id="osBody" hidden>
       <div class="row">
         <label>Strategy<select id="osPick"></select></label>
@@ -245,7 +253,7 @@
     drawChain();
     if (picked && (picked.symbol !== c.symbol || picked.expiry !== c.expiry)) closeTicket();
     strikes = typed = null;
-    $("osHint").hidden = true;
+    $("osHint").hidden = $("osCards").hidden = true;
     $("osBody").hidden = false;
     $("osAhead").max = Math.floor(c.days);
     $("osAhead").value = Math.floor(c.days / 2);
@@ -273,7 +281,8 @@
     asked++;
     closeTicket();
     $("ocOut").hidden = $("osBody").hidden = $("osOut").hidden = true;
-    $("osHint").hidden = false;
+    $("osHint").hidden = $("osCards").hidden = false;
+    drawCards();
     $("osLegs").innerHTML = $("osMsg").textContent = "";
   }
 
@@ -470,9 +479,30 @@
     } else typed[leg] = e.target.value === "" ? null : Number(e.target.value);
     buildStrategy();
   };
+  // Before a stock is chosen: the shape of each strategy, with its strikes at usual distances. 0 is today's price and 1 a typical move
+  function shape(legs) {
+    const places = legs.filter(l => l[2] !== null).length, [own] = legs;
+    const at = places === 1 ? [own[0] === "stock" && legs[1][0] === "call" ? 0.5 : -0.5] : places === 2 ? (legs[0][0] === "call" ? [0, 1] : [-1, 0]) : [-1.5, -0.7, 0.7, 1.5];
+    const worth = s => legs.reduce((sum, [kind, n, place]) => sum + n * (kind === "stock" ? s : Math.max(0, kind === "call" ? s - at[place] : at[place] - s)), 0);
+    const steps = Array.from({length: 89}, (_, i) => (i - 44) / 20), odds = steps.map(s => Math.exp(-s * s / 2));    // what it costs is what it pays on average
+    const cost = steps.reduce((sum, s, i) => sum + worth(s) * odds[i], 0) / odds.reduce((a, b) => a + b), profit = steps.map(s => worth(s) - cost);
+    const size = Math.max(...profit.map(Math.abs)), points = profit.map((p, i) => `${(i / 88 * 104).toFixed(1)},${(30 - p / size * 26).toFixed(1)}`).join("L");
+    const half = (color, y) => `<svg y="${y}" width="104" height="30" viewBox="0 ${y} 104 30"><path d="M0,30L${points}L104,30Z" fill="${color}" opacity=".22"/><path d="M${points}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+    return `<svg width="104" height="60" viewBox="0 0 104 60" aria-hidden="true">${half("var(--up)", 0)}${half("var(--down)", 30)}<path d="M0,30H104" stroke="var(--dim)"/><path d="M52,2V58" stroke="var(--dim)" stroke-dasharray="3 3" opacity=".6"/></svg>`;
+  }
+  const drawCards = () => $("osCards").innerHTML = plans.map(p => `<button type="button" data-plan="${p.key}" aria-pressed="${p.key === $("osPick").value}">${shape(p.legs)}<b>${p.name}</b><span>${p.when}</span></button>`).join("");
+  $("osCards").onclick = e => {
+    const plan = e.target.closest("[data-plan]")?.dataset.plan;
+    if (!plan) return;
+    $("osPick").value = plan;
+    drawCards();
+    $("ocSymbol").focus();    // the stock is what is still missing
+  };
+
   api("/api/options/strategies").then(found => {
     plans = found;
     $("osPick").innerHTML = found.map(p => `<option value="${p.key}">${p.name}</option>`).join("");
+    drawCards();
     buildStrategy();
   }).catch(e => $("osHint").textContent = `Couldn't load the strategies: ${sentence(e.message)} Reload the page to try again.`);
 

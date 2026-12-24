@@ -46,14 +46,15 @@ main{max-width:1100px;margin:auto;padding:0 16px 16px}
 #nav{position:relative}
 #navOpen{display:none}
 #tabs{display:flex}
-#tabs div{display:flex}
-#tabs div+div::before{content:"";width:1px;height:20px;margin:auto 7px;background:var(--edge)}
-#tabs button{position:relative;flex:none;background:none;color:var(--dim);height:var(--tabs);padding:0 clamp(5px,(100vw - 736px)/24,12px);border-bottom:3px solid transparent}
+#tabs div{display:contents}
+#tabs div+div::before{content:"";width:1px;height:20px;margin:auto 5px;background:var(--edge)}
+/* They share the width of the page, whichever font the computer has */
+#tabs button{position:relative;flex:1 0 auto;background:none;color:var(--dim);height:var(--tabs);padding:0 4px;border-bottom:3px solid transparent}
 #tabs button:hover{color:var(--text)}
 #tabs button:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 #tabs button[aria-selected=true]{color:var(--text);border-color:var(--act)}
 /* Where the tabs don't fit next to each other, a button with the name of the open tab shows them as a menu */
-@media (max-width:839px){
+@media (max-width:1059px){
   #navOpen{display:flex;align-items:center;gap:10px;width:100%;height:var(--tabs);padding:0 4px;background:none;color:var(--text);font-size:16px;text-align:left}
   #navOpen::before{content:"";width:18px;height:12px;border:solid var(--act);border-width:2px 0;background:linear-gradient(var(--act),var(--act)) center/100% 2px no-repeat}
   #navOpen::after{content:"";width:7px;height:7px;margin:-4px 4px 0 auto;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg}
@@ -95,7 +96,8 @@ th:first-child,td:first-child{text-align:left}
 .scroll{max-height:360px;overflow:auto}
 .scroll th{position:sticky;top:0;background:var(--panel);border-bottom:0;box-shadow:inset 0 -1px var(--line)}
 .listHead{justify-content:space-between;margin-bottom:8px}.listHead>*{margin:0}
-#trades{table-layout:fixed;min-width:500px}#trades th:first-child{width:36%}
+#trades{table-layout:fixed;min-width:500px}#trades th:first-child{width:24%}
+@media (max-width:640px){#trades th:first-child{width:36%}#trades :is(th,td):nth-child(n+6){display:none}}
 .up{color:var(--up)}.down{color:var(--down)}
 #watchMsg{min-height:20px;margin:8px 0;color:var(--act)}
 .plain{background:none;color:var(--text);border:1px solid var(--line)}
@@ -298,6 +300,9 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <div role="presentation" data-name="Markets">
     <button role="tab" id="tab-market" aria-controls="panel-market">Market</button>
     <button role="tab" id="tab-economy" aria-controls="panel-economy">Economy</button>
+    <button role="tab" id="tab-bonds" aria-controls="panel-bonds">Bonds</button>
+    <button role="tab" id="tab-currencies" aria-controls="panel-currencies">Currencies</button>
+    <button role="tab" id="tab-commodities" aria-controls="panel-commodities">Commodities</button>
     <button role="tab" id="tab-news" aria-controls="panel-news">News</button>
   </div>
   <div role="presentation" data-name="Checks">
@@ -371,6 +376,9 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <div class="panel" role="tabpanel" id="panel-options" aria-labelledby="tab-options"></div>
 <div class="panel" role="tabpanel" id="panel-market" aria-labelledby="tab-market"></div>
 <div class="panel" role="tabpanel" id="panel-economy" aria-labelledby="tab-economy"></div>
+<div class="panel" role="tabpanel" id="panel-bonds" aria-labelledby="tab-bonds"></div>
+<div class="panel" role="tabpanel" id="panel-currencies" aria-labelledby="tab-currencies"></div>
+<div class="panel" role="tabpanel" id="panel-commodities" aria-labelledby="tab-commodities"></div>
 <div class="panel" role="tabpanel" id="panel-news" aria-labelledby="tab-news"></div>
 <div class="panel" role="tabpanel" id="panel-quality" aria-labelledby="tab-quality"></div>
 </div>
@@ -774,9 +782,15 @@ function tradeCell(shares, owned, price) {
 // Trades are saved in UTC and shown in your computer's time zone, as in the transaction log
 const tradeTime = utc => new Date(utc.slice(0, 19).replace(" ", "T") + "Z").toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
 let recentTrades = [];
+// How far a stock you hold has moved since a trade. Not after a split, because the trade keeps the price of its day
+function sinceTrade([ts, symbol, , , , , , price]) {
+  const held = latestPortfolio?.holdings.find(h => h.symbol === symbol);
+  if (!held || latestPortfolio.splits.some(s => s.symbol === symbol && s.date >= ts.slice(0, 10))) return `<span class="quiet">–</span>`;
+  return change(held.local_price / price - 1);
+}
 function drawTrades() {
-  tradeList($("trades"), ["When", "Stock", "Side", "Shares", "Price"],
-    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${tradeTime(t[0])}</td><td><button type="button" class="link" data-show="${t[1]}" title="Open this stock">${t[1]}</button></td><td>${t[2][0].toUpperCase()}${t[2].slice(1)}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td>`]));
+  tradeList($("trades"), ["When", "Stock", "Side", "Shares", "Price", "Total", "Price since then"],
+    recentTrades.slice(0, Number($("tradesShown").value)).map(t => [t[5], `<td>${tradeTime(t[0])}</td><td><button type="button" class="link" data-show="${t[1]}" title="Open this stock">${t[1]}</button></td><td>${t[2][0].toUpperCase()}${t[2].slice(1)}</td><td>${t[3]}</td><td>${both(t[4], t[7], t[6])}</td><td>${accountMoney(t[3] * t[4])}</td><td>${sinceTrade(t)}</td>`]));
 }
 $("tradesShown").onchange = drawTrades;
 
@@ -892,8 +906,8 @@ async function refresh() {
     $("splits").innerHTML = [...p.holdings.filter(h => h.old_price).map(oldPrice), ...p.splits.map(splitNote), ...p.missing.map(s => `No prices found for ${s}. If it ever split, its trades aren't adjusted for that.`)]
       .map(text => `<p>${text}</p>`).join("");
     recentTrades = p.trades;
-    drawTrades();
     latestPortfolio = p;
+    drawTrades();
     drawChartEmpty();
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
   } catch (e) {
@@ -1063,6 +1077,7 @@ schedule();
 <script src="/optimize.js"></script>
 <script src="/benchmarks.js"></script>
 <script src="/results.js"></script>
+<script src="/outperformance.js"></script>
 <script src="/xray.js"></script>
 <script src="/montecarlo.js"></script>
 <script src="/rebalance.js"></script>
@@ -1089,6 +1104,10 @@ schedule();
 <script src="/market.js"></script>
 <script src="/market_network.js"></script>
 <script src="/economy.js"></script>
+<script src="/bonds.js"></script>
+<script src="/my_bonds.js"></script>
+<script src="/currency_market.js"></script>
+<script src="/commodities.js"></script>
 <script src="/bookmarks.js"></script>
 <script src="/news.js"></script>
 <script src="/events.js"></script>
@@ -1102,9 +1121,11 @@ schedule();
 <script src="/company_research/filings.js"></script>
 <script src="/company_research/peers.js"></script>
 <script src="/company_research/debt.js"></script>
+<script src="/company_research/credit.js"></script>
 <script src="/company_numbers.js"></script>
 <script src="/takeovers.js"></script>
 <script src="/short_interest.js"></script>
+<script src="/your_stocks.js"></script>
 <script src="/dashboard_widgets.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/data_quality.js"></script>
@@ -1115,7 +1136,7 @@ schedule();
 const GROUPS = {
   portfolio: {
     "Your money": ["Holdings", "Short positions and options", "Cash and dividends", "Tax estimate", "Recent trades", "Trading journal", "Transaction log", "Export"],
-    "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from"],
+    "Results": ["Your account and the S&P 500", "Your returns against benchmarks", "Where your profit came from", "Why you beat or trailed an index"],
     "Risk": ["Portfolio risk", "Portfolio analytics", "Portfolio X-ray", "Monte Carlo simulator"],
     "Your mix": ["Suggested mix", "Rebalance"],
     "Dates and events": ["Corporate actions", "Earnings calendar", "Dividend forecast"]

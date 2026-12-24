@@ -180,10 +180,10 @@
       if (id === mapRequest) $("mapDay").textContent = `Couldn't update the companies at ${clock()}: ${e.message}`;
     }
   }
-  const describe = c => `${c.name} (${c.symbol}): worth ${worth(c.cap)}, price ${money(c.price)}. ` + Object.entries(PERIODS).map(([key, [name]]) => `${name} ${percent(c[key])}`).join(", ");
+  const describe = c => `${escaped(`${c.name} (${c.symbol})`)}: worth ${worth(c.cap)}, price ${money(c.price)}. ` + Object.entries(PERIODS).map(([key, [name]]) => `${name} ${change(c[key], 2)}`).join(", ");
   for (const type of ["pointerover", "focusin"]) $("companyMap").addEventListener(type, e => {
     const tile = e.target.closest("button");
-    if (tile) $("mapDay").textContent = describe(tile.company);
+    if (tile) $("mapDay").innerHTML = describe(tile.company);
   });
   $("companyMap").onpointerleave = () => { if (map) mapHint(); };
   $("mapSector").onchange = loadMap;

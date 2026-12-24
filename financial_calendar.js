@@ -10,6 +10,7 @@
     .cal-list{list-style:none;margin:0;padding:0}
     .cal-list li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:2px 12px;padding:7px 0;border-top:1px solid var(--line)}
     .cal-list li:first-child{border-top:0}
+    @media (min-width:900px){#calList:has(li:nth-child(5)){columns:2;column-gap:32px}#calList li{break-inside:avoid}}
     .cal-list .dim,.cal-list small{color:var(--dim)}
     .cal-list small{display:block;font-size:12px}
     #calHead{justify-content:space-between}#calHead h2{margin:0}

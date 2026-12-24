@@ -10,19 +10,22 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in eleven tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fourteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
+| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
+| **Bonds** | Yield curves, credit spreads, about 15,000 single bonds, a bond calculator, and what rates would do to your own bonds |
+| **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
+| **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
 | **News** | News for your stocks and the market, and a financial calendar |
 | **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
@@ -52,6 +55,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
+- **Performance attribution:** how much of the difference between you and the S&P 500, S&P/TSX 60 or Nasdaq 100 came from sectors, stock picks, cash and currencies, by month, sector and stock.
 - **Portfolio risk:** your largest stock and sector, your biggest drop so far, and how today's holdings would have moved over the past year.
 - **Portfolio analytics:** the efficient frontier, which stocks add the most risk, factor exposure, past crashes on today's holdings, drawdowns, rolling returns and tax-loss harvesting.
 - **Corporate actions:** splits, special dividends, buybacks, new shares and merger papers of your stocks, and a form that makes your holdings follow a merger or spin-off.
@@ -66,6 +70,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
 - **Chart company numbers:** any figure of up to 6 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
 - **Debt health:** whether a company can pay its interest, what it owes, and a bankruptcy risk score with what it is made of.
+- **Credit risk:** what a company's bonds pay above government bonds, when its debt is due, what new loans would cost, and how likely a default is, also in a recession.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
@@ -86,6 +91,9 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
+- **Bonds:** government yield curves, what companies pay on top, the price, yield and duration of about 15,000 bonds, and what rate changes would do to yours.
+- **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
+- **Commodities:** 23 of them, from oil, gas and coal to gold, nickel, wheat and coffee, with past returns, volatility, what each delivery month costs, and correlations.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
@@ -155,6 +163,7 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 - **A missing number** says "Not available" with the reason, never zero. For example, a company that made a loss has no P/E.
 - **Companies that report in another currency** have no price ratios, because their figures and their US price don't match.
 - **ETFs** show their fee, yield and size instead.
+- **Two bars** show where the price is between its low and high of the past year, and what is left of $100 of sales as profit.
 
 Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
 
@@ -271,7 +280,7 @@ At the bottom of the Portfolio tab. After a trade, a box below Buy and Sell asks
 - **Each buy's result** is its profit so far. A sell uses up your oldest shares of that stock first, so this can differ from the profit based on average cost in Holdings. Dividends aren't included.
 - **Each reason's result** appears only after 10 buys in at least 5 different stocks, each made 30 or more days ago. Fewer than that says more about luck than about the reason.
 
-The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more.
+The journal and Recent trades show your last 100 trades. Pick **Last 500** or **All time** above either list to see more. Recent trades also has what each trade came to, and how far the price has moved since for stocks you still hold.
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
@@ -282,6 +291,18 @@ Percentages count from the last close before your first trade, with dividends on
 Volatility, Sharpe, Sortino and beta of your own results appear after 60 trading days. Until then, Portfolio risk shows them for the stocks you hold today.
 
 **Where your profit came from** adds up each stock's price gains and dividends since your first trade. The stocks add up to your total return.
+
+**Why you beat or trailed an index** splits the difference between your return and that of the S&P 500, S&P/TSX 60 or Nasdaq 100:
+
+- **Sectors:** you had more or less in a sector than the index, and that sector did better or worse than the rest.
+- **Stock picks:** your stocks did better or worse than the same sector of the index.
+- **Cash:** money that wasn't invested while the index moved.
+- **Currencies:** what exchange rates did to your holdings, minus what they did to the index. The other effects leave exchange rates out.
+- **Your funds, short positions and options, time of your trades, fees and small differences** only show if they mattered. A fund that is almost all in one sector, such as XLK, counts as part of that sector.
+
+They are worked out for every day (Brinson-Fachler) and linked over time (Cariño), so they add up to the difference exactly, also for each month. The sectors of the index are rebuilt from the companies that iShares Canada lists for the end of each month, back to June 2019, and Yahoo's daily prices. From 2024 to 2026 that stayed within 0.25 percentage points of the S&P 500 fund in every month. The first time each day takes up to half a minute, because it needs the prices of every company in the index.
+
+Other benchmarks have no free lists for past days, so they aren't offered. The same goes for the sectors that your own funds had in the past.
 
 ### ETFs and funds
 
@@ -358,6 +379,19 @@ Splits and special dividends change your holdings and cash by themselves. Free d
 - **Debt health** has two main numbers:
   - **Interest coverage** is how many times a year of operating income pays the interest, the same number as in Risk and beta.
   - **The bankruptcy risk score** is Edward Altman's Z''-score of 1995, from four ratios of the company's books. Above 2.6 is the low-risk zone and below 1.1 the high-risk zone. It is a rough guide with many false alarms. Banks, insurers, real estate and companies that lend to their customers have none, because it wasn't made for them.
+
+- **Credit risk** goes on from there:
+  - **Credit spread and rating group** come from the prices of its bonds in US dollars, which iShares publishes for its bond funds. The rating group is A or better, BBB, BB, or B or lower. The exact letters of S&P, Moody's and Fitch aren't free, so the app doesn't have them.
+  - **Default chances** come from three methods next to each other: how often companies of its group defaulted since 1981, what its bond prices imply, and Merton's model with the share price. They often disagree, and none of them is a forecast.
+  - **When its debt is due** comes from its annual report to the SEC. Some companies don't list it in a form that programs can read, and then the app says so.
+  - **What if things go wrong?** shows interest coverage and default chances in four bad cases, or in one you type in yourself. The cases are the app's own assumptions.
+  - Banks, insurers and companies that lend to their customers get no model or what-if cases, because it wasn't made for them.
+
+### Your stocks next to the search boxes
+
+On a wide screen, most sections of Research, the option chain, the volatility surface and Suggested mix show a small table of your own stocks until you open one there, such as the highest dividend yields next to the dividend center. Click a ticker to use it in that section. In News, your stocks' latest moves are next to the articles.
+
+They cover up to 12 stocks, your largest holdings first and then your watchlist, and update every 15 minutes while you use those tabs. A dash means Yahoo has no figure.
 
 ### Chart company numbers
 
@@ -441,6 +475,8 @@ The app checks 32 large US companies plus your watchlist, and suggests up to fiv
 
 If nothing passes, it says so. It never places a trade. The cutoffs are reasonable starting points, and most of the score can't be tested on past prices, so treat the results as ideas to try with paper money.
 
+A small chart in each idea shows its past year, with dividends counted.
+
 To limit requests to Yahoo, company figures are kept for 6 hours. Only the prices of the suggested stocks update every 3 minutes.
 
 ### Stock idea test
@@ -497,6 +533,7 @@ In the Forecast tab. Pick a stock or **My portfolio**, price or volatility, 5, 3
 - **The chart** shows every model's forecast after the past prices. The bars on the right compare the ranges in which the price should land 8 times out of 10.
 - **The test is walk-forward.** It goes back 2, 5 or 10 years, gives each model only the prices known on that day, compares its forecast with what happened, and moves on. The tests don't overlap.
 - **The leaderboard** shows the average error (MAE), the error with large misses counting more (RMSE), how often the direction was right, how often the price landed in the range, and the Sharpe ratio of owning the stock only while the model expects a rise.
+- **Before the first run**, bars show how far each of your stocks could move in that time if it keeps swinging as it did over the past year.
 - **Baselines** take no skill, such as "the price stays the same". A model only counts as better if the difference would rarely come from luck, in at least 20 tests. Most price models don't get there, because price moves are very hard to predict. Volatility is easier.
 
 **My portfolio** treats what you own today like one stock: what that mix would have been worth on each past day, with today's percentages throughout. All the models and tests work on it.
@@ -549,6 +586,7 @@ To add a model, add a file to `forecast_models`. `base.py` there explains how, a
 ### Options
 
 - **The chain** has bid, ask, volume, open interest and implied volatility for each strike. Prices come from Yahoo and are delayed.
+- **Before you pick a stock**, a picture of each strategy shows where it makes and loses money. Click one to choose it.
 - **The strategy builder** covers covered calls, cash-secured puts, protective puts, bull call spreads, bear put spreads and iron condors. It shows the most you can make or lose, where you break even and the payoff at each stock price.
 - **The Greeks calculator** shows how an option's price reacts to the stock price, volatility, time and interest rates.
 
@@ -586,6 +624,40 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 - **What other countries lack:** the page says "No free source" where there is none, such as unemployment in China, India and Brazil. China's growth is only there for whole years. The bond market part and the coming announcements stay with the US and Canada.
 - **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out.
 - **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
+
+### Bonds
+
+The Bonds tab reads nothing until you open it. The first time takes about 15 seconds.
+
+- **Yield curves** of the US since 1962, Canada since 2001, the euro area since 2004, and inflation-protected Treasuries since 2003. Compare them with each other or with any earlier day.
+- **Credit spreads** by rating are those of ICE BofA's bond indexes. FRED may only show their past three years. Moody's spreads go back to the 1980s, for two ratings.
+- **Single bonds:** about 15,000 with their price, coupon, maturity, yield, duration and spread. They come from the lists that iShares publishes daily of what its bond funds hold. The prices are estimates of the last evening and not offers from a broker. Bonds that no such fund holds are missing, most municipal ones for example.
+- **Ratings are groups,** such as BBB, because exact grades are sold by the rating agencies. The group comes from funds that hold only one, or from the same issuer's other bonds. Then it says "likely".
+- **The calculator** is right for bonds with a fixed coupon until the end. When iShares gives a clearly different yield, because a bond can be repaid early or its coupon changes, the page says so.
+- **My bonds** is a list to look at risks with. It isn't trading and doesn't use your cash. Bond funds that you hold count along if iShares or Vanguard's US site publishes their bonds. Yahoo's durations of other funds turned out to be far off, so those funds are left out.
+- **Not there:** past prices of a single bond, because no free source has them.
+
+### Currencies
+
+Nothing is downloaded until you open the tab. "Measured in" at the top starts with your portfolio's currency, and "Average of all" gives every currency a place in the ranking.
+
+- **Your portfolio's currencies:** a company counts in the currency it reports its results in, and a fund by what its holdings are priced in. A fund with "hedged" in its name counts in its own currency. What no free list says is shown as not known. This looks further into funds than the X-ray does, so the two can differ.
+- **Usual swing in a year** is the volatility of your foreign currencies together over the past year, with today's amounts.
+- **Exchange rates** come from Yahoo. A day on which a rate is more than 4% away from the days around it is left out as a mistake.
+- **Forward rates** are today's rate moved by the steps between currency futures of the Chicago Mercantile Exchange. That covers the euro, yen, pound, Canadian and Australian dollar and Swiss franc for 12 months, and the New Zealand dollar and Mexican peso for as far as contracts have prices. For the Swedish krona, Norwegian krone and rand it is an estimate from interest rates, for up to 3 months. The other currencies have no reliable free source.
+- **Interest rates** are 3-month rates between banks from the OECD (through FRED) and Eurostat, the overnight rate for the pound, and the central bank's rate for the rupee and the real. The Singapore and Hong Kong dollar have no free source.
+
+`python -m unittest test_currency_market` checks the calculations.
+
+### Commodities
+
+Nothing is downloaded until you open the tab. Prices are from the last finished trading day and are kept until the next one.
+
+- **Daily prices** are Yahoo's futures prices of 21 commodities, always of the nearest contract. When one contract takes over from the last, the price makes a step that nobody gained or lost. That step is in the returns and the volatility.
+- **Coal and nickel are monthly.** They are the International Monetary Fund's average price of each month, through FRED, and come out a few weeks after the month ends. Yahoo's only coal future ended in December 2025.
+- **Futures prices by delivery month** cover about two years ahead, next to a month earlier. The comparison is with the same season a year later, because gas costs more for winter. Of European gas and aluminum Yahoo only has the next few months.
+- **Volatility and correlations** use daily changes of the past year. To include coal and nickel, switch to monthly averages of the past five years.
+- **Left out,** because no free source is good enough: a daily coal price, coal and nickel futures, warehouse stocks, and the return of actually holding futures.
 
 ### Watchlist
 
@@ -739,6 +811,8 @@ This project is for education only and is not investment advice.
 | `currencies.py` | Exchange rates, and which currency each stock trades in |
 | `benchmarks.py`, `benchmarks.js` | Your returns against benchmarks, and the library |
 | `results.py`, `results.js` | The profit of each stock, and its section of the page |
+| `outperformance.py`, `outperformance.js` | Why you beat or trailed an index: the effects, how they add up over time, and their section of the page |
+| `index_sectors.py` | How big each sector was in an index on every past day, and what it returned |
 | `xray.py`, `xray.js` | Portfolio X-ray, concentration warnings and correlation table |
 | `montecarlo.py`, `montecarlo.js` | Monte Carlo simulator |
 | `optimize.py`, `optimize.js` | Suggested mix: the method, its fair check and its section of the page |
@@ -763,7 +837,8 @@ This project is for education only and is not investment advice.
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
 | `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
-| `company_research/` | Statements, estimates, earnings calls, owners, filings, peers and debt health, one `.py` and one `.js` file each. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
+| `company_research/` | Statements, estimates, earnings calls, owners, filings, peers, debt health and credit risk, one `.py` and one `.js` file each. `company_bonds.py` finds a company's bonds and their spreads. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
+| `your_stocks.py`, `your_stocks.js` | Figures of your own stocks in space that is still empty, and the bars in the forecasting lab |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
@@ -786,7 +861,10 @@ This project is for education only and is not investment advice.
 | `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
 | `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `bonds.py`, `bonds.js`, `my_bonds.js` | The Bonds tab |
+| `bond_lists.py`, `bond_rates.py`, `bond_math.py` | Prices of single bonds, yield curves and credit spreads, and the arithmetic of a bond |
 | `economy_countries.py` | The countries that can be added to the Economy tab |
+| `commodities.py`, `commodities.js` | The Commodities tab. To add a futures price, add a line to `FUTURES` and its code to `ORDER` |
 | `volatility_surface.py`, `volatility_surface.js` | Volatility surface explorer in the Options tab |
 | `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
 | `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |
@@ -800,7 +878,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_numbers.py`, `test_company_research.py`, `test_calls.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_market_network.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

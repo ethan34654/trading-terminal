@@ -1,5 +1,5 @@
 // The Company research section: one ticker box and a tab for each part. statements.js, estimates.js, calls.js, ownership.js,
-// filings.js, peers.js and debt.js add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
+// filings.js, peers.js, debt.js and credit.js add the parts with companyResearch.add. Uses $, api, tone, current, goToTab and addClear from index.html.
 const companyResearch = (() => {
   const section = document.createElement("section");
   section.id = "co";
@@ -28,7 +28,7 @@ const companyResearch = (() => {
       .coFoot{margin-top:16px!important;color:var(--dim);font-size:12px}
     </style>
     <h2>Company research</h2>
-    <p>Financial statements, analyst estimates, earnings calls, owners and SEC filings of one company, how it compares with its industry and competitors, and how well it can carry its debt.</p>
+    <p>Financial statements, analyst estimates, earnings calls, owners and SEC filings of one company, how it compares with its industry and competitors, how well it can carry its debt, and how likely it is to default.</p>
     <form id="coForm" class="row">
       <label>Company or ticker<input id="coSymbol" data-ticker required></label>
       <button>Show company</button>
@@ -75,7 +75,8 @@ const companyResearch = (() => {
   }
 
   // One series of bars, oldest first, each with its value above it. points: [[label, value or null], ...]
-  function bars(box, points, write, title) {
+  // color: for amounts that are neither good nor bad. Without it, bars are green above zero and red below
+  function bars(box, points, write, title, color) {
     box.className = "coBars";
     const draw = () => {
       const width = Math.max(box.clientWidth, 280), height = 200, top = 22, bottom = 24;
@@ -90,7 +91,7 @@ const companyResearch = (() => {
           const shape = up ? `M${left} ${zero}V${y + r}q0 ${-r} ${r} ${-r}h${wide - 2 * r}q${r} 0 ${r} ${r}V${zero}z` : `M${left} ${zero}V${zero + size - r}q0 ${r} ${r} ${r}h${wide - 2 * r}q${r} 0 ${r} ${-r}V${zero}z`;
           const said = (points.length - 1 - i) % every === 0, at = Math.max(28, Math.min(x, width - 28));    // so the outer labels aren't cut off
           return `<g><title>${safe(label)}: ${v == null ? "not available" : write(v)}</title><rect x="${slot * i}" y="0" width="${slot}" height="${height}" fill="transparent"/>` +
-            (v ? `<path d="${shape}" fill="var(--${up ? "up" : "down"})"/>` : "") +
+            (v ? `<path d="${shape}" fill="${color || `var(--${up ? "up" : "down"})`}"/>` : "") +
             (said ? `<text class="value" x="${at}" y="${up ? y - 6 : zero + size + 14}" text-anchor="middle">${v == null ? "n/a" : write(v)}</text><text x="${at}" y="${height - 5}" text-anchor="middle">${safe(label)}</text>` : "") + "</g>";
         }).join("") + `<line x1="0" x2="${width}" y1="${zero}" y2="${zero}" stroke="var(--dim)"/></svg>`;
     };

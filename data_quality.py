@@ -18,13 +18,15 @@ import numpy as np
 import yfinance as yf
 from fastapi import APIRouter, HTTPException
 
+import bond_lists
+import bond_rates
 import economy
 import figures
 import fund_companies
 import news
 import search
 import short_interest
-from company_research import filings, sec
+from company_research import company_bonds, filings, sec
 from forecast import finished_day
 from forecast_models.factors import load_factors
 from performance import MARKET_TIME
@@ -165,6 +167,10 @@ def check_sec():
     return Reading(date.fromisoformat(max(sec.get_json("https://data.sec.gov/submissions/CIK0000320193.json")["filings"]["recent"]["filingDate"])))
 
 
+def check_treasury():
+    return Reading(company_bonds.newest_day(today()))
+
+
 def check_finra():
     return Reading(date.fromisoformat(short_interest.fetch_finra(COMPANY)[-1]["date"]))
 
@@ -172,6 +178,16 @@ def check_finra():
 def check_fees():
     short_interest.fetch_fees()    # an error if the list can't be read
     return Reading()
+
+
+def check_bonds():
+    rows, day = bond_lists.read_bonds(fund_companies.ishares_file("GOVT"))
+    return Reading(date.fromisoformat(day), problem="" if all(b["price"] and b["ytw"] is not None for b in rows) else "Some bonds came without a price or a yield")
+
+
+def check_euro():
+    found = bond_rates.CURVES["eu"]()
+    return Reading(date.fromisoformat(found["days"][-1]), len(found["values"]))
 
 
 def check_funds():
@@ -201,10 +217,10 @@ SOURCES = [
     Source("wsj", "The Wall Street Journal", "Market news", "News", lambda: check_feed("", news.FEEDS["The Wall Street Journal"]), 3),
     Source("marketwatch", "MarketWatch", "Market news", "News", lambda: check_feed("", news.FEEDS["MarketWatch"]), 3),
     Source("fed news", "Federal Reserve news", "Interest rate statements", "News", lambda: check_feed("", news.FEEDS["Federal Reserve"]), 45),
-    Source("fed", "Federal Reserve rates", "US government bond yields", "Economy",
+    Source("fed", "Federal Reserve rates", "US government bond yields", "Economy, Bonds",
            lambda: read_series(economy.fetch_fed(), economy.FED_CURVE.values(), curve_names(economy.FED_CURVE), today()), 5),
-    Source("fred", "FRED", "US inflation, jobs and growth", "Economy", check_fred, 5),
-    Source("boc", "Bank of Canada", "Canadian rates and bond yields", "Economy",
+    Source("fred", "FRED", "US inflation, jobs, growth and credit spreads", "Economy, Bonds", check_fred, 5),
+    Source("boc", "Bank of Canada", "Canadian rates and bond yields", "Economy, Bonds",
            lambda: read_series(economy.fetch_boc(), [economy.BOC_POLICY, *economy.BOC_CURVE.values()],
                                {economy.BOC_POLICY: "policy rate", **curve_names(economy.BOC_CURVE)}, today()), 5),
     Source("statcan", "Statistics Canada", "Canadian inflation, jobs and growth", "Economy",
@@ -212,6 +228,9 @@ SOURCES = [
     Source("bis", "Bank for International Settlements", "Interest rates of countries you add", "Economy", check_bis, 14),
     Source("sec", "SEC", "Company filings", "Research", check_sec, 45),
     Source("fund companies", "Fund companies' own sites", "Everything that funds hold", "Research", check_funds, 7),
+    Source("bonds", "iShares bond lists", "Prices and yields of single bonds", "Bonds", check_bonds, 7),
+    Source("euro curve", "Eurostat yield curve", "Euro government bond yields", "Bonds", check_euro, 7),
+    Source("treasury", "US Treasury", "Government bond yields for credit spreads", "Research", check_treasury, 5),
     Source("finra", "FINRA", "Short interest reports, twice a month", "Research", check_finra, 30),
     Source("borrow fees", "Interactive Brokers' list", "Borrow fees for short sellers", "Research", check_fees),
     Source("french", "Kenneth French's data library", "Factor returns", "Forecast, Portfolio", lambda: Reading(load_factors("5").index[-1].date()), 70),

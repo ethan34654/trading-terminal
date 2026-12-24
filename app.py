@@ -23,9 +23,11 @@ from candles import RANGES, SIZES, candles_of
 from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
 from company_research import company_research_router
 from company_numbers import router as company_numbers_router
+from commodities import router as commodities_router
 from compare_chart import router as compare_chart_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
+from currency_market import currency_market_router
 from dashboard import dashboard_router
 from data_quality import DataQuality
 from dcf import router as dcf_router
@@ -44,6 +46,7 @@ from look import day_change, look_router
 from news import latest_news
 from options import options_router
 from orders import OrderBook
+from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from practice import Practice, why_not
@@ -59,6 +62,7 @@ from risk import biggest_drop, spread
 from screener import Screener
 from seasonality import router as seasonality_router
 from short_interest import short_interest_router
+from bonds import bonds_router
 from bookmarks import bookmarks_router
 from events import events_router
 from market import Market
@@ -76,6 +80,7 @@ from valuation import router as valuation_router
 from volatility_surface import volatility_surface_router
 from xray import xray_router
 from yahoo import PRICES, Together, is_old, sound
+from your_stocks import your_stocks_router
 
 ROOT = Path(__file__).parent
 DB = ROOT / "trades.db"
@@ -493,15 +498,14 @@ app.include_router(upcoming_router(connect, portfolio))    # earnings dates and 
 add_script(app, "performance.js")
 
 
-@app.get("/api/performance")
-def performance():
-    """Daily account value and S&P 500 comparison since the first trade."""
+def account_history():
+    """What compare in performance.py needs to follow the account from day to day, or None before the first trade."""
     practice.settle_expired()
     with closing(connect()) as con:
         trades = saved_trades(con)
         first_ts = positions.first_moment(con)
     if not first_ts:
-        return {"first_trade": None, "points": [], "missing": []}
+        return None
     symbols = sorted({t[1] for t in trades})
     data = market_data([SP500, *symbols], fetch_from(trading_date(first_ts)))
     closes = data[0]
@@ -510,16 +514,26 @@ def performance():
         raise HTTPException(404, f"No data for {SP500}")
     with closing(connect()) as con:
         now = account(con, *data, trades=trades)
-    # Cash added or removed before the first trade is part of the starting money
-    start = portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts)
-    later = [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts]
-    put_in = [start]
-    for _, amount in later:
-        put_in.append(put_in[-1] + amount)
     book = now["book"]
-    points = compare(together(now), book.all_closes(), sp500, start, [(d["date"], d["amount"]) for d in [*now["dividends"], *book.dividends]], later)
-    return {"first_trade": trading_date(first_ts), "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(later),
-            "missing": [s for s in symbols if not closes[s]]}
+    return {"first_trade": trading_date(first_ts), "trades": together(now), "closes": book.all_closes(), "sp500": sp500,
+            # Cash added or removed before the first trade is part of the starting money
+            "start": portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts),
+            "changes": [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
+            "dividends": now["dividends"], "short_dividends": book.dividends, "missing": [s for s in symbols if not closes[s]]}
+
+
+@app.get("/api/performance")
+def performance():
+    """Daily account value and S&P 500 comparison since the first trade."""
+    past = account_history()
+    if not past:
+        return {"first_trade": None, "points": [], "missing": []}
+    put_in = [past["start"]]
+    for _, amount in past["changes"]:
+        put_in.append(put_in[-1] + amount)
+    points = compare(past["trades"], past["closes"], past["sp500"], past["start"], [(d["date"], d["amount"]) for d in [*past["dividends"], *past["short_dividends"]]], past["changes"])
+    return {"first_trade": past["first_trade"], "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(past["changes"]),
+            "missing": past["missing"]}
 
 
 add_script(app, "risk.js")
@@ -550,6 +564,7 @@ app.include_router(optimize_router(shares_only, connect))
 app.include_router(xray_router(shares_only, connect))
 app.include_router(results_router(connect, load_traded, account))
 app.include_router(benchmarks_router(connect, performance))    # your return next to indices and funds
+app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
 app.include_router(montecarlo_router(shares_only))
 app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account))    # portfolio analytics
@@ -590,12 +605,16 @@ app.include_router(Market().router)    # market dashboard
 app.include_router(network_router(clean))    # what moves together in the market
 economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
+app.include_router(currency_market_router(economy, shares_only))    # exchange rates, forward rates and what your portfolio depends on
+app.include_router(commodities_router)    # energy, metals, crops and livestock
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
 app.include_router(events_router(connect, portfolio))    # events and news of each stock
 app.include_router(bookmarks_router(connect))    # saved articles and events
 app.include_router(dashboard_router(connect))    # the widgets on the dashboard
+app.include_router(bonds_router(connect, portfolio))    # yield curves, credit spreads, single bonds and what rates do to yours
+app.include_router(your_stocks_router(connect, portfolio, history))    # figures of your own stocks next to the empty search boxes
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio))    # Excel and CSV files

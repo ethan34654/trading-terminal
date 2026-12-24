@@ -53,6 +53,10 @@ LEVELS = {    # on one day, and not over a period
     "inventory": ("InventoryNet",),
     "receivables": ("AccountsReceivableNetCurrent",), "payable": ("AccountsPayableCurrent",),
 }
+# What debt has to be paid back in each of the next five fiscal years, and later. Some companies count from the day of the report instead
+DUE = (("LongTermDebtMaturitiesRepaymentsOfPrincipal", ("InNextTwelveMonths", "InYearTwo", "InYearThree", "InYearFour", "InYearFive", "AfterYearFive")),
+       ("LongTermDebtMaturitiesRepaymentsOfPrincipal", ("InNextRollingTwelveMonths", "InRollingYearTwo", "InRollingYearThree", "InRollingYearFour", "InRollingYearFive", "InRollingAfterYearFive")))
+FEWEST_DUE = 3           # of the five years, or the list says too little
 PAID = ("capex", "buybacks", "dividends")    # the SEC writes these as positive amounts, and Yahoo as negative ones
 
 turn = Lock()
@@ -139,6 +143,21 @@ def all_lines(facts):
     return result
 
 
+def debt_due(facts):
+    """{"end": day of the annual report, "years": [five amounts or None], "later": amount or None}, from the latest one that has them, or None.
+
+    Quarterly reports are left out. Their first amount is for the rest of the year, so the others mean another year than in an annual report.
+    """
+    best = None
+    for start, names in DUE:
+        found = [days([r for r in facts.get(start + name, {}).get("units", {}).get("USD", []) if r.get("form", "").startswith("10-K")]) for name in names]
+        for end in {end for values in found[:5] for end in values}:
+            years = [values.get(end) for values in found[:5]]
+            if sum(v is not None for v in years) >= FEWEST_DUE and any(years) and (best is None or end > best["end"]):
+                best = {"end": end, "years": years, "later": found[5].get(end)}
+    return best
+
+
 def download(symbol, cik):
     """Everything the app uses of a company's reports, or None. One file of some megabytes, so it is only read once."""
     if not cik:
@@ -151,7 +170,7 @@ def download(symbol, cik):
         # Balance sheets in the reports also give dates that aren't the end of a fiscal year
         ends = {end for name in flows for end, _ in by_year[name]}
         return {"years": {name: [p for p in found if p[0] in ends] for name, found in by_year.items()},
-                "quarters": {name: points(facts, names, quarters) for name, names in flows.items()}, "lines": all_lines(facts)}
+                "quarters": {name: points(facts, names, quarters) for name, names in flows.items()}, "lines": all_lines(facts), "due": debt_due(facts)}
 
     return remember(("SEC history", symbol), fetch)[0]
 

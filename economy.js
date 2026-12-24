@@ -38,8 +38,9 @@
       <table id="economyGlance"></table>
     </section>
     <div id="economyBody" class="panel open" hidden></div>
-    <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div></section>
-    <section><h2>Commodities</h2><div class="economyMoney" data-group="commodities"></div></section>
+    <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div>
+      <p><button type="button" class="link" id="economyToCurrencies">See more currencies, forward rates and your own exposure</button></p></section>
+    <section><h2>Commodities</h2><p style="margin:0 0 8px"><a href="#commodities" style="color:inherit">Coal, futures contracts, past years and what moves together are in the Commodities tab</a></p><div class="economyMoney" data-group="commodities"></div></section>
     <section><h2>Coming announcements</h2><div id="calendarMsg" class="dim" role="status">Loading…</div>
       <table id="economyEvents"></table>
       <details id="economyPast"><summary>Results of the past week</summary><table id="economyResults"></table></details>
@@ -192,7 +193,8 @@
         <div class="economyChart"></div><div class="read"></div></div></div>
       <table id="spreadTable" style="margin-top:16px"></table>
       <p class="note">A yield curve shows what governments pay to borrow for a short or a long time. It usually slopes up. When 2-year yields are above 10-year ones, so below zero on the right, investors expect rates to fall, and recessions have often followed, though not every time and with long delays.</p>
-      <p class="note">Company bonds pay more than government bonds because companies can fail. That extra widens when investors get worried.</p><p id="bondSource"></p>`;
+      <p class="note">Company bonds pay more than government bonds because companies can fail. That extra widens when investors get worried.</p><p><button type="button" class="link" id="toBonds">See more in the Bonds tab</button>: more countries and years, single bonds, and what rates do to yours.</p><p id="bondSource"></p>`;
+    section.querySelector("#toBonds").onclick = () => goToTab("bonds");
     const slope = timeChart(section.querySelector(".economyChart"), [US, CA], "10-year minus 2-year yield over time");
     for (const line of slope.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: v => minus(v.toFixed(2))}});
     slope.lines[0].createPriceLine({price: 0, color: ink("#8ea3b5"), lineWidth: 1, lineStyle: 0, axisLabelVisible: false});
@@ -408,6 +410,7 @@
     if (id === request) $("economyRefresh").disabled = false;
   }
   $("economyRefresh").onclick = update;
+  $("economyToCurrencies").onclick = () => goToTab("currencies");
   $("economyYears").onchange = () => { parts?.forEach(p => p.draw()); priceCharts.forEach(m => m.made.draw()); };
 
   // Reads nothing until the tab is opened. The app keeps each download for some hours, so opening it again is quick.
