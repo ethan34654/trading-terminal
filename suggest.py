@@ -12,7 +12,7 @@ import pandas as pd
 import yfinance as yf
 
 from shared import num
-from yahoo import RETRY_SECONDS, sound
+from yahoo import RETRY_SECONDS, sound, with_todays_close
 
 # Large US companies from different industries, checked along with the user's watchlist.
 # Utilities and real estate are left out, because these profit and cash flow rules don't suit them.
@@ -51,7 +51,7 @@ def skipped(symbol, reason, **known):
 def fetch(symbol):
     """Facts about one stock. Stocks the rules can't use come back with the reason under "skip"."""
     ticker = yf.Ticker(symbol)
-    data = ticker.history(period="1y", auto_adjust=True)
+    data = with_todays_close(ticker, ticker.history(period="1y", auto_adjust=True))
     close = sound(data, ["Close"], symbol).Close if "Close" in data else pd.Series(dtype=float)
     if close.empty:
         raise ValueError("no prices")    # an outage looks the same as a delisted stock, so try again soon
@@ -106,7 +106,8 @@ def facts_for(symbol):
 def update_price(facts):
     """Keeps the older price if Yahoo doesn't answer. The page shows when each price is from."""
     try:
-        close = yf.Ticker(facts["symbol"]).history(period="5d", auto_adjust=True)["Close"].dropna()
+        ticker = yf.Ticker(facts["symbol"])
+        close = with_todays_close(ticker, ticker.history(period="5d", auto_adjust=True))["Close"].dropna()
         facts["price"], facts["priced_at"] = float(close.iloc[-1]), time.time()
     except Exception:
         pass
