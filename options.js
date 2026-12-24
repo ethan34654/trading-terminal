@@ -123,7 +123,7 @@
     </div>`);
   const calculator = add(`
     <h2>Greeks calculator</h2>
-    <p>The Greeks say how much an option's price changes when one thing changes. Click a price in the chain to fill this in, or type your own numbers.</p>
+    <p>The Greeks say how much an option's price changes when one thing changes. Click a price in the chain to fill this in, or type your own numbers. With its real price, you also see the volatility that the price implies.</p>
     <form id="ogForm" class="row">
       <label>Option<select id="ogKind"><option value="call">Call</option><option value="put">Put</option></select></label>
       <label>Stock price ($)<input id="ogStock" type="number" min="0.01" step="any" value="100" required></label>
@@ -132,6 +132,7 @@
       <label>Volatility % a year<input id="ogVolatility" type="number" min="1" max="1000" step="any" value="30" required></label>
       <label>Interest rate %<input id="ogRate" type="number" min="-5" max="50" step="any" value="4" required></label>
       <label>Dividend yield %<input id="ogDividend" type="number" min="0" max="50" step="any" value="0" required></label>
+      <label>Its real price ($)<input id="ogReal" type="number" min="0.01" step="any" placeholder="If you know it"></label>
       <button>Calculate</button>
     </form>
     <div id="ogMsg" class="msg" role="status"></div>
@@ -337,7 +338,7 @@
   $("otGreeks").onclick = () => {
     const {kind, strike} = picked, o = chain.rows.find(r => r.strike === strike)[kind];
     const fill = {ogKind: kind, ogStock: chain.stock, ogStrike: strike, ogDays: chain.days.toFixed(2), ogVolatility: ((o.volatility || chain.volatility || 0.3) * 100).toFixed(1),
-      ogRate: (Math.expm1(chain.rate) * 100).toFixed(2), ogDividend: (Math.expm1(chain.dividend) * 100).toFixed(2)};
+      ogRate: (Math.expm1(chain.rate) * 100).toFixed(2), ogDividend: (Math.expm1(chain.dividend) * 100).toFixed(2), ogReal: o.price ? +o.price.toFixed(4) : ""};
     Object.entries(fill).forEach(([id, value]) => $(id).value = value);
     $("ogForm").requestSubmit();
     bringUp(calculator, {behavior: "smooth"});
@@ -537,7 +538,9 @@
       fact("Theta", signed(r.theta, 4), "Dollars for each day that passes"),
       fact("Vega", signed(r.vega, 4), "Dollars if volatility rises by 1 point"),
       fact("Rho", signed(r.rho, 4), "Dollars if interest rates rise by 1 point"),
-      fact("Breaks even at", money(r.even), "Stock price at expiration that earns back the price")
+      fact("Breaks even at", money(r.even), "Stock price at expiration that earns back the price"),
+      fact("Chance it ends with value", pct(r.chance, 0), "If the stock grows only at the interest rate above. Not a forecast"),
+      ...(r.real ? [fact("Implied volatility", r.implied === null ? "None fits" : pct(r.implied), r.implied === null ? `No volatility gives ${money(r.real)}. Check the numbers, or the price is out of date` : `A year, from its real price of ${money(r.real)}`)] : [])
     ].join("");
     $("ogOut").hidden = false;
     drawGreekCharts();
@@ -547,7 +550,7 @@
     e.preventDefault();
     const id = ++greeksAsked, number = name => Number($(name).value);
     try {
-      const r = await api("/api/options/greeks", {kind: $("ogKind").value, stock: number("ogStock"), strike: number("ogStrike"), days: number("ogDays"), volatility: number("ogVolatility"), rate: number("ogRate"), dividend: number("ogDividend")});
+      const r = await api("/api/options/greeks", {kind: $("ogKind").value, stock: number("ogStock"), strike: number("ogStrike"), days: number("ogDays"), volatility: number("ogVolatility"), rate: number("ogRate"), dividend: number("ogDividend"), real: number("ogReal") || null});
       if (id !== greeksAsked) return;
       drawGreeks(r);
       $("ogMsg").textContent = "";
