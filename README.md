@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-A market bar, the portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fourteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+A market bar, the portfolio switcher, a search box and your account total are at the top of the page, and everything else is in fifteen tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
@@ -26,6 +26,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Bonds** | Yield curves, credit spreads, about 15,000 single bonds, a bond calculator, and what rates would do to your own bonds |
 | **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
 | **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
+| **Alternatives** | US real estate funds (REITs), house prices and mortgage rates, listed private equity, the private investments you enter yourself, and how much of your money is in real estate |
 | **News** | News for your stocks and the market, and a financial calendar |
 | **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
@@ -97,6 +98,10 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Bonds:** government yield curves, what companies pay on top, the price, yield and duration of about 15,000 bonds, and what rate changes would do to yours.
 - **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
 - **Commodities:** 23 of them, from oil, gas and coal to gold, nickel, wheat and coffee, with past returns, volatility, what each delivery month costs, and correlations.
+- **REITs:** over 100 US real estate funds by kind of property, with price to FFO, property yield, debt and dividends, and any one of them up close.
+- **Homes and commercial property:** house prices in the US and Canada, mortgage rates, empty rentals and late loans, over 20 years.
+- **Private investments:** private equity firms and funds that trade on an exchange, and your own list of what has no market price, with its return a year and how the same money would have done in the S&P 500.
+- **Your real estate:** what you have in REITs, inside your funds and in your own property, by kind.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **World indexes:** 23 stock indexes of the Americas, Europe and Asia Pacific in one view, with which markets are open now.
 - **Sector rotation:** a chart of which sectors are gaining or losing strength against the S&P 500, over 3 months or a year.
@@ -690,6 +695,16 @@ Nothing is downloaded until you open the tab. Prices are from the last finished 
 - **Futures prices by delivery month** cover about two years ahead, next to a month earlier. The comparison is with the same season a year later, because gas costs more for winter. Of European gas and aluminum Yahoo only has the next few months.
 - **Volatility and correlations** use daily changes of the past year. To include coal and nickel, switch to monthly averages of the past five years.
 - **Left out,** because no free source is good enough: a daily coal price, coal and nickel futures, warehouse stocks, and the return of actually holding futures.
+
+### Alternatives
+
+Everything here is free data from Yahoo and FRED, or what you type yourself.
+
+- **Funds from operations (FFO)** are to a REIT what profit is to other companies: profit for ordinary shareholders, plus depreciation, minus one-off gains and losses. Companies publish their own, but no free source collects them, so this app works out an estimate from their statements. For most it is within some percent. It is too low for REITs that own much through joint ventures, and those have a **~**.
+- **Property yield** compares what all of a REIT's buildings earn with what the whole company costs, debt included. It is close to the industry's cap rate, and a little lower.
+- **REITs from other countries**, such as `REI-UN.TO`, can be opened by ticker. They follow other accounting rules, so they have a price to book instead of FFO.
+- **Your private investments** aren't trades and don't use your cash. Type what one is worth, what you still owe, and each payment in or out. The app works out the money multiple (TVPI), the yearly return (IRR) and the comparison with the S&P 500 (PME), up to the day of the value you typed.
+- **Nobody publishes prices of private funds for free**, so the app doesn't pretend to have them.
 
 ### Watchlist
 

@@ -44,6 +44,9 @@
     "Commodity prices": "coal oil wti brent gasoline natural gas ttf henry hub gold silver platinum palladium copper aluminum aluminium nickel corn wheat soybeans coffee sugar cocoa cotton cattle hogs energy metals crops",
     "One commodity up close": "futures curve contracts contango backwardation expiry coal oil gold volatility", "Commodity returns by year": "coal oil gold history past performance", "How much commodity prices swing": "volatility risk coal oil gold",
     "Commodities that move together": "correlation matrix heatmap s&p 500 dollar coal oil gold",
+    "REITs at a glance": "real estate property funds alternative investments vnq cap rate p/ffo warehouses offices malls apartments hotels data centers healthcare", "Find a REIT": "real estate investment trust list screener price to ffo dividend yield", "One REIT up close": "funds from operations ffo real estate payout cap rate",
+    "Homes and commercial property": "house prices mortgage rate housing market case-shiller rent vacancy real estate canada", "Listed private equity": "alternative investments blackstone kkr apollo bdc business development company private credit funds",
+    "Your private investments": "private equity property rental house irr tvpi dpi pme venture fund capital call distribution mortgage", "Your real estate": "real estate exposure reit property funds",
     "Yield curves": "government bonds treasury interest rates inverted real yield", "Credit spreads": "corporate bonds rating high yield junk investment grade", "Find a bond": "corporate government bonds price coupon maturity yield to maturity ytm duration rating", "Bond calculator": "yield to maturity ytm current yield duration convexity price coupon", "My bonds": "bond portfolio duration convexity interest rate risk",
   };
   // The Economy tab builds these only when it is first opened, so they aren't on the page yet

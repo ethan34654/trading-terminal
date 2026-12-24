@@ -51,12 +51,14 @@ from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
 from practice import Practice, why_not
+from private_investments import private_investments_router
 from metrics import metrics_router
 from model_record import ModelRecord
 from montecarlo import montecarlo_router
 from optimize import optimize_router
 from reactions import reactions_router
 from report import finder
+from real_estate import real_estate_router
 from rebalance import rebalance_router
 from reinvest import Reinvest
 from results import results_router
@@ -617,6 +619,8 @@ economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
 app.include_router(currency_market_router(economy, shares_only))    # exchange rates, forward rates and what your portfolio depends on
 app.include_router(commodities_router)    # energy, metals, crops and livestock
+app.include_router(real_estate_router(connect, portfolio))    # REITs, the housing market and your part in real estate
+app.include_router(private_investments_router(connect, portfolio))    # listed private equity, and private holdings you enter
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings
