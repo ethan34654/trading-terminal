@@ -206,26 +206,8 @@ def weekly(rows):
     return list(kept.values())
 
 
-def curve(series, names):
-    """The newest yields by years to maturity, and those of a year earlier."""
-    found = {years: series[name] for years, name in names.items() if series.get(name)}
-    if not found:
-        return None
-    newest = max(rows[-1][0] for rows in found.values())
-    then = (date.fromisoformat(newest) - timedelta(days=365)).isoformat()
-
-    def on(day):
-        points = []
-        for years, rows in found.items():
-            before = [row for row in rows[-600:] if row[0] <= day]
-            if before and (date.fromisoformat(day) - date.fromisoformat(before[-1][0])).days <= 10:    # leaves out a maturity that is no longer published
-                points.append([years, before[-1][1]])
-        return {"day": day, "points": points}
-    return {"now": on(newest), "year_ago": on(then)}
-
-
 def figures(raw):
-    """raw: {source: its series}. Everything the page shows, as {name: {"points", "source"}}, and the two yield curves."""
+    """raw: {source: its series}. Everything the page shows, as {name: {"points", "source"}}."""
     fed, boc, statcan = (raw.get(s) or {} for s in ("fed", "boc", "statcan"))
     fred = {name: (raw.get(f"fred {name}") or {}).get(name) or [] for name in FRED}
     found = {}
@@ -257,13 +239,13 @@ def figures(raw):
         add(f"{country}_gdp", annualized(rows), source)
         add(f"{country}_gdp_year", yearly(rows), source)
     add("us_gdp_now", fred["GDPNOW"][-1:], "Federal Reserve Bank of Atlanta, through FRED")
-    return found, {"us": curve(fed, FED_CURVE), "ca": curve(boc, BOC_CURVE)}
+    return found
 
 
 # ------------------------------------------------------------------ currencies and commodities
 def fetch_price(symbol):
     for _ in range(2):    # Yahoo sometimes sends only the latest day, and all of them when asked again
-        data = yf.Ticker(symbol).history(period="5y", auto_adjust=False).dropna(subset=["Close"])
+        data = yf.Ticker(symbol).history(period="2y", auto_adjust=False).dropna(subset=["Close"])
         if len(data) > 1:
             break
     else:
@@ -274,8 +256,9 @@ def fetch_price(symbol):
 def price_row(symbol, name, about, closes):
     days, monthly = list(closes), symbol in MONTHLY
     moves = {**changes(closes), **({"day": None, "week": None} if monthly else {})}    # a monthly average says nothing about a day or a week
+    start = (date.fromisoformat(days[-1]) - timedelta(days=366)).isoformat()
     return {"symbol": symbol, "name": name, "about": about, "monthly": monthly, "price": closes[days[-1]], "date": days[-1], **moves,
-            "points": [[day, round(value, 4)] for day, value in weekly(list(closes.items()))]}
+            "points": [[day, round(value, 4)] for day, value in weekly([row for row in closes.items() if row[0] >= start])]}
 
 
 # ------------------------------------------------------------------ calendar
@@ -397,8 +380,8 @@ class Economy:
             found, failed = self.refresh(SOURCES, KEEP_SECONDS)
         if not found:
             raise HTTPException(502, "None of the statistics sites answered. Check your internet connection and try again in 15 minutes")
-        series, curves = figures({name: value for name, (_, value) in found.items()})
-        return {"series": series, "curves": curves, "at": min(at for at, _ in found.values()),
+        series = figures({name: value for name, (_, value) in found.items()})
+        return {"series": series, "at": min(at for at, _ in found.values()),
                 "failed": sorted({SOURCE_NAMES[name.split()[0]] for name in failed})}
 
     def countries(self, codes: str = ""):

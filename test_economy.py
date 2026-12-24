@@ -9,6 +9,8 @@ from unittest import mock
 import pandas as pd
 import requests
 
+import commodities
+import currency_market
 import economy
 import economy_countries as others
 
@@ -67,16 +69,19 @@ class Figures(unittest.TestCase):
         rows = [["2026-12-28", 1], ["2026-12-31", 2], ["2027-01-01", 3], ["2027-01-04", 4]]    # one week that spans two years
         self.assertEqual(economy.weekly(rows), [["2027-01-01", 3], ["2027-01-04", 4]])
 
-    def test_curve_leaves_out_a_stopped_maturity(self):
-        days = [d.date().isoformat() for d in pd.bdate_range("2025-11-03", "2026-12-21")]
-        found = economy.curve({"A": [[d, 4.0] for d in days], "B": [[d, 5.0] for d in days[:-60]]}, {2: "A", 10: "B"})
-        self.assertEqual(found["now"], {"day": "2026-12-21", "points": [[2, 4.0]]})
-        self.assertEqual(found["year_ago"]["points"], [[2, 4.0], [10, 5.0]])
-
     def test_a_missing_source_only_loses_its_own_figures(self):
-        series, curves = economy.figures({"statcan": {"cpi": months("2024-01", [100 + i for i in range(30)])}})
+        series = economy.figures({"statcan": {"cpi": months("2024-01", [100 + i for i in range(30)])}})
         self.assertEqual(list(series), ["ca_cpi"])
-        self.assertEqual(curves, {"us": None, "ca": None})
+
+    def test_a_price_comes_with_the_points_of_its_past_year(self):
+        closes = {d.date().isoformat(): 1.0 for d in pd.bdate_range("2025-01-01", "2026-12-21")}
+        points = economy.price_row("CAD=X", "USD/CAD", "", closes)["points"]
+        self.assertEqual((points[0][0], points[-1][0]), ("2025-12-26", "2026-12-21"))
+
+    def test_every_price_in_the_overview_can_be_opened_in_its_own_tab(self):
+        for name in (name for name, _ in economy.CURRENCIES.values() if "/" in name):
+            self.assertLessEqual(set(name.split("/")), set(currency_market.NAMES))
+        self.assertLessEqual({symbol.removesuffix("=F") for symbol in economy.COMMODITIES}, set(commodities.ORDER))
 
     def test_next_decisions_are_added_once(self):
         found = economy.add_decisions([], date(2027, 1, 28))

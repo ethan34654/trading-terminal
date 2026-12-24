@@ -1,4 +1,5 @@
-// Economy dashboard: the US and Canada side by side, and other countries that you add. Uses $, api, tone, clock and table from index.html.
+// Economy dashboard: the US and Canada side by side, and other countries that you add. An overview: what goes deeper is in the Bonds,
+// Currencies and Commodities tabs, and this links to them. Uses $, api, tone, clock, table and goToTab from index.html.
 (() => {
   const US = "#338ced", CA = "#e76624";    // checked for color blindness on this background
   const COUNTRIES = [["us", "United States", US], ["ca", "Canada", CA]];
@@ -23,10 +24,9 @@
       .economyPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 32px}
       .economyPair>div{min-width:0}
       #panel-economy details{margin-top:8px}#panel-economy summary{cursor:pointer;color:var(--dim)}
-      #curveChart{position:relative;height:240px}#curveChart svg{display:block;width:100%;height:100%}
-      #curveChart text{fill:var(--dim);font-size:12px}#curveChart .grid{stroke:var(--grid)}
-      .priceTable{min-width:700px}.priceTable td:first-child div{color:var(--dim);font-size:12px}
-      .priceTable tr.shown td:first-child{box-shadow:inset 3px 0 var(--act);padding-left:10px}
+      .priceTable{min-width:780px}.priceTable td:first-child div{color:var(--dim);font-size:12px}
+      .priceTable :is(th,td):last-child{width:116px;padding-left:20px}.priceTable svg{display:block;width:96px;height:28px;margin-left:auto}
+      .economyHead .link{color:var(--dim)}
       :is(#economyEvents,#economyResults) :is(td,th):nth-child(-n+3){text-align:left}
       #economyEvents{min-width:640px}#economyEvents td:first-child{white-space:nowrap}:is(#economyEvents,#economyResults) .day td{color:var(--dim);padding-top:14px}
     </style>
@@ -38,9 +38,8 @@
       <table id="economyGlance"></table>
     </section>
     <div id="economyBody" class="panel open" hidden></div>
-    <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div>
-      <p><button type="button" class="link" id="economyToCurrencies">See more currencies, forward rates and your own exposure</button></p></section>
-    <section><h2>Commodities</h2><p style="margin:0 0 8px"><a href="#commodities" style="color:inherit">Futures contracts, past years and what moves together are in the Commodities tab</a></p><div class="economyMoney" data-group="commodities"></div></section>
+    <section><div class="row economyHead"><h2>Currencies</h2><button type="button" class="link" data-tab="currencies">More in the Currencies tab</button></div><div class="economyMoney" data-group="currencies"></div></section>
+    <section><div class="row economyHead"><h2>Commodities</h2><button type="button" class="link" data-tab="commodities">More in the Commodities tab</button></div><div class="economyMoney" data-group="commodities"></div></section>
     <section><h2>Coming announcements</h2><div id="calendarMsg" class="dim" role="status">Loading…</div>
       <table id="economyEvents"></table>
       <details id="economyPast"><summary>Results of the past week</summary><table id="economyResults"></table></details>
@@ -178,23 +177,18 @@
     return {section, draw};
   }
 
-  // ---- yield curves and spreads
-  const MATURITY = y => y < 1 ? `${y * 12} months` : y === 1 ? "1 year" : `${y} years`;
-  const SPREADS = [["us_slope", "US, 10-year minus 2-year", points], ["ca_slope", "Canada, 10-year minus 2-year", points],
-    ["us_company", "US company bonds (Baa) minus 10-year government bond", points], ["us_risky", "US high-risk company bonds minus government bonds", points]];
+  // ---- the bond market in short
+  const SPREADS = [["us_slope", "US, 10-year minus 2-year"], ["ca_slope", "Canada, 10-year minus 2-year"],
+    ["us_company", "US company bonds (Baa) minus 10-year government bond"], ["us_risky", "US high-risk company bonds minus government bonds"]];
 
   function buildBonds() {
     const section = document.createElement("section");
-    section.innerHTML = `<h2>Bond market</h2><p class="dim" id="bondOnly" style="margin-bottom:12px" hidden>Only for the US and Canada, because no free source has all the yields of the other countries.</p><div class="economyPair">
-      <div><h3>Yield curves</h3><div class="key">${COUNTRIES.map(([, name, color]) => `<span><i style="background:${color}"></i>${name}</span>`).join("")}<span><i class="dashed" style="border-color:var(--dim)"></i>A year earlier</span></div>
-        <div id="curveChart"></div><div class="read" id="curveDay"></div>
-        <details><summary>Show the numbers</summary><table id="curveTable"></table></details></div>
-      <div><h3>10-year minus 2-year yield</h3><div class="key">${COUNTRIES.map(([, name, color]) => `<span><i style="background:${color}"></i>${name}</span>`).join("")}</div>
-        <div class="economyChart"></div><div class="read"></div></div></div>
-      <table id="spreadTable" style="margin-top:16px"></table>
-      <p class="note">A yield curve shows what governments pay to borrow for a short or a long time. It usually slopes up. When 2-year yields are above 10-year ones, so below zero on the right, investors expect rates to fall, and recessions have often followed, though not every time and with long delays.</p>
-      <p class="note">Company bonds pay more than government bonds because companies can fail. That extra widens when investors get worried.</p><p><button type="button" class="link" id="toBonds">See more in the Bonds tab</button>: more countries and years, single bonds, and what rates do to yours.</p><p id="bondSource"></p>`;
-    section.querySelector("#toBonds").onclick = () => goToTab("bonds");
+    section.innerHTML = `<div class="row economyHead"><h2>Bond market</h2><button type="button" class="link" data-tab="bonds">More in the Bonds tab</button></div><p class="dim" id="bondOnly" style="margin-bottom:12px" hidden>Only for the US and Canada, because no free source has all the yields of the other countries.</p><div class="economyPair" style="margin-top:12px">
+      <div><h3>10-year minus 2-year yield</h3><div class="key">${keyOf(COUNTRIES.map(([, name, color]) => ({name, color})))}</div>
+        <div class="economyChart"></div><div class="read"></div></div>
+      <div><h3>Now and earlier</h3><table id="spreadTable"></table></div></div>
+      <p class="note">10-year bonds usually pay more than 2-year ones. When they pay less, so below zero in the chart, investors expect rates to fall, and recessions have often followed, though not every time and with long delays.</p>
+      <p class="note">Company bonds pay more than government bonds because companies can fail. That extra widens when investors get worried.</p><p class="note" id="bondSource"></p>`;
     const slope = timeChart(section.querySelector(".economyChart"), [US, CA], "10-year minus 2-year yield over time");
     for (const line of slope.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: v => minus(v.toFixed(2))}});
     slope.lines[0].createPriceLine({price: 0, color: ink("#8ea3b5"), lineWidth: 1, lineStyle: 0, axisLabelVisible: false});
@@ -204,10 +198,9 @@
       slope.hover = time => section.querySelector(".economyChart+.read").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
       slope.hover(null);
       slope.draw();
-      drawCurve();
       const back = (rows, days) => { const limit = new Date(rows.at(-1)[0] + "T00:00Z"); limit.setUTCDate(limit.getUTCDate() - days); return rows.findLast(([d]) => d <= limit.toISOString().slice(0, 10)); };
-      table($("spreadTable"), ["Yield difference", "Now", "A month earlier", "A year earlier"], SPREADS.filter(([key]) => latest.series[key]).map(([key, name, form]) => {
-        const rows = latest.series[key].points, cell = row => `<td>${row ? form(row[1]) : "n/a"}</td>`;
+      table($("spreadTable"), ["In percentage points", "Now", "A month earlier", "A year earlier"], SPREADS.filter(([key]) => latest.series[key]).map(([key, name]) => {
+        const rows = latest.series[key].points, cell = row => `<td>${row ? minus(row[1].toFixed(2)) : "n/a"}</td>`;
         return `<tr><td>${name}</td>${cell(rows.at(-1))}${cell(back(rows, 30))}${cell(back(rows, 365))}</tr>`;
       }), "No figures.");
       const sources = [...new Set(["us_slope", "ca_slope", "us_company", "us_risky"].map(k => latest.series[k]?.source).filter(Boolean))];
@@ -215,45 +208,6 @@
     };
     return {section, draw};
   }
-
-  function drawCurve() {
-    const box = $("curveChart"), width = box?.clientWidth, height = box?.clientHeight;
-    if (!width) return;    // also before the first figures, when the chart does not exist
-    const curves = COUNTRIES.filter(([code]) => latest.curves[code]).map(([code, name, color]) => ({name, color, ...latest.curves[code]}));
-    const all = curves.flatMap(c => [...c.now.points, ...c.year_ago.points]);
-    if (!all.length) { box.textContent = "No figures right now."; return; }
-    const low = Math.floor(Math.min(...all.map(p => p[1])) * 2) / 2, high = Math.ceil(Math.max(...all.map(p => p[1])) * 2) / 2 || 1;
-    const maturities = [...new Set(all.map(p => p[0]))].sort((a, b) => a - b);
-    // Evenly spaced, because the short maturities would sit on top of each other on a true scale
-    const x = m => 40 + maturities.indexOf(m) / Math.max(1, maturities.length - 1) * (width - 64), y = v => 10 + (high - v) / (high - low || 1) * (height - 40);
-    const step = high - low > 3 ? 1 : 0.5;
-    let grid = "";
-    for (let v = low; v <= high + 1e-9; v += step) grid += `<line class="grid" x1="40" x2="${width - 24}" y1="${y(v)}" y2="${y(v)}"/><text x="34" y="${y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
-    const path = (rows, color, dash) => rows.length ? `<path d="M${rows.map(([m, v]) => `${x(m).toFixed(1)} ${y(v).toFixed(1)}`).join("L")}" fill="none" stroke="${color}" stroke-width="2" ${dash ? 'stroke-dasharray="4 4" opacity=".7"' : ""}/>` : "";
-    box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Yield curves of the US and Canada">${grid}
-      ${maturities.map(m => `<text x="${x(m)}" y="${height - 6}" text-anchor="middle">${m < 1 ? `${m * 12}m` : `${m}y`}</text>`).join("")}
-      ${curves.map(c => path(c.year_ago.points, c.color, true) + path(c.now.points, c.color) + c.now.points.map(([m, v]) => `<circle cx="${x(m)}" cy="${y(v)}" r="4" fill="${c.color}" stroke="var(--panel)" stroke-width="2"/>`).join("")).join("")}
-      <line id="curveCross" y1="10" y2="${height - 30}" stroke="var(--dim)" visibility="hidden"/><g id="curveHover" pointer-events="none"></g></svg>`;
-    const at = (rows, m) => { const p = rows.find(p => p[0] === m); return p ? pct(p[1], 2) : "n/a"; };
-    const idle = () => { $("curveDay").textContent = curves.map(c => `${c.name} on ${day(c.now.day)}`).join(", ") + ". Yields in percent a year."; $("curveCross").setAttribute("visibility", "hidden"); $("curveHover").innerHTML = ""; };
-    box.onpointermove = e => {
-      const at_x = e.clientX - box.getBoundingClientRect().left, m = maturities.reduce((a, b) => Math.abs(x(b) - at_x) < Math.abs(x(a) - at_x) ? b : a);
-      $("curveCross").setAttribute("x1", x(m)); $("curveCross").setAttribute("x2", x(m)); $("curveCross").setAttribute("visibility", "visible");
-      const at_y = e.clientY - box.getBoundingClientRect().top;
-      const values = curves.flatMap(c => [...c.now.points, ...c.year_ago.points]).filter(p => p[0] === m).map(p => p[1]);
-      const v = values.reduce((a, b) => Math.abs(y(b) - at_y) < Math.abs(y(a) - at_y) ? b : a);
-      const tag = (left, top, wide, words) => `<rect x="${left}" y="${top}" width="${wide}" height="20" rx="3" fill="var(--text)"/><text x="${left + wide / 2}" y="${top + 14}" text-anchor="middle" style="fill:var(--bg);font-weight:700">${words}</text>`;
-      const dots = curves.flatMap(c => c.now.points.filter(p => p[0] === m).map(p => `<circle cx="${x(m)}" cy="${y(p[1])}" r="7" fill="${c.color}"/>`)).join("");
-      $("curveCross").setAttribute("stroke-dasharray", "6 6");
-      $("curveHover").innerHTML = `<line x1="40" x2="${width - 24}" y1="${y(v)}" y2="${y(v)}" stroke="var(--dim)" stroke-dasharray="6 6"/>${dots}` +
-        tag(0, y(v) - 10, 40, v.toFixed(2)) + tag(Math.min(x(m) - 24, width - 48), height - 20, 48, m < 1 ? `${m * 12}m` : `${m}y`);
-      $("curveDay").textContent = `${MATURITY(m)}: ` + curves.map(c => `${c.name} ${at(c.now.points, m)}, a year earlier ${at(c.year_ago.points, m)}`).join(". ");
-    };
-    box.onpointerleave = idle;
-    idle();
-    table($("curveTable"), ["Length of the loan", ...curves.flatMap(c => [c.name, "A year earlier"])], maturities.map(m => `<tr><td>${MATURITY(m)}</td>${curves.map(c => `<td>${at(c.now.points, m)}</td><td>${at(c.year_ago.points, m)}</td>`).join("")}</tr>`));
-  }
-  new ResizeObserver(drawCurve).observe(panel);
 
   // ---- the table at the top
   function drawGlance() {
@@ -305,38 +259,41 @@
   const PERIODS = [["day", "1 day"], ["week", "1 week"], ["month", "1 month"], ["ytd", "This year"], ["year", "1 year"]];
   const price = v => v.toLocaleString("en-US", v < 10 ? {minimumFractionDigits: 4, maximumFractionDigits: 4} : {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const move = v => v === null ? "<td>n/a</td>" : `<td class="${tone(v)}">${v > 0 ? "+" : ""}${pct(v * 100, 2)}</td>`;
-  const priceCharts = [...panel.querySelectorAll(".economyMoney")].map(box => {
-    box.innerHTML = `<div class="dim" role="status">Loading…</div><div style="overflow-x:auto"><table class="priceTable"></table></div><div class="key" hidden><span></span></div><div class="economyChart"></div><div class="read"></div><p class="note"></p>`;
-    const chart = timeChart(box.querySelector(".economyChart"), [US], "Price over time");
-    chart.lines[0].applyOptions({priceFormat: {type: "custom", minMove: 0.0001, formatter: price}});
-    const made = {rows: [], shown: null, status: box.firstElementChild, draw() {
-      const row = this.rows.find(r => r.symbol === this.shown) || this.rows[0];
-      if (!row) return;
-      this.shown = row.symbol;
-      table(box.querySelector("table"), ["", "Price", ...PERIODS.map(p => p[1])], this.rows.map(r => `<tr class="${r === row ? "shown" : ""}"><td><button class="link" data-price="${r.symbol}" aria-pressed="${r === row}" title="Show its chart">${escaped(r.name)}</button><div>${escaped(r.about)}${r.monthly ? `. Average of ${month(r.date)}, as there is no free daily price` : ""}</div></td><td>${price(r.price)}</td>${PERIODS.map(([key]) => move(r[key])).join("")}</tr>`));
-      chart.sets = [row.points];
-      const line = box.querySelector(".read");
-      chart.hover = time => { const p = time && row.points.findLast(([d]) => d <= time); line.textContent = p ? `${row.name}, ${row.monthly ? month(p[0]) : day(p[0])}: ${price(p[1])}` : `${row.name}, ${row.monthly ? "monthly" : "weekly"}. Point at the chart to see a value. Click another name to show it here.`; };
-      chart.hover(null);
-      chart.draw();
-      box.querySelector("p.note").textContent = `Prices from Yahoo, latest ${day(this.rows.map(r => r.date).sort().at(-1))}. They can be 10 to 15 minutes late.` + (box.dataset.group === "commodities" ? " These are futures, contracts for delivery in the coming months. A jump can come from the switch to the next contract. Coal is different: it is the International Monetary Fund's average price of each month, through FRED, and comes out a few weeks after the month ends." : " A higher USD/CAD means a weaker Canadian dollar.") + (years() > 5 && !row.monthly ? " These charts go back 5 years." : "");
+  // The past year as a small line without numbers, because those are next to it
+  function trend(points) {
+    const values = points.map(p => p[1]), low = Math.min(...values), span = Math.max(...values) - low || 1;
+    return values.length < 2 ? "" : `<svg viewBox="0 0 96 28" aria-hidden="true"><path d="M${values.map((v, i) => `${(1 + i / (values.length - 1) * 94).toFixed(1)} ${(26 - (v - low) / span * 24).toFixed(1)}`).join("L")}" fill="none" stroke="${US}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  }
+  const priceLists = [...panel.querySelectorAll(".economyMoney")].map(box => {
+    const {group} = box.dataset;
+    box.innerHTML = `<div class="dim" role="status">Loading…</div><div style="overflow-x:auto"><table class="priceTable"></table></div><p class="note"></p>`;
+    return {group, status: box.firstElementChild, draw(rows) {
+      if (!rows.length) return;
+      // What the other tab calls it: USD/CAD, or CL for CL=F. The dollar index isn't a pair, so the Currencies tab has no chart of it
+      const target = r => group === "commodities" ? r.symbol.replace("=F", "") : r.name.includes("/") ? r.name : "";
+      const name = r => target(r) ? `<button type="button" class="link" data-tab="${group}" data-show="${target(r)}" title="See it up close in the ${group === "currencies" ? "Currencies" : "Commodities"} tab">${escaped(r.name)}</button>` : escaped(r.name);
+      table(box.querySelector("table"), ["", "Price", ...PERIODS.map(p => p[1]), "Past year"], rows.map(r => `<tr><td>${name(r)}<div>${escaped(r.about)}${r.monthly ? `. Average of ${month(r.date)}, as there is no free daily price` : ""}</div></td><td>${price(r.price)}</td>${PERIODS.map(([key]) => move(r[key])).join("")}<td>${trend(r.points)}</td></tr>`));
+      box.querySelector("p.note").textContent = `Click a name to see it up close. Prices from Yahoo, latest ${day(rows.map(r => r.date).sort().at(-1))}. They can be 10 to 15 minutes late.` + (group === "commodities" ? " These are futures, contracts for delivery in the coming months. A jump can come from the switch to the next contract. Coal is different: it is the International Monetary Fund's average price of each month, through FRED, and comes out a few weeks after the month ends." : " A higher USD/CAD means a weaker Canadian dollar.");
     }};
-    box.onclick = e => { if (e.target.dataset.price) { made.shown = e.target.dataset.price; made.draw(); box.querySelector(`[data-price="${CSS.escape(made.shown)}"]`).focus(); } };
-    return {group: box.dataset.group, ...made, made};
   });
-  function years() { return Number($("economyYears").value); }
+  // Links to the tabs that go deeper. currency_market.js and commodities.js listen for these events
+  panel.addEventListener("click", e => {
+    const {tab, show} = e.target.dataset;
+    if (!tab) return;
+    goToTab(tab);
+    if (show) document.dispatchEvent(new CustomEvent(tab === "currencies" ? "showpair" : "showcommodity", {detail: show}));
+  });
 
   async function loadPrices() {
     try {
       const r = await api("/api/economy/prices");
-      for (const {group, made} of priceCharts) {
-        made.rows = r[group];
-        const late = r.failed.filter(name => made.rows.some(row => row.name === name));
-        made.status.textContent = made.rows.length ? late.length ? `There is no new price for ${late.join(", ")}, so the last known ones are shown.` : "" : "Yahoo didn't send these prices. Try again in 15 minutes.";
-        made.draw();
+      for (const {group, status, draw} of priceLists) {
+        const rows = r[group], late = r.failed.filter(name => rows.some(row => row.name === name));
+        status.textContent = rows.length ? late.length ? `There is no new price for ${late.join(", ")}, so the last known ones are shown.` : "" : "Yahoo didn't send these prices. Try again in 15 minutes.";
+        draw(rows);
       }
     } catch (e) {
-      for (const {made} of priceCharts) made.status.textContent = `Couldn't update these at ${clock()}: ${e.message}`;
+      for (const {status} of priceLists) status.textContent = `Couldn't update these at ${clock()}: ${e.message}`;
     }
   }
 
@@ -410,8 +367,7 @@
     if (id === request) $("economyRefresh").disabled = false;
   }
   $("economyRefresh").onclick = update;
-  $("economyToCurrencies").onclick = () => goToTab("currencies");
-  $("economyYears").onchange = () => { parts?.forEach(p => p.draw()); priceCharts.forEach(m => m.made.draw()); };
+  $("economyYears").onchange = () => parts?.forEach(p => p.draw());
 
   // Reads nothing until the tab is opened. The app keeps each download for some hours, so opening it again is quick.
   const isOpen = () => panel.classList.contains("open");

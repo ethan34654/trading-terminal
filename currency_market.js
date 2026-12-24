@@ -386,20 +386,26 @@
   }
 
   // ---------------------------------------------------------------- reads nothing until the tab is opened
-  let started = false;
+  let started = false, loading = null;
   const isOpen = () => panel.classList.contains("open");
   function start() {
     if (!isOpen() || started) return;
     started = true;
     chosen.base ||= shownPortfolio.currency;
     drawMajors();
-    loadRanking();
-    loadMine();
-    loadPair();
-    loadForward();
-    loadRates();
+    loading = Promise.all([loadRanking(), loadMine(), loadPair(), loadForward(), loadRates()]);
   }
   addEventListener("hashchange", start);
+  document.addEventListener("showpair", e => {    // from the Economy tab, such as USD/CAD
+    const [one, other] = e.detail.split("/");
+    if (started) showPair(one, other);
+    else {
+      Object.assign(chosen, {one, other});
+      keep();
+      start();
+    }
+    bringUpLoading($("fmMajors").closest("section"), loading);
+  });
   document.addEventListener("autorefresh", () => { if (started && isOpen()) { loadRanking(); loadMine(); loadPair(); loadForward(); } });
   for (const event of ["traded", "cashchanged"]) document.addEventListener(event, () => { if (started) loadMine(); });
   start();
