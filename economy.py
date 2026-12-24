@@ -55,7 +55,8 @@ CURRENCIES = {"CAD=X": ("USD/CAD", "Canadian dollars for 1 US dollar"), "EURCAD=
               "EURUSD=X": ("EUR/USD", "US dollars for 1 euro"), "GBPUSD=X": ("GBP/USD", "US dollars for 1 British pound"),
               "JPY=X": ("USD/JPY", "Japanese yen for 1 US dollar"), "DX-Y.NYB": ("US dollar index", "The US dollar against six other currencies")}
 COMMODITIES = {"CL=F": ("Oil, WTI", "US dollars a barrel, US oil"), "BZ=F": ("Oil, Brent", "US dollars a barrel, the world's yardstick"),
-               "NG=F": ("Natural gas", "US dollars per million British thermal units"), "GC=F": ("Gold", "US dollars an ounce"),
+               "NG=F": ("Natural gas", "US dollars per million British thermal units"),
+               "COAL": ("Coal", "US dollars a tonne, Australian coal"), "GC=F": ("Gold", "US dollars an ounce"),
                "SI=F": ("Silver", "US dollars an ounce"), "HG=F": ("Copper", "US dollars a pound"),
                "PL=F": ("Platinum", "US dollars an ounce"),
                "PA=F": ("Palladium", "US dollars an ounce"),
@@ -70,6 +71,8 @@ COMMODITIES = {"CL=F": ("Oil, WTI", "US dollars a barrel, US oil"), "BZ=F": ("Oi
                "CT=F": ("Cotton", "US cents a pound"),
                "LE=F": ("Live cattle", "US cents a pound"),
                "HE=F": ("Lean hogs", "US cents a pound")}
+# FRED's name for those that have no free daily price. These are the International Monetary Fund's averages of each month
+MONTHLY = {"COAL": "PCOALAUUSDM"}
 
 log = logging.getLogger("uvicorn.error")
 
@@ -269,8 +272,9 @@ def fetch_price(symbol):
 
 
 def price_row(symbol, name, about, closes):
-    days = list(closes)
-    return {"symbol": symbol, "name": name, "about": about, "price": closes[days[-1]], "date": days[-1], **changes(closes),
+    days, monthly = list(closes), symbol in MONTHLY
+    moves = {**changes(closes), **({"day": None, "week": None} if monthly else {})}    # a monthly average says nothing about a day or a week
+    return {"symbol": symbol, "name": name, "about": about, "monthly": monthly, "price": closes[days[-1]], "date": days[-1], **moves,
             "points": [[day, round(value, 4)] for day, value in weekly(list(closes.items()))]}
 
 
@@ -418,12 +422,14 @@ class Economy:
         """Currencies and commodities, with their moves over several periods."""
         names = {**CURRENCIES, **COMMODITIES}
         with self.loading["prices"]:
-            found, failed = self.refresh({f"price {s}": (lambda s=s: fetch_price(s)) for s in names}, PRICE_SECONDS)
+            found, failed = self.refresh({f"price {s}": (lambda s=s: fetch_price(s)) for s in names if s not in MONTHLY}, PRICE_SECONDS)
+            months, late = self.refresh({f"price {s}": (lambda name=name: dict(fetch_fred(name)[name])) for s, name in MONTHLY.items()}, KEEP_SECONDS)
         if not found:
             raise HTTPException(502, "Yahoo didn't send any prices. Try again in 15 minutes")
-        rows = lambda group: [price_row(s, *about, found[f"price {s}"][1]) for s, about in group.items() if f"price {s}" in found]
+        every = {**found, **months}
+        rows = lambda group: [price_row(s, *about, every[f"price {s}"][1]) for s, about in group.items() if f"price {s}" in every]
         return {"currencies": rows(CURRENCIES), "commodities": rows(COMMODITIES), "at": min(at for at, _ in found.values()),
-                "failed": [names[name[6:]][0] for name in failed]}
+                "failed": [names[name[6:]][0] for name in failed + late]}
 
     def calendar(self):
         """The main US and Canadian announcements of the past week and the coming weeks."""

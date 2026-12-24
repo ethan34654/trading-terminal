@@ -622,7 +622,7 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 - **Sources** are the Federal Reserve, the Bank of Canada, FRED and Statistics Canada, plus Yahoo for currencies, commodities and the calendar. All are free, and every figure shows the date it is for.
 - **Other countries:** pick one, or the European Union, under "Add an economy" at the top of the tab. Up to four countries show at a time, the × next to a name removes one, and your browser remembers the choice. The figures come from the Bank for International Settlements (interest rates and inflation) and from the OECD and the World Bank through FRED (bond yields, jobs and growth). The European Central Bank's rate comes through FRED, and the European Union's jobs and bond yields from Eurostat. When the first one doesn't answer, FRED stands in with the overnight rate between banks and with inflation, for some countries only of whole years.
 - **What other countries lack:** the page says "No free source" where there is none, such as unemployment in China, India and Brazil. China's growth is only there for whole years. The bond market part and the coming announcements stay with the US and Canada.
-- **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out.
+- **Commodities** are futures prices, in a list you can scroll. One that Yahoo has no past prices for at the moment is left out. Coal is the International Monetary Fund's average price of Australian coal for each month, through FRED, because no free source still updates a daily one. It comes out a few weeks after the month ends.
 - **Coming announcements** reach about three weeks ahead. After that only interest rate decisions are listed.
 
 ### Bonds

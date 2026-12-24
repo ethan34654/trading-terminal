@@ -185,6 +185,29 @@ class Downloads(unittest.TestCase):
                 else:
                     self.assertRaises(ValueError, economy.fetch_price, "CC=F")
 
+    def test_coal_is_a_monthly_average_among_the_commodities(self):
+        daily = {f"2026-{m:02d}-{d:02d}": 100.0 + m for m in range(1, 13) for d in (1, 15)}
+        coal = {day: value for day, value in months("2025-11", [100.0, 110.0, *[120.0] * 9, 125.0, 150.0])}
+        for answer, names in ((mock.Mock(return_value={"PCOALAUUSDM": list(coal.items())}), ["Natural gas", "Coal", "Gold"]), (mock.Mock(side_effect=OSError("offline")), ["Natural gas", "Gold"])):
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(economy, "fetch_price", return_value=daily) as yahoo, mock.patch.object(economy, "fetch_fred", answer):
+                page = economy.Economy(lambda: sqlite3.connect(Path(folder) / "t.db"))
+                if len(names) == 2:
+                    with self.assertLogs("uvicorn.error", "WARNING"):
+                        found = page.prices()
+                else:
+                    found = page.prices()
+            rows = found["commodities"]
+            self.assertEqual([r["name"] for r in rows][2:2 + len(names)], names)
+            self.assertNotIn(mock.call("COAL"), yahoo.call_args_list)
+            self.assertEqual(found["failed"], [] if len(names) == 3 else ["Coal"])
+            if len(names) == 3:
+                row = rows[3]
+                self.assertEqual((row["monthly"], row["day"], row["week"], row["price"], row["date"]), (True, None, None, 150.0, "2026-11-01"))
+                self.assertAlmostEqual(row["month"], 150 / 125 - 1)
+                self.assertAlmostEqual(row["ytd"], 150 / 110 - 1)
+                self.assertAlmostEqual(row["year"], 0.5)
+                self.assertFalse(rows[0]["monthly"])
+
     def test_a_failure_keeps_the_older_value_and_waits(self):
         with tempfile.TemporaryDirectory() as folder:
             page = economy.Economy(lambda: sqlite3.connect(Path(folder) / "t.db", isolation_level=None))

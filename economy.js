@@ -40,7 +40,7 @@
     <div id="economyBody" class="panel open" hidden></div>
     <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div>
       <p><button type="button" class="link" id="economyToCurrencies">See more currencies, forward rates and your own exposure</button></p></section>
-    <section><h2>Commodities</h2><p style="margin:0 0 8px"><a href="#commodities" style="color:inherit">Coal, futures contracts, past years and what moves together are in the Commodities tab</a></p><div class="economyMoney" data-group="commodities"></div></section>
+    <section><h2>Commodities</h2><p style="margin:0 0 8px"><a href="#commodities" style="color:inherit">Futures contracts, past years and what moves together are in the Commodities tab</a></p><div class="economyMoney" data-group="commodities"></div></section>
     <section><h2>Coming announcements</h2><div id="calendarMsg" class="dim" role="status">Loading…</div>
       <table id="economyEvents"></table>
       <details id="economyPast"><summary>Results of the past week</summary><table id="economyResults"></table></details>
@@ -313,13 +313,13 @@
       const row = this.rows.find(r => r.symbol === this.shown) || this.rows[0];
       if (!row) return;
       this.shown = row.symbol;
-      table(box.querySelector("table"), ["", "Price", ...PERIODS.map(p => p[1])], this.rows.map(r => `<tr class="${r === row ? "shown" : ""}"><td><button class="link" data-price="${r.symbol}" aria-pressed="${r === row}" title="Show its chart">${escaped(r.name)}</button><div>${escaped(r.about)}</div></td><td>${price(r.price)}</td>${PERIODS.map(([key]) => move(r[key])).join("")}</tr>`));
+      table(box.querySelector("table"), ["", "Price", ...PERIODS.map(p => p[1])], this.rows.map(r => `<tr class="${r === row ? "shown" : ""}"><td><button class="link" data-price="${r.symbol}" aria-pressed="${r === row}" title="Show its chart">${escaped(r.name)}</button><div>${escaped(r.about)}${r.monthly ? `. Average of ${month(r.date)}, as there is no free daily price` : ""}</div></td><td>${price(r.price)}</td>${PERIODS.map(([key]) => move(r[key])).join("")}</tr>`));
       chart.sets = [row.points];
       const line = box.querySelector(".read");
-      chart.hover = time => { const p = time && row.points.findLast(([d]) => d <= time); line.textContent = p ? `${row.name}, ${day(p[0])}: ${price(p[1])}` : `${row.name}, weekly. Point at the chart to see a value. Click another name to show it here.`; };
+      chart.hover = time => { const p = time && row.points.findLast(([d]) => d <= time); line.textContent = p ? `${row.name}, ${row.monthly ? month(p[0]) : day(p[0])}: ${price(p[1])}` : `${row.name}, ${row.monthly ? "monthly" : "weekly"}. Point at the chart to see a value. Click another name to show it here.`; };
       chart.hover(null);
       chart.draw();
-      box.querySelector("p.note").textContent = `Prices from Yahoo, latest ${day(this.rows.map(r => r.date).sort().at(-1))}. They can be 10 to 15 minutes late.` + (box.dataset.group === "commodities" ? " These are futures, contracts for delivery in the coming months. A jump can come from the switch to the next contract." : " A higher USD/CAD means a weaker Canadian dollar.") + (years() > 5 ? " These charts go back 5 years." : "");
+      box.querySelector("p.note").textContent = `Prices from Yahoo, latest ${day(this.rows.map(r => r.date).sort().at(-1))}. They can be 10 to 15 minutes late.` + (box.dataset.group === "commodities" ? " These are futures, contracts for delivery in the coming months. A jump can come from the switch to the next contract. Coal is different: it is the International Monetary Fund's average price of each month, through FRED, and comes out a few weeks after the month ends." : " A higher USD/CAD means a weaker Canadian dollar.") + (years() > 5 && !row.monthly ? " These charts go back 5 years." : "");
     }};
     box.onclick = e => { if (e.target.dataset.price) { made.shown = e.target.dataset.price; made.draw(); box.querySelector(`[data-price="${CSS.escape(made.shown)}"]`).focus(); } };
     return {group: box.dataset.group, ...made, made};
@@ -332,7 +332,7 @@
       for (const {group, made} of priceCharts) {
         made.rows = r[group];
         const late = r.failed.filter(name => made.rows.some(row => row.name === name));
-        made.status.textContent = made.rows.length ? late.length ? `Yahoo didn't update ${late.join(", ")}, so the last known prices are shown.` : "" : "Yahoo didn't send these prices. Try again in 15 minutes.";
+        made.status.textContent = made.rows.length ? late.length ? `There is no new price for ${late.join(", ")}, so the last known ones are shown.` : "" : "Yahoo didn't send these prices. Try again in 15 minutes.";
         made.draw();
       }
     } catch (e) {
