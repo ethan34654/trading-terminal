@@ -9,8 +9,10 @@ from fastapi import HTTPException
 import drawdown
 import frontier
 import harvest
+import liquidity
 import portfolio_risk
 import stress
+import value_at_risk
 from tax import who
 from tax_countries import COUNTRIES
 
@@ -96,6 +98,143 @@ class Risk(unittest.TestCase):
             np.testing.assert_allclose([f["value"] for f in stock["factors"]], real[stock["symbol"]], atol=0.04)
         for i, f in enumerate(found["mix"]["factors"]):
             self.assertAlmostEqual(f["value"], 0.75 * found["stocks"][0]["factors"][i]["value"] + 0.25 * found["stocks"][1]["factors"][i]["value"])
+
+
+    def test_worst_days_add_up_and_selling_lowers_it(self):
+        dice = np.random.default_rng(5)
+        x = pd.DataFrame(dice.normal(0, [0.01, 0.03], (500, 2)))
+        found = portfolio_risk.worst_days(x, [0.5, 0.5])
+        mix = np.sort(x.to_numpy() @ [0.5, 0.5])
+        self.assertEqual(found["days"], 25)
+        self.assertAlmostEqual(found["loss"], -mix[:25].mean())
+        self.assertAlmostEqual(found["parts"].sum(), 1)
+        self.assertGreater(found["parts"][1], 0.7)
+        np.testing.assert_allclose(portfolio_risk.sold(x, [0.5, 0.5]), x[[1, 0]].std().to_numpy() * 0.5 * 252 ** 0.5)
+        self.assertIsNone(portfolio_risk.worst_days(x.abs() + 0.01, [0.5, 0.5]))
+
+    def test_factor_risk_adds_up_to_what_is_explained(self):
+        dice = np.random.default_rng(6)
+        days = pd.bdate_range("2023-01-02", periods=700)
+        factors = pd.DataFrame(dice.normal(0, 0.01, (700, 2)), days, ["Market", "Size"]).assign(Safe=0.0)
+        returns = pd.DataFrame({"A": factors.Market + 0.5 * factors.Size + dice.normal(0, 0.01, 700)})
+        found = portfolio_risk.exposure(returns, pd.Series({"A": 1.0}), factors)["mix"]
+        self.assertAlmostEqual(sum(f["risk"] for f in found["factors"]), found["explained"])
+
+    def test_reaction_to_the_economy(self):
+        dice = np.random.default_rng(7)
+        days = pd.bdate_range("2021-01-04", periods=1000)
+        market, oil = (pd.Series(dice.normal(0, 0.01, 1000), days) for _ in range(2))
+        mix = market + 0.3 * oil + dice.normal(0, 0.001, 1000)
+        found = portfolio_risk.reactions(mix, market, {"oil": [(1 + oil).cumprod()], "rates": [None]})
+        self.assertEqual([f["key"] for f in found], ["oil"])
+        self.assertAlmostEqual(found[0]["effect"], 0.03, delta=0.002)
+        self.assertTrue(found[0]["clear"])
+
+
+class ValueAtRisk(unittest.TestCase):
+    def daily(self, n=2000, seed=8):
+        return pd.Series(np.random.default_rng(seed).normal(0.0005, 0.01, n), pd.bdate_range("2015-01-01", periods=n))
+
+    def test_by_hand(self):
+        # 100 results, so the worst 5% are five of them
+        var, shortfall = value_at_risk.beyond(np.arange(1, 101) / 1000 - 0.05, 0.95)
+        self.assertAlmostEqual(var, 0.045)
+        self.assertAlmostEqual(shortfall, 0.047)
+        self.assertAlmostEqual(value_at_risk.normal(0, 1, 0.99)[0], 2.3263, 4)
+        self.assertAlmostEqual(value_at_risk.normal(0, 1, 0.99)[1], 2.6652, 4)
+
+    def test_the_methods_agree_on_ordinary_days(self):
+        ways, _ = value_at_risk.three_ways(self.daily(20000), 1, 0.95)
+        for way in ways[::2]:
+            self.assertAlmostEqual(way["var"], 0.01 * 1.6449 - 0.0005, delta=0.0006)
+            self.assertAlmostEqual(way["shortfall"], 0.01 * 2.0627 - 0.0005, delta=0.0008)
+
+    def test_todays_volatility_raises_it_after_wild_days(self):
+        daily = self.daily()
+        daily.iloc[-30:] *= 4
+        ways = {w["key"]: w["var"] for w in value_at_risk.three_ways(daily, 1, 0.95)[0]}
+        self.assertGreater(ways["now"], 2 * ways["past"])
+
+    def test_longer_periods_compound(self):
+        daily = pd.Series([0.1, -0.1, 0.1], pd.bdate_range("2024-01-01", periods=3))
+        np.testing.assert_allclose(value_at_risk.over(daily, 2), [-0.01, -0.01])
+
+    def test_the_check_uses_only_earlier_days(self):
+        daily = self.daily()
+        found = value_at_risk.check(daily, 0.95)
+        self.assertEqual(found["days"], 1260)
+        self.assertEqual({r["verdict"] for r in found["rows"]}, {"fits"})
+        changed = daily.copy()
+        changed.iloc[-1] = -0.5
+        later = value_at_risk.check(changed, 0.95)
+        self.assertEqual({k: v for k, v in found["limits"].items()}, {k: v for k, v in later["limits"].items()})
+        # The limit of the first tested day is the 25th worst of the 500 days before it
+        first = len(daily) - 1260
+        self.assertAlmostEqual(found["limits"]["past"][0], -np.sort(daily.iloc[first - 500:first])[24], 5)
+        self.assertIsNone(value_at_risk.check(daily.tail(700), 0.95))
+
+    def test_kupiec(self):
+        self.assertAlmostEqual(value_at_risk.chance_of(50, 1000, 0.05), 1)
+        self.assertLess(value_at_risk.chance_of(80, 1000, 0.05), 0.001)
+        self.assertGreater(value_at_risk.chance_of(0, 250, 0.01), 0.01)
+
+    def test_worst_periods_do_not_overlap(self):
+        daily = self.daily(300)
+        stocks = pd.DataFrame({"A": daily * 0.4, "B": daily * 0.6})
+        results = value_at_risk.over(daily, 21)
+        found = value_at_risk.worst_periods(results, 21, stocks, results)
+        self.assertEqual(found[0]["change"], results.min())
+        spans = sorted((f["from"], f["to"]) for f in found)
+        self.assertTrue(all(a[1] < b[0] for a, b in zip(spans, spans[1:])))
+
+    def test_account_with_cash(self):
+        daily = self.daily()
+        returns = pd.DataFrame({"A": daily, "SPY": daily})
+        holdings = [{"symbol": "A", "value": 250.0}]
+        with patch.object(value_at_risk, "todays_mix", lambda h: (returns, pd.Series({"A": 1.0}), {}, None)):
+            found = value_at_risk.measure(holdings, 1000.0)
+            limits = value_at_risk.risk_limits(holdings, 1000.0)
+            with self.assertRaises(HTTPException):
+                value_at_risk.measure(holdings, 0)
+        self.assertAlmostEqual(found["var"], found["market"]["var"] / 4)
+        self.assertEqual(found["var"], limits["var"]["95"])
+        self.assertEqual(found["shortfall"], limits["shortfall"]["95"])
+        self.assertGreater(limits["var"]["99"], limits["var"]["95"])
+        self.assertAlmostEqual(sum(found["bars"]["parts"]), 1)
+        # The bars left of the limit hold the worst 5% of days
+        left = round((-found["var"] - found["bars"]["from"]) / found["bars"]["width"])
+        self.assertAlmostEqual(sum(found["bars"]["parts"][:left]), 0.05, delta=0.001)
+
+
+class Liquidity(unittest.TestCase):
+    def test_days_and_cost_by_hand(self):
+        days, cost = liquidity.selling(500, (1000, 0.02, 1), 0.1)
+        self.assertAlmostEqual(days, 5)
+        self.assertAlmostEqual(cost, 0.02 * 0.1 ** 0.5)    # 5 days at 10% of the volume
+        days, cost = liquidity.selling(40, (1000, 0.02, 0.5), 0.1)
+        self.assertAlmostEqual(days, 0.8)
+        self.assertAlmostEqual(cost, 0.02 * 0.04 ** 0.5)
+
+    def test_the_account_and_a_larger_one(self):
+        rows = [{"symbol": s, "value": v, "fund": False, "conditions": {"ordinary": (1000, 0.01, 1), "quiet": (500, 0.01, 1), "crisis": (500, 0.04, 0.5)}}
+                for s, v in (("BIG", 300.0), ("SMALL", 100.0))]
+        found = liquidity.together(rows, 0.1, 1)
+        ordinary, _, crisis = found["markets"]
+        self.assertEqual((ordinary["slowest"], round(ordinary["days"], 9), round(crisis["days"], 9)), ("BIG", 3, 12))
+        self.assertAlmostEqual(ordinary["in_a_day"], 0.5)
+        self.assertAlmostEqual(ordinary["most_days"], 2.8)    # 280 of BIG and all of SMALL are 95% of 400
+        self.assertEqual(found["curve"]["ordinary"][-1], 1)
+        self.assertAlmostEqual(liquidity.together(rows, 0.1, 10)["markets"][0]["days"], 30)
+
+    def test_conditions(self):
+        days = pd.bdate_range("2022-01-03", periods=800)
+        dice = np.random.default_rng(9)
+        moves = dice.normal(0, 0.01, 800)
+        moves[100:140] *= 5
+        found = liquidity.conditions(pd.Series(np.arange(1, 253), days[-252:], dtype=float), pd.Series(np.exp(np.cumsum(moves)), days))
+        self.assertEqual(found["ordinary"][0], 221)
+        self.assertAlmostEqual(found["quiet"][0], 13.55)
+        self.assertGreater(found["crisis"][1], 3 * found["ordinary"][1])
 
 
 class Stress(unittest.TestCase):
