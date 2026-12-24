@@ -40,7 +40,7 @@
     "Option chain": "trade buy sell calls puts strike implied volatility open interest", "Volatility surface explorer": "implied volatility smile skew term structure historical realized 3d", "Technical analysis": "", "Risk and beta": "equity levered unlevered asset debt beta volatility market risk capm", "Orders": "limit stop stop-limit", "Smart alerts": "notification price alert portfolio alert", "Trading journal": "notes reasons trades",
     "Transaction log": "audit history every transaction", "Export": "download excel csv spreadsheet backup", "Financial calendar": "earnings dates dividends economic events", "Volatility": "vix", "Market correlation network": "graph clusters bonds commodities stress",
     "Market Forecasting Lab": "arima garch lstm xgboost random forest prediction model", "Strategy backtest": "moving average crossover", "Recent trades": "history",
-    "Bond market": "yield curve treasury spread", "Currencies": "usd cad fx exchange rate", "Currency ranking": "fx forex strongest weakest performance", "Your portfolio's currencies": "currency exposure fx risk hedge", "Exchange rate chart": "fx forex eur/usd usd/jpy gbp/usd usd/cad history", "Forward rates": "fx hedge hedging futures", "Interest rates by currency": "differential carry", "Currency volatility and correlations": "fx forex", "Commodities": "oil gasoline gold silver platinum natural gas copper palladium corn wheat soybeans coffee sugar cocoa cotton cattle hogs",
+    "Currencies": "usd cad fx exchange rate", "Currency ranking": "fx forex strongest weakest performance", "Your portfolio's currencies": "currency exposure fx risk hedge", "Exchange rate chart": "fx forex eur/usd usd/jpy gbp/usd usd/cad history", "Forward rates": "fx hedge hedging futures", "Interest rates by currency": "differential carry", "Currency volatility and correlations": "fx forex", "Commodities": "coal oil gasoline gold silver platinum natural gas copper palladium corn wheat soybeans coffee sugar cocoa cotton cattle hogs",
     "Commodity prices": "coal oil wti brent gasoline natural gas ttf henry hub gold silver platinum palladium copper aluminum aluminium nickel corn wheat soybeans coffee sugar cocoa cotton cattle hogs energy metals crops",
     "One commodity up close": "futures curve contracts contango backwardation expiry coal oil gold volatility", "Commodity returns by year": "coal oil gold history past performance", "How much commodity prices swing": "volatility risk coal oil gold",
     "Commodities that move together": "correlation matrix heatmap s&p 500 dollar coal oil gold",
@@ -48,7 +48,7 @@
   };
   // The Economy tab builds these only when it is first opened, so they aren't on the page yet
   const LATER = [["Interest rates", "economy", "central bank fed policy rate ecb countries"], ["Inflation", "economy", "cpi ppi prices"], ["Jobs", "economy", "unemployment employment payrolls"], ["Economic growth", "economy", "gdp"],
-    ["Bond market", "economy", "yield curve treasury spread"]];
+    ["Bond market", "economy", "treasury spread recession inverted company high yield"]];
   const words = text => text.toLowerCase().match(/[a-z0-9]+/g) || [];
   const hits = (text, wanted, whole = 0) => { const have = words(text); return wanted.length > 0 && wanted.every(w => have.some(h => w.length > whole ? h.startsWith(w) : h === w)); };
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";

@@ -55,7 +55,8 @@ CURRENCIES = {"CAD=X": ("USD/CAD", "Canadian dollars for 1 US dollar"), "EURCAD=
               "EURUSD=X": ("EUR/USD", "US dollars for 1 euro"), "GBPUSD=X": ("GBP/USD", "US dollars for 1 British pound"),
               "JPY=X": ("USD/JPY", "Japanese yen for 1 US dollar"), "DX-Y.NYB": ("US dollar index", "The US dollar against six other currencies")}
 COMMODITIES = {"CL=F": ("Oil, WTI", "US dollars a barrel, US oil"), "BZ=F": ("Oil, Brent", "US dollars a barrel, the world's yardstick"),
-               "NG=F": ("Natural gas", "US dollars per million British thermal units"), "GC=F": ("Gold", "US dollars an ounce"),
+               "NG=F": ("Natural gas", "US dollars per million British thermal units"),
+               "COAL": ("Coal", "US dollars a tonne, Australian coal"), "GC=F": ("Gold", "US dollars an ounce"),
                "SI=F": ("Silver", "US dollars an ounce"), "HG=F": ("Copper", "US dollars a pound"),
                "PL=F": ("Platinum", "US dollars an ounce"),
                "PA=F": ("Palladium", "US dollars an ounce"),
@@ -70,6 +71,8 @@ COMMODITIES = {"CL=F": ("Oil, WTI", "US dollars a barrel, US oil"), "BZ=F": ("Oi
                "CT=F": ("Cotton", "US cents a pound"),
                "LE=F": ("Live cattle", "US cents a pound"),
                "HE=F": ("Lean hogs", "US cents a pound")}
+# FRED's name for those that have no free daily price. These are the International Monetary Fund's averages of each month
+MONTHLY = {"COAL": "PCOALAUUSDM"}
 
 log = logging.getLogger("uvicorn.error")
 
@@ -203,26 +206,8 @@ def weekly(rows):
     return list(kept.values())
 
 
-def curve(series, names):
-    """The newest yields by years to maturity, and those of a year earlier."""
-    found = {years: series[name] for years, name in names.items() if series.get(name)}
-    if not found:
-        return None
-    newest = max(rows[-1][0] for rows in found.values())
-    then = (date.fromisoformat(newest) - timedelta(days=365)).isoformat()
-
-    def on(day):
-        points = []
-        for years, rows in found.items():
-            before = [row for row in rows[-600:] if row[0] <= day]
-            if before and (date.fromisoformat(day) - date.fromisoformat(before[-1][0])).days <= 10:    # leaves out a maturity that is no longer published
-                points.append([years, before[-1][1]])
-        return {"day": day, "points": points}
-    return {"now": on(newest), "year_ago": on(then)}
-
-
 def figures(raw):
-    """raw: {source: its series}. Everything the page shows, as {name: {"points", "source"}}, and the two yield curves."""
+    """raw: {source: its series}. Everything the page shows, as {name: {"points", "source"}}."""
     fed, boc, statcan = (raw.get(s) or {} for s in ("fed", "boc", "statcan"))
     fred = {name: (raw.get(f"fred {name}") or {}).get(name) or [] for name in FRED}
     found = {}
@@ -254,13 +239,13 @@ def figures(raw):
         add(f"{country}_gdp", annualized(rows), source)
         add(f"{country}_gdp_year", yearly(rows), source)
     add("us_gdp_now", fred["GDPNOW"][-1:], "Federal Reserve Bank of Atlanta, through FRED")
-    return found, {"us": curve(fed, FED_CURVE), "ca": curve(boc, BOC_CURVE)}
+    return found
 
 
 # ------------------------------------------------------------------ currencies and commodities
 def fetch_price(symbol):
     for _ in range(2):    # Yahoo sometimes sends only the latest day, and all of them when asked again
-        data = yf.Ticker(symbol).history(period="5y", auto_adjust=False).dropna(subset=["Close"])
+        data = yf.Ticker(symbol).history(period="2y", auto_adjust=False).dropna(subset=["Close"])
         if len(data) > 1:
             break
     else:
@@ -269,9 +254,11 @@ def fetch_price(symbol):
 
 
 def price_row(symbol, name, about, closes):
-    days = list(closes)
-    return {"symbol": symbol, "name": name, "about": about, "price": closes[days[-1]], "date": days[-1], **changes(closes),
-            "points": [[day, round(value, 4)] for day, value in weekly(list(closes.items()))]}
+    days, monthly = list(closes), symbol in MONTHLY
+    moves = {**changes(closes), **({"day": None, "week": None} if monthly else {})}    # a monthly average says nothing about a day or a week
+    start = (date.fromisoformat(days[-1]) - timedelta(days=366)).isoformat()
+    return {"symbol": symbol, "name": name, "about": about, "monthly": monthly, "price": closes[days[-1]], "date": days[-1], **moves,
+            "points": [[day, round(value, 4)] for day, value in weekly([row for row in closes.items() if row[0] >= start])]}
 
 
 # ------------------------------------------------------------------ calendar
@@ -393,8 +380,8 @@ class Economy:
             found, failed = self.refresh(SOURCES, KEEP_SECONDS)
         if not found:
             raise HTTPException(502, "None of the statistics sites answered. Check your internet connection and try again in 15 minutes")
-        series, curves = figures({name: value for name, (_, value) in found.items()})
-        return {"series": series, "curves": curves, "at": min(at for at, _ in found.values()),
+        series = figures({name: value for name, (_, value) in found.items()})
+        return {"series": series, "at": min(at for at, _ in found.values()),
                 "failed": sorted({SOURCE_NAMES[name.split()[0]] for name in failed})}
 
     def countries(self, codes: str = ""):
@@ -418,12 +405,14 @@ class Economy:
         """Currencies and commodities, with their moves over several periods."""
         names = {**CURRENCIES, **COMMODITIES}
         with self.loading["prices"]:
-            found, failed = self.refresh({f"price {s}": (lambda s=s: fetch_price(s)) for s in names}, PRICE_SECONDS)
+            found, failed = self.refresh({f"price {s}": (lambda s=s: fetch_price(s)) for s in names if s not in MONTHLY}, PRICE_SECONDS)
+            months, late = self.refresh({f"price {s}": (lambda name=name: dict(fetch_fred(name)[name])) for s, name in MONTHLY.items()}, KEEP_SECONDS)
         if not found:
             raise HTTPException(502, "Yahoo didn't send any prices. Try again in 15 minutes")
-        rows = lambda group: [price_row(s, *about, found[f"price {s}"][1]) for s, about in group.items() if f"price {s}" in found]
+        every = {**found, **months}
+        rows = lambda group: [price_row(s, *about, every[f"price {s}"][1]) for s, about in group.items() if f"price {s}" in every]
         return {"currencies": rows(CURRENCIES), "commodities": rows(COMMODITIES), "at": min(at for at, _ in found.values()),
-                "failed": [names[name[6:]][0] for name in failed]}
+                "failed": [names[name[6:]][0] for name in failed + late]}
 
     def calendar(self):
         """The main US and Canadian announcements of the past week and the coming weeks."""

@@ -239,9 +239,9 @@
 
   // ---------------------------------------------------------------- loading
   const FRESH_MS = 30 * 60 * 1000;    // the app keeps the prices of finished days, so asking more often brings nothing new
-  let started = 0, busy = false;
-  async function load() {
-    if (busy) return;
+  let started = 0, busy = false, loading = null;
+  const load = () => busy ? loading : loading = read();
+  async function read() {
     busy = $("comRefresh").disabled = true;
     try {
       data = await api("/api/commodities");
@@ -267,6 +267,15 @@
   $("comRefresh").onclick = load;
   const onOpen = () => { if (panel.classList.contains("open") && Date.now() - started > FRESH_MS) load(); };
   addEventListener("hashchange", onOpen);
+  document.addEventListener("showcommodity", e => {    // from the Economy tab, such as CL
+    if (data) pick(e.detail);
+    else {
+      chosen.id = e.detail;
+      keep();
+    }
+    onOpen();
+    bringUpLoading($("comOne"), loading);
+  });
   document.addEventListener("autorefresh", onOpen);
   onOpen();
 })();

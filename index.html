@@ -464,6 +464,16 @@ function bringUp(el, options) {
   el.closest(".folded")?.dispatchEvent(new Event("unfold"));
   el.scrollIntoView(options);
 }
+// The same on a tab that may still be loading, a promise. What loads above it pushes it away, so it is brought up again
+// afterwards, unless the person has moved on by then
+async function bringUpLoading(el, loading) {
+  const moved = new AbortController();
+  for (const event of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(event, () => moved.abort(), {signal: moved.signal, passive: true});
+  bringUp(el);
+  await loading;
+  if (!moved.signal.aborted && el.offsetParent) bringUp(el);
+  moved.abort();
+}
 
 // Charts take colors and not CSS names, so every chart is made here. Its colors are written for a dark page, and a light
 // one gets these instead. Colors that aren't listed work on both.
