@@ -35,6 +35,7 @@ from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
 from export import export_router
+from extended_hours import extended_hours_router
 from financial_calendar import calendar_router
 from football_field import football_field_router
 from forecast import forecast_router
@@ -72,14 +73,16 @@ from splits import restate
 from stock import details
 from stock_risk import router as stock_risk_router
 from suggest import Unavailable, suggest
+from tape import tape_router
 from tax import tax_router
 from technical import technical_router
 from transactions import transactions_router
 from upcoming import upcoming_router
 from valuation import router as valuation_router
 from volatility_surface import volatility_surface_router
+from world import router as world_router
 from xray import xray_router
-from yahoo import PRICES, Together, is_old, sound
+from yahoo import PRICES, Together, is_old, sound, with_todays_close
 from your_stocks import your_stocks_router
 
 ROOT = Path(__file__).parent
@@ -119,7 +122,7 @@ def download_now(symbol, period, adjust, start):
     """
     try:
         ticker = yf.Ticker(symbol)
-        data = ticker.history(period=period, start=start, auto_adjust=adjust)
+        data = with_todays_close(ticker, ticker.history(period=period, start=start, auto_adjust=adjust))
         # Read before dropping the days without prices, because a split can show up before that day's first price
         splits = [(d.strftime("%Y-%m-%d"), float(r)) for d, r in data.get("Stock Splits", {}).items() if r > 0 and r != 1]
         dividends = [(d.strftime("%Y-%m-%d"), float(x)) for d, x in data.get("Dividends", {}).items() if x > 0]
@@ -309,13 +312,16 @@ def index():
 
 
 @app.get("/api/quote/{symbol}")
-def quote(symbol: str, period: str = "1y", interval: str = "1d"):
-    """Candles of a day, an hour or a minute each. Days count dividends, and the shorter ones can't."""
+def quote(symbol: str, period: str = "1y", interval: str = "1d", outside: bool = False):
+    """Candles of a day, an hour or a minute each. Days count dividends, and the shorter ones can't.
+
+    outside: with the minutes before and after market hours. Yahoo's longer candles have too many mistakes there.
+    """
     symbol = clean(symbol)
     if interval not in SIZES or period not in RANGES[interval]:
         raise HTTPException(400, "Invalid period")
     if interval != "1d":
-        return {"symbol": symbol, **candles_of(symbol, interval, period), "currency": currencies.currency_of(symbol)}
+        return {"symbol": symbol, **candles_of(symbol, interval, period, outside and interval == "1m"), "currency": currencies.currency_of(symbol)}
     data = history(symbol, period)
     candles = [
         {"time": d.strftime("%Y-%m-%d"), "open": r.Open, "high": r.High, "low": r.Low, "close": r.Close}
@@ -353,8 +359,10 @@ def stock(symbol: str):
 
 
 app.include_router(look_router(clean, history))    # logos and small price lines
+app.include_router(tape_router())    # the market bar above everything, and what else makes the page a terminal
 app.include_router(stock_risk_router)    # equity, asset and debt beta of the stock on the chart
 app.include_router(technical_router(clean, history))    # technical analysis on the price chart
+app.include_router(extended_hours_router(connect, clean, history))    # prices before and after market hours
 app.include_router(compare_chart_router)    # stocks and indexes as lines from the same start
 app.include_router(seasonality_router)    # how a stock did in each month of the year
 
@@ -602,6 +610,7 @@ def unwatch(symbol: str):
 
 
 app.include_router(Market().router)    # market dashboard
+app.include_router(world_router)    # stock indexes around the world
 app.include_router(network_router(clean))    # what moves together in the market
 economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada

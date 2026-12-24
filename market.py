@@ -20,9 +20,10 @@ from fastapi import APIRouter, HTTPException
 
 from orders import is_open
 from performance import MARKET_TIME
+from rotation import rotation
 from screener import MAX_PAGES, PAGE, fetch_page, last_session_end
 from shared import add_script
-from yahoo import get_json, sound
+from yahoo import get_json, sound, with_todays_close
 
 KEEP_SECONDS = 10 * 60      # while the market is open, and before trying again after a failure
 SECTOR_FUNDS = {
@@ -84,7 +85,8 @@ def read_stock(q, sector):
 
 def fetch_prices(symbol):
     """Two years of daily closes as {date: close}, and the same with dividends added back."""
-    data = yf.Ticker(symbol).history(period="2y", auto_adjust=False)
+    ticker = yf.Ticker(symbol)
+    data = with_todays_close(ticker, ticker.history(period="2y", auto_adjust=False))
     data = data if data.empty else sound(data, ["Close"], symbol)
     if data.empty:
         raise ValueError(f"No prices for {symbol}")
@@ -99,6 +101,12 @@ def fetch_closes(symbols, span="2y"):
     day = lambda t: datetime.fromtimestamp(t, MARKET_TIME).date().isoformat()
     closes = {s: {day(t): c for t, c in zip(f.get("timestamp") or [], f.get("close") or []) if c} for s, f in found.items() if f}
     return {s: c for s, c in closes.items() if c}
+
+
+def with_latest(closes, stock):
+    """Closes up to the price in Yahoo's stock list. In the evening after a trading day, the closes can lack that day for a while."""
+    earlier = {d: c for d, c in closes.items() if d < stock["date"]}
+    return {**earlier, stock["date"]: stock["price"]}
 
 
 # ------------------------------------------------------------------ stocks
@@ -175,6 +183,13 @@ def sector_rows(prices):
     return rows
 
 
+def sector_rotation(prices):
+    """Where each sector stands against the S&P 500 and how it got there, or None without the S&P 500."""
+    if SP500 not in prices:
+        return None
+    return rotation({name: (fund, prices[fund]["close"]) for name, fund in SECTOR_FUNDS.items() if fund in prices}, prices[SP500]["close"])
+
+
 def rank(values):
     """Where the last value stands among all of them, from 0 (lowest) to 1 (highest)."""
     last, others = values[-1], values[:-1]
@@ -209,6 +224,7 @@ class Market:
         self.companies = {}    # sector -> its heatmap, until the stock lists are read again
         self.router = APIRouter()
         add_script(self.router, "market.js")
+        add_script(self.router, "rotation.js")
         self.router.add_api_route("/api/market", self.overview, methods=["GET"])
         self.router.add_api_route("/api/market/companies", self.sector_companies, methods=["GET"])
 
@@ -251,7 +267,7 @@ class Market:
         # A few stocks are in two sectors' lists, and this keeps one of each
         stocks = list({symbol: s for found in lists.values() for symbol, s in found.items()}.values())
         return {"at": at, "open": is_open(time.time()), "size": size, "stocks": stock_summary(stocks, size) if stocks else None,
-                "sectors": sector_rows(prices), "volatility": volatility(prices),
+                "sectors": sector_rows(prices), "rotation": sector_rotation(prices), "volatility": volatility(prices),
                 "failed": {"stocks": failed["stocks"], "prices": failed["prices"]}}
 
     def sector_companies(self, sector: str):
@@ -278,7 +294,7 @@ class Market:
                     failed = True
             rows = []
             for s in companies:
-                past = changes(closes[s["symbol"]]) if s["symbol"] in closes else {}
+                past = changes(with_latest(closes[s["symbol"]], s)) if s["symbol"] in closes else {}
                 rows.append({**{k: s[k] for k in ("symbol", "name", "cap", "price")},
                              **{k: past.get(k) for k in ("week", "month", "quarter", "ytd", "year")},
                              # From the same list as the biggest moves, so that both show the same number

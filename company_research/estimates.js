@@ -20,7 +20,7 @@
     return `<div style="display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:10px">${key}</div>` + r.ratings.map(m => {
       const name = m.months_ago === 0 ? "This month" : m.months_ago === 1 ? "Last month" : `${m.months_ago} months ago`;
       return `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;margin:6px 0"><span class="dim">${name}</span>
-        <div style="display:flex;gap:2px" role="img" aria-label="${name}: ${m.counts.map((c, i) => `${c} ${r.rating_names[i]}`).join(", ")}">${m.counts.map((c, i) => c ? `<span title="${r.rating_names[i]}: ${c} of ${m.total}" style="flex:${c};min-width:22px;padding:3px 0;text-align:center;font-weight:600;color:${i === 0 || i === 2 ? "#fff" : "#0f1a24"};background:${RATING_COLORS[i]}">${c}</span>` : "").join("")}</div></div>`;
+        <div style="display:flex;gap:2px" role="img" aria-label="${name}: ${m.counts.map((c, i) => `${c} ${r.rating_names[i]}`).join(", ")}">${m.counts.map((c, i) => c ? `<span title="${r.rating_names[i]}: ${c} of ${m.total}" style="flex:${c};min-width:22px;padding:3px 0;text-align:center;font-weight:600;color:${i === 0 || i === 2 ? "#fff" : "#0a1118"};background:${RATING_COLORS[i]}">${c}</span>` : "").join("")}</div></div>`;
     }).join("");
   }
 

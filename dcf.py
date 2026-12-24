@@ -11,6 +11,7 @@ import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
 
 from shared import add_script, clean, num
+from yahoo import with_todays_close
 
 MM = 1_000_000
 N_PROJ = 5
@@ -182,7 +183,8 @@ def load(symbol):
 def latest_price(symbol):
     """Never cached, so the DCF moves with the chart while load() remembers the financial statements."""
     try:
-        return float(yf.Ticker(symbol).history(period="5d", auto_adjust=False)["Close"].dropna().iloc[-1])
+        ticker = yf.Ticker(symbol)
+        return float(with_todays_close(ticker, ticker.history(period="5d", auto_adjust=False))["Close"].dropna().iloc[-1])
     except Exception:
         raise HTTPException(502, "Price data unavailable, try again shortly")
 

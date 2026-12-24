@@ -10,7 +10,8 @@
       #panel-economy .dim,#panel-economy p{color:var(--dim)}
       #panel-economy p{margin:8px 0 0;max-width:90ch}
       #panel-economy h3{font-size:14px;margin:0 0 4px}
-      #economyFigures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+      #economyFigures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px}
+      @media (min-width:1240px){#economyFigures{grid-template-columns:repeat(4,minmax(0,1fr))}}
       #economyFigures>section{min-width:0}#economyFigures select{max-width:100%}
       #economyMsg{min-height:20px;margin:8px 0;color:var(--dim)}
       #economyGlance td span{color:var(--dim)}

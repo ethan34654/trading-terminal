@@ -47,6 +47,30 @@ def sound(data, columns=PRICES, symbol="", daily=True):
     return data if data.index.is_monotonic_increasing else data.sort_index()
 
 
+def with_todays_close(ticker, data):
+    """Daily prices, with today's close where Yahoo has emptied it. It does that in the evening, right after trading outside
+    market hours ends, while it still names the price next to the table. Otherwise the day before would pass for the latest.
+
+    data: what ticker.history just gave.
+    """
+    if data.empty or not pd.isna(data.Close.iloc[-1]):
+        return data
+    about, today = ticker.history_metadata, data.index[-1]
+    price, at = about.get("regularMarketPrice"), about.get("regularMarketTime")
+    if not price or not at:
+        return data
+    at = pd.Timestamp(at, unit="s", tz="UTC") if isinstance(at, (int, float)) else pd.Timestamp(at)
+    if at.tz_convert(today.tz).date() != today.date():
+        return data
+    if data.loc[today, ["Open", "High", "Low"]].isna().any():    # with dividends counted, the empty close empties these too
+        plain = ticker.history(period="5d", auto_adjust=False)
+        if today not in plain.index:
+            return data
+        data.loc[today, ["Open", "High", "Low"]] = plain.loc[today, ["Open", "High", "Low"]]
+    data.loc[today, ["Close"] + ["Adj Close"] * ("Adj Close" in data)] = price
+    return data
+
+
 def without_spikes(bars):
     """One-minute prices without the ones that no other minute agrees with. bars: (start, open, ...), oldest first.
 

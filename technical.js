@@ -57,7 +57,7 @@
   };
   const on = tool => saved.on.includes(tool) !== (tool === "sma");
   // Lines belong to the candles they were drawn on, because days, hours and minutes don't share their positions
-  const place = () => shown.interval === "1d" ? current : `${current} ${shown.interval}`;
+  const place = () => shown.interval === "1d" ? current : `${current} ${shown.interval}${outsideToo() && " with outside hours"}`;
   const lines = () => saved.lines[place()] || [];
   const unit = () => ({"1d": "day", "1h": "hour", "1m": "minute"})[shown.interval];
 
@@ -119,7 +119,7 @@
         }
         if (s.label && (lastLabel === null || Math.abs(p.y1 - lastLabel) >= 13)) {    // no labels on top of each other
           const x = Math.max(p.x1, 0) + 4;
-          ctx.fillStyle = ink("#162433cc");    // keeps it readable over candles
+          ctx.fillStyle = ink("#111b26cc");    // keeps it readable over candles
           ctx.fillRect(x - 2, p.y1 - 14, ctx.measureText(s.label).width + 4, 13);
           ctx.fillStyle = ink(PALE);
           ctx.fillText(s.label, x, p.y1 - 1);
@@ -155,7 +155,7 @@
       label, fit: false,    // they follow the price chart
       timeScale: {visible: false},
       rightPriceScale: {scaleMargins: {top: 0.08, bottom: 0.08}},
-      grid: {vertLines: {color: "#223446"}}
+      grid: {vertLines: {color: "#1c2937"}}
     });
     const made = {box, chart: pane, ...build(pane)};
     pane.timeScale().subscribeSizeChange(() => { align(); follow(); });
@@ -347,7 +347,7 @@
     if (!current || !FROM_APP.some(on)) return;
     const id = ++request, want = key;
     try {
-      const r = await api(`/api/technical/${encodeURIComponent(current)}?period=${shown.period}&interval=${shown.interval}`);
+      const r = await api(`/api/technical/${encodeURIComponent(current)}?period=${shown.period}&interval=${shown.interval}${outsideToo()}`);
       if (id !== request || want !== key) return;
       data = r;
       days = new Map(r.days.map(d => [d.time, d]));
@@ -361,7 +361,7 @@
 
   // The price is written here whenever the chart loads or refreshes
   function changed() {
-    const now = `${current} ${shown.period} ${shown.interval}`;
+    const now = `${current} ${shown.period} ${shown.interval} ${outsideToo()}`;
     if (now !== key) {    // one stock's lines shouldn't stay over another's candles
       key = now;
       data = picking = pointer = selected = hovered = null;

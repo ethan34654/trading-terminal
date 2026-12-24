@@ -221,7 +221,7 @@
       c.closePath();
       c.fillStyle = rgb(t.color);
       c.fill();
-      c.strokeStyle = "#0f1a2480";
+      c.strokeStyle = "#0a111880";
       c.stroke();
     }
     if (spots.length === 1) for (const s of corners) { c.fillStyle = FIRST; c.beginPath(); c.arc(s.x, s.y, 3, 0, 7); c.fill(); }
@@ -234,7 +234,7 @@
     for (const row of spots) { const s = row[here]; if (s) drawing ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); drawing = !!s; }
     c.stroke();
     const mark = spot && spots[spot.i]?.[spot.j];
-    if (mark) { c.beginPath(); c.arc(mark[0], mark[1], 5, 0, 7); c.fillStyle = "#fff"; c.fill(); c.strokeStyle = "#162433"; c.stroke(); }
+    if (mark) { c.beginPath(); c.arc(mark[0], mark[1], 5, 0, 7); c.fillStyle = "#fff"; c.fill(); c.strokeStyle = "#111b26"; c.stroke(); }
     $("vsRead").textContent = mark ? describe(spot.i, spot.j) : "The yellow line is today's price. Drag to turn the surface, or use the arrow keys. Point at it for a number.";
   }
   const describe = (i, j) => `Strike ${money(data.stock * data.places[j])} (${Math.abs(data.places[j] - 1) < 1e-6 ? "today's price" : `${place(data.places[j])} from today`}), ${day(data.smiles[i].expiry)}: ${pct(data.surface[i][j])} implied volatility.`;
@@ -273,7 +273,7 @@
         const v = surface[i][j];
         if (v == null) return `<td class="dim" title="No strikes here with a usable price">–</td>`;
         const c = shade(v, colors), light = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 > 125;
-        return `<td style="background:${rgb(c)};color:${light ? "#0f1a24" : "#fff"}" title="${describe(i, j)}">${pct(v)}</td>`;
+        return `<td style="background:${rgb(c)};color:${light ? "#0a1118" : "#fff"}" title="${describe(i, j)}">${pct(v)}</td>`;
       }).join("")}</tr>`).join("") + "</table>";
   }
 

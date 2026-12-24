@@ -25,7 +25,7 @@
 // draw only runs while the dashboard is on screen. If it throws, the box keeps what it had and the message is shown below it.
 (() => {
   const {el, button, remover} = elements;
-  const COLUMNS = 12, ROW = 44, GAP = 16;    // a row includes the gap below it
+  const COLUMNS = 12, ROW = 44, GAP = 10;    // a row includes the gap below it
   const MIN_W = 3, MIN_H = 3, MAX_H = 24;
   const PHONE = 700;                         // narrower than this, the widgets stand below each other
   const SHARE_MS = 60 * 1000;
@@ -42,14 +42,14 @@
     #dashSays{color:var(--act)}
     #dashSays:empty{display:none}
     #dash{position:relative}
-    .dashItem{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;scroll-margin-top:calc(var(--top) + 130px)}
-    .dashItem header{flex:none;display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 14px 2px}
-    .dashItem h3{font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dashItem{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;scroll-margin-top:calc(var(--top) + 130px)}
+    .dashItem header{flex:none;display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px 0}
+    .dashItem h3{font-size:14px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .dashItem h3 button{display:block;max-width:100%;padding:0;background:none;color:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis}
     .dashItem h3 button:hover:enabled{filter:none;text-decoration:underline}
     .dashItem h3 button:focus-visible{outline-offset:-2px}
-    .dashBody{flex:1;min-height:0;overflow:auto;padding:4px 14px}
-    .dashItem footer{flex:none;padding:4px 14px 8px;color:var(--dim);font-size:12px}
+    .dashBody{flex:1;min-height:0;overflow:auto;padding:4px 12px}
+    .dashItem footer{flex:none;padding:4px 12px 6px;color:var(--dim);font-size:12px}
     .dashItem footer.bad{color:var(--act)}
     .dashItem :is(.dashMove,.dashRemove,.dashSize,form){display:none}
     #dash.on .dashItem{border-color:var(--edge)}

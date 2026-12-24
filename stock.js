@@ -8,7 +8,7 @@
       #stockPrice{margin:6px 0 10px}
       #stockPrice b{font-size:24px;font-weight:600;margin-right:8px}
       #stockGroups h3{font-size:14px;margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
-      #stockGroups dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,42%),1fr));gap:14px 24px;margin:0}
+      #stockGroups dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(165px,42%),1fr));gap:14px 24px;margin:0}
       #stockGroups dt{color:var(--dim)}
       #stockGroups dd{margin:0}
       #stockGroups b{display:block;font-size:18px;font-weight:600}
