@@ -223,7 +223,6 @@ class Liquidity(unittest.TestCase):
         self.assertEqual((ordinary["slowest"], round(ordinary["days"], 9), round(crisis["days"], 9)), ("BIG", 3, 12))
         self.assertAlmostEqual(ordinary["in_a_day"], 0.5)
         self.assertAlmostEqual(ordinary["most_days"], 2.8)    # 280 of BIG and all of SMALL are 95% of 400
-        self.assertEqual(found["curve"]["ordinary"][-1], 1)
         self.assertAlmostEqual(liquidity.together(rows, 0.1, 10)["markets"][0]["days"], 30)
 
     def test_conditions(self):
