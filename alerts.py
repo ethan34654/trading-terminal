@@ -1,14 +1,18 @@
 """Smart alerts: tells you once when a stock's price, RSI, moving averages, drop or valuation reaches what you set.
-more_alerts.py adds alerts about the whole account, coming dates, and more prices and indicators.
+more_alerts.py adds alerts about the whole account, coming dates, and more prices and indicators. watch_alerts.py adds
+what a stock is worth, the risk of the account and economic announcements.
 
 A background thread reads each stock's daily prices every two minutes while the market is open, so no browser tab has
 to be open. An alert goes off when its condition becomes true. If it is true already when you turn the alert on, the
-alert waits until it stops being true and then happens again. After it goes off, it stays off until you turn it on again.
+alert waits until it stops being true and then happens again. After it goes off, it stays off until you turn it on again,
+unless it repeats. Then it stays on, and what it said is added to the list of alerts that went off, at most once a day.
 
 An alert belongs to the portfolio it was made in, and the page also mentions the ones that went off in another. Its symbol
 is empty if it is about the whole account. target is in the stock's own currency, or the portfolio's if it is about the
 account, and in the shares of the day of basis. met is whether the condition was true at the last check, and start is the
-newest day's prices when it last became untrue. basis and fired are in seconds.
+newest day's prices when it last became untrue. basis and fired are in seconds. start also holds what the newer alerts need,
+so that older files don't have to change: whether it repeats, the day it last did, the number behind reading as level, and
+what watch_alerts.py has told you.
 """
 import json
 import logging
@@ -17,6 +21,7 @@ import time
 from contextlib import asynccontextmanager, closing
 from datetime import datetime
 from fractions import Fraction
+from typing import Literal
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException
@@ -25,17 +30,21 @@ from pydantic import BaseModel, Field
 import currencies
 import more_alerts
 import portfolios
+import watch_alerts
 from currencies import money
-from more_alerts import ACCOUNT, ACCOUNT_KINDS, AT_CLOSE, DAILY, DATES, NEEDS_COST, Account, Unclear, judge_more
+from more_alerts import ACCOUNT, ACCOUNT_KINDS, AT_CLOSE, DAILY, DATES, NEEDS_COST, Account, Later, Unclear, judge_more
 from orders import LATE_MINUTES, is_open, opening
 from performance import MARKET_TIME
 from screener import last_session_end
 from shared import add_script
 from stock import company, company_groups
+from watch_alerts import AFRESH, ANNOUNCEMENTS, ECONOMY_KINDS, MEASURES, SET_STOCKS, SETS, VALUES, Announcements, judge_watch
 
 CHECK_SECONDS = 2 * 60
 RETRY_SECONDS = 5 * 60      # after a failed download
-ON_LIMIT = 20               # each stock with an alert is a request to Yahoo at every check
+ON_LIMIT = 60
+STOCK_LIMIT = 20            # each stock with an alert is a request to Yahoo at every check
+CALENDAR_SECONDS = 5 * 60   # between looks at the economic calendar, at any hour. The app asks Yahoo for it less often
 DONE_SHOWN = 50
 RSI_DAYS = 14
 BIG_MOVE = 20               # percent. Such a move can also be a stock split that Yahoo hasn't reported yet
@@ -49,8 +58,11 @@ KINDS = {
     "cross_above": (None, None, tuple(AVERAGES)), "cross_below": (None, None, tuple(AVERAGES)),
     "day_drop": (0.5, 99, None), "loss": (0.5, 99, None),
     "ratio_below": (0.01, 10000, RATIOS), "ratio_above": (0.01, 10000, RATIOS),
-    **more_alerts.KINDS,
+    **more_alerts.KINDS, **watch_alerts.KINDS,
 }
+NO_STOCK = (*ACCOUNT_KINDS, *watch_alerts.RISK_KINDS, *ECONOMY_KINDS)
+CALENDAR = "economy", 0     # where alerts about announcements are read from. No ticker is in small letters
+KEPT = ("repeat", "told", "value", "seen")    # what start keeps when the prices in it are replaced
 PRICES = ("price_above", "price_below")
 COLUMNS = ("id", "symbol", "kind", "target", "option", "basis", "met", "start", "reading", "note", "status", "fired", "message", "seen", "currency")
 
@@ -60,6 +72,11 @@ class NewAlert(BaseModel):
     kind: str
     target: float | None = Field(None, allow_inf_nan=False)
     option: str | None = None
+    repeat: bool = False
+
+
+class NewSet(BaseModel):
+    name: Literal["valuation", "risk", "economy"]
 
 
 class Seen(BaseModel):
@@ -128,18 +145,29 @@ def adjust_for_splits(alert, stock, now):
         if begins <= alert["basis"] or begins > now:
             continue
         ratio = float(Fraction(ratio).limit_denominator(10000))
-        alert["target"] /= ratio
+        if alert["kind"] in PRICES:
+            alert["target"] /= ratio
+        if "value" in alert["start"]:
+            alert["start"]["value"] /= ratio
         alert["start"].update(high=alert["start"]["high"] / ratio, low=alert["start"]["low"] / ratio)
         alert["basis"] = begins
+
+
+def restart(alert, stock):
+    """Forgets the prices from before now, and nothing else."""
+    alert["start"] = {**stock.start(), **{k: v for k, v in alert.get("start", {}).items() if k in KEPT}}
 
 
 def judge(alert, stock, held, now):
     """Whether the condition is true, the current value as text, and what to say if the alert goes off.
 
     held: {symbol: (average cost, what to say about its exchange rate)}. Raises Unclear when it can't be judged.
+    alert["level"] becomes the number that is compared with target, if there is one.
     """
     symbol, kind, target, option = (alert[k] for k in ("symbol", "kind", "target", "option"))
-    price = stock.price
+    price, alert["level"] = stock.price, None
+    if kind in watch_alerts.KINDS:
+        return judge_watch(alert, stock, now)
     if kind in more_alerts.KINDS:
         closes = finished_closes(stock.days, stock.closes, now) if kind in AT_CLOSE else stock.closes
         return judge_more(alert, stock, held, pd.Series(closes, dtype=float), datetime.fromtimestamp(now, MARKET_TIME).date())
@@ -149,11 +177,12 @@ def judge(alert, stock, held, now):
         above = kind == "price_above"
         # While it waits to stop being true, only the latest price counts
         extreme = price if alert["met"] else high if above else low
+        alert["level"] = price
         met = extreme >= target if above else extreme <= target
         text = f"{symbol} {'rose' if above else 'fell'} to {dollars(target)}. The latest price is {dollars(price)}."
         return met, dollars(price), text
     if kind in ("rsi_above", "rsi_below"):
-        value = rsi(stock.closes)
+        value = alert["level"] = rsi(stock.closes)
         above = kind == "rsi_above"
         text = f"{symbol}'s RSI {'rose above' if above else 'fell below'} {target:g} ({'overbought' if above else 'oversold'}). It is {value:.1f}."
         return value > target if above else value < target, f"RSI {value:.1f}", text
@@ -171,14 +200,16 @@ def judge(alert, stock, held, now):
         if len(stock.closes) < 2:
             raise Unclear("There is no previous close yet")
         change = (price / stock.closes[-2] - 1) * 100
+        alert["level"] = -change
         return change <= -target, f"{change:+.1f}% on the day", f"{symbol} is down {percent(-change)} since the previous close, at {dollars(price)}."
     if kind == "loss":
         if symbol not in held:
             raise Unclear(f"You don't hold {symbol}")
         cost, counted = held[symbol]
         change = (price / cost - 1) * 100
+        alert["level"] = -change
         return change <= -target, f"{change:+.1f}% from your cost", f"{symbol} is {percent(-change)} below your average cost of {dollars(cost)}{counted}, at {dollars(price)}."
-    value = ratio(symbol, option, price)
+    value = alert["level"] = ratio(symbol, option, price)
     above = kind == "ratio_above"
     return (value > target if above else value < target), f"{option} {value:.1f}", \
         f"{symbol}'s {option} {'rose above' if above else 'fell below'} {target:g}. It is {value:.2f}, at {dollars(price)}."
@@ -187,7 +218,7 @@ def judge(alert, stock, held, now):
 def ratio(symbol, name, price):
     info = company(symbol)
     if info is None:
-        raise Unclear("Yahoo's company figures are unavailable right now")
+        raise Later("Yahoo's company figures are unavailable right now")
     if info["quoteType"] != "EQUITY":
         raise Unclear(f"{symbol} is a fund, so it has no {name}")
     found = next(f for group in company_groups(info, price) for f in group["facts"] if f["name"] == name)
@@ -197,13 +228,14 @@ def ratio(symbol, name, price):
 
 
 class AlertBook:
-    def __init__(self, connect, clean, download, portfolio, performance, risk):
+    def __init__(self, connect, clean, download, portfolio, performance, risk, announcements=None):
         self.connect = connect
         self.clean = clean
         self.download = download
         self.portfolio = portfolio
         self.performance = performance
         self.risk = risk
+        self.announcements = announcements    # Economy.calendar
         self.stopping = threading.Event()
         self.tried = {}         # {source: when its prices were last asked for}
         self.failed = set()     # sources whose last download failed
@@ -212,7 +244,7 @@ class AlertBook:
         self.router = APIRouter(lifespan=self.lifespan)
         for path, method, work in [
             ("/api/alerts", "GET", self.listing), ("/api/alerts", "POST", self.create),
-            ("/api/alerts/seen", "POST", self.seen), ("/api/alerts/{alert_id}/on", "POST", self.turn_on),
+            ("/api/alerts/seen", "POST", self.seen), ("/api/alerts/set", "POST", self.create_set), ("/api/alerts/{alert_id}/on", "POST", self.turn_on),
             ("/api/alerts/{alert_id}", "DELETE", self.delete),
         ]:
             self.router.add_api_route(path, work, methods=[method])
@@ -232,13 +264,20 @@ class AlertBook:
             on = self.rows(con, "status = 'on' ORDER BY id DESC")
             done = self.rows(con, "status = 'done' ORDER BY fired DESC, id DESC LIMIT ?", DONE_SHOWN)
             unseen = con.execute("SELECT COUNT(*) FROM smart_alerts WHERE status = 'done' AND NOT seen").fetchone()[0]
-            elsewhere = [dict(zip(("id", "symbol", "message", "fired", "portfolio", "name"), row)) for row in con.execute(
-                "SELECT a.id, symbol, message, fired, p.id, p.name FROM main.smart_alerts a JOIN portfolios p ON p.id = a.portfolio "
+            elsewhere = [dict(zip(("id", "symbol", "kind", "message", "fired", "portfolio", "name"), row)) for row in con.execute(
+                "SELECT a.id, symbol, kind, message, fired, p.id, p.name FROM main.smart_alerts a JOIN portfolios p ON p.id = a.portfolio "
                 "WHERE status = 'done' AND NOT seen AND p.id != this_portfolio() ORDER BY fired DESC LIMIT ?", (DONE_SHOWN,))]
         return {"on": on, "done": done, "unseen": unseen, "elsewhere": elsewhere, "checked": self.checked, "problem": self.problem,
-                "open": is_open(time.time()), "ratios": RATIOS}
+                "open": is_open(time.time()), "ratios": RATIOS, "values": VALUES, "measures": MEASURES, "announcements": ANNOUNCEMENTS,
+                "sets": {name: sum(self.like(a, made) for a in on for made in parts) for name, parts in SETS.items()}}
 
-    def load(self, symbol):
+    def like(self, alert, made):
+        """Whether an alert watches the same thing as one of a set, at whichever number."""
+        return (alert["kind"], alert["option"]) == (made["kind"], made["option"])
+
+    def load(self, symbol, kind):
+        if kind in ECONOMY_KINDS:
+            return Announcements(self.announcements)
         if symbol == ACCOUNT:
             return Account(self.portfolio, self.performance, self.risk)
         data, splits, _ = self.download(symbol, "2y", False)
@@ -252,12 +291,13 @@ class AlertBook:
             raise HTTPException(400, f"{alert['symbol']} splits its shares today. Set the alert after the market opens at 9:30 AM New York time.")
         if alert["kind"] in PRICES and "basis" in alert:
             adjust_for_splits(alert, stock, now)    # it may have split since the alert went off
-        alert.update(basis=now, start=stock.start(), met=False)
+        alert.update(basis=now, start={**stock.start(), "repeat": alert.get("start", {}).get("repeat", False)}, met=False)
         try:
             # Without prices from before now, a price alert is judged by the latest price alone
             alert["met"], alert["reading"], _ = judge(alert, stock, self.costs() if alert["kind"] in NEEDS_COST else {}, now)
         except Unclear as e:
             raise HTTPException(400, str(e))
+        alert["start"]["level"] = alert["level"]
         return alert
 
     def costs(self):
@@ -265,9 +305,12 @@ class AlertBook:
         own = portfolios.current().currency
         return {h["symbol"]: (h["avg"] / h["rate"], "" if h["currency"] == own else f" counted in {own}") for h in self.portfolio()["holdings"]}
 
-    def check_room(self, con):
+    def check_room(self, con, symbol):
         if con.execute("SELECT COUNT(*) FROM smart_alerts WHERE status = 'on'").fetchone()[0] >= ON_LIMIT:
             raise HTTPException(400, f"Up to {ON_LIMIT} alerts can be on at once. Delete one first.")
+        stocks = {s for (s,) in con.execute("SELECT DISTINCT symbol FROM smart_alerts WHERE status = 'on' AND symbol != ''")}
+        if symbol != ACCOUNT and symbol not in stocks and len(stocks) >= STOCK_LIMIT:
+            raise HTTPException(400, f"Alerts can watch up to {STOCK_LIMIT} different stocks at once. Delete the ones of another stock first.")
 
     def create(self, new: NewAlert):
         if new.kind not in KINDS:
@@ -277,14 +320,14 @@ class AlertBook:
             raise HTTPException(400, "Pick one of the choices in the list")
         if lowest is not None and (new.target is None or not lowest <= new.target <= highest):
             raise HTTPException(400, f"Use a number from {lowest:g} to {highest:,g}")
-        symbol = ACCOUNT if new.kind in ACCOUNT_KINDS else self.clean(new.symbol)
+        symbol = ACCOUNT if new.kind in NO_STOCK else self.clean(new.symbol)
         if symbol != ACCOUNT and not currencies.keeps_new_york_hours(symbol):
             raise HTTPException(400, "Alerts only work for stocks on US and Canadian markets for now")
         alert = self.begin({"symbol": symbol, "kind": new.kind, "target": new.target if lowest is not None else None,
-                            "option": new.option if options else None}, self.load(symbol))
+                            "option": new.option if options else None, "start": {"repeat": new.repeat}}, self.load(symbol, new.kind))
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")
-            self.check_room(con)
+            self.check_room(con, symbol)
             alert["id"] = con.execute(
                 "INSERT INTO main.smart_alerts (portfolio, symbol, kind, target, option, basis, met, start, reading, currency) "
                 "VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -293,15 +336,36 @@ class AlertBook:
             con.execute("COMMIT")
         return alert
 
+    def create_set(self, chosen: NewSet):
+        """Turns on the alerts of one set that aren't on yet. What can't be watched is named with the reason, and the rest still goes on."""
+        with closing(self.connect()) as con:
+            on = self.rows(con, "status = 'on'")
+        symbols = [ACCOUNT]
+        if chosen.name == "valuation":
+            symbols = [h["symbol"] for h in sorted(self.portfolio()["holdings"], key=lambda h: -h["value"])][:SET_STOCKS]
+            if not symbols:
+                raise HTTPException(400, "You don't own any stocks yet, so there is nothing to value. Set an alert for one stock below.")
+        made, skipped = 0, []
+        for symbol in symbols:
+            for part in SETS[chosen.name]:
+                if any(a["symbol"] == symbol and self.like(a, part) for a in on):
+                    continue
+                try:
+                    self.create(NewAlert(symbol=symbol, repeat=True, **part))
+                    made += 1
+                except HTTPException as e:
+                    skipped.append(f"{symbol}: {e.detail}" if symbol else e.detail)
+        return {"made": made, "skipped": list(dict.fromkeys(skipped))}
+
     def turn_on(self, alert_id: int):
         with closing(self.connect()) as con:
             found = self.rows(con, "id = ? AND status = 'done'", alert_id)
         if not found:
             raise HTTPException(409, "That alert was deleted or is on already")
-        alert = self.begin(found[0], self.load(found[0]["symbol"]))
+        alert = self.begin(found[0], self.load(found[0]["symbol"], found[0]["kind"]))
         with closing(self.connect()) as con:
             con.execute("BEGIN IMMEDIATE")
-            self.check_room(con)
+            self.check_room(con, alert["symbol"])
             con.execute("UPDATE main.smart_alerts SET status = 'on', target = ?, basis = ?, met = ?, start = ?, reading = ?, note = '', seen = 1 "
                         "WHERE portfolio = this_portfolio() AND id = ? AND status = 'done'",
                         (alert["target"], alert["basis"], alert["met"], json.dumps(alert["start"]), alert["reading"], alert_id))
@@ -338,13 +402,17 @@ class AlertBook:
             self.stopping.wait(30)
 
     def source(self, alert):
-        """What an alert is read from: a stock, which portfolios share, or the account of one portfolio."""
+        """What an alert is read from: a stock or the economic calendar, which portfolios share, or the account of one portfolio."""
+        if alert["kind"] in ECONOMY_KINDS:
+            return CALENDAR
         return alert["symbol"], alert["portfolio"] if alert["symbol"] == ACCOUNT else 0
 
     def due(self, source, now):
         tried = self.tried.get(source, 0)
         if source in self.failed:
             return now - tried >= RETRY_SECONDS
+        if source == CALENDAR:
+            return now - tried >= CALENDAR_SECONDS    # many results come out before the market opens
         # When the market is closed, one check after the day's last prices is enough
         return now - tried >= CHECK_SECONDS if is_open(now, LATE_MINUTES) else tried < last_session_end(now)
 
@@ -373,7 +441,7 @@ class AlertBook:
             with portfolios.use(accounts[own[0]["portfolio"]]):    # matters for an account, whose history is only read when an alert needs it
                 stock, problem = None, ""
                 try:
-                    stock = self.load(own[0]["symbol"])
+                    stock = self.load(own[0]["symbol"], own[0]["kind"])
                     self.failed.discard(source)
                 except HTTPException as e:
                     self.failed.add(source)
@@ -390,23 +458,35 @@ class AlertBook:
         if not problem and stock.split_ahead(now):
             problem = "It splits its shares today, so this waits for the market to open"
         if not problem:
-            if alert["kind"] in PRICES:
+            if alert["kind"] in (*PRICES, "value_change"):
                 adjust_for_splits(alert, stock, now)
             if alert["kind"] in DAILY and alert["start"]["day"] != stock.days[-1]:
-                alert.update(met=False, start=stock.start())    # a new day's drop counts, even if the day before had one too
+                alert["met"] = False
+                restart(alert, stock)    # a new day's drop counts, even if the day before had one too
             try:
                 met, alert["reading"], text = judge(alert, stock, held, now)
                 if met and not alert["met"]:
                     message = text + self.split_doubt(alert, stock)
                 if alert["met"] and not met:
-                    alert["start"] = stock.start()
-                alert["met"] = met
+                    restart(alert, stock)
+                alert["met"] = met and alert["kind"] not in AFRESH
+                alert["start"]["level"] = alert["level"]
             except Unclear as e:
                 problem = str(e)
+                if isinstance(e, Later):
+                    self.failed.add(self.source(alert))
+        repeats, today = alert["start"].get("repeat"), datetime.fromtimestamp(now, MARKET_TIME).date().isoformat()
+        if message and repeats and alert["kind"] not in AFRESH:    # a price can cross the same line many times a day
+            message = "" if alert["start"].get("told") == today else message
+            alert["start"]["told"] = today
         with closing(self.connect()) as con:
             con.execute("UPDATE main.smart_alerts SET target = ?, basis = ?, met = ?, start = ?, reading = ?, note = ? WHERE id = ? AND status = 'on' AND basis = ?",
                         (alert["target"], alert["basis"], alert["met"], json.dumps(alert["start"]), alert["reading"], problem, alert["id"], basis))
-            if message:
+            if message and repeats:
+                con.execute("INSERT INTO main.smart_alerts (portfolio, symbol, kind, target, option, basis, met, start, reading, status, fired, message, seen, currency) "
+                            "SELECT portfolio, symbol, kind, target, option, basis, met, start, reading, 'done', ?, ?, 0, currency FROM main.smart_alerts "
+                            "WHERE id = ? AND status = 'on' AND basis = ?", (time.time(), message, alert["id"], alert["basis"]))
+            elif message:
                 con.execute("UPDATE main.smart_alerts SET status = 'done', fired = ?, message = ?, seen = 0 WHERE id = ? AND status = 'on' AND basis = ?",
                             (time.time(), message, alert["id"], alert["basis"]))
 

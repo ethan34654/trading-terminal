@@ -31,6 +31,8 @@ from shared import add_script
 YEARS = 11                   # one more than the page can show, because yearly changes need a year before the first
 KEEP_SECONDS = 6 * 3600
 PRICE_SECONDS = 10 * 60
+RESULT_SECONDS = 10 * 60     # while a result is awaited, so that it shows soon after it comes out
+RESULT_WAIT = timedelta(hours=3)
 RETRY_SECONDS = 15 * 60      # after a failed download, so an outage isn't hammered
 TIMEOUT = 20
 
@@ -329,6 +331,12 @@ def add_decisions(events, today):
     return sorted(events, key=lambda e: (e["time"], e["country"], e["name"]))
 
 
+def awaits_result(events):
+    """Whether an announcement came out in the past hours and the calendar here doesn't have its result yet."""
+    now = datetime.now(timezone.utc)
+    return any(e["actual"] is None and now - RESULT_WAIT < datetime.fromisoformat(e["time"]) <= now for e in events)
+
+
 # ------------------------------------------------------------------ web
 class Economy:
     def __init__(self, connect):
@@ -417,7 +425,8 @@ class Economy:
     def calendar(self):
         """The main US and Canadian announcements of the past week and the coming weeks."""
         with self.loading["calendar"]:
-            found, failed = self.refresh({"calendar": fetch_calendar}, KEEP_SECONDS / 6)
+            _, known = self.saved().get("calendar", (0, []))
+            found, failed = self.refresh({"calendar": fetch_calendar}, RESULT_SECONDS if awaits_result(known) else KEEP_SECONDS / 6)
         if not found:
             raise HTTPException(502, "Yahoo didn't send the calendar. Try again in 15 minutes")
         at, events = found["calendar"]

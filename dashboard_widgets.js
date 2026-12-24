@@ -180,7 +180,7 @@
     async draw(box, {get}) {
       const r = await get("/api/alerts");
       list(box, ["Stock", "What happened", "When"], r.done.slice(0, 20).map(a =>
-        row(a.symbol ? stock(a.symbol) : "Your account", a.message, when(a.fired))),
+        row(a.symbol ? stock(a.symbol) : a.kind.startsWith("economy") ? "Economy" : "Your account", a.message, when(a.fired))),
         r.on.length ? "None yet." : "No alerts are on. You can set them on the Trade tab.", {className: "words"});
       return `${r.on.length} ${r.on.length === 1 ? "alert is" : "alerts are"} on`;
     }
