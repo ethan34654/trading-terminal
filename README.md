@@ -18,7 +18,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, recent trades, trading journal, transaction log, export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
-| **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
+| **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
@@ -66,6 +66,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Valuation calculators:** four more ways to value a stock next to the DCF, with numbers you can change.
 - **Chart company numbers:** any figure of up to 6 companies on one chart, such as revenue, margins, P/E or interest coverage, by year or quarter, often back to about 2009.
 - **Debt health:** whether a company can pay its interest, what it owes, and a bankruptcy risk score with what it is made of.
+- **Credit risk:** what a company's bonds pay above government bonds, when its debt is due, what new loans would cost, and how likely a default is, also in a recession.
 - **Valuation football field:** the value ranges from several methods, the stock's own past multiples and takeovers you add, on one chart next to today's price.
 - **Short interest:** how much of a stock is sold short, days to cover, past reports, the borrow fee when available, and signs of a short squeeze.
 - **Earnings analysis:** past results against what analysts expected, growth, and what the stock did after each report.
@@ -358,6 +359,13 @@ Splits and special dividends change your holdings and cash by themselves. Free d
 - **Debt health** has two main numbers:
   - **Interest coverage** is how many times a year of operating income pays the interest, the same number as in Risk and beta.
   - **The bankruptcy risk score** is Edward Altman's Z''-score of 1995, from four ratios of the company's books. Above 2.6 is the low-risk zone and below 1.1 the high-risk zone. It is a rough guide with many false alarms. Banks, insurers, real estate and companies that lend to their customers have none, because it wasn't made for them.
+
+- **Credit risk** goes on from there:
+  - **Credit spread and rating group** come from the prices of its bonds in US dollars, which iShares publishes for its bond funds. The rating group is A or better, BBB, BB, or B or lower. The exact letters of S&P, Moody's and Fitch aren't free, so the app doesn't have them.
+  - **Default chances** come from three methods next to each other: how often companies of its group defaulted since 1981, what its bond prices imply, and Merton's model with the share price. They often disagree, and none of them is a forecast.
+  - **When its debt is due** comes from its annual report to the SEC. Some companies don't list it in a form that programs can read, and then the app says so.
+  - **What if things go wrong?** shows interest coverage and default chances in four bad cases, or in one you type in yourself. The cases are the app's own assumptions.
+  - Banks, insurers and companies that lend to their customers get no model or what-if cases, because it wasn't made for them.
 
 ### Chart company numbers
 
@@ -763,7 +771,7 @@ This project is for education only and is not investment advice.
 | `corporate_actions.py`, `corporate_actions.js` | Corporate actions of your stocks, and their section of the page |
 | `holding_changes.py` | The mergers and spin-offs you record, and what they do to your holdings |
 | `company_numbers.py`, `company_numbers.js` | Chart company numbers, and the line chart that Debt health uses too |
-| `company_research/` | Statements, estimates, earnings calls, owners, filings, peers and debt health, one `.py` and one `.js` file each. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
+| `company_research/` | Statements, estimates, earnings calls, owners, filings, peers, debt health and credit risk, one `.py` and one `.js` file each. `company_bonds.py` finds a company's bonds and their spreads. `long.py` joins Yahoo's statements with older ones from the SEC. `shell.js` holds their section of the page |
 | `suggest.py`, `suggest.js` | Stock ideas: rules, share amounts and their section of the page |
 | `screener.py`, `screener.js` | Stock screener: Yahoo's stock lists, filters, the background check, alerts and their section of the page |
 | `figures.py` | Sales growth, margins, debt and cash flow from financial statements, for the screener and the comparison |
@@ -800,7 +808,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_company_numbers.py`, `test_company_research.py`, `test_calls.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_company_numbers.py`, `test_company_research.py`, `test_credit.py`, `test_calls.py`, `test_corporate.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_options.py`, `test_portfolios.py`, `test_positions.py`, `test_volatility_surface.py`, `test_market_network.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
