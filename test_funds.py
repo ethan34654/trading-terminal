@@ -143,15 +143,24 @@ class Readers(unittest.TestCase):
         self.assertEqual(date, "2026-12-22")
         self.assertEqual(self.parts(rows), {"RCI-B.TO": ("stock", 0.6), "IEFA": ("fund", 0.3), "BRK-B": ("stock", 0.05), "CAD CASH": ("cash", 0.05)})
 
+    def test_sector_and_country(self):
+        text = 'Fund Holdings as of,"Dec 22, 2026"\n\nTicker,Name,Sector,Asset Class,Market Value,Location,Exchange\n"005930","SAMSUNG","Information Technology","Equity","10","Korea (South)","Korea Exchange"\n'
+        row = fc.read_ishares(text)[0][0]
+        self.assertEqual((row["sector"], row["country"]), ("Technology", "South Korea"))
+        self.assertEqual([fc.country_of(*x) for x in (("KYG875721634", "Tencent"), ("US8740391003", "Taiwan Semiconductor ADR"), ("US0378331005", "Apple"))], ["", "", "United States"])
+
     def test_ishares_bonds(self):
         text = 'Fund Holdings as of,"Dec 22, 2026"\n\nName,Sector,Asset Class,Market Value,Weight (%),CUSIP,ISIN,Maturity,Coupon (%),Exchange\n"TREASURY NOTE","Treasury","Fixed Income","10","100","91282CMM0","US91282CMM00","Feb 15, 2035","4.63","-"\n'
-        self.assertEqual(fc.read_ishares(text)[0][0] | {"part": 1}, {"name": "TREASURY NOTE 4.63% Feb 15, 2035", "part": 1, "symbol": "", "kind": "bond", "id": "91282CMM0", "local": "", "currency": ""})
+        self.assertEqual(fc.read_ishares(text)[0][0] | {"part": 1}, {"name": "TREASURY NOTE 4.63% Feb 15, 2035", "part": 1, "symbol": "", "kind": "bond", "id": "91282CMM0", "local": "", "currency": "", "sector": "", "country": ""})
         self.assertEqual(fc.bond_id("", "US91282CMM00"), "91282CMM0")    # as State Street writes it
 
     def test_vanguard(self):
         stock = lambda ticker, isin, value: {"longName": f"{ticker} Works", "ticker": ticker, "isin": isin, "marketValue": value}
-        home = fc.read_vanguard([stock("AAPL", "US1", 50), stock("MSFT", "US2", 30), stock("ACN", "IE1", 20)], [])
-        self.assertEqual(self.parts(home), {"AAPL": ("stock", 0.5), "MSFT": ("stock", 0.3), "ACN": ("stock", 0.2)})
+        home = fc.read_vanguard([stock(f"US{i}", "US1", 8) for i in range(10)] + [stock("ACN", "IE1", 20)], [])
+        self.assertEqual(self.parts(home)["ACN"], ("stock", 0.2))
+        # A world fund is mostly American too, but there BA from London isn't Boeing
+        mixed = fc.read_vanguard([stock("AAPL", "US1", 50), stock("MSFT", "US2", 30), stock("BA", "GB1", 20)], [])
+        self.assertEqual([(r["symbol"], r["country"]) for r in mixed], [("AAPL", "United States"), ("MSFT", "United States"), ("BA.L", "United Kingdom")])
         # AI is another company in New York, and the exchange of an Irish number isn't known
         world = fc.read_vanguard([stock("AI", "FR1", 50), stock("RY", "CA1", 30), stock("RYA", "IE1", 20)], [])
         self.assertEqual([r["symbol"] for r in world], ["AI.PA", "RY.TO", ""])

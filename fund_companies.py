@@ -36,6 +36,23 @@ PRICED_IN = {"US": "USD", "CA": "CAD", "JP": "JPY", "GB": "GBP", "CH": "CHF", "A
              "SG": "SGD", "NZ": "NZD", "IL": "ILS", "BR": "BRL", "MX": "MXN", "ZA": "ZAR", "SA": "SAR", "AE": "AED", "TH": "THB", "MY": "MYR", "ID": "IDR", "PL": "PLN", "TR": "TRY",
              "PH": "PHP", "CL": "CLP", "QA": "QAR", "KW": "KWD", "HU": "HUF", "CZ": "CZK", **dict.fromkeys(("DE", "FR", "NL", "IT", "ES", "FI", "BE", "IE", "AT", "PT", "LU", "GR"), "EUR")}
 COUNTRIES = {"JP": ".T", "GB": ".L", "DE": ".DE", "FR": ".PA", "CH": ".SW", "AU": ".AX", "HK": ".HK", "TW": ".TW", "IN": ".NS", "IT": ".MI", "ES": ".MC", "SE": ".ST", "DK": ".CO", "NO": ".OL", "FI": ".HE"}
+# Yahoo's names of the sectors inside funds, and the names on the lists of iShares -> Yahoo's names for stocks
+SECTORS = {"realestate": "Real Estate", "consumer_cyclical": "Consumer Cyclical", "basic_materials": "Basic Materials",
+           "consumer_defensive": "Consumer Defensive", "technology": "Technology", "communication_services": "Communication Services",
+           "financial_services": "Financial Services", "utilities": "Utilities", "industrials": "Industrials",
+           "energy": "Energy", "healthcare": "Healthcare"}
+LISTED_SECTORS = {"information technology": "Technology", "communication": "Communication Services", "communication services": "Communication Services",
+                  "consumer discretionary": "Consumer Cyclical", "consumer staples": "Consumer Defensive", "financials": "Financial Services", "health care": "Healthcare",
+                  "industrials": "Industrials", "materials": "Basic Materials", "real estate": "Real Estate", "energy": "Energy", "utilities": "Utilities"}
+# Two first letters of a security's number -> its country. Without Ireland, the Cayman Islands and other places where companies
+# from elsewhere are registered: Tencent has a number from the Cayman Islands
+FROM_NUMBER = {"US": "United States", "CA": "Canada", "JP": "Japan", "GB": "United Kingdom", "CH": "Switzerland", "AU": "Australia", "TW": "Taiwan", "KR": "South Korea",
+               "IN": "India", "CN": "China", "FR": "France", "DE": "Germany", "NL": "Netherlands", "ES": "Spain", "SE": "Sweden", "IT": "Italy", "BR": "Brazil", "DK": "Denmark",
+               "HK": "Hong Kong", "SG": "Singapore", "IL": "Israel", "ZA": "South Africa", "SA": "Saudi Arabia", "FI": "Finland", "BE": "Belgium", "MX": "Mexico",
+               "AE": "United Arab Emirates", "NO": "Norway", "TH": "Thailand", "MY": "Malaysia", "PL": "Poland", "AT": "Austria", "GR": "Greece", "TR": "Turkey", "KW": "Kuwait",
+               "ID": "Indonesia", "NZ": "New Zealand", "QA": "Qatar", "CL": "Chile", "PT": "Portugal", "PH": "Philippines", "HU": "Hungary", "CO": "Colombia", "CZ": "Czech Republic",
+               "RO": "Romania", "EG": "Egypt", "IS": "Iceland", "PE": "Peru", "VN": "Vietnam"}
+COUNTRY_NAMES = {"Korea (South)": "South Korea", "Russian Federation": "Russia", "European Union": "", "-": ""}    # as iShares writes them -> as Yahoo does
 OWN_WAY = {"BRKB": "BRK-B", "BFB": "BF-B", "BFA": "BF-A", "LENB": "LEN-B", "HEIA": "HEI-A"}    # without a sign between the share class
 CASH = re.compile(r"\bcash\b|\bcurrency\b| dollar$", re.IGNORECASE)
 MONEY_FUND = re.compile(r"money market|cash cl inst|government & agency portfolio|liquidity fund|liquid assets portfolio|market liquidity", re.IGNORECASE)    # where funds park their cash
@@ -83,14 +100,21 @@ def bond_id(cusip, isin):
     return cusip or (isin[2:11] if isin[:2] in ("US", "CA") else isin)
 
 
-def row(name, value, symbol="", kind="stock", id="", local="", currency=""):
+def country_of(isin, name=""):
+    """Where a security is from by its number, or nothing if that can't tell. An American certificate of a foreign company has an American number."""
+    return "" if re.search(r"\b(ADR|ADS|GDR)\b", name or "", re.IGNORECASE) else FROM_NUMBER.get((isin or "")[:2], "")
+
+
+def row(name, value, symbol="", kind="stock", id="", local="", currency="", sector="", country=""):
+    """sector and country: as the list writes them, or nothing if it doesn't say."""
     name = " ".join(unescape(name or "").split())
     if MONEY_FUND.search(name) or (kind == "stock" and not symbol and CASH.search(name)):
         kind = "cash"
     elif kind == "stock" and FUND.search(name):
         kind = "fund"
     return {"name": name or symbol, "part": value, "symbol": symbol, "kind": kind, "id": id, "local": (local or "").strip().upper(),
-            "currency": currency if re.fullmatch("[A-Z]{3}", currency or "") else ""}
+            "currency": currency if re.fullmatch("[A-Z]{3}", currency or "") else "",
+            "sector": LISTED_SECTORS.get((sector or "").lower(), ""), "country": COUNTRY_NAMES.get(country, country or "")}
 
 
 def shares_of(rows):
@@ -127,10 +151,11 @@ def read_ishares(text):
                 break    # the small print below the table
             continue
         if "equity" in kind or kind in ("reit", "etf"):
-            rows.append(row(r["Name"], value, ticker(r.get("Ticker"), exchange_ending(r.get("Exchange"))), local=r.get("Ticker"), currency=r.get("Market Currency")))
+            rows.append(row(r["Name"], value, ticker(r.get("Ticker"), exchange_ending(r.get("Exchange"))), local=r.get("Ticker"), currency=r.get("Market Currency"),
+                            sector=r.get("Sector"), country=r.get("Location")))
         elif "fixed income" in kind or "bond" in kind:
             title = " ".join(x for x in (r["Name"], r.get("Coupon (%)") and f"{r['Coupon (%)']}%", r.get("Maturity")) if x and x != "-")
-            rows.append(row(r["Name"], value, kind="bond", id=bond_id(r.get("CUSIP"), r.get("ISIN")) or title, currency=r.get("Market Currency")) | {"name": title})
+            rows.append(row(r["Name"], value, kind="bond", id=bond_id(r.get("CUSIP"), r.get("ISIN")) or title, currency=r.get("Market Currency"), country=r.get("Location")) | {"name": title})
         else:
             rows.append(row(r["Name"], value, kind="cash" if any(w in kind for w in ("cash", "money", "fx", "forward")) else "other"))
     return shares_of(rows), date
@@ -166,7 +191,7 @@ def ishares_canada(symbol):
 
 # ------------------------------------------------------------------ Vanguard
 def vanguard_ticker(r, american):
-    """american: whether the fund is mostly American. Then its few foreign companies, such as Accenture, trade in New York too."""
+    """american: whether the fund is almost all American. Then its few foreign companies, such as Accenture, trade in New York too."""
     country = (r.get("isin") or "")[:2]
     return ticker(r.get("ticker"), "" if american or country == "US" else CANADA if country == "CA" else COUNTRIES.get(country))
 
@@ -174,13 +199,13 @@ def vanguard_ticker(r, american):
 def read_vanguard(stocks, bonds):
     """What Vanguard's page loads: one list of stocks and one of bonds. Their values are exact, and their percentages are rounded."""
     rows = []
-    american = sum((r.get("isin") or "").startswith("US") for r in stocks) > len(stocks) / 2
+    american = sum((r.get("isin") or "").startswith("US") for r in stocks) > 0.9 * len(stocks)    # a world fund is mostly American too, and its BA is BAE Systems as well as Boeing
     for r in stocks:
         rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, vanguard_ticker(r, american), local=r.get("ticker"),
-                        currency="USD" if american else PRICED_IN.get((r.get("isin") or "")[:2])))
+                        currency="USD" if american else PRICED_IN.get((r.get("isin") or "")[:2]), country=country_of(r.get("isin"), r.get("longName"))))
     for r in bonds:    # its bond funds hold dollar bonds, or hedge the other ones into dollars
         title = " ".join(x for x in (r.get("longName"), r.get("couponRate") and f"{number(r['couponRate']):g}%", r.get("maturityDate")) if x)
-        rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, kind="bond", id=bond_id(r.get("cusip"), r.get("isin")) or title, currency="USD") | {"name": title})
+        rows.append(row(r.get("longName"), number(r.get("marketValue")) or 0, kind="bond", id=bond_id(r.get("cusip"), r.get("isin")) or title, currency="USD", country=country_of(r.get("isin"))) | {"name": title})
     return shares_of(rows)
 
 
