@@ -496,7 +496,7 @@ app.include_router(funds_router())    # what funds hold and cost, and their over
 app.include_router(short_interest_router(clean, download))    # shares sold short, days to cover and squeeze signs
 app.include_router(football_field_router(connect))    # past multiples and takeovers for the football field
 app.include_router(Earnings(connect).router)    # past earnings against estimates
-app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk()).router)    # smart alerts
+app.include_router(AlertBook(connect, clean, download, portfolio, lambda: performance(), lambda: risk(), lambda: economy.calendar()).router)    # smart alerts
 app.include_router(forecast_router(clean, shares_only))    # forecasting lab
 app.include_router(options_router(clean))    # option chain, strategies and Greeks
 app.include_router(volatility_surface_router(clean))    # implied volatility by strike and date

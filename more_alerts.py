@@ -83,9 +83,10 @@ def judge_account(alert, account):
     dollars = lambda n: money(n, alert["currency"])
     if kind in ("total_above", "total_below"):
         above = kind == "total_above"
+        alert["level"] = total
         return (total >= target if above else total <= target), dollars(total), f"Your account {'rose' if above else 'fell'} to {dollars(total)}. You asked to be told at {dollars(target)}."
     if kind == "cash_below":
-        cash = account.now["free"]    # without what backs short positions and sold options
+        cash = alert["level"] = account.now["free"]    # without what backs short positions and sold options
         what = "cash" if cash == account.now["cash"] else "free cash"
         return cash < target, dollars(cash), f"Your {what} fell below {dollars(target)}. It is {dollars(cash)}."
     if kind == "account_day_drop":
@@ -95,12 +96,13 @@ def judge_account(alert, account):
         if points[-1]["time"] != account.days[-1]:
             return False, "No prices from today yet", ""    # otherwise the last trading day's drop would count again
         change = (points[-1]["growth"] / points[-2]["growth"] - 1) * 100    # growth leaves out cash you add or withdraw
+        alert["level"] = -change
         return change <= -target, f"{change:+.1f}% on the day", f"Your account is down {-change:.1f}% since the previous close, at {dollars(total)}."
     found = account.once("risk")
     if kind == "account_drawdown":
         if not found["drop"]:
             raise Unclear("There is no daily history of your account yet" if "drop_error" not in found else f"Not checked: {found['drop_error']}")
-        below = found["drop"]["below_high"] * 100
+        below = alert["level"] = found["drop"]["below_high"] * 100
         return below >= target, f"{below:.1f}% below its high", f"Your account is {below:.1f}% below its highest value so far, at {dollars(total)}. Cash you added or withdrew isn't counted."
     if kind == "stock_weight":
         parts, what = found["stocks"], "one stock"
@@ -109,7 +111,7 @@ def judge_account(alert, account):
     if not parts:
         return False, "No stocks" if kind == "stock_weight" else "No sectors", ""
     largest = max(parts, key=lambda p: p["weight"])
-    part = largest["weight"] * 100
+    part = alert["level"] = largest["weight"] * 100
     return part > target, f"{largest['name']} {part:.1f}%", f"{largest['name']} is {part:.1f}% of your account. You asked to be told above {target:g}% in {what}."
 
 
@@ -129,7 +131,7 @@ def judge_date(alert, today):
         text = lambda left: f"{symbol}'s ex-dividend date is {left}, on {written(day)}. To get the dividend, you need to own it before that day."
     if day is None:
         return False, "No date yet", ""
-    days = weekdays_until(day, today)
+    days = alert["level"] = weekdays_until(day, today)
     left = "today" if day == today else f"in {max(days, 1)} weekday{'' if days <= 1 else 's'}"
     return days <= soon, f"{written(day)}, {left}", text(left)
 
@@ -145,13 +147,13 @@ def judge_more(alert, stock, held, closes, today):
     if kind == "day_rise":
         if len(stock.closes) < 2:
             raise Unclear("There is no previous close yet")
-        change = (price / stock.closes[-2] - 1) * 100
+        change = alert["level"] = (price / stock.closes[-2] - 1) * 100
         return change >= target, f"{change:+.1f}% on the day", f"{symbol} is up {change:.1f}% since the previous close, at {dollars(price)}."
     if kind == "gain":
         if symbol not in held:
             raise Unclear(f"You don't hold {symbol}")
         cost, counted = held[symbol]
-        change = (price / cost - 1) * 100
+        change = alert["level"] = (price / cost - 1) * 100
         return change >= target, f"{change:+.1f}% from your cost", f"{symbol} is {change:.1f}% above your average cost of {dollars(cost)}{counted}, at {dollars(price)}."
     if kind in ("year_high", "year_low"):
         if len(stock.days) <= YEAR_DAYS:

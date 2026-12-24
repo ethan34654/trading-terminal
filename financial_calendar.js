@@ -75,7 +75,14 @@
   }
   const sorted = events => events.map(read).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.time || "") < (b.time || "") ? -1 : (a.time || "") > (b.time || "") ? 1 : a.title < b.title ? -1 : 1);
   const line = (e, withDay) => `<li><span class="dim">${withDay ? brief(e.day) : e.time ? time(e) : ""}</span><div><i class="cal-dot ${e.kind}" title="${KINDS[e.kind]}"></i>${e.symbol
-    ? `<button class="link" data-open="${safe(e.symbol)}" title="Open this stock">${safe(e.symbol)}</button>${safe(e.title.slice(e.symbol.length))}` : safe(e.title)}<small>${safe(e.detail)}</small></div></li>`;
+    ? `<button class="link" data-open="${safe(e.symbol)}" title="Open this stock">${safe(e.symbol)}</button>${safe(e.title.slice(e.symbol.length))}` : safe(e.title)}<small>${safe(e.detail)}${withAlert(e)}</small></div></li>`;
+  // A button that fills in the alert form on the Trade tab. Only for what is still to come and has a kind of alert
+  function withAlert(e) {
+    const kind = {earnings: "earnings_soon", dividend: "ex_dividend_soon", economy: "economy_soon"}[e.kind];
+    if (e.kind === "economy" ? !e.topic || new Date(e.time) < new Date() : e.day < iso(new Date())) return "";
+    return ` <button type="button" class="link" data-alert="${kind}" data-symbol="${safe(e.symbol || "")}" data-option="${e.topic ? `${e.country}:${e.topic}` : ""}" aria-label="Set an alert for ${safe(e.title)}">Set alert</button>`;
+  }
+  const alertFor = ({alert: kind, symbol, option}) => prepareAlert({kind, symbol, option});
 
   let events = null, shownMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1), picked = null;
 
@@ -134,6 +141,7 @@
   section.onclick = e => {
     const day = e.target.closest("[data-day]")?.dataset.day, {open} = e.target.dataset;
     if (open) openChart(open);
+    if (e.target.dataset.alert) alertFor(e.target.dataset);
     if (!day) return;
     picked = picked === day ? null : day;
     draw();
@@ -158,7 +166,10 @@
       const r = await get("/api/financial-calendar"), today = iso(new Date());
       const coming = sorted(r.events).filter(e => e.day >= today).slice(0, COMING);
       box.innerHTML = `<ul class="cal-list">${coming.map(e => line(e, true)).join("") || "<li><span></span><div>Nothing listed.</div></li>"}</ul>`;
-      box.onclick = e => { if (e.target.dataset.open) openChart(e.target.dataset.open); };
+      box.onclick = e => {
+        if (e.target.dataset.open) openChart(e.target.dataset.open);
+        if (e.target.dataset.alert) alertFor(e.target.dataset);
+      };
       return "Source: Yahoo and the central banks";
     },
   });

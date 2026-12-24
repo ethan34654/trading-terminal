@@ -60,7 +60,9 @@
   }
 
   function draw(r) {
-    $("dcfHead").textContent = `${r.name} (${r.symbol}), market price ${money(r.price)}`;
+    $("dcfHead").textContent = `${r.name} (${r.symbol}), market price ${money(r.price)} `;
+    $("dcfHead").append(Object.assign(document.createElement("button"), {type: "button", className: "link", textContent: "Tell me when this value changes",
+      onclick: () => prepareAlert({kind: "value_change", symbol: r.symbol, option: "dcf"})}));
     $("dcfCases").innerHTML = r.cases.map(c => `<div><span>${c.case[0].toUpperCase() + c.case.slice(1)} case</span>
       <b>${cash(c.value)}</b><span class="${c.upside == null ? "" : tone(c.upside)}">${upside(c.upside)}</span></div>`).join("");
     $("dcfWarn").replaceChildren(...r.warnings.map(w => Object.assign(document.createElement("li"), {textContent: w})));
