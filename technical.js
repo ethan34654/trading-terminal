@@ -154,8 +154,7 @@
     const pane = newChart(box.querySelector(".taPane"), {
       label, fit: false,    // they follow the price chart
       timeScale: {visible: false},
-      rightPriceScale: {scaleMargins: {top: 0.08, bottom: 0.08}},
-      grid: {vertLines: {color: "#1c2937"}}
+      rightPriceScale: {scaleMargins: {top: 0.08, bottom: 0.08}}
     });
     const made = {box, chart: pane, ...build(pane)};
     pane.timeScale().subscribeSizeChange(() => { align(); follow(); });

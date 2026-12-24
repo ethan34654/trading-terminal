@@ -99,6 +99,7 @@
       root.append(svg("line", {x1: left, x2: right, y1: y(v), y2: y(v), style: `stroke:var(--${v ? "grid" : "edge"})`}));
       root.append(svg("text", {x: left - 6, y: y(v) + 4, "text-anchor": "end"}, mark(v)));
     }
+    root.append(svg("rect", {x: left, y: top, width: right - left, height: bottom - top, style: "fill:none;stroke:var(--line)"}));
     root.append(svg("text", {x: (left + right) / 2, y: height - 6, "text-anchor": "middle"}, `Points ahead of the S&P 500, past ${long}`));
     root.append(svg("text", {transform: `translate(11 ${(top + bottom) / 2}) rotate(-90)`, "text-anchor": "middle"}, `Points ahead, past ${short}`));
 

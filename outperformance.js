@@ -28,17 +28,17 @@
       .whyStep.end{font-weight:600}.whyStep.end>*{border-top:1px solid var(--line)}
       .whyStep small{display:block}
       .whyStep>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-      .whyBar{position:relative;align-self:stretch;min-height:36px;border:solid var(--line);border-width:0 1px}
+      .whyBar{position:relative;align-self:stretch;min-height:36px;border:solid var(--frame);border-width:0 1px}
       .whyStep:first-child .whyBar{border-top-width:1px}.whyStep.end .whyBar{border-bottom-width:1px}
       .whyBar i{position:absolute;top:50%;height:18px;translate:0 -50%;border-radius:3px;min-width:2px}
       .whyBar i.up{background:var(--up)}.whyBar i.down{background:var(--down)}.whyBar i.all{background:var(--edge)}
-      .whyBar b{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}.whyBar b.zero{background:var(--edge)}
+      .whyBar b{position:absolute;top:0;bottom:0;width:1px;background:var(--grid)}.whyBar b.zero{background:var(--edge)}
       .whyScale{position:relative;height:22px;color:var(--dim);font-size:12px}
       .whyScale span{position:absolute;top:5px;translate:-50% 0;white-space:nowrap}
       #whyColumns{display:grid;grid-template-columns:auto 1fr;gap:0 8px;margin-top:8px}
       #whyAxis{position:relative;width:52px;color:var(--dim);font-size:12px}
       #whyAxis span{position:absolute;right:0;translate:0 -50%}
-      #whyPlot{position:relative;display:flex;height:240px;border:1px solid var(--line)}
+      #whyPlot{position:relative;display:flex;height:240px;border:1px solid var(--frame)}
       #whyPlot>hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid var(--grid)}#whyPlot>hr.zero{border-color:var(--edge)}
       #whyPlot button{position:relative;flex:1;min-width:0;padding:0;background:none;border-radius:0;cursor:default}
       #whyPlot button:is(:hover,:focus-visible){background:var(--hover)}
@@ -100,13 +100,7 @@
     return text + (best?.[1] > 0 ? ` What helped most: ${name(best[0])}, ${points(best[1])}.` : "") + (worst?.[1] < 0 ? ` What cost most: ${name(worst[0])}, ${points(worst[1])}.` : "");
   }
 
-  // Round numbers for the lines of a chart, and its ends, which are the first and the last of them
-  function scale(low, high) {
-    const raw = (high - low) / 4 || 0.001, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(n => n * ten).find(n => n >= raw * 0.999);
-    const first = Math.floor(low / step + 1e-9), last = Math.max(first + 1, Math.ceil(high / step - 1e-9)), digits = Math.max(0, -Math.floor(Math.log10(step * 100) + 1e-9));
-    const ticks = Array.from({length: last - first + 1}, (_, i) => (first + i) * step || 0);
-    return {ticks, low: ticks[0], high: ticks.at(-1), write: n => `${n > 0 ? "+" : ""}${fixed(n * 100, digits)}%`};
-  }
+  const scale = (low, high) => { const t = roundTicks(low, high); return {...t, write: n => signedTick(n, t.digits)}; };
 
   // From the index's return, one reason at a time, to yours
   function drawSteps(r) {

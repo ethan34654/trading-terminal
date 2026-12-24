@@ -81,15 +81,15 @@
     const says = b => b.from === low && parts[0] < low * step ? `Below ${edge(b.from + 1)}` : b.from === high - 1 && parts.at(-1) >= high * step ? `${edge(b.from)} or more` : `${edge(b.from)} to ${edge(b.from + 1)}`;
     const svg = frame("jpSpread", `Number of sales by result, from ${edge(low)} to ${edge(high)}`, (wide, tall) => {
       const left = 30, bottom = 38, top = 10, one = (wide - left - 20) / bars.length, y = n => top + (1 - n / most) * (tall - top - bottom), base = y(0);
-      let out = "";
+      const every = Math.ceil(bars.length * 44 / (wide - left)), named = bars.map((_, i) => low + i).concat(high).filter(n => n % every === 0), place = n => left + (n - low) * one;
+      let out = plotBox(left, top, wide - 20, base, named.map(place));
       for (let n = line; n <= most; n += line) out += `<line x1="${left}" x2="${wide - 20}" y1="${y(n)}" y2="${y(n)}" stroke="var(--grid)"/><text x="${left - 6}" y="${y(n) + 4}" text-anchor="end">${n}</text>`;
       bars.forEach((b, i) => {
         const h = base - y(b.n), r = Math.min(4, h, one / 2 - 1), x = left + i * one + 1, w = one - 2;
         if (b.n) out += `<path d="M${x} ${base}v${r - h}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z" fill="var(--${b.from < 0 ? "down" : "up"})"/>`;
         out += `<rect data-i="${i}" x="${left + i * one}" y="${top}" width="${one}" height="${base - top}" fill="transparent"/>`;
       });
-      const every = Math.ceil(bars.length * 44 / (wide - left));
-      for (let n = low; n <= high; n++) if (n % every === 0) out += `<text x="${left + (n - low) * one}" y="${tall - 20}" text-anchor="middle">${edge(n)}</text>`;
+      for (const n of named) out += `<text x="${place(n)}" y="${tall - 20}" text-anchor="middle">${edge(n)}</text>`;
       return `${out}<line x1="${left}" x2="${wide - 20}" y1="${base}" y2="${base}" stroke="var(--edge)"/><text x="${(wide + left) / 2}" y="${tall - 3}" text-anchor="middle">Gain or loss of each sale</text>`;
     });
     svg.onmousemove = e => {
@@ -109,10 +109,11 @@
       const left = 46, bottom = 38, top = 10, right = 12;
       // The square root gives short holding times, which are the most common, more room
       const x = d => left + Math.sqrt(d / longest) * (wide - left - right), y = v => top + (high * step - v) / ((high - low) * step) * (tall - top - bottom);
-      let out = "";
-      for (let n = low; n <= high; n++) out += `<line x1="${left}" x2="${wide - right}" y1="${y(n * step)}" y2="${y(n * step)}" stroke="var(--${n ? "grid" : "edge"})"/><text x="${left - 6}" y="${y(n * step) + 4}" text-anchor="end">${pct(n * step, 0)}</text>`;
       let last = -60;
-      for (const d of [0, 7, 30, 90, 180, 365, 730, 1825, 3650]) if (d <= longest && x(d) - last > 44) out += `<text x="${last = x(d)}" y="${tall - 20}" text-anchor="middle">${d}</text>`;
+      const named = [0, 7, 30, 90, 180, 365, 730, 1825, 3650].filter(d => d <= longest && x(d) - last > 44 && (last = x(d), true));
+      let out = plotBox(left, top, wide - right, tall - bottom, named.map(x));
+      for (let n = low; n <= high; n++) out += `<line x1="${left}" x2="${wide - right}" y1="${y(n * step)}" y2="${y(n * step)}" stroke="var(--${n ? "grid" : "edge"})"/><text x="${left - 6}" y="${y(n * step) + 4}" text-anchor="end">${pct(n * step, 0)}</text>`;
+      for (const d of named) out += `<text x="${x(d)}" y="${tall - 20}" text-anchor="middle">${d}</text>`;
       spots = dots.map(s => ({s, x: x(s.days), y: y(s.part)}));
       // A loss is a hollow diamond, so color isn't the only sign
       out += spots.map(({s, x, y}) => s.part < 0 ? `<path d="M${x} ${y - 5}l5 5l-5 5l-5 -5z" fill="var(--bg)" stroke="var(--down)" stroke-width="2"/>` : `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--up)" stroke="var(--bg)" stroke-width="1"/>`).join("");

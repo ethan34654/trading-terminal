@@ -84,7 +84,8 @@
     const digits = step >= 1 && step % 1 === 0 ? 0 : step >= 0.1 && Math.abs(step * 10 % 1) < 1e-9 ? 1 : step >= 0.01 ? 2 : 3;
     let lines = "";
     for (let v = 0; v <= high + step / 2; v += step)
-      lines += `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">$${v.toFixed(digits)}</text>`;
+      lines += `<line x1="${left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">$${v.toFixed(digits)}</text>`;
+    lines += plotBox(left, top, width - 1, height - bottom, list.map((_, i) => left + slot * i));
     const every = Math.ceil(44 / slot);
     const block = (x, from, to, style) => {    // round at the top only
       const h = y(from) - y(to), r = Math.min(4, h, bar / 2);

@@ -131,6 +131,7 @@
     };
     box.innerHTML = `<svg width="${W}" height="${height}" role="img" aria-label="${label}">
       ${ticks(low, high).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${yText(v)}</text>`).join("")}
+      ${plotBox(LEFT, TOP, W - RIGHT, height - BOTTOM, across.map(x))}
       ${across.map(v => `<text x="${Math.min(x(v), W - 24)}" y="${height - 6}" text-anchor="middle">${xText(v)}</text>`).join("")}
       ${band.length ? `<path d="${path(band.map(b => [b[0], b[2]]))}${path([...band].reverse().map(b => [b[0], b[1]])).replace("M", "L")}Z" fill="${FIRST}" opacity=".2"/>` : ""}
       ${marks.map(m => { const end = x(m.x) > W * 0.6; return `<line class="now" x1="${x(m.x)}" x2="${x(m.x)}" y1="${TOP - 8}" y2="${height - BOTTOM}"/><text x="${x(m.x) + (end ? -6 : 6)}" y="${TOP - 10}" text-anchor="${end ? "end" : "start"}">${m.label}</text>`; }).join("")}

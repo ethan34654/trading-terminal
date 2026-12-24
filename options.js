@@ -180,6 +180,7 @@
     const flip = now && x(now.x) > W * 0.7;
     box.innerHTML = `<svg width="${W}" height="${height}" role="img" aria-label="${label}">
       ${yTicks.map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${yText(v, yTicks[1] - yTicks[0])}</text>`).join("")}
+      ${plotBox(LEFT, TOP, W - RIGHT, height - BOTTOM, xTicks.map(x))}
       ${xTicks.map(v => `<text x="${x(v)}" y="${height - 6}" text-anchor="middle">${xText(v, xTicks[1] - xTicks[0])}</text>`).join("")}
       ${areas ? `<clipPath id="${id}up"><rect x="0" y="0" width="${W}" height="${Math.max(0, zero)}"/></clipPath><clipPath id="${id}down"><rect x="0" y="${zero}" width="${W}" height="${height}"/></clipPath>
         <path d="${closed}" fill="var(--up)" opacity=".16" clip-path="url(#${id}up)"/><path d="${closed}" fill="var(--down)" opacity=".16" clip-path="url(#${id}down)"/>

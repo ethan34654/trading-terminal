@@ -161,9 +161,10 @@
     const dots = result.stocks.map(p => dot(p, 4, `fill="var(--panel)" stroke="var(--text)" stroke-width="1.5"`)).join("") +
       dot(first, 6, solid) + dot(result.best, 6, solid) + (result.current ? dot(result.current, 6, `fill="var(--text)" stroke="var(--panel)" stroke-width="2"`) : "");
     const names = [name(result.best, "Best return for the risk"), name(first, "Lowest risk"), result.current ? name(result.current, "Your mix today") : "", ...result.stocks.map(p => name(p, p.symbol))].join("");
-    plot.querySelector("svg").innerHTML =
-      ticks(y0 - py, y1 + py, 5).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}" opacity=".6"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 1000) / 10}%</text>`).join("") +
-      ticks(x0 - px, x1 + px, W < 500 ? 4 : 8).map(v => `<text x="${x(v)}" y="${H - 22}" text-anchor="middle">${Math.round(v * 1000) / 10}%</text>`).join("") +
+    const across = ticks(x0 - px, x1 + px, W < 500 ? 4 : 8);
+    plot.querySelector("svg").innerHTML = plotBox(LEFT, TOP + 6, W - RIGHT, H - BOTTOM, across.map(x)) +
+      ticks(y0 - py, y1 + py, 5).map(v => `<line class="grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 1000) / 10}%</text>`).join("") +
+      across.map(v => `<text x="${x(v)}" y="${H - 22}" text-anchor="middle">${Math.round(v * 1000) / 10}%</text>`).join("") +
       `<text x="${(LEFT + W) / 2}" y="${H - 4}" text-anchor="middle">Risk (volatility a year)</text><text x="${LEFT + 6}" y="${TOP}">Expected return a year</text>` +
       `<path d="${line}" fill="none" stroke="var(--panel)" stroke-width="6"/><path d="${line}" fill="none" stroke="${YOURS}" stroke-width="2.5" stroke-linejoin="round"/>${dots}${names}
        <circle id="efHover" r="6" fill="none" stroke="var(--text)" stroke-width="2" visibility="hidden"/><circle id="efMark" r="8" fill="none" stroke="var(--text)" stroke-width="2.5"/>`;
