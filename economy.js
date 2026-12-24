@@ -38,7 +38,8 @@
       <table id="economyGlance"></table>
     </section>
     <div id="economyBody" class="panel open" hidden></div>
-    <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div></section>
+    <section id="fxSection"><h2>Currencies</h2><div class="economyMoney" data-group="currencies"></div>
+      <p><button type="button" class="link" id="economyToCurrencies">See more currencies, forward rates and your own exposure</button></p></section>
     <section><h2>Commodities</h2><div class="economyMoney" data-group="commodities"></div></section>
     <section><h2>Coming announcements</h2><div id="calendarMsg" class="dim" role="status">Loading…</div>
       <table id="economyEvents"></table>
@@ -409,6 +410,7 @@
     if (id === request) $("economyRefresh").disabled = false;
   }
   $("economyRefresh").onclick = update;
+  $("economyToCurrencies").onclick = () => goToTab("currencies");
   $("economyYears").onchange = () => { parts?.forEach(p => p.draw()); priceCharts.forEach(m => m.made.draw()); };
 
   // Reads nothing until the tab is opened. The app keeps each download for some hours, so opening it again is quick.

@@ -52,7 +52,7 @@
         <span>% in one sector</span><button class="plain">Save limits</button><span id="limitMsg" role="status"></span>
       </form>
       <div id="xrayParts">${[["companies", "By company"], ["sectors", "By sector"], ["countries", "By country"], ["currencies", "By currency"]].map(([id, name]) =>
-        `<div><h3>${name}</h3><div class="scroll" tabindex="0" role="region" aria-label="Account ${name.toLowerCase()}"><table data-part="${id}"></table></div></div>`).join("")}</div>
+        `<div><h3>${name}</h3><div class="scroll" tabindex="0" role="region" aria-label="Account ${name.toLowerCase()}"><table data-part="${id}"></table></div>${id === "currencies" ? `<button type="button" class="link" id="xrayToCurrencies">See what exchange rates do to your account, also inside funds</button>` : ""}</div>`).join("")}</div>
     </div>
     <div id="xrayNote" class="note">Loading…</div>
     <div id="xrayMsg" role="status"></div>
@@ -68,6 +68,7 @@
       <div id="corrMsg" role="status">Loading a year of prices…</div>
     </div>`;
   $("riskBody").closest("section").after(section);
+  $("xrayToCurrencies").onclick = () => { goToTab("currencies"); bringUp($("fmMineMsg").closest("section")); };
 
   // Shown above the tabs, so a warning isn't missed on another tab
   const banner = document.createElement("div");

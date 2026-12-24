@@ -26,6 +26,7 @@ from company_numbers import router as company_numbers_router
 from compare_chart import router as compare_chart_router
 from competitors import competitors_router
 from corporate_actions import corporate_actions_router
+from currency_market import currency_market_router
 from dashboard import dashboard_router
 from data_quality import DataQuality
 from dcf import router as dcf_router
@@ -591,6 +592,7 @@ app.include_router(Market().router)    # market dashboard
 app.include_router(network_router(clean))    # what moves together in the market
 economy = Economy(connect)
 app.include_router(economy.router)    # interest rates, inflation, jobs and growth in the US and Canada
+app.include_router(currency_market_router(economy, shares_only))    # exchange rates, forward rates and what your portfolio depends on
 app.include_router(corporate_actions_router(connect, clean, load_traded, account))    # splits, deals, buybacks and new shares
 app.include_router(dividend_center_router(portfolio))
 app.include_router(reactions_router())    # what a stock does after earnings

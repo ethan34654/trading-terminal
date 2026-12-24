@@ -145,7 +145,7 @@ class Readers(unittest.TestCase):
 
     def test_ishares_bonds(self):
         text = 'Fund Holdings as of,"Dec 22, 2026"\n\nName,Sector,Asset Class,Market Value,Weight (%),CUSIP,ISIN,Maturity,Coupon (%),Exchange\n"TREASURY NOTE","Treasury","Fixed Income","10","100","91282CMM0","US91282CMM00","Feb 15, 2035","4.63","-"\n'
-        self.assertEqual(fc.read_ishares(text)[0][0] | {"part": 1}, {"name": "TREASURY NOTE 4.63% Feb 15, 2035", "part": 1, "symbol": "", "kind": "bond", "id": "91282CMM0", "local": ""})
+        self.assertEqual(fc.read_ishares(text)[0][0] | {"part": 1}, {"name": "TREASURY NOTE 4.63% Feb 15, 2035", "part": 1, "symbol": "", "kind": "bond", "id": "91282CMM0", "local": "", "currency": ""})
         self.assertEqual(fc.bond_id("", "US91282CMM00"), "91282CMM0")    # as State Street writes it
 
     def test_vanguard(self):

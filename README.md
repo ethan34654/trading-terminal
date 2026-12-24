@@ -10,7 +10,7 @@ Built with Python, FastAPI, SQLite, yfinance and Lightweight Charts.
 
 ## What it does
 
-The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in eleven tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
+The portfolio switcher, a search box and your account total are at the top of the page, and everything else is in twelve tabs. On a phone, the tabs are in a menu behind the button with the open tab's name.
 
 | Tab | What's in it |
 | --- | --- |
@@ -23,6 +23,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Sectors, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth, bonds, currencies, commodities and coming announcements, for the US, Canada and other large economies you add |
+| **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
 | **News** | News for your stocks and the market, and a financial calendar |
 | **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
 
@@ -87,6 +88,7 @@ The portfolio switcher, a search box and your account total are at the top of th
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
 - **Economy:** the US and Canada side by side with interest rates, inflation, jobs, growth, currencies and commodities. Add the European Union, China, Germany, Japan, India, the UK and ten more.
+- **Currencies:** which of 18 currencies rise and fall, how much of your account depends on each, 15-year charts of any pair, forward rates, interest rate gaps, volatility and correlations.
 - **Market dashboard:** how each sector, about 3,000 US stocks and the VIX are doing.
 - **Market correlation network:** an interactive graph of which companies, bonds and commodities move together, and how that changes when the market is under stress.
 - **Data quality:** a check of every data source and of the prices and figures of your stocks.
@@ -606,6 +608,18 @@ The Bonds tab reads nothing until you open it. The first time takes about 15 sec
 - **The calculator** is right for bonds with a fixed coupon until the end. When iShares gives a clearly different yield, because a bond can be repaid early or its coupon changes, the page says so.
 - **My bonds** is a list to look at risks with. It isn't trading and doesn't use your cash. Bond funds that you hold count along if iShares or Vanguard's US site publishes their bonds. Yahoo's durations of other funds turned out to be far off, so those funds are left out.
 - **Not there:** past prices of a single bond, because no free source has them.
+
+### Currencies
+
+Nothing is downloaded until you open the tab. "Measured in" at the top starts with your portfolio's currency, and "Average of all" gives every currency a place in the ranking.
+
+- **Your portfolio's currencies:** a company counts in the currency it reports its results in, and a fund by what its holdings are priced in. A fund with "hedged" in its name counts in its own currency. What no free list says is shown as not known. This looks further into funds than the X-ray does, so the two can differ.
+- **Usual swing in a year** is the volatility of your foreign currencies together over the past year, with today's amounts.
+- **Exchange rates** come from Yahoo. A day on which a rate is more than 4% away from the days around it is left out as a mistake.
+- **Forward rates** are today's rate moved by the steps between currency futures of the Chicago Mercantile Exchange. That covers the euro, yen, pound, Canadian and Australian dollar and Swiss franc for 12 months, and the New Zealand dollar and Mexican peso for as far as contracts have prices. For the Swedish krona, Norwegian krone and rand it is an estimate from interest rates, for up to 3 months. The other currencies have no reliable free source.
+- **Interest rates** are 3-month rates between banks from the OECD (through FRED) and Eurostat, the overnight rate for the pound, and the central bank's rate for the rupee and the real. The Singapore and Hong Kong dollar have no free source.
+
+`python -m unittest test_currency_market` checks the calculations.
 
 ### Watchlist
 
