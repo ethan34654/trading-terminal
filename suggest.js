@@ -18,6 +18,9 @@
       #ideasList dd{margin:0}
       #ideasList .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
       #ideasList h4{font-size:14px;margin:0}
+      #ideasList .ideaYear{margin:8px 0}
+      #ideasList .ideaYear svg{display:block;width:100%;height:92px;margin-top:4px;overflow:visible}
+      #ideasList .ideaYear div{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
       #ideasList ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
       #ideasList details{margin:4px 0 12px}
       #ideasList details p{margin:6px 0 0;max-width:90ch}
@@ -46,10 +49,20 @@
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
+  // The past year as a line, in the space that a short list of weaknesses leaves
+  function yearLine({symbol, year}) {
+    if (!year || year.length < 2) return "";
+    const low = Math.min(...year), high = Math.max(...year), rose = year.at(-1) >= year[0];
+    const points = year.map((c, i) => `${(i / (year.length - 1) * 400).toFixed(1)},${(89 - (c - low) / (high - low || 1) * 86).toFixed(1)}`);
+    return `<div class="ideaYear"><h4>The past year</h4><svg viewBox="0 0 400 92" preserveAspectRatio="none" role="img" aria-label="${symbol} went from ${money(year[0])} to ${money(year.at(-1))}, between ${money(low)} and ${money(high)}">
+        <path d="M0,92L${points.join("L")}L400,92Z" fill="var(--${rose ? "up" : "down"})" opacity=".12"/><polyline points="${points.join(" ")}" fill="none" stroke="var(--${rose ? "up" : "down"})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+      <div><span>A year ago ${money(year[0])}</span><span>Low ${money(low)}, high ${money(high)}</span><span>Now ${money(year.at(-1))}</span></div></div>`;
+  }
+
   function card(i) {
     const r = i.ratios;
     const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
-    const list = (title, items, none) => `<div><h4>${title}</h4><ul>${(items.length ? items : [none]).map(x => `<li>${safe(x)}</li>`).join("")}</ul></div>`;
+    const list = (title, items, none, more = "") => `<div><h4>${title}</h4><ul>${(items.length ? items : [none]).map(x => `<li>${safe(x)}</li>`).join("")}</ul>${more}</div>`;
     return `<article>
       <div class="top">
         <div><h3>${safe(i.name)} (${i.symbol})</h3><span class="dim">${safe(i.industry ? `${i.sector}, ${i.industry}` : i.sector)}</span></div>
@@ -63,7 +76,7 @@
         ${fact("Past year", change(r.year_change, 0))}
         ${fact("Worst drop in the past year", pct(r.worst_drop))}
       </dl>
-      <div class="why">${list("In its favor", i.strengths, "No check stood out")}${list("Against it", i.weaknesses, "No check was weak, but the rules can't see everything")}</div>
+      <div class="why">${list("In its favor", i.strengths, "No check stood out")}${list("Against it", i.weaknesses, "No check was weak, but the rules can't see everything", yearLine(i))}</div>
       ${i.about ? `<details data-about="${i.symbol}"><summary>What the company does</summary><p>${safe(i.about)}</p></details>` : ""}
       <button class="plain" data-idea="${i.symbol}" data-shares="${i.shares}">Open chart and fill in ${count(i.shares, "share")}</button>
     </article>`;

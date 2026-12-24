@@ -63,6 +63,7 @@ def fetch(symbol):
         "price": float(close.iloc[-1]), "year_ago": float(close.iloc[0]),
         "average_50": float(close.tail(50).mean()), "average_200": float(close.tail(200).mean()),
         "worst_drop": float((close / close.cummax() - 1).min()),
+        "year": [float(c) for c in close.iloc[::-5][::-1]],    # about one a week, for the small chart
     }
     if prices["price"] <= prices["average_200"]:
         return skipped(symbol, "Price is below its 200-day average", **prices)    # saves the requests below
@@ -243,7 +244,7 @@ def suggest(watchlist, cash, total, held):
 
     for idea in ideas:
         f, j = facts[idea["symbol"]], judged[idea["symbol"]]
-        idea.update({k: f[k] for k in ("name", "sector", "industry", "about", "price", "priced_at")})
+        idea.update({k: f[k] for k in ("name", "sector", "industry", "about", "price", "priced_at", "year")})
         idea.update({k: j[k] for k in ("score", "strengths", "weaknesses", "ratios")})
         idea["owned"] = held.get(idea["symbol"], 0)
         idea["weight"] = (idea["owned"] + idea["cost"]) / total
