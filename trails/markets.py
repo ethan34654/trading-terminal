@@ -76,6 +76,16 @@ def suggestions(r):
     ]
 
 
+def sell_ideas(r):
+    day = max((i["price_date"] for i in r["ideas"]), default=None)
+    return [
+        figure("Price", "", kind=PRICE, source=YAHOO, as_of=day), figure("P/E", "Price ÷ profit per share of the past 12 months", source=YAHOO, as_of=day),
+        figure("Past year", "Price ÷ price a year earlier − 1", source=CLOSES, as_of=day), figure("Worst drop in the past year", "Low ÷ the high before it − 1", source=CLOSES, as_of=day),
+        figure("Score", "Points earned ÷ points possible × 100, over the checks that Yahoo has a figure for", source=YAHOO, as_of=day),
+        figure("Profit or loss on this sale", "Shares to sell × (price − your average cost)", source=f"{YOURS} and {YAHOO}", as_of=day),
+    ]
+
+
 # ------------------------------------------------------------------ economy
 ECONOMY = {"Central bank rate": ("policy", "The rate that the central bank sets, or the top of its range"), "Inflation, past year": ("cpi", "Consumer prices ÷ the same month a year earlier − 1"), "Unemployment rate": ("unemployment", "People without a job who look for one ÷ everyone who works or looks"),
            "New jobs in the month": ("new_jobs", "Jobs this month − the month before"), "Employment growth, past year": ("jobs", "Jobs ÷ the same month a year earlier − 1"), "Economic growth, yearly rate": ("gdp", "(Output after inflation ÷ the quarter before)⁴ − 1"),

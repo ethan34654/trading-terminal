@@ -67,6 +67,7 @@ from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
 from seasonality import router as seasonality_router
+from sell_ideas import sell_ideas
 from short_interest import short_interest_router
 from bonds import bonds_router
 from bookmarks import bookmarks_router
@@ -421,6 +422,16 @@ def suggestions():
         return suggest(watched, account["free"] * rate, account["total"] * rate, {h["symbol"]: h["value"] * rate for h in account["holdings"]})
     except Unavailable:
         raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
+
+
+add_script(app, "sell_ideas.js")
+
+
+@app.get("/api/sell-ideas")
+@traced(about_markets.sell_ideas)
+def ideas_to_sell():
+    """The stocks you own that the rules in sell_ideas.py would sell, all or part, and why the others stay."""
+    return sell_ideas(portfolio())
 
 
 @app.post("/api/trade")
