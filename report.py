@@ -15,6 +15,7 @@ from urllib.parse import quote, urlencode
 from fastapi import HTTPException
 
 import currencies
+import economy_countries
 import portfolios
 from currencies import money
 from shared import written
@@ -39,6 +40,11 @@ ASKED = {
     "why": ("/api/outperformance", {}, "Attribution"),
     "profit": ("/api/attribution", {}, "Profit by stock"),
     "inside": ("/api/xray", {}, "Companies inside your funds"),
+    "days": ("/api/portfolio-time", {"size": "1d", "period": "all"}, "Your portfolio by day"),
+    "hours": ("/api/portfolio-time", {"size": "1h", "period": "5d"}, "Your portfolio by hour"),
+    "minutes": ("/api/portfolio-time", {"size": "1m", "period": "1d"}, "Your portfolio by minute"),
+    "bonds": ("/api/bonds/mine", {}, "Yield and duration of your bonds"),
+    "sell": ("/api/sell-ideas", {}, "Stocks to consider selling"),
     "journal": ("/api/journal", {}, "Investment theses"),
     "outcomes": ("/api/journal/results", {}, "Result of each buy"),
     "falls": ("/api/drawdown", {"of": "account"}, "Drops and rolling returns"),
@@ -58,16 +64,22 @@ ASKED = {
     "world": ("/api/world", {}, "World indexes"),
     "prices": ("/api/economy/prices", {}, "Currencies and commodities"),
     "calendar": ("/api/economy/calendar", {}, "Economic announcements"),
+    "countries": ("/api/economy/countries", {}, "The economy of other countries"),
     "news": ("/api/news", {}, "Headlines"),
 }
+# What the page can ask in another way, because of something you picked there. The benchmarks and limits you picked are saved in the app itself
+PICKED = ("loss", "selling", "why", "mixes", "outlook", "actions", "market", "countries", "tax")
+TAXED = {"tax": ("/api/tax", "Tax estimate"), "harvest": ("/api/harvest", "Losses that could lower your tax")}    # these need your answers
 EFFECTS = {"sectors": "Sectors", "picks": "Stock picks", "cash": "Cash", "currency": "Currencies", "funds": "Funds", "other": "Shorts, options, bonds, currencies",
            "timing": "Time of your trades", "rest": "Small differences"}    # as outperformance.js writes them
 METHODS = {"dcf": "DCF", "dividends": "Dividends", "residual": "Residual income", "comparable": "Similar companies"}
-# The figures of economy.py, as (key, name). Each has one line for the US and one for Canada, except the last two rates
+# The figures of economy.py, as (key, name). Each has a line for every country that publishes it, and the last two rates only one
 RATES = [("policy", "Central bank rate"), ("2y", "2-year government bond"), ("10y", "10-year government bond"), ("slope", "10-year minus 2-year bond"), ("company", "Extra yield of solid US companies"), ("risky", "Extra yield of risky US companies")]
-FIGURES = [("cpi", "Inflation, past year"), ("core", "Inflation without food and energy"), ("ppi", "Producer prices, past year"), ("unemployment", "Unemployment"), ("jobs", "Employment growth, past year"),
-           ("gdp_year", "Economic growth, past year"), ("gdp", "Economic growth, quarter at a yearly rate")]
-PLACES = {"us": "US", "ca": "Canada"}
+FIGURES = [("cpi", "Inflation, past year"), ("core", "Inflation without food and energy"), ("ppi", "Producer prices, past year"), ("unemployment", "Unemployment"), ("new_jobs", "New jobs in the month, thousands"),
+           ("jobs", "Employment growth, past year"), ("gdp", "Economic growth, quarter at a yearly rate"), ("gdp_year", "Economic growth, past year")]
+HISTORY = [("policy", "central bank rate"), ("10y", "10-year bond"), ("2y", "2-year bond"), ("slope", "10-year minus 2-year"), ("cpi", "inflation"), ("core", "core inflation"), ("unemployment", "unemployment")]
+PLACES = {"us": "US", "ca": "Canada"}    # as the Economy tab starts
+MOST_PLACES = 4                          # that it can show
 CASES = {"past": "If the past average continues", "ordinary": "If returns are ordinary"}    # as montecarlo.js writes them
 SPANS = [("Day", "day"), ("Week", "week"), ("Month", "month"), ("3 months", "quarter"), ("This year", "ytd"), ("Year", "year")]
 
@@ -92,6 +104,8 @@ class Report:
     found: dict                                    # name in ASKED -> its answer
     missing: dict = field(default_factory=dict)    # what is left out -> why
     valued: dict = field(default_factory=dict)     # symbol -> valuation.py's answer, or why there is none
+    places: dict = field(default_factory=lambda: dict(PLACES))    # the countries of the economy sheets, by code
+    picked: dict = field(default_factory=dict)     # name in PICKED -> the options that were picked on the page
 
     def get(self, name):
         return self.found.get(name) or {}
@@ -130,35 +144,58 @@ def finder(app):
     return ask
 
 
-def collect(ask):
-    """Everything for a report about the open portfolio. Raises if even its holdings can't be loaded, or if it never had a trade."""
+def chosen_places(codes):
+    """{code: name} of the countries that are on the Economy tab, such as "us,ca,jp"."""
+    names = PLACES | {code: about[0] for code, about in economy_countries.COUNTRIES.items()}
+    return {code: names[code] for code in list(dict.fromkeys(str(codes or "").split(",")))[:MOST_PLACES] if code in names} or dict(PLACES)
+
+
+def collect(ask, picked=None):
+    """Everything for a report about the open portfolio. Raises if even its holdings can't be loaded, or if it never had a trade.
+
+    picked: {name in PICKED: the options with which the page asks for it now}, so that the report has what you see there. The page
+    keeps these in your browser and sends them along. Something that isn't picked, or that isn't possible, is as the page starts.
+    """
+    picked = {name: options for name, options in (picked or {}).items() if name in PICKED and isinstance(options, dict)}
     account = ask("/api/portfolio")
     mine = portfolios.current()
-    if not (account["trades"] or account["other_trades"]):
-        raise HTTPException(400, "This portfolio has no trades yet, so there is nothing to report. Buy a stock first.")
-    report = Report(mine.name, mine.currency, datetime.now(timezone.utc), account, {})
+    if not any(account.get(kind) for kind in ("trades", "other_trades", "bond_trades", "currency_trades")):
+        raise HTTPException(400, "This portfolio has no trades yet, so there is nothing to report. Buy something first.")
+    report = Report(mine.name, mine.currency, datetime.now(timezone.utc), account, {}, places=chosen_places(picked.pop("countries", {}).get("codes")), picked=picked)
 
-    def attempt(path, options):
+    def attempt(path, options, more):
+        """more: what you picked. If the address refuses that, it is asked again without."""
+        both = {**options, "body": options["body"] | more} if "body" in options else options | more
         try:
-            return ask(path, **options), None
+            return ask(path, **both), None
         except HTTPException as e:
-            return None, str(e.detail)
+            return attempt(path, options, {}) if more and e.status_code in (400, 404, 422) else (None, str(e.detail))
 
     held = [h["symbol"] for h in sorted(account["holdings"], key=lambda h: -h["value"])]
     asked = {name: (path, options) for name, (path, options, _) in ASKED.items()}
     asked["why"] = asked["why"][0], {"benchmark": "XIU" if mine.currency == "CAD" else "SPY"}    # as the page starts
     asked["outlook"] = asked["outlook"][0], {"body": {"target": round(max(account["total"], 1), 2), "years": OUTLOOK_YEARS, "monthly": 0}}
+    if others := [code for code in report.places if code not in PLACES]:
+        asked["countries"] = asked["countries"][0], {"codes": ",".join(others)}
+    else:
+        del asked["countries"]
+    names = {name: called for name, (_, _, called) in ASKED.items()}
+    if answers := picked.pop("tax", None):
+        asked |= {name: (path, answers) for name, (path, _) in TAXED.items()}
+        names |= {name: called for name, (_, called) in TAXED.items()}
+    else:
+        report.missing["Tax estimate"] = "Pick your country and answer the questions under Tax estimate in the Portfolio tab, and then make the report again"
     with ThreadPoolExecutor(5) as pool:    # each with its own copy of the context, which knows the open portfolio
-        jobs = {name: pool.submit(copy_context().run, attempt, *what) for name, what in asked.items()}
+        jobs = {name: pool.submit(copy_context().run, attempt, *what, picked.get(name, {})) for name, what in asked.items()}
     for name, job in jobs.items():
         answer, problem = job.result()
         if problem:
-            report.missing[ASKED[name][2]] = problem
+            report.missing[names[name]] = problem
         else:
             report.found[name] = answer
     # Later and fewer at once, because each one asks Yahoo about several companies
     with ThreadPoolExecutor(3) as pool:
-        jobs = {symbol: pool.submit(copy_context().run, attempt, f"/api/valuation/{symbol}", {}) for symbol in held[:MOST_VALUED]}
+        jobs = {symbol: pool.submit(copy_context().run, attempt, f"/api/valuation/{symbol}", {}, {}) for symbol in held[:MOST_VALUED]}
     for symbol, job in jobs.items():
         answer, problem = job.result()
         report.valued[symbol] = answer or problem
@@ -212,6 +249,9 @@ def highlights(report):
     """What stands out, as (heading, sentence). Only what the numbers say, without advice."""
     found = []
     account, total = report.account, report.account["total"]
+    if lately := [(name, report.get("days")["compared"][key]) for key, name in (("day", "past day"), ("week", "past 7 days"), ("month", "past month")) if key in report.get("days").get("compared", {})]:
+        parts = [f"{'up' if x['gain'] >= 0 else 'down'} {report.money(abs(x['gain']))} over the {name}" for name, x in lately]
+        found.append(("Lately", f"The account is {and_list(parts)}."))
     if effects := report.get("why").get("effects"):
         largest = sorted(((EFFECTS[k], v) for k, v in effects.items() if k != "rest" and abs(v) >= 0.0005), key=lambda e: -abs(e[1]))[:2]
         parts = [f"{name.lower()} {'added' if v > 0 else 'cost'} {points(v)}" for name, v in largest]
@@ -237,7 +277,9 @@ def highlights(report):
     if worst:
         found.append(("Biggest drop", f"The account fell {percent(worst['part'])} from {said(worst['from']['time'])} to {said(worst['to']['time'])}."))
     if loss := report.get("loss"):
-        found.append(("A bad day", f"On 1 day in 20, today's holdings would have lost {report.money(loss['var_money'])} or more, and {report.money(loss['shortfall_money'])} on average on those days."))
+        found.append((f"A bad {loss['period']}", f"In 1 {loss['period']} out of {1 / (1 - loss['confidence']):.0f}, today's holdings would have lost {report.money(loss['var_money'])} or more, and {report.money(loss['shortfall_money'])} on average in those {loss['period']}s."))
+    if ideas := report.get("sell").get("ideas"):
+        found.append(("To look at", f"Simple rules point to selling {and_list([i['symbol'] if i['kind'] == 'all' else 'part of ' + i['symbol'] for i in ideas[:4]])}. The Sell ideas sheet says why."))
     return found
 
 
@@ -267,17 +309,17 @@ def market_notes(report):
 def economy_notes(report):
     """The economy in a few sentences, made from the figures. (heading, sentence)"""
     found = []
-    both = lambda key: {code: line for code in PLACES if (line := economy_line(report, code, key))}
-    if len(rates := both("policy")) == 2:
-        found.append(("Interest rates", f"The Federal Reserve's rate goes up to {rates['us'][-1][1]:.2f}%, and the Bank of Canada's is {rates['ca'][-1][1]:.2f}%."))
-    if slope := economy_line(report, "us", "slope"):
+    for key, heading, text in (("policy", "Interest rates", "The central bank's rate is"), ("cpi", "Inflation", "Over a year, prices changed"), ("unemployment", "Jobs", "Unemployment is"), ("gdp_year", "Growth", "Over a year and after inflation, the economy changed")):
+        dates = {}    # the countries that publish at another pace have figures for another month
+        for code, place in report.places.items():
+            if line := economy_line(report, code, key):
+                figure = f"{line[-1][1]:.2f}%" if key == "policy" else f"{line[-1][1]:.1f}%" if key == "unemployment" else f"{line[-1][1]:+.1f}%"
+                dates.setdefault("" if key == "policy" else f" ({period(report, code, key)})", []).append(f"{figure} in {'the ' if place in ('US', 'United Kingdom', 'European Union') else ''}{place}")
+        if dates:
+            found.append((heading, f"{text} {'; '.join(and_list(places) + when for when, places in dates.items())}."))
+    if "us" in report.places and (slope := economy_line(report, "us", "slope")):
         at = slope[-1][1]
-        found.append(("Bonds", f"US 10-year bonds pay {abs(at):.2f} percentage points {'more' if at >= 0 else 'less'} than 2-year ones."))
-    for key, heading, text in (("cpi", "Inflation", "Consumer prices rose"), ("unemployment", "Jobs", "Unemployment is"), ("gdp_year", "Growth", "After inflation, the economy grew")):
-        if len(lines := both(key)) == 2:
-            values = {code: line[-1][1] for code, line in lines.items()}
-            when = f"in the year to {day(lines['us'][-1][0]):%B}" if key == "cpi" else f"in the year to {quarter(lines['us'][-1][0])}" if key == "gdp_year" else f"for {day(lines['us'][-1][0]):%B}"
-            found.append((heading, f"{text} {values['us']:.1f}% in the US and {values['ca']:.1f}% in Canada {when}."))
+        found.insert(1, ("Bonds", f"US 10-year bonds pay {abs(at):.2f} percentage points {'more' if at >= 0 else 'less'} than 2-year ones."))
     if commodities := [c for c in report.get("prices").get("commodities", []) if c.get("month") is not None]:
         a, b = max(commodities, key=lambda c: c["month"]), min(commodities, key=lambda c: c["month"])
         found.append(("Commodities", f"{a['name']} moved up the most over the past month ({a['month']:+.1%}) and {b['name']} down the most ({b['month']:+.1%})." if a["month"] > 0 > b["month"] else f"Over the past month, {a['name']} did best ({a['month']:+.1%}) and {b['name']} worst ({b['month']:+.1%})."))
@@ -288,7 +330,22 @@ def economy_notes(report):
 
 def economy_line(report, country, key):
     """[[day, value]] of one figure, oldest first."""
-    return report.get("economy").get("series", {}).get(f"{country}_{key}", {}).get("points") or []
+    return economy_figure(report, country, key).get("points") or []
+
+
+def economy_figure(report, country, key):
+    return next((found for name in ("economy", "countries") if (found := report.get(name).get("series", {}).get(f"{country}_{key}"))), {})
+
+
+def every(report, country, key):
+    """How often a figure comes out. The same one can be monthly in one country and yearly in another."""
+    return economy_figure(report, country, key).get("every") or ("quarter" if key.startswith("gdp") else "day" if key in dict(RATES) else "month")
+
+
+def period(report, country, key):
+    """What the latest value is about, such as Nov 2026, Q3 2026 or 2025."""
+    last = economy_line(report, country, key)[-1][0]
+    return {"day": said, "month": lambda d: f"{day(d):%b %Y}", "quarter": quarter, "year": lambda d: d[:4]}[every(report, country, key)](last)
 
 
 def quarter(text):
@@ -324,14 +381,14 @@ def derivatives(account):
 def benchmark_table(report):
     found = report.get("benchmarks")
     about = found.get("about", {})
-    rows = [["Your account" if n == "account" else n, "" if n == "account" else about.get(n, ""), r["return"], r["worst_drop"], r["volatility"], r["sharpe"], r["sortino"], r["beta"]]
+    rows = [["Your account" if n == "account" else n, "" if n == "account" else about.get(n, ""), r.get("worth"), r.get("earned"), r["return"], r["worst_drop"], r["volatility"], r["sharpe"], r["sortino"], r["beta"]]
             for n, r in found.get("rows", {}).items()]
     note = ""
     if rows:
         note = f"From {said(found['times'][0])} to {said(found['times'][-1])}, dividends included, in {currencies.NAMES[report.currency]}s."
         if found["days"] < found["min_days"]:
             note += f" Volatility and the ratios need {found['min_days']} trading days."
-    return Table("Your account and its benchmarks", [("", "text"), ("What it is", "wide"), ("Return", "change"), ("Biggest drop", "change"), ("Volatility", "percent"), ("Sharpe", "ratio"), ("Sortino", "ratio"), ("Beta", "ratio")], rows, note)
+    return Table("Your account and its benchmarks", [("", "text"), ("What it is", "wide"), ("Same money there", "money"), ("Earned", "gain"), ("Return", "change"), ("Biggest drop", "change"), ("Volatility", "percent"), ("Sharpe", "ratio"), ("Sortino", "ratio"), ("Beta", "ratio")], rows, note)
 
 
 def month_table(report):
@@ -355,6 +412,54 @@ def daily_table(report):
             below[label] = dict(zip(falls["times"], falls["below"][key]))
     return Table("Growth of 100", [("Date", "date"), *(("Your account" if n == "account" else n, "ratio") for n in lines), *((label, "change") for label in below)],
                  [[day(t), *(line[i] * 100 for line in lines.values()), *(line.get(t) for line in below.values())] for i, t in enumerate(found.get("times", []))])
+
+
+def moment(t):
+    """A time of /api/portfolio-time: a day as text, or New York's clock in seconds."""
+    return day(t) if isinstance(t, str) else datetime.fromtimestamp(t, timezone.utc).replace(tzinfo=None)
+
+
+def steps(found):
+    """The change of each point from the one before it: [(gain, part of the account)]. The first one is from the start of the range."""
+    points = found.get("points", [])
+    return [(p["gain"] - b["gain"], p["growth"] / b["growth"] - 1 if b["growth"] else None) for b, p in zip([{"gain": 0, "growth": 1}, *points], points)]
+
+
+def value_table(report, key):
+    """key: days, hours or minutes. By day it also has the same money in each benchmark."""
+    found, daily = report.get(key), key == "days"
+    others = {f"Same money in {n}": dict(zip(report.get("benchmarks").get("times", []), line)) for n, line in report.get("benchmarks").get("worth", {}).items() if n != "account"} if daily else {}
+    unit = key[:-1]
+    rows = [[moment(p["time"]), p["value"], p["gain"], p["growth"] - 1, gain, part, *(line.get(p["time"]) for line in others.values())] for p, (gain, part) in zip(found.get("points", []), steps(found))]
+    return Table(f"Your portfolio by {unit}", [("Date", "date") if daily else ("New York time", "minute"), ("Value", "money"), ("Gain or loss", "gain"), ("Gain or loss, %", "points"), (f"Change from the {unit} before", "gain"), (f"Change from the {unit} before, %", "points"),
+                                               *((name, "money") for name in others)], rows)
+
+
+def compared_table(report):
+    names = {"minute": "Past minute", "hour": "Past hour", "day": "Past day", "week": "Past 7 days", "month": "Past month", "year": "Past year", "all": "Since your first trade"}
+    found = report.get("days")
+    rows = [[name, x["value"], x["gain"], x["part"]] for key, name in names.items() if (x := found.get("compared", {}).get(key))]
+    note = "Cash you added or withdrew is not a gain or a loss."
+    if found.get("compared_at"):
+        note += f" The past minute and hour are up to {moment(found['compared_at']):%b %d, %Y, %H:%M}, New York time."
+    return Table("Up or down compared with before", [("Compared with", "text"), ("Worth then", "money"), ("Gain or loss", "gain"), ("Gain or loss, %", "points")], rows, note)
+
+
+def range_table(report):
+    """What stands out in the graph of each length, as the page shows it below the graph."""
+    rows = []
+    for key, name in (("minutes", "Latest day, by minute"), ("hours", "Past 5 days, by hour"), ("days", "Since your first trade, by day")):
+        found = report.get(key)
+        if points := found.get("points"):
+            changes, top, drop = steps(found)[1 if key == "days" else 0:], 1, 0
+            for p in points:
+                top = max(top, p["growth"])
+                drop = min(drop, p["growth"] / top - 1)
+            gains = [gain for gain, _ in changes] or [0]
+            values = [p["value"] for p in points]
+            rows.append([name, found["base"], values[-1], points[-1]["gain"], points[-1]["growth"] - 1, max(values), min(values), max(gains), min(gains), drop])
+    return Table("Each graph in numbers", [("Graph", "wide"), ("At the start", "money"), ("Worth now", "money"), ("Gain or loss", "gain"), ("Gain or loss, %", "points"), ("Highest", "money"), ("Lowest", "money"), ("Best step", "gain"), ("Worst step", "gain"), ("Biggest drop", "points")], rows,
+                 "A step is one minute, hour or day of the graph.")
 
 
 def falls_table(report):
@@ -406,6 +511,91 @@ def currency_table(report):
     rows = [[r["name"], r["value"], r["part"], r.get("month"), r.get("year"), r.get("gain")] for r in report.get("abroad").get("rows", [])]
     return Table("By currency", [("Currency", "text"), ("Value", "money"), ("Part of account", "percent"), ("Moved in a month", "change"), ("Moved in a year", "change"), ("Made or cost you", "gain")], rows if len(rows) > 1 else [],
                  f"The currencies your stocks trade in, against the {currencies.NAMES[report.currency]}.", ("Value", "Part of account"))
+
+
+def cash_table(report):
+    """All cash by currency, the main one first. Empty if there is only that one."""
+    account = report.account
+    held = sorted(account.get("currencies", []), key=lambda c: -c["value"])
+    every = account["cash"] + account.get("currency_value", 0)
+    name = currencies.NAMES[report.currency]
+    part = lambda value: value / every if every > 0 else None
+    rows = [[f"{name[0].upper()}{name[1:]}, main cash", account["cash"], None, None, account["cash"], None, part(account["cash"])], *([c["name"], c["amount"], c["avg"], c["rate"], c["value"], c["pnl"], part(c["value"])] for c in held)] if held else []
+    return Table("Your cash by currency", [("Currency", "wide"), ("Amount", "money"), (f"You paid, {report.currency}", "rate"), (f"Rate now, {report.currency}", "rate"), ("Worth", "money"), ("Profit or loss", "gain"), ("Part of your cash", "percent")], rows,
+                 "The amount is in its own currency, and what it is worth in the portfolio's.", ("Worth", "Profit or loss", "Part of your cash"))
+
+
+def bond_table(report):
+    known = {b["id"]: b for b in report.get("bonds").get("bonds", [])}
+    rows = [[b["name"], b["currency"], b["face"], b["local_avg"], b["price"] + b["accrued"], b["accrued"], b["value"], b["pnl"], b["rate_pnl"], b["interest"], day(b["next"]), b["next_amount"], day(b["maturity"]),
+             None if (y := known.get(b["id"], {}).get("yield")) is None else y / 100, known.get(b["id"], {}).get("duration")] for b in report.account.get("bonds", [])]
+    return Table("Your single bonds", [("Bond", "wide"), ("Currency", "text"), ("Face value", "money"), ("You paid per 100", "price"), ("Worth per 100", "price"), ("Of it interest", "price"), ("Value", "money"), ("Profit or loss", "gain"), ("Of it exchange rate", "gain"), ("Interest so far", "money"),
+                                       ("Next interest", "date"), ("Its amount", "money"), ("Paid back", "date"), ("Yield", "yield"), ("Duration, years", "ratio")], rows,
+                 "Face value is in the bond's own currency. A bond with a duration of 5 loses about 5% when yields rise by 1 point.", ("Value", "Profit or loss", "Of it exchange rate", "Interest so far"))
+
+
+def bond_fund_table(report):
+    """Bond funds in the portfolio, and bonds that you only listed. They count in the scenarios too."""
+    found = report.get("bonds")
+    part = lambda x: None if x is None else x / 100
+    rows = [[f["symbol"], "Fund you hold", f["value"], part(f.get("yield")), f.get("duration"), None] for f in found.get("funds", [])]
+    rows += [[b["name"], "Listed by you", b["value"], part(b["yield"]), b["duration"], day(b["maturity"])] for b in found.get("bonds", []) if not b["bought"]]
+    return Table("Bond funds and bonds you listed", [("Name", "wide"), ("Kind", "text"), ("Worth", "money"), ("Yield", "yield"), ("Duration, years", "ratio"), ("Matures", "date")], rows, "Bonds you listed are ones you have elsewhere. They don't count in the account.")
+
+
+def bond_move_table(report):
+    every = report.get("bonds").get("all") or {}
+    rows = [[f"{m['points']:+g} points" if m["points"] else "No change", m["part"], m["part"] * every["value"]] for m in every.get("moves", [])]
+    return Table("If all yields move", [("Yields move by", "text"), ("Change in value", "change"), ("Change in money", "gain")], rows, "Estimated from duration and convexity, right after the move.")
+
+
+def bond_scenario_table(report):
+    every = report.get("bonds").get("all") or {}
+    return Table("What could happen to your bonds", [("Scenario", "wide"), ("Change", "gain"), ("Part of your bonds", "change")], [[s["name"], s["change"], s["change"] / every["value"] if every["value"] else None] for s in every.get("scenarios", [])])
+
+
+def payment_table(report):
+    return Table("What your bonds pay each year", [("Year", "text"), ("Coupons", "money"), ("Face value back", "money")], [[str(y["year"]), y["coupons"], y["face"]] for y in report.get("bonds").get("payments", [])], "If every bond is paid on time.", ("Coupons", "Face value back"))
+
+
+def sell_table(report):
+    found = report.get("sell")
+    rows = [[i["symbol"], "All" if i["kind"] == "all" else "Part", i["shares"], i["owned"], i["proceeds"], i["gain"], i["weight"], i["weight_after"], ". ".join(i["why"]), ". ".join(i["against"])] for i in found.get("ideas", [])]
+    rules = found.get("rules", {})
+    return Table("Stocks to consider selling", [("Stock", "text"), ("Sell", "text"), ("Shares", "number"), ("You own", "number"), ("Brings in", "money"), ("Profit or loss", "gain"), ("Part of account", "percent"), ("Part after", "percent"), ("Why sell", "long"), ("Why you might keep it", "long")], rows,
+                 f"A stock is listed when its price is below its 200-day average and it scores below {rules['max_score']} of 100, or when it is more than {rules['trim_above']:.0%} of the account. Ideas to test, not advice." if rows else "", ("Brings in", "Profit or loss"))
+
+
+def keep_table(report):
+    found = report.get("sell")
+    rows = [[k["symbol"], k["name"], k["value"], k["weight"], k["reason"]] for k in found.get("keep", [])]
+    return Table("Stocks the rules would keep", [("Stock", "text"), ("Company", "wide"), ("Value", "money"), ("Part of account", "percent"), ("Why", "long")], rows,
+                 "" if found.get("ideas") else "The rules found no reason to sell any of your stocks.")
+
+
+def score_table(report):
+    """The score of each stock you own that has one, lowest first."""
+    found = [*report.get("sell").get("ideas", []), *report.get("sell").get("keep", [])]
+    return Table("Score of each stock", [("Stock", "text"), ("Score", "number")], sorted(([r["symbol"], r["score"]] for r in found if r["score"] is not None), key=lambda row: row[1]),
+                 "Out of 100, from profit, debt, price and trend. Buying ideas need 60, and only a falling stock below 40 is one to sell.")
+
+
+def tax_tables(report):
+    """The tax by year, your sales, the losses you could take, and what the estimate leaves out."""
+    tax, harvest = report.get("tax"), report.get("harvest")
+    if not tax:
+        return []
+    unit = currencies.NAMES.get(tax["currency"], tax["currency"])
+    rows = [[y["label"], y["gains"], y["losses"], y["taxable"], y["dividends"], y["interest"], y["gains_tax"], y["dividend_tax"], y["income_tax"], y["tax"]] for y in tax["years"]]
+    years = Table("Estimated tax by year", [("Tax year", "text"), ("Gains", "money"), ("Losses", "money"), ("Taxable gains", "money"), ("Dividends", "money"), ("Interest", "money"), ("Tax on gains", "money"), ("Tax on dividends", "money"), ("Tax on other income", "money"), ("Total tax", "money")], rows,
+                  f"In {unit}s, with the answers you gave under Tax estimate. An estimate, not tax advice.")
+    after = harvest.get("after", {})
+    losses = Table("Losses you could take this year", [("Stock", "text"), ("Shares", "number"), ("Would bring in", "money"), ("Cost", "money"), ("Loss", "gain"), ("Of it not allowed", "money"), ("Don't buy back until", "date")],
+                   [[s["symbol"], s["qty"], s["proceeds"], s["cost"], -s["loss"], s["denied"], day(s["watch_until"])] for s in harvest.get("stocks", [])],
+                   f"Selling all of these would change this year's tax by {-harvest['saved']:+,.2f}, to {after['tax']:,.2f}." if after else "", ("Would bring in", "Cost", "Loss"))
+    sales = Table("Sales in the estimate", [("Date", "date"), ("What", "wide"), ("Amount", "number"), ("Sold for", "money"), ("Cost", "money"), ("Gain or loss", "gain"), ("Of it not allowed", "money"), ("Tax year", "text")],
+                  [[day(s["date"]), s["symbol"], s["qty"], s["proceeds"], s["cost"], s["gain"], s["denied"], str(s["year"])] for s in tax["sales"]])
+    return [years, losses, sales, Table("Good to know about this estimate", [("Note", "text")], [[note] for note in tax["notes"]])]
 
 
 def fund_table(report):
@@ -463,9 +653,9 @@ def risk_facts(report):
 
 
 def holding_risk_table(report):
-    found, metrics = report.get("by_holding"), {m["symbol"]: m for m in report.get("metrics").get("stocks", [])}
+    found, metrics = report.get("by_holding"), {m["symbol"]: m for m in [*report.get("metrics").get("stocks", []), *report.get("metrics").get("positions", [])]}
     rows = [[r["symbol"], r["money"], r["risk"], r["risk"] - r["money"], r["volatility"], *(metrics.get(r["symbol"], {}).get(k) for k in ("beta", "sharpe", "sortino"))] for r in found.get("stocks", [])]
-    return Table("Risk by holding", [("Stock", "text"), ("Part of the money", "percent"), ("Part of the risk", "percent"), ("Risk minus money", "tilt"), ("Volatility", "percent"), ("Beta", "ratio"), ("Sharpe", "ratio"), ("Sortino", "ratio")], rows,
+    return Table("Risk by holding", [("Holding", "wide"), ("Part of the money", "percent"), ("Part of the risk", "percent"), ("Risk minus money", "tilt"), ("Volatility", "percent"), ("Beta", "ratio"), ("Sharpe", "ratio"), ("Sortino", "ratio")], rows,
                  f"Today's holdings on prices from {said(found['from'])} to {said(found['to'])}. The parts are of {'the account, and below zero for what gains when prices fall' if found.get('others') else 'the money in stocks'}." if rows else "")
 
 
@@ -485,8 +675,8 @@ def factor_table(report):
 def loss_table(report):
     found = report.get("loss")
     rows = [[m["name"], m["var"], m["var_money"], m["shortfall"], m["shortfall_money"]] for m in found.get("methods", [])]
-    return Table("A bad day, worked out in different ways", [("Way of working it out", "wide"), ("Value at risk", "percent"), ("In money", "money"), ("Expected shortfall", "percent"), ("Shortfall in money", "money")], rows,
-                 f"On 1 {found['period']} in {1 / (1 - found['confidence']):.0f} the loss should be at least the value at risk. The shortfall is the average loss on those days." if rows else "")
+    return Table(f"A bad {found.get('period', 'day')}, worked out in different ways", [("Way of working it out", "wide"), ("Value at risk", "percent"), ("In money", "money"), ("Expected shortfall", "percent"), ("Shortfall in money", "money")], rows,
+                 f"In 1 {found['period']} out of {1 / (1 - found['confidence']):.0f} the loss should be at least the value at risk. The shortfall is the average loss in those {found['period']}s." if rows else "")
 
 
 def sector_risk_table(report):
@@ -569,10 +759,14 @@ def outlook_tables(report):
 
 
 def chance_table(report):
-    found = report.get("outlook")
-    rows = [[name, c["average"], c["lose"], c["end"]["5"], c["end"]["50"], c["end"]["95"], -c["drop"]["typical"], -c["drop"]["bad"]] for key, name in CASES.items() if (c := found.get("cases", {}).get(key))]
-    return Table(f"After {OUTLOOK_YEARS} years", [("Case", "wide"), ("Average return a year", "percent"), ("Chance of a loss", "percent"), ("Poor", "money"), ("Middle", "money"), ("Great", "money"), ("Typical biggest drop", "change"), ("Bad biggest drop", "change")], rows,
-                 f"From {found['runs']:,} made-up futures of today's holdings, without adding or taking out money. A range of what is possible, not a forecast." if rows else "")
+    found, target = report.get("outlook"), report.picked.get("outlook", {}).get("target")
+    rows = [[name, c["average"], c["lose"], *([c["reach"]] if target else []), c["end"]["5"], c["end"]["50"], c["end"]["95"], -c["drop"]["typical"], -c["drop"]["bad"]] for key, name in CASES.items() if (c := found.get("cases", {}).get(key))]
+    if not rows:
+        return Table("", [], [])
+    adding = f"adding {report.money(found['monthly'])} each month" if found["monthly"] else "without adding or taking out money"
+    return Table(f"After {found['years']} year{'' if found['years'] == 1 else 's'}", [("Case", "wide"), ("Average return a year", "percent"), ("Chance of a loss", "percent"), *([(f"Chance of {report.money(found['target'])}", "percent")] if target else []),
+                 ("Poor", "money"), ("Middle", "money"), ("Great", "money"), ("Typical biggest drop", "change"), ("Bad biggest drop", "change")], rows,
+                 f"From {found['runs']:,} made-up futures of today's holdings, {adding}. A range of what is possible, not a forecast.")
 
 
 def income_table(report):
@@ -649,7 +843,7 @@ def sector_effect_table(report):
 
 def profit_table(report):
     rows = [[s["symbol"], s["bought"], s["sold"], s["value"], s["dividends"], s["profit"], "Yes" if s["held"] else "No"] for s in report.get("profit").get("stocks", [])]
-    return Table("Profit by stock", [("Stock", "text"), ("Bought for", "money"), ("Sold for", "money"), ("Worth now", "money"), ("Dividends", "money"), ("Profit", "gain"), ("Still held", "text")], rows, "Sold, plus worth now, plus dividends, minus bought.", ("Profit",))
+    return Table("Profit by stock", [("Stock", "wide"), ("Bought for", "money"), ("Sold for", "money"), ("Worth now", "money"), ("Dividends", "money"), ("Profit", "gain"), ("Still held", "text")], rows, "Sold, plus worth now, plus dividends, minus bought.", ("Profit",))
 
 
 def thesis_table(report):
@@ -764,68 +958,70 @@ def ago(text, months):
 
 
 def economy_table(report):
-    """The latest value of every figure in both countries, next to a year earlier."""
-    rows = []
-    for key, name in [RATES[0], *RATES[1:3], *FIGURES]:
-        cells = []
-        for code in PLACES:
+    """The latest value of every figure in each country, next to a year earlier."""
+    now = economy_line(report, "us", "gdp_now")
+    rows, kinds = [], []
+    for key, name in [*RATES[:3], *FIGURES, *([("gdp_now", f"Growth estimate, {quarter(now[-1][0])}")] if now else [])]:
+        cells, size = [], 1 if key == "new_jobs" else 100
+        for code in report.places:
             line = economy_line(report, code, key)
             before = at(line, ago(line[-1][0], 12)) if line else None
-            cells += [line[-1][1] / 100, None if before is None else before / 100, day(line[-1][0])] if line else [None] * 3
+            cells += [line[-1][1] / size, None if before is None else before / size, period(report, code, key)] if line else [None] * 3
         if any(c is not None for c in cells):
             rows.append([name, *cells])
-    columns = [(text, kind) for place in PLACES.values() for text, kind in ((place, "yield"), (f"{place}, a year earlier", "yield"), (f"{place}, for", "date"))]
-    return Table("United States and Canada", [("Figure", "wide"), *columns], rows, "The US central bank rate is the upper end of its range. A date is the first day of the month or quarter that a figure is about.")
+            kinds.append("jobs" if key == "new_jobs" else "yield")
+    columns = [(text, kind) for place in report.places.values() for text, kind in ((place, "yield"), (f"{place}, a year earlier", "yield"), (f"{place}, for", "right"))]
+    notes = ["The US central bank rate is the upper end of its range."] * ("us" in report.places) + ["The growth estimate is the Atlanta Fed's running one, not an official figure."] * bool(now and "us" in report.places) + ["An empty cell has no free source."]
+    return Table("The economy now", [("Figure", "wide"), *columns], rows, " ".join(notes), kinds=kinds)
 
 
 def rate_table(report):
     rows = []
-    for code, place in PLACES.items():
+    for code, place in report.places.items():
         for key, name in RATES:
             if line := economy_line(report, code, key):
                 now = line[-1][1]
                 rows.append([name if key in ("company", "risky") else f"{place}: {name[0].lower() + name[1:]}", now / 100, *(None if (v := at(line, ago(line[-1][0], m))) is None else v / 100 for m in (1, 3, 12, 60)),
-                             None if (v := at(line, ago(line[-1][0], 12))) is None else (now - v) / 100, day(line[-1][0])])
-    return Table("Interest rates now and before", [("Rate", "wide"), ("Now", "yield"), ("A month ago", "yield"), ("3 months ago", "yield"), ("A year ago", "yield"), ("5 years ago", "yield"), ("Change in a year, points", "points"), ("For", "date")], rows,
-                 "A 10-year bond that pays less than a 2-year one often came before a recession. The extra yields are what companies pay above the government.")
+                             None if (v := at(line, ago(line[-1][0], 12))) is None else (now - v) / 100, period(report, code, key)])
+    return Table("Interest rates now and before", [("Rate", "wide"), ("Now", "yield"), ("A month ago", "yield"), ("3 months ago", "yield"), ("A year ago", "yield"), ("5 years ago", "yield"), ("Change in a year, points", "points"), ("For", "right")], rows,
+                 "A 10-year bond that pays less than a 2-year one often came before a recession." + (" The extra yields are what companies pay above the government." if "us" in report.places else ""))
 
 
 def month_grid(report):
     """The last value of every figure in each month: [(first day of the month, {country_key: value})], oldest first."""
-    series = report.get("economy").get("series", {})
     found = {}
-    for name, line in series.items():
-        for d, value in line.get("points", []):
-            found.setdefault(d[:7], {})[name] = value
+    for name in ("economy", "countries"):
+        for key, line in report.get(name).get("series", {}).items():
+            for d, value in line.get("points", []):
+                found.setdefault(d[:7], {})[key] = value
     return [(day(m + "-01"), found[m]) for m in sorted(found)]
+
+
+def published(report, keys, *paces):
+    """[(country_key, heading)] of the figures that a country has. keys: (key, what to call it). paces: how often it comes out, or any."""
+    return [(f"{code}_{key}", f"{place} {called}") for key, called in keys for code, place in report.places.items() if economy_line(report, code, key) and (not paces or every(report, code, key) in paces)]
 
 
 def month_figures(report):
     """The past year of the monthly figures."""
-    names = [(f"{code}_{key}", f"{place} {short}") for key, short in (("cpi", "inflation"), ("core", "core inflation"), ("unemployment", "unemployment")) for code, place in PLACES.items()]
-    jobs = [(f"{code}_new_jobs", f"{place} new jobs, thousands") for code, place in PLACES.items()]
+    names, jobs = published(report, (("cpi", "inflation"), ("core", "core inflation"), ("unemployment", "unemployment")), "month"), published(report, (("new_jobs", "new jobs, thousands"),), "month")
     rows = [[f"{month:%b %Y}", *(None if (v := values.get(n)) is None else v / 100 for n, _ in names), *(values.get(n) for n, _ in jobs)] for month, values in month_grid(report)]
     rows = [row for row in rows if any(c is not None for c in row[1:])][-12:]
     return Table("Month by month", [("Month", "text"), *((label, "yield") for _, label in names), *((label, "jobs") for _, label in jobs)], rows, "Core inflation leaves out food and energy. An empty cell isn't published yet.")
 
 
 def growth_table(report):
-    names = [(f"{code}_{key}", f"{place}, {short}") for key, short in (("gdp_year", "past year"), ("gdp", "quarter at a yearly rate")) for code, place in PLACES.items()]
+    names = published(report, (("gdp_year", "past year"), ("gdp", "quarter at a yearly rate")), "quarter")
     lines = {n: dict(economy_line(report, *n.split("_", 1))) for n, _ in names}
     rows = [[quarter(d), *(None if (v := lines[n].get(d)) is None else v / 100 for n, _ in names)] for d in sorted({d for line in lines.values() for d in line})[-12:]]
-    now = economy_line(report, "us", "gdp_now")
-    return Table("Economic growth by quarter", [("Quarter", "text"), *((label, "change") for _, label in names)], rows,
-                 "After inflation." + (f" The Atlanta Fed expects {now[-1][1]:+.1f}% for the US in {quarter(now[-1][0])}, at a yearly rate." if now else ""))
-
-
-HISTORY = [("us_policy", "US central bank rate"), ("ca_policy", "Canada central bank rate"), ("us_10y", "US 10-year bond"), ("ca_10y", "Canada 10-year bond"), ("us_2y", "US 2-year bond"), ("ca_2y", "Canada 2-year bond"),
-           ("us_cpi", "US inflation"), ("ca_cpi", "Canada inflation"), ("us_unemployment", "US unemployment"), ("ca_unemployment", "Canada unemployment"), ("us_core", "US core inflation"), ("ca_core", "Canada core inflation")]
+    return Table("Economic growth by quarter", [("Quarter", "text"), *((label, "change") for _, label in names)], rows, "After inflation.")
 
 
 def history_table(report):
     """Ten years by month, for the charts. They start in a January, so that the years on the axis are where they belong."""
-    rows = [[month, *(None if (v := values.get(n)) is None else v / 100 for n, _ in HISTORY)] for month, values in month_grid(report) if month.year > report.made.year - 10]
-    return Table("Economy by month", [("Month", "date"), *((label, "yield") for _, label in HISTORY)], [row for row in rows if any(c is not None for c in row[1:])])
+    names = published(report, HISTORY)
+    rows = [[month, *(None if (v := values.get(n)) is None else v / 100 for n, _ in names)] for month, values in month_grid(report) if month.year > report.made.year - 10]
+    return Table("Economy by month", [("Month", "date"), *((label, "yield") for _, label in names)], [row for row in rows if any(c is not None for c in row[1:])])
 
 
 def moving_table(report, key):
@@ -876,6 +1072,10 @@ def method_table(report):
         ["DCF", "5 years of free cash flow + a value for the years after, both discounted at WACC", "Estimate", "Company reports through Yahoo Finance", report.made.date(), "Automatic assumptions. Change them in Research"],
         ["Similar companies", "Middle value from P/E, forward P/E, EV/EBITDA, price to sales and price to book of the industry's largest companies", "Estimate", "Yahoo Finance", report.made.date(), "The companies are picked by the app"],
         ["Dividends and residual income", "Future dividends, or book value + profit above what investors ask for, in today's money", "Estimate", "Company reports through Yahoo Finance", report.made.date(), "Only suits some companies"],
+        ["Portfolio over time", "Gain = worth now − worth at the start − cash you added + cash you withdrew. Percentages link the change of every point", "Calculated", "Your trades, Yahoo Finance", day((report.get("days").get("points") or [{"time": None}])[-1]["time"]), "Bonds, options and exchange rates get one price a day"],
+        ["Single bonds", "Price per 100 plus the interest since the last coupon, × face value ÷ 100 × exchange rate", "Calculated", "iShares fund lists", min((d for b in report.account.get("bonds", []) if (d := day(b["price_date"]))), default=None), "The last evening's price, carried on to today"],
+        ["Sell ideas", "Fixed rules: a falling stock with a low score, or too much of the account in one company", "Estimate", "Yahoo Finance", report.made.date(), "The rules weren't tested on past prices"],
+        ["Tax estimate", "The tax rules of the country you chose, on your sales, dividends and interest", "Estimate", "Your trades and answers", report.made.date(), "Deductions and other income can change it"],
         ["Biggest drops", "How far each day's growth was below its highest value until then", "Calculated", "Yahoo Finance", day((report.get("falls").get("times") or [None])[-1]), "Dividends are included"],
         ["What your funds hold", "Value of a fund × the part of each company in its published list, added to the shares you own yourself", "Calculated", "The fund companies' own lists, Yahoo Finance", min((d for f in fund_table(report).rows if (d := f[-1])), default=None), "The day is that of the oldest list"],
         ["Correlation", "Covariance of the daily returns of two stocks ÷ the product of their standard deviations", "Calculated", "Yahoo Finance", end("together"), "It tends to rise in a crash"],
@@ -883,9 +1083,9 @@ def method_table(report):
         ["Outlook", "Random futures from the volatility and beta of today's holdings, month by month", "Estimate", "Yahoo Finance", end("outlook"), "What happens can still be outside the range"],
         ["Dividend forecast", "Shares × the latest payment, repeated on the same dates of the next 12 months", "Estimate", "Yahoo Finance", report.made.date(), "Companies can raise, cut or skip a payment"],
         ["US stocks, sectors and world indexes", "Latest price ÷ the price at the start of each period − 1", "Market price", "Yahoo Finance", day((report.get("market").get("volatility") or {}).get("date")), "Sectors are the funds that follow them"],
-        ["Economy", "As published. Growth over a year is the latest figure ÷ the one a year earlier − 1", "Published figure", and_list(sorted({x for f in report.get("economy").get("series", {}).values() for x in f["source"].split(", ")})), report.made.date(), "Agencies often correct older figures later"],
+        ["Economy", "As published. Growth over a year is the latest figure ÷ the one a year earlier − 1", "Published figure", and_list(sorted({x for name in ("economy", "countries") for f in report.get(name).get("series", {}).values() for x in f["source"].split(", ")})), report.made.date(), "Agencies often correct older figures later"],
     ]
-    needs = {"Attribution": report.get("why").get("effects"), "Biggest drops": "falls" in report.found, "What your funds hold": fund_table(report).rows, "Correlation": correlation_table(report).rows, "Other mixes": mixes(report),
+    needs = {"Attribution": report.get("why").get("effects"), "Biggest drops": "falls" in report.found, "Portfolio over time": report.get("days").get("points"), "Single bonds": report.account.get("bonds"), "Sell ideas": "sell" in report.found, "Tax estimate": "tax" in report.found, "What your funds hold": fund_table(report).rows, "Correlation": correlation_table(report).rows, "Other mixes": mixes(report),
              "Outlook": "outlook" in report.found, "Dividend forecast": income_table(report).rows, "US stocks, sectors and world indexes": "market" in report.found, "Economy": "economy" in report.found}
     absent = {name for name, found in needs.items() if not found}
     if all(isinstance(v, str) for v in report.valued.values()):
@@ -919,6 +1119,6 @@ def missing_table(report):
         rows.append(["Attribution", "It needs at least one finished trading day after the first trade"])
     left = {**(report.get("metrics").get("left_out") or {}), **(report.get("loss").get("left_out") or {})}
     rows += [[f"{s} in the risk figures", why] for s, why in left.items()]
-    if report.get("economy").get("failed"):
-        rows.append(["Some economy figures", f"No answer from {and_list(report.get('economy')['failed'])}, so older figures may be shown"])
+    if failed := sorted({x for name in ("economy", "countries") for x in report.get(name).get("failed", [])}):
+        rows.append(["Some economy figures", f"No answer from {and_list(failed)}, so some figures are missing or older"])
     return Table("Left out", [("What", "wide"), ("Why", "long")], rows)

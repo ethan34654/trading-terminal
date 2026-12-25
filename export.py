@@ -176,7 +176,8 @@ def export_router(connect, load, account, portfolio, ask):
         return BOOKS
 
     @router.get("/api/export/{book}.xlsx")
-    def workbook(book: Literal["portfolio", "saved"]):
+    def workbook(book: Literal["portfolio", "saved"], picked: str = ""):
+        """picked: what the page shows now, as JSON. See report.py's PICKED."""
         about = [("Exported", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")), ("Times", "UTC, unless a column only has a date")]
         sheets = {}
         with closing(connect()) as con:
@@ -191,7 +192,11 @@ def export_router(connect, load, account, portfolio, ask):
         about = [("Portfolio", portfolios.current().name), ("Currency", currencies.NAMES[portfolios.current().currency]), ("Account", "A practice account with virtual money"),
                  *about, ("Prices", "Yahoo Finance. The latest price can be delayed by 15 minutes or more, or be the last close")]
         try:
-            found = collect(ask)
+            choices = json.loads(picked) if picked else {}
+        except ValueError:
+            raise HTTPException(400, "The page sent choices that can't be read. Reload it and try again.")
+        try:
+            found = collect(ask, choices if isinstance(choices, dict) else {})
         except HTTPException as e:    # the lists are still worth having
             found = None
             about.append(("Report", f"Not included: {e.detail}"))

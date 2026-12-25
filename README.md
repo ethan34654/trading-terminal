@@ -862,9 +862,11 @@ Both are at the bottom of the Portfolio tab, and are about the portfolio that is
 **The Excel report** asks the same functions as the page, so its numbers match it. About half of it is your portfolio, and the rest is the market and the economy. The tabs have a color for each part.
 
 - **Summary** has the main numbers, what stands out and a link to every sheet. The sentences are worked out from the figures by fixed rules.
-- **Portfolio** covers performance, allocation, funds, risk, stress tests, correlation, attribution, other mixes, a 10-year outlook, dividends and dates, your journal and valuations.
+- **Portfolio** covers performance next to your benchmarks, the value by day, hour and minute, bonds and money in other currencies, allocation, funds, risk, stress tests, correlation, attribution, other mixes, the outlook, dividends and dates, your journal, sell ideas, the tax estimate and valuations.
 - **Market** covers prices, sectors, the biggest moves, world indexes and headlines.
-- **Economy** puts the US next to Canada: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
+- **Economy** puts the countries that are in "The economy now" next to each other: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
+- **It has what you see on the page when you make it.** That goes for the countries you added or removed, your benchmarks, the limits and views of the suggested mix, and the settings of range of outcomes, value at risk, liquidity, attribution, corporate actions and the market's company size. A setting that can't be used is left as the page starts.
+- **The tax estimate** is only in the report when you answered its questions on the page.
 - **Behind the numbers** says how each figure is worked out, where it comes from and how old it is, and has the values that the charts use.
 - **Your lists** are your holdings, trades, dividends and the rest. Totals and the holdings' values are formulas.
 - **Valuations** cover your 12 largest holdings that trade and report in US dollars.
