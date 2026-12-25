@@ -50,6 +50,7 @@
     load: () => api(`/api/value-at-risk?confidence=${$("varHow").value}&days=${$("varDays").value}&years=${$("varYears").value}`),
     draw
   });
+  setup.boxes("varHow", "varDays", "varYears");
   view.box.querySelector(".anControls").onchange = view.update;
 
   function drawBars(r) {

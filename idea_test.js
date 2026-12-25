@@ -157,5 +157,6 @@
     const id = latest, r = await api(`/api/idea-test?years=${$("itYears").value}`);
     return id === latest && (() => draw(r));
   }, $("itMsg"));
+  setup.boxes("itYears");
   $("itYears").onchange = clear;    // a result for another period than the one in the box would be easy to misread
 })();

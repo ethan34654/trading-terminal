@@ -100,7 +100,7 @@ const alternatives = (() => {
       <p class="note">Dividends are those of a calendar year, by the day a new buyer no longer gets them, so a year can have 11 or 13 monthly ones. The FFO of a year uses the average number of shares of that year, and the latest FFO uses the shares there are today.</p>
     </div>`);
 
-  let data = null, one = null, chosen = "", request = 0;
+  let data = null, one = null, chosen = setup.read("reitKind", ""), request = 0;
   const years = plot($("reitYears"), "Estimated FFO and dividends per share by year");
   const shown = r => r.kind === LENDERS ? (r.book == null ? "n/a" : `${times(r.book)}<small>price to book</small>`) : r.p_ffo == null ? "n/a" : `${r.doubt ? `<span class="mark" title="${r.doubt === "joint" ? "Much is in joint ventures, so FFO is probably higher and this lower" : "Another way to work it out gives a quite different number"}">~</span> ` : ""}${times(r.p_ffo)}`;
 
@@ -115,6 +115,7 @@ const alternatives = (() => {
     table($("reitKinds"), ["What they own", "Market value", "This year", `Past year${grid.scale}`, "Dividend yield", "Price to FFO", "Property yield", "Debt", "Paid out"], data.kinds.map(k => `<tr><td><button type="button" class="link" data-kind-name="${k.kind}" title="Show only these below">${k.kind}</button><small>${k.count} REITs</small></td>
       <td>${big(k.cap)}</td><td>${change(k.ytd)}</td><td>${bar(k.year, grid)}</td><td>${pct(k.yield)}</td><td>${k.kind === LENDERS ? shown(k) : times(k.p_ffo)}</td><td>${pct(k.property_yield)}</td><td>${pct(k.debt_part, 0)}</td><td>${pct(k.payout, 0)}</td></tr>`));
     $("reitHow").innerHTML = howTo(data.method);
+    if (!data.kinds.some(k => k.kind === chosen)) chosen = "";
     $("reitPicks").innerHTML = ["", ...data.kinds.map(k => k.kind)].map(k => `<button type="button" data-pick="${k}">${k || `All ${data.rows.length}`}</button>`).join("");
     $("reitMsg").textContent = `Prices from ${when(data.at)}, and figures from the latest reports. Price changes are up to the last close.` + (data.missing.length ? ` Yahoo has no statements for ${data.missing.join(", ")} yet.` : "");
     drawTable();
@@ -184,13 +185,15 @@ const alternatives = (() => {
   }
   $("reitForm").onsubmit = e => { e.preventDefault(); open($("reitSymbol").value); };
   $("reitTable").onclick = e => { if (e.target.dataset.one) open(e.target.dataset.one, true); };
-  $("reitPicks").onclick = e => { if (e.target.dataset.pick !== undefined) chosen = e.target.dataset.pick, drawTable(); };
+  $("reitPicks").onclick = e => { if (e.target.dataset.pick !== undefined) chosen = e.target.dataset.pick, setup.keep("reitKind", chosen), drawTable(); };
   $("reitKinds").onclick = e => {
     if (!e.target.dataset.kindName) return;
     chosen = e.target.dataset.kindName;
+    setup.keep("reitKind", chosen);
     drawTable();
     bringUp($("reitPicks").closest("section"), {behavior: "smooth"});
   };
+  setup.boxes("reitSort");
   $("reitSort").onchange = () => { if (data) drawTable(); };
   $("reitSort").form.onsubmit = e => e.preventDefault();
   $("reitChart").onclick = () => openChart(one.symbol);

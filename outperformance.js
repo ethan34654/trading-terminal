@@ -224,6 +224,7 @@
   });
 
   $("whyIndex").value = shownPortfolio.currency === "CAD" ? "XIU" : "SPY";
+  setup.boxes("whyIndex", "whyPeriod");
   $("whyIndex").onchange = $("whyPeriod").onchange = update;
   $("whyStocks").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
   // It needs the prices of up to 500 companies, so it waits until the section is open and in view

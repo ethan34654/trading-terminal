@@ -142,6 +142,7 @@
       if (id === latest) $("mrMsg").textContent = `Couldn't load the scorecard at ${clock()}: ${e.message}`;
     }
   }
+  setup.boxes("mrKind", "mrHorizon");
   $("mrKind").onchange = $("mrHorizon").onchange = load;
   $("mrSaved").onclick = async e => {
     const {symbol, start} = e.target.dataset;

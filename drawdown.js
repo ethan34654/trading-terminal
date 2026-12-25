@@ -16,6 +16,8 @@
     `Prices: Yahoo Finance, ${day(r.times[0])} to ${day(r.times.at(-1))}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`, ...others(r), leftOut(r)];
 
   function listen(id, view) {
+    setup.boxes(`${id}Of`, `${id}Years`);
+    $(`${id}YearsBox`).hidden = $(`${id}Of`).value !== "mix";
     view.box.querySelector(".anControls").onchange = () => {
       $(`${id}YearsBox`).hidden = $(`${id}Of`).value !== "mix";
       view.update();
@@ -89,6 +91,7 @@
     });
     moving(p.times, lines("rr", p.lines), {title: `${who("rr")}: returns over ${p.name}`, account: true, y: `Return over ${p.name}, %`, x: "Day the period ended", source: "Yahoo Finance, with dividends"});
   }
+  setup.boxes("rrPeriod");
   $("rrPeriod").onchange = drawPeriod;
   listen("rr", roll);
 })();

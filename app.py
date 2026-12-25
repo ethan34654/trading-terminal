@@ -18,6 +18,7 @@ import positions
 import risk_positions
 from alerts import AlertBook
 from analytics import analytics_router
+from backups import Backups
 from search import USES, Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
@@ -355,6 +356,7 @@ add_script(app, "lightweight-charts.js")
 add_script(app, "fresh.js")    # updates what is on screen
 add_script(app, "elements.js")
 add_script(app, "search.js")
+add_script(app, "setup.js")    # remembers how you left each tab
 
 
 @app.get("/api/search")
@@ -686,6 +688,7 @@ app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(sources_router(connect))    # a click on a number shows where it came from
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
+app.include_router(Backups(lambda: DB).router)    # a copy of trades.db every day
 
 
 add_script(app, "news.js")

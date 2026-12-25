@@ -155,6 +155,7 @@
     }
   }
 
+  setup.boxes("journalShown");
   $("journalShown").onchange = draw;
   $("journalList").onclick = e => {
     const id = Number(e.target.dataset.note);

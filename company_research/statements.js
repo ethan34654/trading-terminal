@@ -16,7 +16,7 @@
       <div data-id="fsLong" hidden><h3>Longer history</h3><div class="bar"><div data-id="fsLongPick"></div><div data-id="fsLongSpan"></div></div><div class="bar"><span class="dim">Show</span><div data-id="fsLongView"></div></div><div data-id="fsLongBars"></div>
         <p class="note dim">Source: the company's own reports to the SEC, in USD. A quarter that a company only reported as part of a longer period is worked out from the difference. Net income here can include the part for preferred shares, so it can be slightly higher than above.</p></div>
       ${foot(r, `${r.currency ? `Amounts are in ${safe(r.currency)}. ` : ""}Figures can have gaps or mistakes, so check the company's own report before relying on one.`)}`;
-    let which = "income", span = "years", view = "values", row = null;
+    let which = setup.read("statement", "income", [...r.years.statements.map(s => s.key), "ratios"]), span = setup.read("statementSpan", "years", ["years", "quarters"]), view = setup.read("statementView", "values"), row = null;
 
     const write = {
       money: compact, count: compact, "per share": n => n == null ? none : (n < 0 ? "−" : "") + Math.abs(n).toFixed(2),
@@ -56,10 +56,10 @@
       const options = [["values", "Amounts"], ["part", which === "balance" ? "Part of total assets" : "Part of revenue"], ["year", "Change on a year earlier"]];
       if (span === "quarters") options.push(["quarter", "Change on the quarter before"]);
       if (!options.some(o => o[0] === view)) view = "values";
-      pick(part("fsView"), "What to show", options, view, key => { view = key; draw(); });
+      pick(part("fsView"), "What to show", options, view, key => { view = key; setup.keep("statementView", key); draw(); });
     }
-    pick(part("fsWhich"), "Statement", [...r.years.statements.map(s => [s.key, s.name]), ["ratios", "Ratios"]], which, key => { which = key; row = null; drawView(); draw(); });
-    pick(part("fsSpan"), "Period", [["years", "By year"], ["quarters", "By quarter"]], span, key => { span = key; drawView(); draw(); });
+    pick(part("fsWhich"), "Statement", [...r.years.statements.map(s => [s.key, s.name]), ["ratios", "Ratios"]], which, key => { which = key; setup.keep("statement", key); row = null; drawView(); draw(); });
+    pick(part("fsSpan"), "Period", [["years", "By year"], ["quarters", "By quarter"]], span, key => { span = key; setup.keep("statementSpan", key); drawView(); draw(); });
     part("fsTable").onclick = e => {
       if (!e.target.dataset.row) return;
       row = e.target.dataset.row;

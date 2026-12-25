@@ -257,6 +257,7 @@
       pair.id = "economyFigures";
       pair.append(...parts.slice(0, -1).map(p => p.section));
       body.append(pair, parts.at(-1).section);
+      setup.boxes(...SECTIONS.map(s => `${s.id}Choice`));
     }
     parts.forEach(p => p.draw());
   }
@@ -381,6 +382,7 @@
     return id === request && (() => draw(r));
   });
   $("economyRefresh").onclick = update;
+  setup.boxes("economyYears");
   $("economyYears").onchange = () => parts?.forEach(p => p.draw());
 
   // Reads nothing until the tab is opened. The app keeps each download for some hours, so opening it again is quick.

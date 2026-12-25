@@ -59,6 +59,8 @@
         `Paper trades in this app fill at once at the latest price, so this only matters for real money. Prices and volume: Yahoo Finance, up to ${day(r.to)}. Without your cash.`, leftOut(r)]) + method(r.method);
     }
   });
+  setup.boxes("lqShare");
+  setup.later("lqSize");
   $("lqShare").onchange = view.update;
   $("lqSize").onchange = () => { if (data) drawSize(); };
 

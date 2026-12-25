@@ -28,7 +28,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
 | **Alternatives** | US real estate funds (REITs), house prices and mortgage rates, listed private equity, the private investments you enter yourself, and how much of your money is in real estate |
 | **News** | News for your stocks and the market, and a financial calendar |
-| **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
+| **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, how good the forecasting models have been, and backups |
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
@@ -41,6 +41,8 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Seasonality:** how a stock usually did in each month of the year, how many years are behind that, and whether it could be luck.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
 - **Look and layout:** the account value, today's change and the tabs stay in view. Click a section's title to fold it, and the app remembers it. The **i** next to a title explains its numbers. The sun or moon at the top fades between a dark and a light page.
+- **Every tab as you left it:** lists, checkboxes and views keep what you picked, and the last company, fund and option chain open again. Amounts, orders and other things you type into forms start empty.
+- **Backups:** a copy of your trades and settings every day the app runs, and a button to put one back.
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. The list under a box only has what that section can open, such as REITs under **One REIT up close**. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
@@ -142,6 +144,13 @@ On Windows, after step 1 you can double-click `start.bat` instead. It installs w
 On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
 Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To try something new, create another portfolio. To erase everything and start over with $100,000, stop the app and delete that file.
+
+A copy of `trades.db` is saved in the folder `backups` every day the app runs. The section **Backups** at the bottom of the **Data & models** tab lists the copies, saves an extra one when you click, and puts one back. It says how many trades each copy has.
+
+- **In a copy:** the trades, notes, orders, alerts and bookmarks of all portfolios, the watchlist and the dashboard. What your browser remembers is in it too, such as chosen countries, trendlines and dark or light.
+- **Putting one back** replaces all of that at once. How everything was just before is saved first, so you can go back.
+- **How long:** the copies of the last 14 days the app ran, the first one of each of the last 12 months, and the last 10 made before putting one back. The ones you save yourself always stay.
+- **Another place:** copy the folder to a USB stick or a cloud drive now and then, because it is lost too if the computer breaks.
 
 The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it. The update that added short selling and options saves a copy in the same way, and then only adds empty lists next to the old ones. The one that added bonds and other currencies does the same. An older version of the app would leave bonds and other currencies out of its numbers.
 
@@ -1045,6 +1054,7 @@ This project is for education only and is not investment advice.
 | `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
 | `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `setup.js` | Remembers how you left each tab. A section names the ids of its lists and checkboxes in `setup.boxes` |
 | `fresh.js` | Keeps sections on screen up to date without losing your place |
 | `bonds.py`, `bonds.js`, `my_bonds.js` | The Bonds tab |
 | `exchange.py`, `exchange.js` | Buying and selling bonds and other currencies, and their section of the page |
@@ -1057,6 +1067,7 @@ This project is for education only and is not investment advice.
 | `rotation.py`, `rotation.js` | Sector rotation in the Market tab |
 | `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
 | `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |
+| `backups.py`, `backups.js` | The daily copies of `trades.db`, and putting one back |
 | `model_record.py`, `model_record.js` | Model scorecard and saved forecasts |
 | `backtest.py` | Moving average backtest |
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
@@ -1067,7 +1078,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_chart_export.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_backups.py`, `test_bonds.py`, `test_calls.py`, `test_chart_export.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_risk_positions.py` | Checks of short positions, options, bonds and other currencies in the risk tools and the tax estimate |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |

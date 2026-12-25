@@ -105,7 +105,7 @@
   } catch {}    // nothing saved, or not readable
   let data = null, nodes = [], matrix = [], tree = [], pairs = [];
   let view = {k: 1, x: 0, y: 0}, hovered = null, width = 0, height = 0, arranged = "";
-  let period = "1y", focus = "";    // focus: "", "group:Energy" or a symbol
+  let period = setup.read("networkPeriod", "1y"), focus = setup.read("networkFocus", "");    // focus: "", "group:Energy" or a symbol
 
   // ---------------------------------------------------------------- arranging
   // The strongest links that connect everything without a circle (a maximum spanning tree), so that nothing floats around loose
@@ -363,6 +363,7 @@
     } catch (e) {
       if (id !== latest) return;
       $("netMsg").textContent = `Couldn't update the network at ${clock()}: ${e.message}`;
+      if (!data) period = "1y";    // in case the remembered time is the problem
       if (data) { period = data.period; $("netPeriod").value = period; $("netOwn").checked = !data.market; }
     }
   }
@@ -400,6 +401,7 @@
   }
   function pick(what) {
     focus = what;
+    setup.keep("networkFocus", what);
     $("netFocus").value = what;
     hovered = null;
     hideBubble();
@@ -480,8 +482,10 @@
   const line = (look, text) => `<span><svg width="26" height="12" aria-hidden="true"><path d="M0 6H26" ${look}/></svg>${text}</span>`;
   $("netKey").innerHTML = Object.entries(KINDS).map(([kind, [name]]) => `<span><svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true">${shape(kind, 5)}</svg>${name}</span>`).join("") +
     line(`stroke="${LINK}" stroke-width="3"`, "Moves together, thicker is stronger") + line(`stroke="${OPPOSITE}" stroke-width="2" stroke-dasharray="6 4"`, "Moves opposite ways") + "<span>A bigger dot has more links</span>";
+  setup.boxes("netOwn", "netFrom");
+  $("netFromNow").textContent = from().toFixed(2);
   $("netForm").onsubmit = e => e.preventDefault();
-  $("netPeriod").onchange = () => { period = $("netPeriod").value; load(); };
+  $("netPeriod").onchange = () => { period = $("netPeriod").value; setup.keep("networkPeriod", period); load(); };
   $("netOwn").onchange = () => load();
   $("netFrom").oninput = () => { $("netFromNow").textContent = from().toFixed(2); draw(); };
   $("netFrom").onchange = drawInfo;

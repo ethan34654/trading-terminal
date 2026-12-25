@@ -392,6 +392,7 @@
     $("fcKind").options[0].textContent = whole() ? "Value" : "Price";
   };
   $("fcWhat").onchange = () => { clear(); showWhat(); };
+  setup.boxes("fcWhat", "fcKind", "fcHorizon", "fcYears");
   showWhat();    // some browsers keep the choice when the page reloads
 
   // ---------------------------------------------------------------- the tools that aren't a forecast of one price
