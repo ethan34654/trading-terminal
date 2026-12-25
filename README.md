@@ -17,7 +17,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, single bonds and other currencies, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, trading journal, transaction log, reports and export |
-| **Ideas** | Stock ideas, the test of their rules, and the stock screener |
+| **Ideas** | Stock ideas to buy, which of your own stocks to consider selling, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
@@ -82,6 +82,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Earnings reactions:** how a stock moved in the days and weeks after past reports, after beats and after misses.
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
+- **Stocks to consider selling:** which of your own stocks fail those checks or have become too large a part of your account, with reasons and the number of shares.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **ETFs and funds:** what a fund holds, what it costs, and how much any two funds have in common, for US and Canadian funds.
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
@@ -523,6 +524,17 @@ If nothing passes, it says so. It never places a trade. The cutoffs are reasonab
 A small chart in each idea shows its past year, with dividends counted.
 
 To limit requests to Yahoo, company figures are kept for 6 hours. Only the prices of the suggested stocks update every 3 minutes.
+
+### Your stocks to consider selling
+
+The app checks every stock you own, and suggests a sale in two cases:
+
+- **Sell all** of a stock whose price is below its 200-day average and that scores below 40 out of 100. The score uses the same checks as the ideas to buy.
+- **Sell part** of a company that is more than 15% of your account, to bring it back to 10%. Funds are left out, because they hold many companies.
+
+Buying takes a score of 60 and selling a score below 40, so a stock in between is simply kept. A figure that Yahoo doesn't have is left out of the score here. With under half of the points known, there is no score and no suggestion to sell all. Real estate and utilities don't get a score either.
+
+Each card shows the reasons on both sides and the profit or loss you would lock in, before tax. **Stocks you can keep** says why each of the others stays. Nothing is sold unless you press Sell. The rules haven't been tested on past prices.
 
 ### Stock idea test
 
@@ -982,6 +994,7 @@ This project is for education only and is not investment advice.
 | `fund_holdings.py` | What a fund holds, funds inside funds, matching companies between lists, and the overlap |
 | `fund_companies.py` | Readers of the fund companies' own lists |
 | `competitors.py`, `competitors.js` | Company comparison: measures, leaders and their section of the page |
+| `sell_ideas.py`, `sell_ideas.js` | Which of your own stocks to consider selling: rules, share amounts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility and the Market tab |
 | `events.py`, `events.js` | Events and news by stock, and their section of the page |

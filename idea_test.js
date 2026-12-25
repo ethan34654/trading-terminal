@@ -44,7 +44,7 @@
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks the rules picked each month"><table id="itPicks"></table></div>
       </details>
     </div>`;
-  $("ideasList").closest("section").after(section);
+  $("sellList").closest("section").after(section);
 
   const dollars = n => "$" + Math.round(n).toLocaleString("en-US");
   let chart, series, last;

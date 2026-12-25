@@ -58,6 +58,7 @@
     ["/api/network/stress", "#netStress,#netUp,#netDown", "Correlation"],
     ["/api/network", "#netSectors", "Correlation"],
     ["/api/suggestions", "#ideasList"],
+    ["/api/sell-ideas", "#sellList"],
     ["/api/world", "#world", "Index level"],
     ["/api/economy/prices", "#panel-economy"],
     ["/api/economy/calendar", "#economyEvents,#economyResults", "Announcement"],

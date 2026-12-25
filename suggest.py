@@ -64,6 +64,7 @@ def fetch(symbol):
         "average_50": float(close.tail(50).mean()), "average_200": float(close.tail(200).mean()),
         "worst_drop": float((close / close.cummax() - 1).min()),
         "year": [float(c) for c in close.iloc[::-5][::-1]],    # about one a week, for the small chart
+        "year_days": [f"{d:%Y-%m-%d}" for d in close.index[::-5][::-1]],
     }
     if prices["price"] <= prices["average_200"]:
         return skipped(symbol, "Price is below its 200-day average", **prices)    # saves the requests below
@@ -77,11 +78,15 @@ def fetch(symbol):
         return skipped(symbol, "Doesn't both trade and report in US dollars")
     if info.get("sector") in ("Real Estate", "Utilities"):
         return skipped(symbol, "The profit and cash flow rules don't suit real estate or utilities")
-    quoted, value = num(info.get("currentPrice")) or prices["price"], num(info.get("marketCap"))
+    return {"symbol": symbol, "name": info.get("longName") or COMPANIES.get(symbol, symbol), **prices, **company_figures(info, prices["price"])}
+
+
+def company_figures(info, price, units=1):
+    """What the checks need from Yahoo's company data. units: how many of Yahoo's price units are one of price's, such as 100 pence."""
+    quoted, value = (num(info.get("currentPrice")) or 0) / units or price, num(info.get("marketCap"))
     return {
-        "symbol": symbol, "name": info.get("longName") or COMPANIES.get(symbol, symbol),
         "sector": info.get("sector") or "Unknown sector", "industry": info.get("industry"),
-        "about": info.get("longBusinessSummary") or "", **prices,
+        "about": info.get("longBusinessSummary") or "",
         "eps": num(info.get("trailingEps")), "shares": value / quoted if value else None,
         "profit": num(info.get("netIncomeToCommon")), "cash_flow": num(info.get("freeCashflow")),
         "margin": num(info.get("profitMargins")), "sales_growth": num(info.get("revenueGrowth")),
@@ -133,13 +138,20 @@ def ratios(f):
 CHECKS = [
     ("pe", 20, 35, 15, lambda x: f"The price is {x:.0f} times the past year's profit per share (P/E)", "P/E"),
     ("cash_yield", 20, 0.01, 0.06, lambda x: f"Free cash flow is {x:.1%} of the company's market value", "free cash flow"),
-    ("margin", 10, 0.05, 0.20, lambda x: f"It keeps {x:.0%} of sales as profit", "profit margin"),
+    ("margin", 10, 0.05, 0.20, lambda x: f"It keeps {x:.0%} of sales as profit" if x >= 0 else f"Its loss is {-x:.0%} of sales", "profit margin"),
     ("sales_growth", 10, 0, 0.10, lambda x: f"Latest quarter's sales were {'up' if x >= 0 else 'down'} {abs(x):.0%} on a year earlier", "sales growth"),
     ("debt_years", 10, 4, 1.5, lambda x: f"Debt is {x:.1f} times yearly earnings before interest, tax and depreciation", "debt"),
     ("year_change", 15, 0, 0.25, lambda x: f"The price is {'up' if x >= 0 else 'down'} {abs(x):.0%} over a year, with dividends", "yearly change"),
     ("average_gap", 15, 0, 0.05, lambda x: f"The 50-day average is {abs(x):.0%} {'above' if x >= 0 else 'below'} the 200-day average", "price trend"),
 ]
 NOT_FOR_FINANCIALS = ("cash_yield", "debt_years")    # borrowing and lending is their business
+
+
+def pe_fits(f, pe):
+    """Right after a stock split, profit per share can still be in old shares and make the P/E look far too low."""
+    if not f["profit"] or f["profit"] <= 0 or not f["shares"]:
+        return True
+    return 1 / 1.4 < pe / (f["shares"] * f["price"] / f["profit"]) < 1.4
 
 
 def judge(f):
@@ -153,36 +165,53 @@ def judge(f):
         return {"reason": "Yahoo has no profit per share for it"}
     if r["pe"] is None:
         return {"reason": "Made a loss over the past year"}
-    if f["profit"] and f["profit"] > 0 and f["shares"]:
-        # Right after a stock split, profit per share can still be in old shares and make the P/E look far too low
-        if not 1 / 1.4 < r["pe"] / (f["shares"] * f["price"] / f["profit"]) < 1.4:
-            return {"reason": "Yahoo's profit per share and total profit don't match, so its P/E can't be trusted"}
+    if not pe_fits(f, r["pe"]):
+        return {"reason": "Yahoo's profit per share and total profit don't match, so its P/E can't be trusted"}
     financial = f["sector"] == "Financial Services"
     if not financial and f["cash_flow"] is None:
         return {"reason": "Yahoo has no free cash flow figure for it"}
     if not financial and f["cash_flow"] <= 0:
         return {"reason": "Spent more cash than it brought in over the past year"}
 
-    earned = possible = 0
+    result = {**grade(r, financial), "ratios": r}
+    if result["score"] < MIN_SCORE:
+        result["reason"] = f"Scored below {MIN_SCORE}"
+    return result
+
+
+def grade(r, financial, failed=None, skip_missing=False):
+    """The score out of 100 and what is for and against the stock. sell_ideas.py uses it too.
+
+    failed: {check: sentence} for checks that earn nothing whatever the number is. skip_missing: a missing figure is left
+    out instead of earning nothing. The score is then about the other checks, or None if those are under half of the points.
+    """
+    failed = failed or {}
+    earned = possible = known = 0
     strengths, weaknesses = [], []
     for key, points, worst, best, sentence, name in CHECKS:
         if financial and key in NOT_FOR_FINANCIALS:
             continue
         possible += points
-        if r[key] is None:
-            weaknesses.append(f"Yahoo has no {name} figure, which counts as zero points")
+        if key in failed:
+            known += points
+            weaknesses.append(failed[key])
             continue
+        if r[key] is None:
+            if not skip_missing:
+                weaknesses.append(f"Yahoo has no {name} figure, which counts as zero points")
+            continue
+        known += points
         part = max(0, min(1, (r[key] - worst) / (best - worst)))
         earned += points * part
         if part >= STRONG:
             strengths.append(sentence(r[key]))
         elif part <= WEAK:
             weaknesses.append(sentence(r[key]))
-    score = round(100 * earned / possible)
-    result = {"score": score, "strengths": strengths, "weaknesses": weaknesses, "ratios": r}
-    if score < MIN_SCORE:
-        result["reason"] = f"Scored below {MIN_SCORE}"
-    return result
+    if skip_missing:
+        score = round(100 * earned / known) if known >= possible / 2 else None
+    else:
+        score = round(100 * earned / possible)
+    return {"score": score, "strengths": strengths, "weaknesses": weaknesses}
 
 
 # ------------------------------------------------------------------ amounts
@@ -245,7 +274,7 @@ def suggest(watchlist, cash, total, held):
 
     for idea in ideas:
         f, j = facts[idea["symbol"]], judged[idea["symbol"]]
-        idea.update({k: f[k] for k in ("name", "sector", "industry", "about", "price", "priced_at", "year")})
+        idea.update({k: f[k] for k in ("name", "sector", "industry", "about", "price", "priced_at", "year", "year_days")})
         idea.update({k: j[k] for k in ("score", "strengths", "weaknesses", "ratios")})
         idea["owned"] = held.get(idea["symbol"], 0)
         idea["weight"] = (idea["owned"] + idea["cost"]) / total
