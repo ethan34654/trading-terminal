@@ -17,11 +17,11 @@
     .dashBody .words :is(th,td){text-align:left}
     .dashPie{container-type:size}
     .dashPie .pie{margin:0;gap:12px 24px;justify-content:center}
-    .dashPie .pie svg{width:clamp(120px,min(100cqw,60cqh),240px)}
+    .dashPie .pie>svg{width:clamp(120px,min(100cqw,60cqh),240px)}
     .dashPie .pie ul{flex:1 1 200px;grid-template-columns:auto 1fr auto auto;gap:0 16px}
     .dashPie .pie li{padding:5px 2px}
     .dashPie .pie li i{margin-right:-4px}
-    @container (min-width:430px){.dashPie .pie svg{width:clamp(120px,min(45cqw,92cqh),260px)}}
+    @container (min-width:430px){.dashPie .pie>svg{width:clamp(120px,min(45cqw,92cqh),260px)}}
     .dashNews{list-style:none;margin:0;padding:0}
     .dashNews li{padding:8px 0;border-bottom:1px solid var(--line)}
     .dashNews li:last-child{border:0}

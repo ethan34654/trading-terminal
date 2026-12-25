@@ -39,11 +39,13 @@
       <h3>The surface</h3>
       <div class="row"><label>Show as<select id="vsView"><option value="3d">3D surface</option><option value="heat">Heat map with numbers</option></select></label></div>
       <div id="vsScale"></div>
+      <div>
       <div id="vs3d">
         <canvas id="vsCanvas" tabindex="0" role="img" aria-label="Implied volatility by strike and expiration date in 3D. The heat map has the same numbers as a table."></canvas>
         <div class="read" id="vsRead"></div>
       </div>
       <div id="vsHeat" class="scroll" tabindex="0" role="region" aria-label="Implied volatility by strike and expiration date" hidden></div>
+      </div>
       <h3>Volatility smile</h3>
       <p class="dim">Each dot is a real option: puts below today's price, calls above it.</p>
       <div class="row">
@@ -268,11 +270,14 @@
     rotate(...by);
   };
 
-  function drawHeat() {
+  // The surface and the heat map show the same numbers, so the one line above them serves both
+  function nameSurface() {
     const {symbol, stock, places: strikes, surface: levels, smiles: dates} = data;
-    // The surface and the table below it show the same numbers, so the one line above them serves both
-    graphs.add($("vsCanvas"), () => ({title: `${symbol} implied volatility surface`, symbols: [symbol], y: "Implied volatility, % a year", x: "Strike and expiration date", about: [["Option prices of", moment(data.at)], ["Stock price", money(stock)]], chart: "", source: "Worked out by this app from the option prices of Yahoo Finance",
+    graphs.add($("vs3d").parentElement, () => ({title: `${symbol} implied volatility surface`, symbols: [symbol], y: "Implied volatility, % a year", x: "Strike and expiration date", about: [["Option prices of", moment(data.at)], ["Stock price", money(stock)]], chart: "", source: "Worked out by this app from the option prices of Yahoo Finance",
       columns: [["Expires on", "date"], ["Days left", "ratio"], ...strikes.map(p => [`${place(p)}, strike ${money(stock * p)}`, "yield"])], rows: () => dates.map((s, i) => [s.expiry, s.days, ...levels[i]])}));
+  }
+
+  function drawHeat() {
     const {places, surface, smiles} = data, colors = range(), columns = places.map((_, j) => j).filter(j => j % 2 === 0);
     $("vsHeat").innerHTML = `<table><tr><th scope="col">Expires on</th>${columns.map(j => `<th scope="col"${Math.abs(places[j] - 1) < 1e-6 ? ' class="here"' : ""}>${place(places[j])}<br>${money(data.stock * places[j])}</th>`).join("")}</tr>` +
       smiles.map((s, i) => `<tr><th scope="row">${day(s.expiry)}</th>${columns.map(j => {
@@ -362,6 +367,7 @@
     $("vs3d").hidden = flat;
     $("vsHeat").hidden = !flat;
     flat ? drawHeat() : draw3d();
+    nameSurface();
   }
   function drawAll() {
     drawView();

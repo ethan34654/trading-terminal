@@ -57,6 +57,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
 - **Reports and export:** an Excel report about your portfolio, the market and the economy, with charts and tables. Lists can be saved as CSV.
+- **Excel button on every graph:** each graph says what it shows and has a small button that saves its numbers as an Excel file, for the view that is open, such as the 1-hour candles.
 - **Over time:** what your account was worth by minute, hour or day, with the gain over any range.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
@@ -861,6 +862,8 @@ Both are at the bottom of the Portfolio tab, and are about the portfolio that is
 - **Valuations** cover your 12 largest holdings that trade and report in US dollars.
 - **What can't be loaded** is left out, and the report says why. The first report of a day can take a minute.
 
+**The Excel button above a graph** saves the points the graph is drawn from, in the view that is open, and works in every tab. The top of the file says what the graph shows, which company or fund it is about, what its sides count and where the numbers are from. Below that is a named Excel table with a heading above each column, and next to it the same graph as one of Excel's own. A correlation grid or another colored table comes as a table only. Files about your account name the portfolio.
+
 A CSV file holds one list. The files include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
 
 ### Orders
@@ -981,6 +984,7 @@ This project is for education only and is not investment advice.
 | `positions.py` | What short positions, options, bonds and other currencies are worth, how much cash backs them, and how they follow splits and dividends |
 | `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
+| `chart_export.py`, `chart_export.js` | The line and the Excel button above each graph, and the file it saves |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
 | `tax_countries.py` | Each country's tax rules and rates |
@@ -1049,7 +1053,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_chart_export.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

@@ -122,7 +122,7 @@
       <div class="whyBar">${lines}<i class="${s.whole ? "all" : tone(s.n)}" style="left:${x(Math.min(s.from, s.to))}%;width:${Math.abs(s.to - s.from) / span * 100}%"></i></div>
       <span>${s.whole ? signedPct(s.to, 2) : colored(s.n)}</span></div>`).join("") +
       `<div class="whyStep" aria-hidden="true"><span></span><div class="whyScale">${ticks.map(n => `<span style="left:${x(n)}%">${write(n)}</span>`).join("")}</div><span></span></div>`;
-    graphs.add($("whySteps"), () => ({title: `From the return of the ${r.name} to yours`, ...aboutIt(r), x: "Reason", chart: "bar", plot: [1], columns: [["Step", "text"], ["Percentage points", "ratio"], ["Return so far, %", "ratio"]], rows: () => steps.map(s => [s.name, (s.whole ? s.to : s.n) * 100, s.to * 100])}));
+    graphs.add($("whySteps"), () => ({title: `From the return of the ${r.name} to yours`, ...aboutIt(r), chart: "bar", plot: [1], columns: [["Step", "text"], ["Percentage points", "ratio"], ["Return so far, %", "ratio"]], rows: () => steps.map(s => [s.name, (s.whole ? s.to : s.n) * 100, s.to * 100])}));
   }
 
   const partsOf = effects => PARTS.map(p => ({...p, n: p.keys.reduce((sum, key) => sum + effects[key], 0)}));
