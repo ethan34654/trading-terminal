@@ -14,6 +14,7 @@ import dcf
 import metrics
 import portfolio_risk
 import portfolios
+import risk_positions
 import value_at_risk
 from currencies import money
 from more_alerts import Account, Later, Unclear, weekdays_until, written
@@ -116,26 +117,28 @@ def judge_value(alert, stock):
 
 # ------------------------------------------------------------------ risk
 def owned(account):
-    if not account.now["holdings"]:
-        raise Unclear("You don't own any stocks yet, so there is no risk to measure")
-    return account.now["holdings"]
+    found = risk_positions.everything(account.now)["holdings"]
+    if not found:
+        raise Unclear("You don't own anything but cash yet, so there is no risk to measure")
+    return found
 
 
 def measured(account, name, work):
     """work's answer about today's holdings, for an hour or until you trade."""
-    holdings = owned(account)
-    shares = tuple(sorted((h["symbol"], h["qty"]) for h in holdings))
-    return keep((name, portfolios.current().id, round(account.now["cash"]), shares), lambda: work(holdings))
+    now = account.now
+    units = tuple(sorted([*((h["symbol"], h["qty"]) for h in now["holdings"]), *((f"{s['symbol']} short", s["qty"]) for s in now.get("shorts", ())), *((o["name"], o["contracts"]) for o in now.get("options", ())),
+                          *((b["id"], b["face"]) for b in now.get("bonds", ())), *((m["currency"], m["amount"]) for m in now.get("currencies", ()))]))
+    return keep((name, portfolios.current().id, round(now["cash"]), units), lambda: work(owned(account)))
 
 
 def judge_risk(alert, account):
     kind, target, option = alert["kind"], alert["target"], alert["option"]
     if kind == "risk_share":
-        parts = measured(account, "share", portfolio_risk.by_holding)["stocks"]
-        largest = max(parts, key=lambda p: p["risk"])
+        parts = measured(account, "share", lambda holdings: portfolio_risk.by_holding(holdings, account.price))
+        largest, whole = max(parts["stocks"], key=lambda p: p["risk"]), parts.get("others")
         part = alert["level"] = largest["risk"] * 100
         return part > target, f"{largest['symbol']} {part:.1f}%", \
-            f"{largest['symbol']} causes {part:.1f}% of the ups and downs of your stocks, with {largest['money'] * 100:.1f}% of the money in them. You asked to be told above {target:g}%."
+            f"{largest['symbol']} causes {part:.1f}% of the ups and downs of your {'account' if whole else 'stocks'}, with {abs(largest['money']) * 100:.1f}% of {'its size' if whole else 'the money in them'}. You asked to be told above {target:g}%."
     if option.startswith(("var", "shortfall")):
         measure, level = option[:-2], option[-2:]
         losses = measured(account, "losses", lambda holdings: value_at_risk.risk_limits(holdings, account.price))

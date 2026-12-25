@@ -48,7 +48,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash withdrawn and dividends by month or year.
-- **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
+- **Tax estimate:** what your gains, dividends and interest would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
 - **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, what moved your account today, and recent trades.
@@ -287,6 +287,9 @@ Choose the country you live in and answer its questions, such as your province o
 
 - **The cost of a sale** follows each country's rule: average cost in Canada, matching with recent purchases first in the UK, and oldest shares first elsewhere.
 - **Losses** lower gains and carry forward. The rules in Canada, the US and the UK for buying a stock back within 30 days are included.
+- **Bonds:** interest is taxed like income in most countries, and what you paid the seller for built-up interest comes off it. A gain counts like that of a stock, except in Australia and India, and in Germany in its own way.
+- **Other currencies:** a gain counts in Australia, Canada (above C$200 a year), India and the US. Germany's and the UK's are listed but not taxed here. Paying for a stock with such money counts as selling it.
+- **Not included:** short positions and options.
 - **Dividends** are treated as coming from US companies. The US keeps part of them, and that counts towards the tax at home.
 - **Exchange rates** of each day are used, so a gain can come from the rate alone.
 - **Tax years** follow the country, for example April 6 to April 5 in the UK.
@@ -373,7 +376,7 @@ Your largest companies and sectors are in Portfolio X-ray, which also counts wha
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or withdraw doesn't count as a rise or a drop.
 
-**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the average 3-month government rate of that year, in your portfolio's currency. A stock needs a year of prices to be included.
+**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks and other positions you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the average 3-month government rate of that year, in your portfolio's currency. A stock needs a year of prices to be included.
 
 ### Suggested mix
 
@@ -670,7 +673,8 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 **Short positions and options** in the Portfolio tab lists what is open, with its profit or loss, and closes it.
 
 - **Included everywhere it counts:** your account value, return, the comparison with the S&P 500, profit by stock, cash, transaction log and export.
-- **Counted as cash,** as if you closed them now: portfolio risk, analytics, X-ray, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
+- **In the risk tools,** a short position counts the other way round from a stock, and an option as the shares it moves like right now (its delta). Value at risk and the stress test price options again for every move, because they don't move in a straight line. This covers portfolio risk, most analytics, Monte Carlo and the risk alerts.
+- **Counted as cash,** as if you closed them now: X-ray, the efficient frontier, liquidity, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
 - **Left out:** the tax estimate and the trading journal.
 - **Not like real life:** there are no fees for borrowing or trading and no interest, shares can always be borrowed, options are never used early, and there are no limit or stop orders for shorts and options. Prices are delayed. On days without a saved option price, your charts use an estimate from the same kind of model as the options page.
 
@@ -723,8 +727,10 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 **Currencies:** use **Exchange money** in the Currencies tab. Any of the 18 currencies can be exchanged for any other, at Yahoo's latest rate. You can only give money that you have, so there is no betting on a fall with borrowed money. Bonds, orders that wait for a price, and dividends use the cash in your portfolio's currency. **Your cash by currency** in the Portfolio tab, under Holdings, lists all your cash once you hold a second currency. Paying for a stock with held money shows in the log as an exchange and a purchase at the same moment.
 
 - **Included everywhere it counts:** your account value, today's change, return, the comparison with the S&P 500, profit by stock, why you beat or trailed an index, cash, currencies, X-ray, My bonds, transaction log, export and report.
-- **Counted as cash,** as if you sold them now: portfolio risk, analytics, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so.
-- **Left out:** the tax estimate and the trading journal.
+- **In the risk tools,** money moves with its exchange rate. Free data has no past prices of single bonds, so a bond's past moves are worked out from past government yields and, for companies, from what Moody's Baa companies paid on top. News about one company isn't in there. This covers portfolio risk, most analytics, Monte Carlo and the risk alerts.
+- **In the tax estimate:** interest, gains on bonds, and gains on currencies where your country taxes them.
+- **Counted as cash,** as if you sold them now: the efficient frontier, liquidity, suggested mix and the forecast of your portfolio. These sections say so.
+- **Left out:** the trading journal.
 - **Not like real life:** there are no fees and no gap between buying and selling prices, no issuer pays late, goes bankrupt or pays back early, and money in other currencies earns no interest.
 
 `python -m unittest test_exchange` checks the prices, payments and sums.
@@ -962,11 +968,13 @@ This project is for education only and is not investment advice.
 | `optimize.py`, `optimize.js` | Suggested mix: its inputs, limits, fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
 | `positions.py` | What short positions, options, bonds and other currencies are worth, how much cash backs them, and how they follow splits and dividends |
+| `risk_positions.py` | How short positions, options, bonds and other currencies move, for the risk tools |
 | `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
 | `tax_countries.py` | Each country's tax rules and rates |
+| `tax_others.py` | Bonds and money in other currencies for the tax estimate |
 | `tax_lots.py` | The cost and gain of each sale, by each country's rule |
 | `tax_rates.py` | Canadian federal and provincial tax rates |
 | `rebalance.py`, `rebalance.js` | Target percentages, the trades that reach them and their section of the page |
@@ -1033,6 +1041,7 @@ This project is for education only and is not investment advice.
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
 | `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_risk_positions.py` | Checks of short positions, options, bonds and other currencies in the risk tools and the tax estimate |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

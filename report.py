@@ -232,7 +232,7 @@ def highlights(report):
         found.append(("Concentration", f"The largest holding is {largest['symbol']}, at {percent(largest['value'] / total)} of the account."))
     if len(risky := report.get("by_holding").get("stocks", [])) > 1:
         top = max(risky, key=lambda r: r["risk"])
-        found.append(("Risk", f"{top['symbol']} causes {percent(top['risk'], 0)} of the ups and downs with {percent(top['money'], 0)} of the money in stocks."))
+        found.append(("Risk", f"{top['symbol']} causes {percent(top['risk'], 0)} of the ups and downs with {percent(abs(top['money']), 0)} of {'the account' if report.get('by_holding').get('others') else 'the money in stocks'}."))
     worst = (report.get("risk").get("drop") or {}).get("worst")
     if worst:
         found.append(("Biggest drop", f"The account fell {percent(worst['part'])} from {said(worst['from']['time'])} to {said(worst['to']['time'])}."))
@@ -466,7 +466,7 @@ def holding_risk_table(report):
     found, metrics = report.get("by_holding"), {m["symbol"]: m for m in report.get("metrics").get("stocks", [])}
     rows = [[r["symbol"], r["money"], r["risk"], r["risk"] - r["money"], r["volatility"], *(metrics.get(r["symbol"], {}).get(k) for k in ("beta", "sharpe", "sortino"))] for r in found.get("stocks", [])]
     return Table("Risk by holding", [("Stock", "text"), ("Part of the money", "percent"), ("Part of the risk", "percent"), ("Risk minus money", "tilt"), ("Volatility", "percent"), ("Beta", "ratio"), ("Sharpe", "ratio"), ("Sortino", "ratio")], rows,
-                 f"Today's holdings on prices from {said(found['from'])} to {said(found['to'])}. The parts are of the money in stocks." if rows else "")
+                 f"Today's holdings on prices from {said(found['from'])} to {said(found['to'])}. The parts are of {'the account, and below zero for what gains when prices fall' if found.get('others') else 'the money in stocks'}." if rows else "")
 
 
 def stress_table(report):

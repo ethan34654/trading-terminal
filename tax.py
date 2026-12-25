@@ -1,7 +1,8 @@
-"""Estimates the tax on the account's gains and dividends in the country you live in. It never takes tax out of the cash.
+"""Estimates the tax on the account's gains, dividends and interest in the country you live in. It never takes tax out of the cash.
 
 Amounts are converted to that country's money at the exchange rate of their day, so a gain can come from the exchange
-rate alone. The rules are in tax_countries.py, and how each country works out a sale's cost is in tax_lots.py.
+rate alone. The rules are in tax_countries.py, and how each country works out a sale's cost is in tax_lots.py. Bonds and money in other
+currencies come from tax_others.py. Short sales and options aren't in the estimate.
 """
 from contextlib import closing
 from datetime import datetime, timezone
@@ -14,6 +15,7 @@ from performance import fetch_from, trading_date
 from shared import add_script
 from tax_countries import COUNTRIES, NOT_ADVICE
 from tax_lots import DAYS, shift
+from tax_others import Others
 from trails import account as how, traced
 
 
@@ -35,27 +37,40 @@ def rate_on(rows, day):
     return next((rate for d, rate in reversed(rows) if d <= day), rows[0][1])
 
 
-def outcome(country, person, trades, dividends, rates, today):
-    """Every sale, oldest first, and every tax year's gains, dividends and tax, newest first."""
+def outcome(country, person, trades, dividends, rates, today, others=None):
+    """Every sale, oldest first, and every tax year's gains, dividends, interest and tax, newest first. others: tax_others.py's, or None
+
+    On one day, the sales of shares come last.
+    """
     def rate(day):
         return rate_on(rates, day)
 
-    sold = country.sales(trades, rate)
+    sold = [{**s, "what": "stock"} for s in country.sales(trades, rate)]
+    earned = []
+    if others:
+        more = [{**s, "what": "bond"} for s in country.bond_sales(others.bonds, rate)] + [{**s, "what": "currency"} for s in country.money_sales(others.without(country.currency), rate)]
+        sold = sorted([*({**s, "symbol": others.names[s["symbol"]]} for s in more), *sold], key=lambda s: s["date"])
+        earned = [(country.year_of(day), amount, amount if taxed else 0) for day, amount, taxed in others.received(rate)]
     for s in sold:
+        s["treated"] = {"stock": "gain", "bond": country.bonds_as, "currency": country.money_as}[s["what"]]
         s["year"] = country.trade_year(s["date"])
         last = shift(s["date"], DAYS)
-        s["watch_until"] = last if country.watch and s["gain"] < -0.005 and last >= today else None
+        s["watch_until"] = last if country.watch and s["treated"] == "gain" and s["gain"] < -0.005 and last >= today else None
     paid = [(country.year_of(d["date"]), d["amount"] * rate(d["date"])) for d in dividends]
-    names = [country.trade_year(today), *(s["year"] for s in sold), *(y for y, _ in paid)]
+    names = [country.trade_year(today), *(s["year"] for s in sold), *(y for y, _ in paid), *(y for y, _, _ in earned)]
     years, carried = [], {}
     for year in range(min(names), max(names) + 1):
-        mine = [s for s in sold if s["year"] == year]
+        sales = [s for s in sold if s["year"] == year]
+        mine = [s for s in sales if s["treated"] == "gain"]
+        interest = sum(amount for y, amount, _ in earned if y == year)
+        like_income = {what: sum(s["gain"] for s in sales if s["treated"] == "income" and s["what"] == what) for what in ("bond", "currency")}
         got = sum(amount for y, amount in paid if y == year)
-        gains_tax, dividend_tax, taxable, carried = country.year(person, mine, got, carried)
+        income = {"interest": interest, "state": sum(amount for y, _, amount in earned if y == year), **like_income}
+        gains_tax, dividend_tax, income_tax, taxable, carried = country.whole_year(person, country.counted(mine), got, income, carried)
         withheld = got * (person.get("us_rate", country.withheld * 100) / 100)
-        years.append({"year": year, "label": country.label(year), "sales": len(mine), "gains": sum(max(s["gain"], 0) for s in mine),
+        years.append({"year": year, "label": country.label(year), "sales": len(sales), "interest": interest, "as_income": sum(like_income.values()), "income_tax": income_tax, "gains": sum(max(s["gain"], 0) for s in mine),
                       "losses": sum(min(s["gain"], 0) for s in mine), "taxable": taxable, "gains_tax": gains_tax, "dividends": got,
-                      "withheld": withheld, "dividend_tax": dividend_tax, "tax": gains_tax + dividend_tax,
+                      "withheld": withheld, "dividend_tax": dividend_tax, "tax": gains_tax + dividend_tax + income_tax,
                       "losses_left": sum(carried.values())})
     return sold, years[::-1]
 
@@ -106,14 +121,15 @@ def tax_router(connect, clean, load, account):
         trades, data = load()
         with closing(connect()) as con:
             now = account(con, *data, trades=trades)
+        others = Others(now["book"])
         own = portfolios.current().currency
-        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today), own)
+        rates = exchange_rates(c.currency, fetch_from(min([today, *(t[0] for t in trades[:1]), *([others.first] if others else [])])), own)
         this_year = c.trade_year(today)
-        sold, years = outcome(c, person, now["trades"], now["dividends"], rates, today)
+        sold, years = outcome(c, person, now["trades"], now["dividends"], rates, today, others)
         result = {"years": years, "sales": sold[::-1], "this_year": this_year, "this_label": c.label(this_year), "rates_label": c.label(c.rates_year),
                   "currency": c.currency, "own": own, "terms": c.terms, "watch": c.watch,
                   "other_years": any(y["year"] != c.rates_year for y in years), "rate": rates[-1][1], "rate_date": rates[-1][0],
-                  "notes": [*c.notes, *([ABROAD] if any(currencies.currency_of(t[1]) != "USD" for t in trades) else []), NOT_ADVICE], "sale": None}
+                  "notes": [*c.notes, *([ABROAD] if any(currencies.currency_of(t[1]) != "USD" for t in trades) else []), *(c.other_notes if others else []), NOT_ADVICE], "others": bool(others), "sale": None}
         if symbol:
             symbol = clean(symbol)
             held = now["positions"].get(symbol, (0, 0))[0]
@@ -122,7 +138,7 @@ def tax_router(connect, clean, load, account):
             if not data[0][symbol]:
                 raise HTTPException(404, f"No data for {symbol}")
             new_sale = (today, symbol, "sell", qty, data[0][symbol][-1][1])
-            after, years_after = outcome(c, person, [*now["trades"], new_sale], now["dividends"], rates, today)
+            after, years_after = outcome(c, person, [*now["trades"], new_sale], now["dividends"], rates, today, others)
 
             def total(rows):
                 return next(y for y in rows if y["year"] == this_year)["tax"]

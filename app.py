@@ -15,6 +15,7 @@ import bond_positions
 import currencies
 import portfolios
 import positions
+import risk_positions
 from alerts import AlertBook
 from analytics import analytics_router
 from search import USES, Unavailable as SearchUnavailable, find
@@ -292,6 +293,9 @@ def account(con, closes, splits, paid, trades=None):
     cash = cash if abs(cash) >= 0.005 else 0
     return {"cash": cash, "free": cash - book.tied({s: qty for s, (qty, _) in held.items()}), "book": book, "realized": realized + book.realized, "positions": held, "trades": restated,
             "splits": applied, "dividends": dividends, "changes": changes, "swaps": swaps}
+
+
+risk_positions.setup(connect)    # where past yields for the risk of your bonds are kept
 
 
 class Order(BaseModel):
@@ -608,15 +612,15 @@ def risk():
 app.get("/api/risk")(traced(about_risk.overview)(risk))
 
 
-app.include_router(metrics_router(shares_only))
+app.include_router(metrics_router(portfolio))
 app.include_router(optimize_router(shares_only, connect))
 app.include_router(xray_router(shares_only, connect))
 app.include_router(results_router(connect, load_traded, account))
 app.include_router(benchmarks_router(connect, performance))    # your return next to indices and funds
 app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
-app.include_router(montecarlo_router(shares_only))
-app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account, history))    # portfolio analytics
+app.include_router(montecarlo_router(portfolio))
+app.include_router(analytics_router(shares_only, portfolio, performance, connect, clean, load_traded, account, history))    # portfolio analytics
 
 
 @app.get("/api/watchlist")

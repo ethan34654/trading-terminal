@@ -136,7 +136,7 @@
   function draw(r) {
     result = r;
     const {past, ordinary} = r.cases, both = [past, ordinary];
-    $("mcHead").textContent = `Chance of having ${whole(r.target)} after ${r.years} ${r.years === 1 ? "year" : "years"}: ${chance(past.reach)} if your stocks keep their past average, or ${chance(ordinary.reach)} if their returns are ordinary.`;
+    $("mcHead").textContent = `Chance of having ${whole(r.target)} after ${r.years} ${r.years === 1 ? "year" : "years"}: ${chance(past.reach)} if ${r.others ? "your positions" : "your stocks"} keep their past average, or ${chance(ordinary.reach)} if their returns are ordinary.`;
     $("mcWhy").textContent = `Your account would have averaged ${pct(past.average)} a year since ${day(r.from)}. ` + (past.average > ordinary.average
       ? "Stocks picked after they did well rarely keep that up, so trust the ordinary column more."
       : "A few years say little about the average to come, so look at both columns.");
@@ -160,7 +160,8 @@
       `<b>Each simulated month</b> is 21 trading days in a row, picked at random from ${day(r.from)} to ${day(r.to)}. All your stocks take the same days, so their real swings and correlations are kept.` +
         (r.limited_by ? ` It can't go back further, because ${r.limited_by} has no earlier prices.` : "") + " Something worse than anything in that period can still happen.",
       `<b>Ordinary returns</b> are a safe rate of ${pct(r.risk_free)}, ${r.risk_free_day ? "the 10-year US Treasury yield" : "a stand-in because today's Treasury yield wasn't available"}, plus ${pct(r.premium)} a year times your stocks' beta of ${r.beta.toFixed(2)}. Both are assumptions, not forecasts.`,
-      `<b>Your mix stays as it is today</b>, with ${pct(r.in_stocks)} in stocks and the rest in cash that earns nothing. Money you add is split the same way.`,
+      `<b>Your mix stays as it is today</b>, with ${pct(r.in_stocks)} in stocks${r.others ? `, your ${r.others.kinds.join(", ")}` : ""} and the rest in cash that earns nothing. Money you add is split the same way.`,
+      ...(r.others ? [...r.others.notes.map(safe), "For ordinary returns, a bond earns its yield, money in other currencies earns nothing, and a short position loses what its stock is expected to make."] : []),
       `${r.monthly ? `You put in ${whole(r.put_in)} in total: ${whole(r.start)} now and ${whole(r.monthly)} at the end of each month` : `You start with ${whole(r.start)} and add nothing`}. Taxes, costs and inflation are left out, so the same amount will buy less by then.`,
       ...(missing ? [`Left out: ${missing}. Its money is counted as if it were spread over your other stocks.`] : [])
     ].map(text => `<li>${text}</li>`).join("");
