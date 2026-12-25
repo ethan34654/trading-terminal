@@ -11,6 +11,7 @@
     ["/api/sources/prices", ".glance"],
     ["/api/portfolio", "section:has(>#holdings),#worth,#summary,#posStats,#flowTable,.dashItem[aria-label=Holdings]"],
     ["/api/performance", "#perfStats"],
+    ["/api/portfolio-time", "#ptStats"],
     ["/api/attribution", "#gainTable"],
     ["/api/benchmarks", "#benchTable"],
     ["/api/outperformance", "#why"],
