@@ -251,6 +251,8 @@ A turning point needs five later days to confirm it, so a divergence or a new le
 A graph of what your account was worth, in the Portfolio tab. One point is a minute, an hour or a day, and you pick the range.
 
 - **Gains** count from the dashed line: the close before the range, or your money before your first trade. Cash you add or withdraw moves the line, but isn't a gain or a loss. **Gain or loss** at the top draws only the gain.
+- **Up or down compared with before:** the change since the past minute, hour, day, 7 days, month and year, and since your first trade, as far back as the account goes. They stay the same whichever graph is open.
+- **On this graph:** the highest and lowest point, the best and worst minute, hour or day, and the biggest drop. Pointing at the graph shows the change since the start and from the point before.
 - **Minutes and hours** cover US market hours. Yahoo keeps 1-minute prices for about a week. Each trade counts from the minute you made it.
 - **One price a day** is all there is for exchange rates, bonds, options and money in other currencies, so those change at the end of each day.
 - **It updates** every 3 minutes while it is on screen, every 15 at night and on weekends, and after a trade.
