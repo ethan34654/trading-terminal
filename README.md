@@ -751,7 +751,7 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 
 All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs, what it pays and what happens to your free cash.
 
-**Bonds:** click **Buy** next to one under Find a bond in the Bonds tab. The search goes by who issued the bond, and says what to try when it finds nothing. To sell it, use **Bonds and currencies** in the Portfolio tab.
+**Bonds:** click **Buy** next to one under Find a bond in the Bonds tab. The search goes by who issued the bond, suggests issuers that have bonds of the kind you picked while you type, and says what to try when it finds nothing. To sell it, use **Bonds and currencies** in the Portfolio tab.
 
 - **Price:** free prices come out once a day. A bond trades at iShares' price of the last evening, carried on to today at the same yield, plus the interest since the last coupon. That way today's price fits the days since.
 - **Steps:** $1,000 of face value, and $100 for US Treasuries.

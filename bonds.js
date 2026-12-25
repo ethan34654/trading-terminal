@@ -415,7 +415,7 @@ const bonds = (() => {
     <h2>Find a bond</h2>
     <p>Prices and yields of about 15,000 single bonds of governments and companies. Click <b>Buy</b> to buy one with paper money, or its name to see what it pays. Both open it in the calculator below.</p>
     <form id="bondForm" class="row">
-      <label>Who issued it, or CUSIP<input id="bondText" autocomplete="off" placeholder="e.g. Apple"></label>
+      <label>Who issued it, or CUSIP<input id="bondText" data-suggest autocomplete="off" placeholder="e.g. Apple"></label>
       <label>Kind<select id="bondKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
       <label id="bondGroupBox">Rating<select id="bondGroup"><option value="">Any</option>${[...Object.keys(GROUPS), "Investment grade"].map(g => `<option value="${g}">${g === "Investment grade" ? "BBB or better, group unknown" : g}</option>`).join("")}</select></label>
       <label>Matures in<select id="bondLength"><option value="0,200">Any time</option><option value="0,3">Less than 3 years</option><option value="3,7">3 to 7 years</option><option value="7,12">7 to 12 years</option><option value="12,200">12 years or more</option></select></label>
@@ -473,9 +473,18 @@ const bonds = (() => {
       <td>${b.group === "Investment grade" ? "BBB or better" : b.group || ""}${b.likely ? "<small>likely</small>" : ""}</td></tr>`), "No bonds fit.");
     $("bondMore").hidden = rows.length >= count;
   }
+  function choices() {
+    const [low, high] = $("bondLength").value.split(","), rated = ["usd", "company", "high yield"].includes($("bondKind").value);
+    return {kind: $("bondKind").value, group: rated ? $("bondGroup").value : "", low, high, ...($("bondLeast").value && {least: $("bondLeast").value})};
+  }
+  // The list under the box, which search.js shows: only what finds bonds with the other choices as they are
+  $("bondText").suggest = {
+    find: async text => (await api(`/api/bonds/suggest?${new URLSearchParams({...choices(), text})}`)).map(s => ({symbol: s.text, name: s.about, exchange: s.about ? "" : `${s.count.toLocaleString("en-US")} bond${s.count === 1 ? "" : "s"}`})),
+    nothing: text => `No bonds from "${text}" with your other choices. Press Enter to see why`
+  };
   async function find(more = false) {
-    const id = ++asked, [low, high] = $("bondLength").value.split(","), rated = ["usd", "company", "high yield"].includes($("bondKind").value);
-    if (!more) last = new URLSearchParams({kind: $("bondKind").value, text: $("bondText").value, group: rated ? $("bondGroup").value : "", low, high, sort: $("bondSort").value, ...($("bondLeast").value && {least: $("bondLeast").value})});
+    const id = ++asked;
+    if (!more) last = new URLSearchParams({...choices(), text: $("bondText").value, sort: $("bondSort").value});
     const r = await api(`/api/bonds/find?${last}${more ? `&more=${rows.length}` : ""}`);
     if (id !== asked) return;
     rows = more ? [...rows, ...r.rows] : r.rows;

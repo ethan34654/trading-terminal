@@ -1,6 +1,9 @@
-// Finds a stock by company name in every box that takes a ticker. Uses $, api and current from index.html.
+// Finds a stock by company name in every box that takes a ticker, and shows the list under other boxes that suggest something. Uses $, api and current from index.html.
 (() => {
   const BOXES = "#symbol,#watchSymbol,#orderSymbol,#alertSymbol,#dcfSymbol,#valSymbol,#epsSymbol,#btSymbol,#rebSymbol,#rivalSymbol,#fcSymbol,[data-ticker]";
+  // A box with data-suggest finds something else than stocks. Its section gives it suggest = {find(text), nothing(text)}, where
+  // find gives rows as from /api/search. symbol is what a click fills in, and it sends the form too
+  const LISTS = `${BOXES},[data-suggest]`;
   // An empty box only has a dimmed example: the stock on the chart, or AAPL before there is one. data-chart: the box uses
   // the stock on the chart when it is left empty. data-example: the box has its own example. data-for: what the
   // section can open, one of search.py's USES, so that the list has nothing that it would refuse,
@@ -27,14 +30,14 @@
   const list = document.createElement("div");
   list.id = "matches";
   list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", "Matching stocks");
+  list.setAttribute("aria-label", "Suggestions");
   list.hidden = true;
   const style = document.createElement("style");
   style.textContent = `
     #matches{position:absolute;z-index:10;min-width:280px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--dim);border-radius:6px;box-shadow:0 8px 24px #0008}
     #matches div{display:flex;gap:10px;padding:8px 10px;cursor:pointer}
     #matches div[aria-selected=true],#matches div:hover{background:var(--line)}
-    #matches b{min-width:52px}
+    #matches b{min-width:52px}#matches b:has(+span:empty){flex:1}#matches b+span:empty{display:none}
     #matches span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #matches small{color:var(--dim)}
     #matches p{margin:0;padding:8px 10px;color:var(--dim)}`;
@@ -85,7 +88,7 @@
       row.append(part("b", m.symbol), part("span", m.name), part("small", m.kind === "ETF" ? "ETF" : m.exchange));
       return row;
     }));
-    if (!found.length) list.append(part("p", nothing(box, text)));
+    if (!found.length) list.append(part("p", box.suggest ? box.suggest.nothing(text) : nothing(box, text)));
     marked = -1;
     list.hidden = false;
     box.setAttribute("aria-expanded", String(!list.hidden));
@@ -122,7 +125,7 @@
     close();
     if ("many" in input.dataset) return fill(input, `${input.value.slice(0, input.value.length - lastPart(input).length)}${row.dataset.symbol}, `);
     fill(input, row.dataset.symbol);
-    if (input.id === "symbol") input.form.requestSubmit();
+    if (input.id === "symbol" || input.suggest) input.form.requestSubmit();
   }
 
   function complain(input, text) {
@@ -131,7 +134,7 @@
   }
 
   document.addEventListener("focusin", e => {
-    if (!e.target.matches(BOXES) || e.target.role === "combobox") return;
+    if (!e.target.matches(LISTS) || e.target.role === "combobox") return;
     e.target.removeAttribute("maxlength");    // names are longer than tickers
     e.target.role = "combobox";
     e.target.setAttribute("aria-autocomplete", "list");
@@ -140,7 +143,7 @@
   });
 
   document.addEventListener("input", e => {
-    if (!e.target.matches(BOXES)) return;
+    if (!e.target.matches(LISTS)) return;
     e.target.setCustomValidity("");
     if (filling) return;
     close();
@@ -149,13 +152,13 @@
     if (!text) return;
     const id = latest;
     timer = setTimeout(async () => {
-      const found = await find(text, box.dataset.for).catch(() => null);    // the ticker alone still works
+      const found = await (box.suggest ? box.suggest.find(text) : find(text, box.dataset.for)).catch(() => null);    // the ticker alone still works
       if (id === latest && found) show(found, text);
     }, WAIT_MS);
   });
 
   document.addEventListener("keydown", e => {
-    if (!e.target.matches(BOXES)) return;
+    if (!e.target.matches(LISTS)) return;
     e.target.setCustomValidity("");
     if (list.hidden) return;
     if (e.key === "ArrowDown") mark(marked + 1);
@@ -167,7 +170,7 @@
   });
 
   document.addEventListener("focusout", e => {
-    if (!e.target.matches(BOXES)) return;
+    if (!e.target.matches(LISTS)) return;
     e.target.setCustomValidity("");
     close();
   });
