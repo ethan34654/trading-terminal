@@ -24,6 +24,7 @@ import bond_rates
 import currencies
 import fund_companies
 import portfolios
+from exchange import why_not_bond
 from shared import add_script, num
 from stock import FUNDS, company
 from trails import markets as how, traced
@@ -40,6 +41,9 @@ SORTS = {"size": lambda b: -b["value"], "yield": lambda b: -b["yield"], "maturit
          "spread": lambda b: -(b["spread"] if b["spread"] is not None else -99), "name": lambda b: (b["name"], b["maturity"])}
 STEPS = [x / 4 for x in range(-12, 13)]    # points that yields move in the charts
 RISKY = 2.5              # points over government bonds. A bond or a part of a fund above it counts as high yield when its rating isn't known
+
+
+RATERS = ("DBRS", "MOODY", "FITCH", "MORNINGSTAR", "S&P", "STANDARD & POOR", "STANDARD AND POOR", "KROLL")
 
 
 class Asked(BaseModel):
@@ -96,6 +100,16 @@ def search(bonds, day, kind="usd", text="", group="", low=0, high=200, least=Non
             and low <= years_to(b["maturity"], day) < high and (least is None or b["yield"] >= least)
             and all(w in b["issuer"] or w == b["cusip"] for w in words)]
     return sorted(fits, key=SORTS[sort])
+
+
+def nothing_found(bonds, day, kind, text):
+    """Why a search came up empty: {"rater": whether the text is a company that rates bonds, "same": how many bonds of this kind
+    fit the text alone, "others": [[kind, how many], ...]}"""
+    if not text.strip():
+        return {"rater": False, "same": 0, "others": []}
+    parts = [k for k in KINDS if k not in (kind, "usd") and k not in KINDS[kind]]    # usd is several of the others together
+    found = [[k, len(search(bonds, day, k, text))] for k in parts]
+    return {"rater": any(name in text.upper() for name in RATERS), "same": len(search(bonds, day, kind, text)), "others": [f for f in found if f[1]]}
 
 
 def dots(bonds, day):
@@ -379,9 +393,9 @@ def bonds_router(connect, portfolio):
         points = {}
         if (country := "ca" if kind.startswith("canada") else "real" if kind == "tips" else "us") in (found := rates.curves()[0]):
             points = bond_rates.curve_on(found[country], day)
-        first = max(0, more)
-        return {"count": len(fits), "all": len(bonds), "rows": [shown(b) for b in fits[first:first + SHOWN]], "dots": dots(fits, day) if not first else [],
-                "curve": list(points.items()), "day": day, "failed": failed}
+        first, today = max(0, more), date.today()
+        return {"count": len(fits), "all": len(bonds), "rows": [{**shown(b), "problem": why_not_bond(b, today)} for b in fits[first:first + SHOWN]], "dots": dots(fits, day) if not first else [],
+                "curve": list(points.items()), "day": day, "failed": failed, "nothing": None if fits else nothing_found(bonds.values(), day, kind, text[:60])}
 
     @router.get("/api/bonds/one/{name}")
     def one(name: str):

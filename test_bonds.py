@@ -184,6 +184,11 @@ class Web(unittest.TestCase):
         found = self.web.get("/api/bonds/find", params={"kind": "company", "text": "apple"}).json()
         self.assertEqual([(b["name"], round(b["spread"], 2)) for b in found["rows"]], [("Apple Inc", 0.5)])
         self.assertEqual(self.web.get("/api/bonds/find", params={"kind": "shares"}).status_code, 400)
+        self.assertIsNone(found["nothing"])
+        look = lambda **more: self.web.get("/api/bonds/find", params={"kind": "company", **more}).json()["nothing"]
+        self.assertEqual(look(text="DBRS"), {"rater": True, "same": 0, "others": []})
+        self.assertEqual(look(text="apple", least=90)["same"], 1)
+        self.assertEqual(look(text="apple", kind="treasury")["others"], [["company", 1]])
 
     def test_my_bonds(self):
         self.assertEqual(self.web.post("/api/bonds/mine", json={"id": "NONE", "face": 5}).status_code, 404)

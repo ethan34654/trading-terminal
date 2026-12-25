@@ -163,7 +163,7 @@ The layout is kept in `trades.db`.
 - **Its own in each portfolio:** cash, trades, orders, alerts, dividends, reinvestment, targets, recorded mergers and journal. Orders, alerts and reinvestment keep working in the portfolios you aren't looking at.
 - **Shared by all:** watchlist, saved screens and articles, and the dashboard's layout.
 - **Currency:** you choose it when you create a portfolio, and it can't be changed later. The first one is in US dollars.
-- **Stocks in another currency** are converted at the exchange rate of the day, without a fee. Holdings show both amounts, and how much of a gain comes from the exchange rate alone.
+- **Stocks in another currency** are converted at the exchange rate of the day, without a fee. If you hold money in the stock's currency, you can pay with that instead, and a sale can bring in that currency: pick it under **Money to use**, next to Buy. Holdings show both amounts, and how much of a gain comes from the exchange rate alone.
 - **Tickers** from other markets need Yahoo's ending, such as `RY.TO` for Toronto or `VOD.L` for London.
 
 Rates come from Yahoo and can be delayed.
@@ -699,7 +699,7 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 
 All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs, what it pays and what happens to your free cash.
 
-**Bonds:** click one under Find a bond in the Bonds tab, and buy it in the calculator. To sell it, use **Bonds and currencies** in the Portfolio tab.
+**Bonds:** click **Buy** next to one under Find a bond in the Bonds tab. The search goes by who issued the bond, and says what to try when it finds nothing. To sell it, use **Bonds and currencies** in the Portfolio tab.
 
 - **Price:** free prices come out once a day. A bond trades at iShares' price of the last evening, carried on to today at the same yield, plus the interest since the last coupon. That way today's price fits the days since.
 - **Steps:** $1,000 of face value, and $100 for US Treasuries.
@@ -708,7 +708,7 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 - **Which bonds:** those with a fixed coupon twice a year, about 98% of the list. The app says so when a bond pays in another way or has stopped paying, and doesn't sell it to you.
 - **Off the list:** iShares stops listing most bonds in their last year. Yours then keeps its last yield, so its price moves towards 100 until it is paid back, and you can still sell it. Your charts do the same for days without a saved price.
 
-**Currencies:** use **Exchange money** in the Currencies tab. Any of the 18 currencies can be exchanged for any other, at Yahoo's latest rate. You can only give money that you have, so there is no betting on a fall with borrowed money. Stocks and bonds are still paid from the cash in your portfolio's currency.
+**Currencies:** use **Exchange money** in the Currencies tab. Any of the 18 currencies can be exchanged for any other, at Yahoo's latest rate. You can only give money that you have, so there is no betting on a fall with borrowed money. Bonds, orders that wait for a price, and dividends use the cash in your portfolio's currency. **Your cash by currency** in the Portfolio tab, under Holdings, lists all your cash once you hold a second currency. Paying for a stock with held money shows in the log as an exchange and a purchase at the same moment.
 
 - **Included everywhere it counts:** your account value, today's change, return, the comparison with the S&P 500, profit by stock, why you beat or trailed an index, cash, currencies, X-ray, My bonds, transaction log, export and report.
 - **Counted as cash,** as if you sold them now: portfolio risk, analytics, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so.

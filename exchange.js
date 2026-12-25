@@ -19,6 +19,7 @@ const exchange = (() => {
     #holdBonds{min-width:980px}#holdMoney{min-width:640px}#holdPast{min-width:680px}
     #holdBonds td:first-child{max-width:250px}#holdBonds .link{text-align:left}
     #holdPast :is(th,td):nth-child(2){text-align:left}
+    #cashByCurrency{margin:16px 0}#cashByCurrency .wide{overflow-x:auto}#cashByCurrency td small{display:block;color:var(--dim)}#cashByCurrency .sum td{font-weight:600}#cashByCurrency h3{margin:0 0 4px}
     #holdQty{width:140px}
     #exMsg{min-height:20px;margin:8px 0 0;color:var(--dim)}`;
   document.head.append(style);
@@ -97,7 +98,7 @@ const exchange = (() => {
     <div id="exTicket"></div>
     <div id="exMsg" role="status">Loading the currencies…</div>
     <p class="note">Exchanges use Yahoo's latest rate, without a fee. Banks and brokers add a margin, often 0.1% to 3%. You can only give money that you have, so you can't bet on a currency falling with borrowed money. Money in other currencies earns no interest here, just like your cash.</p>
-    <p class="note">Stocks and bonds in other currencies are still paid from the cash in your portfolio's currency, not from this money.</p>`;
+    <p class="note">You can pay for a stock with money you hold in its currency: pick it next to the Buy button on the Trade tab. Bonds, orders that wait for a price, and dividends use the cash in your portfolio's currency.</p>`;
   $("fmMineMsg").closest("section").after(box);
   const swap = paper.ticket($("exTicket"));
   let swapWait, filled = false;
@@ -162,6 +163,22 @@ const exchange = (() => {
   const act = paper.ticket($("holdTicket"));
   let acting = null, wait;
 
+  // All cash by currency, below the box for adding cash in Holdings
+  const cashBox = Object.assign(document.createElement("div"), {id: "cashByCurrency", hidden: true});
+  cashBox.innerHTML = `<h3>Your cash by currency</h3><div class="wide"><table id="cashCurrencies"></table></div><p class="hint"><button type="button" class="link">Exchange money</button></p>`;
+  $("cashMsg").after(cashBox);
+  cashBox.querySelector("button").onclick = () => { goToTab("currencies"); setTimeout(() => bringUp(box, {behavior: "smooth"})); };
+  function drawCash(p) {
+    cashBox.hidden = !p.currencies.length;
+    if (cashBox.hidden) return;
+    const all = p.cash + p.currency_value, part = n => all > 0 ? pct(n / all) : "n/a";
+    const row = (name, amount, rate, value) => `<tr><td>${name}</td><td>${amount}</td><td>${rate}</td><td>${accountMoney(value)}</td><td>${part(value)}</td></tr>`;
+    const main = new Intl.DisplayNames("en-US", {type: "currency"}).of(home).replace(/ \S+$/, last => last.toLowerCase());
+    table($("cashCurrencies"), ["Currency", "Amount", `Rate, ${home}`, "Worth", "Part of your cash"], [row(`${main}<small>Main cash</small>`, accountMoney(p.cash), "", p.cash),
+      ...[...p.currencies].sort((a, b) => b.value - a.value).map(c => row(safe(c.name), money(c.amount, c.currency), rateText(c.rate), c.value)),
+      `<tr class="sum"><td>All cash</td><td></td><td></td><td>${accountMoney(all)}</td><td>${part(all)}</td></tr>`]);
+  }
+
   // A line in Holdings, which is open when this section isn't
   const more = Object.assign(document.createElement("p"), {id: "holdMore", hidden: true});
   $("holdings").after(more);
@@ -198,6 +215,7 @@ const exchange = (() => {
     more.innerHTML = any ? `You also have ${[p.bonds.length && `${plural(p.bonds.length, "bond")} worth ${accountMoney(p.bond_value)}`, p.currencies.length && `${accountMoney(p.currency_value)} in ${p.currencies.length === 1 ? p.currencies[0].currency : `${p.currencies.length} other currencies`}`].filter(Boolean).join(" and ")}${Math.abs(profit) < 0.005 ? "" : `, with a ${profit < 0 ? "loss" : "profit"} of <span class="${tone(profit)}">${accountMoney(Math.abs(profit))}</span> so far`}. <button type="button" class="link">Show them</button>` : "";
     if (acting && !find()) stopActing();
     drawHave();
+    drawCash(p);
     if ($("panel-currencies").classList.contains("open") && !$("exTicket").querySelector(".go").hidden) showSwap(true);
   }
 
