@@ -29,7 +29,7 @@
     <h2>Reports and export</h2>
     <p>One Excel file about the open portfolio, the market and the economy, with the same figures as this app.</p>
     <div class="files">
-      <div><h3>Excel report</h3><p>A summary first, then a sheet for each subject below with charts and tables. Your trades and other lists are at the end.</p>
+      <div><h3>Excel report</h3><p>A summary first, then a sheet for each subject below with charts and tables. It has the countries, indexes and settings you picked on the page. Your trades and other lists are at the end.</p>
         <div class="parts">${PARTS.map(([name, color, sheets]) => `<div style="--part:${color}"><h4>${name}</h4><ul>${sheets.map(s => `<li>${s}</li>`).join("")}</ul></div>`).join("")}</div>
         <button type="button" data-file="portfolio.xlsx">Make Excel report</button></div>
       <div><h3>Single lists</h3><p>One list as a CSV file, or your watchlist and saved articles together.</p>
@@ -37,7 +37,7 @@
         <button type="button" class="plain" data-file="saved.xlsx">Watchlist and articles to Excel</button></div>
     </div>
     <div id="exportMsg" role="status"></div>
-    <p class="note dim">The Journal sheet has the notes of your trading journal. The report has the countries, indexes and settings that the other tabs show now. The files hold everything you wrote, so check them before you share one. Prices come from Yahoo and can be delayed.</p>`;
+    <p class="note dim">The Journal sheet has the notes of your trading journal. The files hold everything you wrote, so check them before you share one. Prices come from Yahoo and can be delayed.</p>`;
   $("panel-portfolio").append(section);
 
   const GROUPS = {portfolio: "Portfolio", saved: "Saved lists"};

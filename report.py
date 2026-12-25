@@ -971,7 +971,7 @@ def economy_table(report):
             rows.append([name, *cells])
             kinds.append("jobs" if key == "new_jobs" else "yield")
     columns = [(text, kind) for place in report.places.values() for text, kind in ((place, "yield"), (f"{place}, a year earlier", "yield"), (f"{place}, for", "right"))]
-    notes = ["The US central bank rate is the upper end of its range."] * ("us" in report.places) + ["The growth estimate is the Atlanta Fed's running one, not an official figure."] * bool(now and "us" in report.places) + ["An empty cell has no free source."]
+    notes = ["The US central bank rate is the upper end of its range."] * ("us" in report.places) + ["The growth estimate is the Atlanta Fed's running one, not an official figure."] * bool(now and "us" in report.places) + ["An empty cell has no free source, or none that answers right now."]
     return Table("The economy now", [("Figure", "wide"), *columns], rows, " ".join(notes), kinds=kinds)
 
 
