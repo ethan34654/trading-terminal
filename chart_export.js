@@ -212,7 +212,7 @@ const graphs = (() => {
     const near = all.filter(h => h.offsetParent && h.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING && (h.tagName !== "SUMMARY" || h.parentElement.contains(table))).at(-1);
     const label = (table.dataset.name || table.getAttribute("aria-label") || table.closest(".scroll,.wide")?.getAttribute("aria-label") || "").trim();
     const beside = table.closest(".glance,#newsStocks");    // your stocks, next to a form or the news
-    const heading = beside ? "" : table.dataset.name || (near ? clean(near) : ""), part = beside ? "Your stocks" : plain(label) || plain(heading), symbol = beside ? "" : asked.get(table);
+    const heading = beside ? "" : table.dataset.name || (near && near !== all[0] ? clean(near) : ""), part = beside ? "Your stocks" : plain(label) || plain(heading), symbol = beside ? "" : asked.get(table);
     return {heading, title: `${symbol ? `${symbol} ` : ""}${about}${part && part.toLowerCase() !== about.toLowerCase() ? `: ${part}` : ""}`.trim() || "Table", symbol};
   }
   const filled = table => {

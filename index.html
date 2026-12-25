@@ -445,7 +445,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
 <section><div class="row listHead"><h2>Holdings</h2><button type="button" id="holdingsRefresh" class="plain">Refresh</button></div>
   <div id="accountStats" class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
-  <table id="holdings" data-name="Holdings"><tr><td class="loading">Loading…</td></tr></table>
+  <table id="holdings" aria-label="Holdings"><tr><td class="loading">Loading…</td></tr></table>
   <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
   <div id="currencies" hidden>
     <p><span id="abroad"></span> <button type="button" class="link" id="toCurrencies">See each currency</button></p>
