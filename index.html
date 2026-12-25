@@ -464,6 +464,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <div class="panel" role="tabpanel" id="panel-quality" aria-labelledby="tab-quality"></div>
 </div>
 </main>
+<script src="/chart_export.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 // The portfolio this page shows: {id, name, currency, start}. The app fills it in, and portfolios.js changes it.
@@ -755,7 +756,24 @@ function drawChart(q) {
   if (outside.length) $("chartNote").textContent += " The shaded parts are before and after market hours. Buying and selling here uses the price of market hours.";
   candles.setData(q.candles);
   shade.set(outside);
+  nameChart(q);
   sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
+}
+
+// The line above the chart, and its Excel file. technical.js adds its lines to it
+const CANDLES = {"1d": "1-day", "1h": "1-hour", "1m": "1-minute"};
+let moreLines = () => [];    // [[name, the data of a line on the chart], ...]
+function nameChart(q) {
+  const {interval, period} = shown, daily = interval === "1d", outside = q.candles.some(c => c.outside);
+  graphs.add($("chart"), () => {
+    const more = [...(sma.options().visible ? [["Average of the last 20", sma.data()]] : []), ...moreLines()], found = more.map(([, data]) => new Map(data.map(p => [p.time, p.value])));
+    return {title: `${q.symbol} price, ${CANDLES[interval]} candles, ${SIZES[interval].ranges[period] || period}`, symbols: [q.symbol], y: `Price of one share, ${q.currency}`, x: daily ? "Trading day" : `Date and time, ${q.zone}`,
+      about: [["Each row", daily ? "1 trading day" : interval === "1h" ? "1 hour, by the time it starts" : "1 minute, by the time it starts"], ["Length of time", SIZES[interval].ranges[period] || period], ["Latest price", money(q.price, q.currency)],
+        ["Dividends", daily ? "Older prices are lowered for dividends paid since, and for splits" : "These prices leave out dividends"], ...(outside ? [["Outside hours", "Includes trading before and after market hours"]] : [])],
+      source: "Yahoo Finance", chart: "candles", plot: [1, 2, 3, 4],
+      columns: [[daily ? "Date" : "Date and time", daily ? "date" : "minute"], ...["Open", "High", "Low", "Close"].map(name => [name, "price"]), ...more.map(([name]) => [name, "price"]), ...(outside ? [["Market hours", "text"]] : [])],
+      rows: () => q.candles.map(c => [c.time, c.open, c.high, c.low, c.close, ...found.map(f => f.get(c.time)), ...(outside ? [c.outside ? "Outside" : "Open"] : [])])};
+  });
 }
 
 // How the latest trading day went, from its candles. The change needs a day before it, which a range of 1 day doesn't have
@@ -958,8 +976,9 @@ function splitNote(s) {
 const names = {};
 
 // A ring of parts and a list of them, for stocks and what they are worth. Point at a part for its name, click it for its chart.
-// parts: [{symbol, value}, ...], or {name, value, color} for one that isn't a stock. show: how to write money
-function pie(box, parts, title, show) {    // a part with last: true comes after the larger ones too
+// parts: [{symbol, value}, ...], or {name, value, color} for one that isn't a stock. show: how to write money.
+// about: more for its Excel file, see chart_export.js
+function pie(box, parts, title, show, about = {}) {    // a part with last: true comes after the larger ones too
   const held = parts.filter(h => h.value > 0).sort((a, b) => !!a.last - !!b.last || b.value - a.value);
   const total = held.reduce((n, h) => n + h.value, 0);
   const stocks = held.filter(h => !h.color);    // so that cash in the list doesn't change the color of a stock
@@ -978,6 +997,8 @@ function pie(box, parts, title, show) {    // a part with last: true comes after
   box.innerHTML = total ? `<svg viewBox="-.5 -.5 43 43" width="225" role="img" aria-label="${title}. The list next to it has the numbers.">${slices.join("")}</svg>
     <ul>${held.map(h => `<li><i style="background:${color(h)}"></i>${h.symbol ? `<button type="button" class="name" data-show="${h.symbol}" title="Open this stock">${h.symbol}</button>` : `<b>${h.name}</b>`}<span>${show(h.value)}</span><span>${(h.value / total * 100).toFixed(1)}%</span></li>`).join("")}</ul>` : "";
   box.onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
+  graphs.add(box, () => !total ? null : {title, account: true, y: `Value, ${shownPortfolio.currency}`, chart: "pie", plot: [1], columns: [["Part", "text"], ["Value", "money"], ["Part of the whole", "yield"]],
+    ...about, rows: () => held.map(h => [h.symbol || h.name, h.value, h.value / total])}, {inside: true});
   box.onmouseover = nameSlice;
   box.onmouseout = e => { if (e.target.dataset.mid) hideBubble(); };
 }
@@ -1026,6 +1047,8 @@ function drawMoves(t) {
       <div class="bar">${lines}<i class="${color}" style="left:${at(Math.min(amount, 0))}%;width:${Math.abs(at(amount) - at(0))}%"></i></div>
       <span class="${color}">${signed(amount)}</span><span>${percent === null ? "" : change(percent / 100, 2)}</span></div>`;
   }).join("") + `<div class="move barAxis"><span></span>${scale}</div>`;
+  graphs.add($("moves"), () => !stocks.length ? null : {title: `What moved your account on ${day(t.date)}`, account: true, y: `Gain or loss, ${shownPortfolio.currency}`, chart: "bar", plot: [1],
+    columns: [["Stock", "text"], ["Gain or loss", "money"], ["Change of its price", "yield"]], rows: () => stocks.map(({symbol, name = symbol, amount, percent}) => [name, amount, percent === null ? null : percent / 100])}, {inside: true});
 }
 
 let portfolioProblem = "";

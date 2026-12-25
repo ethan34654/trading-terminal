@@ -75,7 +75,7 @@ const bonds = (() => {
   }
   const keyOf = list => list.map(([name, color, look = ""]) => `<span><i class="${look}" style="${look === "dashed" ? "border-color" : "background"}:${color}"></i>${name}</span>`).join("");
 
-  // A chart over time. show(): {name: {days, values}} with a color and how to write a value
+  // A chart over time. The answer draws lines, [{name, color, rows: [[day, value], ...]}, ...], and names them with about, see graphs.lines
   function timeline(box, label, write) {
     const chart = newChart(box, {label, axis: write});
     const line = box.nextElementSibling;
@@ -88,7 +88,8 @@ const bonds = (() => {
       const parts = lines.map(l => { const row = time ? l.rows.findLast(([d]) => d <= time) : l.rows.at(-1); return row && [l.name, row]; }).filter(Boolean);
       return parts.length ? `${time ? day(time) : `Latest, ${day(parts[0][1][0])}`}: ${parts.map(([name, row]) => `${name ? `${name} ` : ""}${write(row[1])}`).join(", ")}` : "";
     };
-    return sets => {
+    return (sets, about) => {
+      graphs.add(box, () => graphs.lines(about, sets.map(s => ({name: s.name || about.name, points: s.rows}))));
       lines.forEach(l => chart.removeSeries(l.series));
       lines = sets.map(s => {
         const series = chart.addLineSeries({color: s.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: {type: "custom", minMove: 0.01, formatter: write}});
@@ -203,6 +204,8 @@ const bonds = (() => {
       return `${length(years)}: ${list.map(c => `${c.name} ${rate(at(c.now, years))}${past && at(then(c), years) != null ? ` (${past} ${rate(at(then(c), years))})` : ""}`).join(", ")}`;
     };
     main.again();
+    graphs.add($("curvePlot"), () => graphs.lines({title: `Yield curve${list.length === 1 ? ` of ${list[0].name}` : "s"}${past ? `, now and ${past}` : ""}`, y: "Yield, % a year", x: "Years until the loan ends", at: ["Years to maturity", "ratio"], kind: "yield", per: 100, chart: "scatter",
+      about: list.map(c => [c.name, `Yields of ${day(c.day)}`]), source: list.map(c => `${c.source} (${c.name})`).join(", ")}, list.flatMap(c => [{name: c.name, points: c.now}, ...(past ? [{name: `${c.name}, ${past}`, points: then(c)}] : [])])));
 
     const first = list[0];
     const steps = first ? first.now.filter(([y]) => at(then(first), y) != null).map(([y, v]) => [y, v - at(then(first), y)]) : [];
@@ -222,6 +225,8 @@ const bonds = (() => {
       return `${length(years)}: ${points(v)} points, from ${rate(at(then(first), years))} to ${rate(at(first.now, years))}`;
     };
     moves.again();
+    graphs.add($("curveMoves"), () => !steps.length ? null : {title: $("curveMoveTitle").textContent, y: "Change, percentage points", x: "Length of the loan", chart: "column", plot: [1], source: first.source,
+      columns: [["Length", "text"], ["Change in percentage points", "number"], ["Yield then", "yield"], ["Yield now", "yield"]], rows: () => steps.map(([years, v]) => [length(years), v, at(then(first), years) / 100, at(first.now, years) / 100])});
 
     $("curveSays").textContent = list.map(c => {
       const start = c.now.find(([y]) => y >= 0.25), end = c.now.findLast(([y]) => y <= 10);
@@ -273,7 +278,8 @@ const bonds = (() => {
     if (id !== asked) return;
     const sets = Object.entries(r.values).sort((a, b) => a[0] - b[0]).map(([years, values], i) => ({name: length(Number(years)), color: LINES[i], rows: r.days.map((d, n) => [d, values[n]])}));
     $("curveLinesKey").innerHTML = keyOf(sets.map(s => [s.name, s.color]));
-    lines(sets);
+    const place = $("curveCountry").selectedOptions[0].textContent, years = Number($("curveYears").value);
+    lines(sets, {title: `Yields of ${place} over time, ${years ? `past ${years} year${years > 1 ? "s" : ""}` : "all years"}`, y: "Yield, % a year", kind: "yield", per: 100, source: found.find(c => c.code === $("curveCountry").value)?.source});
   }
   $("curveCountry").onchange = $("curveYears").onchange = () => loadLines().catch(say);
   whenOpen(message, async () => { await load(); await loadLines(); });
@@ -328,10 +334,13 @@ const bonds = (() => {
     };
     range.point = (_, y) => { const r = rows[Math.floor(y / slot)]; return r ? `${r.name}: ${fixed(r.now, 2)} points now, ${r.year == null ? "" : `${fixed(r.year, 2)} a year earlier, `}between ${fixed(r.low, 2)} and ${fixed(r.high, 2)} since ${day(r.since)}` : ""; };
     range.again();
+    graphs.add($("spreadRange"), () => ({title: "Credit spreads by rating, now and over the past three years", y: "Spread over government bonds, percentage points", x: "Credit rating", chart: "column", plot: [1, 2, 3, 4], source: "ICE BofA bond indexes, from FRED",
+      columns: [["Rating", "text"], ["Now", "number"], ["A year earlier", "number"], ["Lowest", "number"], ["Highest", "number"], ["Range since", "date"]], rows: () => rows.map(r => [r.name, r.now, r.year, r.low, r.high, r.since])}));
   }
   function drawLine() {
     const name = $("spreadLine").value, rows = found.lines[name], known = found.rows.find(r => r.name === name), values = rows.map(r => r[1]).toSorted((a, b) => a - b);
-    line([{name: "", color: BLUE, rows, average: known ? known.middle : values[Math.floor(values.length / 2)]}]);
+    line([{name: "", color: BLUE, rows, average: known ? known.middle : values[Math.floor(values.length / 2)]}], {name: "Spread", title: `Credit spread over time: ${$("spreadLine").selectedOptions[0].textContent}`, y: "Spread over government bonds, percentage points",
+      source: /^Moody/.test(name) ? "Moody's, from FRED" : "ICE BofA bond indexes, from FRED"});
   }
   function drawIndustries() {
     if (!industries) return;
@@ -346,6 +355,8 @@ const bonds = (() => {
     };
     bars.point = (_, y) => { const r = rows[Math.floor(y / 26)]; return r ? `${r.name}: ${fixed(r.spread, 2)} points, the middle of ${r.count} bonds` : ""; };
     bars.again();
+    graphs.add($("industryPlot"), () => ({title: `Credit spread by industry, ${$("industryPick").selectedOptions[0].textContent}`, y: "Industry", x: "Spread over government bonds, percentage points", about: [["Prices of", day(industries.day)]], chart: "bar", plot: [1],
+      source: "Single bonds in iShares funds", columns: [["Industry", "text"], ["Middle spread, percentage points", "number"], ["Bonds counted", "number"]], rows: () => rows.map(r => [r.name, r.spread, r.count])}));
   }
   $("spreadLine").onchange = drawLine;
   $("industryPick").onchange = drawIndustries;
@@ -428,6 +439,9 @@ const bonds = (() => {
       chart.mark(s ? `<circle cx="${s[0]}" cy="${s[1]}" r="7" fill="none" stroke="var(--text)" stroke-width="2"/>` : "");
       return s ? `${s[2][1]}: ${rate(s[2][3])}, matures in ${fixed(s[2][2], 1)} years${s[2][4] ? `, ${s[2][4]}` : ""}` : "";
     };
+    graphs.add($("bondFind"), () => !r.dots.length ? null : {title: `Yield and years to maturity: ${KINDS[kind]}`, y: "Yield, % a year", x: "Years to maturity", about: [["Prices of", day(r.day)], ["Bonds shown", `${r.dots.length.toLocaleString("en-US")} of ${r.count.toLocaleString("en-US")} found`]],
+      chart: "scatter", plot: [1], source: "Bonds in iShares funds", columns: [["Years to maturity", "ratio"], ["Yield", "yield"], ["Bond", "text"], ["Rating", "text"], [curve, "yield"]],
+      rows: () => [...r.dots.map(d => [d[2], d[3] / 100, d[1], d[4] || "Not known", null]), ...r.curve.map(([y, v]) => [y, null, curve, null, v / 100])]});
     $("bondFind").onclick = e => { const at = $("bondFind").getBoundingClientRect(), s = closest(e.clientX - at.left, e.clientY - at.top); if (s) open(s[2][0]); };
     chart.again();
   }
@@ -531,6 +545,9 @@ const bonds = (() => {
       return `Yield ${rate(m.yield)}: price ${fixed(m.price, 2)}, ${points((m.price - r.price) / r.price * 100, 1)}%. Duration alone says ${fixed(m.line, 2)}`;
     };
     curve.again();
+    const named = () => [["Bond", `${bond ? `${bond.name}, ` : ""}${rate(Number($("calcCoupon").value))} coupon, matures ${day($("calcMaturity").value)}`]];
+    graphs.add($("calcCurve"), () => ({title: "Price of the bond when its yield changes", about: named(), y: "Price for 100 of face value", x: "Yield, % a year", chart: "scatter", plot: [2, 3], source: "Worked out by this app",
+      columns: [["Its yield", "yield"], ["Yield moves by, points", "number"], ["Price", "price"], ["What duration alone says", "price"], ["With convexity", "price"]], rows: () => r.moves.map(m => [m.yield / 100, m.points, m.price, m.line, m.curve])}));
     let slot = null;
     flow.idle = `${fixed(r.years.reduce((n, y) => n + y.coupons, 0), 2)} of coupons in all, and 100 back in ${r.years.at(-1).year}.`;
     flow.draw = (W, H) => {
@@ -542,6 +559,8 @@ const bonds = (() => {
     };
     flow.point = x => { const y = r.years[near(r.years.map((_, i) => slot(i)), x)]; return `${y.year}: ${fixed(y.coupons, 2)} in coupons${y.face ? ", and 100 of face value back" : ""}`; };
     flow.again();
+    graphs.add($("calcFlows"), () => ({title: "What the bond pays each year", about: named(), y: "Paid for 100 of face value", x: "Year", chart: "stacked", source: "Worked out by this app",
+      columns: [["Year", "text"], ["Coupons", "price"], ["Face value back", "price"]], rows: () => r.years.map(y => [String(y.year), y.coupons, y.face])}));
     table($("bondTheory"), ["Its yield", "Moves by", "Price", "Change", "Duration alone says", "With convexity"], r.moves.filter(m => [-2, -1, -0.5, 0, 0.5, 1, 2].includes(m.points)).map(m =>
       `<tr><td>${rate(m.yield)}</td><td>${m.points ? points(m.points, 1) : "Now"}</td><td>${fixed(m.price, 2)}</td><td class="${tone(m.price - r.price)}">${m.points ? `${points((m.price / r.price - 1) * 100, 1)}%` : ""}</td><td>${fixed(m.line, 2)}</td><td>${fixed(m.curve, 2)}</td></tr>`));
   }

@@ -115,7 +115,8 @@ const analytics = (() => {
       chart = newChart(box, {label, axis: n => `${fixed(n, 0)}%`});
       chart.subscribeCrosshairMove(e => read(days.indexOf(e.time)));
     }
-    return (times, lines) => {
+    return (times, lines, about) => {    // about: what it shows, see graphs.lines
+      graphs.add(box, () => graphs.lines({kind: "yield", ...about}, lines.map(l => ({name: l.name, points: graphs.zip(times, l.values)}))));
       if (!chart) make();
       series.forEach(s => chart.removeSeries(s));
       days = times;

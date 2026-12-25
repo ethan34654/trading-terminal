@@ -113,7 +113,8 @@ const fundPage = (() => {
     if ($("fundRing").hidden) return;
     const parts = top.map((h, i) => ({...(opens.test(h.symbol) ? {symbol: h.symbol} : {name: safe(h.name)}), value: h.part, color: RING[i]}));
     if (known < 0.995) parts.push({name: "Everything else", value: 1 - known, color: REST, last: true});
-    pie($("fundRing"), parts, `Where ${put} in ${fund.symbol} goes`, n => money(1000 * n, fund.currency));
+    pie($("fundRing"), parts, `Where ${put} in ${fund.symbol} goes`, n => money(1000 * n, fund.currency), {title: `Largest holdings of ${fund.symbol}`, symbols: [fund.symbol], account: false, y: "Part of the fund", chart: "pie", source: fund.listed?.source,
+      about: fund.listed?.date ? [["Holdings of", day(fund.listed.date)]] : [], columns: [["Holding", "text"], ["Part of the fund", "yield"], ["Part of the whole", "yield"]]});
     $("fundRing").querySelector("svg").insertAdjacentHTML("beforeend", `<text x="21" y="20.5" text-anchor="middle" font-size="3.4" font-weight="600" fill="var(--text)">${put}</text><text x="21" y="24.5" text-anchor="middle" font-size="2.6" fill="var(--dim)">in the fund</text>`);
     $("fundRing").onclick = e => {
       const h = top.find(h => h.symbol === e.target.dataset.show);
@@ -151,6 +152,7 @@ const fundPage = (() => {
         if (!chart) make();
         lines.forEach((line, i) => line.setData(funds[i] ? r.lines[funds[i].symbol].map((v, d) => ({time: r.times[d], value: v * 100})) : []));
         chart.timeScale().fitContent();
+        graphs.add(place, () => graphs.lines({title: `Return of ${funds.map(f => f.symbol).join(" and ")}, ${TIMES[period]}`, symbols: funds.map(f => f.symbol), y: "Return since the start, with dividends, %", kind: "yield", source: "Yahoo Finance"}, funds.map(f => ({name: f.symbol, points: graphs.zip(r.times, r.lines[f.symbol])}))));
         read.textContent = idle;
         key.innerHTML = funds.map((f, i) => `<span>${mark(i)}${f.symbol}<b>${change(r.rows[f.symbol].return)}</b>${r.rows[f.symbol].per_year == null ? "" : `, ${change(r.rows[f.symbol].per_year)} a year`}. Biggest drop ${pct(r.rows[f.symbol].drop, 0)}</span>`).join("");
         const young = Object.entries(r.since);

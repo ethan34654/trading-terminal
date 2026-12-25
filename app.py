@@ -22,6 +22,7 @@ from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
 from candles import RANGES, SIZES, candles_of
 from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
+from chart_export import router as chart_export_router
 from company_research import company_research_router
 from company_numbers import router as company_numbers_router
 from commodities import router as commodities_router
@@ -651,6 +652,7 @@ app.include_router(your_stocks_router(connect, portfolio, history))    # figures
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio, finder(app)))    # reports, and Excel and CSV files
+app.include_router(chart_export_router)    # any graph as an Excel file
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(sources_router(connect))    # a click on a number shows where it came from

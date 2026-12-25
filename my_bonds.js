@@ -52,6 +52,8 @@
     };
     moves.point = x => { const m = all.moves[near(all.moves.map((_, i) => slot(i)), x)]; return `Yields ${m.points ? `${m.points > 0 ? "rise" : "fall"} by ${Math.abs(m.points)} point${Math.abs(m.points) === 1 ? "" : "s"}` : "stay"}: ${signed(m.part * all.value)}, ${points(m.part * 100, 1)}%`; };
     moves.again();
+    graphs.add($("mineMoves"), () => ({title: "Your bonds when all yields move", account: true, y: "Change in value", x: "Yields move by, percentage points", chart: "column", plot: [1],
+      columns: [["Yields move by, points", "text"], ["Change in value", "yield"], [`Change, ${shownPortfolio.currency}`, "money"]], rows: () => all.moves.map(m => [points(m.points, 1), m.part, m.part * all.value])}));
 
     $("minePays").hidden = !r.payments.length;
     let year = null;
@@ -65,6 +67,8 @@
     };
     pays.point = x => { const y = r.payments[near(r.payments.map(y => year(y.year)), x)]; return `${y.year}: ${accountMoney(y.coupons)} in coupons${y.face ? ` and ${accountMoney(y.face)} of face value back` : ""}`; };
     if (r.payments.length) pays.again();
+    graphs.add($("minePayments"), () => !r.payments.length ? null : {title: "What your bonds pay each year", account: true, y: `Payments, ${shownPortfolio.currency}`, x: "Year", chart: "stacked",
+      columns: [["Year", "text"], ["Coupons", "money"], ["Face value back", "money"]], rows: () => r.payments.map(y => [String(y.year), y.coupons, y.face])});
 
     table($("mineScenarios"), ["Scenario", "Change", "Part of your bonds"], all.scenarios.map(s => `<tr><td>${s.name}</td><td class="${tone(Math.round(s.change * 100))}">${signed(s.change)}</td><td class="${tone(Math.round(s.change * 100))}">${points(s.change / all.value * 100, 1)}%</td></tr>`));
     const parts = new Map();
