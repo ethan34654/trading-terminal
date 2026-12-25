@@ -16,6 +16,7 @@ const graphs = (() => {
     .graphHead .plain:hover:enabled{color:var(--text)}
     /* Many sections stretch every svg in them to the size of their graph, and the button's icon has to stay small there too */
     .graphHead .plain svg{display:block;flex:none;width:13px!important;height:13px!important;margin:0;fill:none;stroke:currentColor;stroke-width:1.5}
+    .graphHead .plain path{stroke:inherit;stroke-width:inherit;fill:none}
     .graphHead .problem{color:var(--down)}
     .graphHead:has(+[hidden]),.graphHead:has(+:empty){display:none}
     .pie>.graphHead{flex:1 0 100%;margin-bottom:-12px}
@@ -117,11 +118,11 @@ const graphs = (() => {
       const box = boxes[i];
       x.replaceWith(box.type === "checkbox" ? box.checked ? "Yes" : "No" : box.tagName === "SELECT" ? box.selectedOptions[0]?.textContent || "" : box.value);
     });
-    if (full) {    // what stands on a line of its own, such as the name of a company below its ticker, isn't one word with what is above it
+    if (full) {    // what stands on a line of its own, such as the name of a company below its ticker, is a detail like small text
       const now = [...cell.querySelectorAll("*")];
       [...copy.querySelectorAll("*")].forEach((x, i) => {
         if (x.matches("[aria-hidden]") && x.textContent.trim().length < 2) x.textContent = "";
-        else if (x.previousSibling && x.previousSibling.textContent.trim() && !/^(inline|none)/.test(getComputedStyle(now[i]).display)) x.before(" ");
+        else if (x.previousSibling && x.previousSibling.textContent.trim() && !/^(inline|none)/.test(getComputedStyle(now[i]).display)) x.classList.add("dim");
       });
     }
     copy.querySelectorAll(HIDDEN).forEach(x => x.remove());
@@ -159,20 +160,20 @@ const graphs = (() => {
       const texts = rows.map(r => r[c] || ["", ""]), found = texts.map(([text]) => number(text)), known = found.filter(Boolean);
       if (texts.every(([text]) => !text)) return;    // only bars
       // full: a few that aren't numbers, such as "~ 43.6×", stay in a column of numbers as they are
-      const numeric = known.length && (full ? (c > 0 || known.every(n => n.sign)) && known.length >= .7 * texts.filter(([text]) => !EMPTY.test(text)).length : c > 0 && texts.every(([text], i) => found[i] || EMPTY.test(text)));
+      const numeric = known.length && (full ? (c > 0 || texts.every(([text]) => /[.$]/.test(text) || EMPTY.test(text))) && known.length >= .7 * texts.filter(([text]) => !EMPTY.test(text)).length : c > 0 && texts.every(([text], i) => found[i] || EMPTY.test(text)));
       const units = new Set(known.map(n => n.unit)), signs = [...new Set(known.map(n => n.sign))];
-      const kind = !numeric || units.size > 1 ? "text" : known[0].unit === "percent" && known.some(n => n.fine) ? "yield" : known[0].unit;
-      const called = name || (!c ? "Name" : full ? "Note" : `Column ${c + 1}`);
+      const kind = full && numeric && (units.size > 1 || units.has("money") && signs.length > 1) ? "mixed" : !numeric || units.size > 1 ? "text" : known[0].unit === "percent" && known.some(n => n.fine) ? "yield" : known[0].unit;
+      const called = name.replace(/ [▲▼]$/, "") || (!c ? "Name" : full ? "Note" : `Column ${c + 1}`);
       if (full && kind === "text" && texts.some(([text]) => DAY.test(text)) && texts.every(([text]) => DAY.test(text) || EMPTY.test(text))) {
         columns.push([called, "date"]);
         texts.forEach(([text], i) => made[i].push(DAY.test(text) ? new Date(`${text} UTC`).toISOString().slice(0, 10) : null));
       } else {
         columns.push([called + (kind === "money" && signs.length === 1 ? `, ${signs[0]}` : ""), kind]);
-        texts.forEach(([text, small], i) => made[i].push(kind === "text" ? EMPTY.test(text) ? null : c && !full || !small ? text : `${text} (${small})` : found[i]?.value ?? (EMPTY.test(text) ? null : text)));
+        texts.forEach(([text, small], i) => made[i].push(kind === "text" ? EMPTY.test(text) ? null : c && !full || !small ? text : `${text} (${small})` : kind === "mixed" && found[i] ? text : found[i]?.value ?? (EMPTY.test(text) ? null : text)));
       }
       if (!full || kind === "text" || !texts.some(([, small]) => small)) return;
       const notes = texts.map(([, small]) => number(small)), whole = notes.every((n, i) => n ? n.unit === "percent" : !texts[i][1]);
-      columns.push([`${called}, ${whole ? "%" : "details"}`, whole ? "yield" : "text"]);
+      columns.push([`${called}, ${whole && !called.includes("%") ? "%" : "details"}`, whole ? "yield" : "text"]);
       texts.forEach(([, small], i) => made[i].push(whole ? notes[i]?.value ?? null : small || null));
     });
     if (groups.some(Boolean)) {
@@ -221,7 +222,7 @@ const graphs = (() => {
   // Where the line goes: above the box the table scrolls in, and above a row of boxes if the table is in one
   function placeOf(table) {
     let place = table.closest("section .scroll,section .wide,.dashItem .scroll,.dashItem .wide") || table;
-    if (place === table) for (const box of [table.parentElement, table.parentElement.parentElement]) if (!box.matches("section,.panel,.dashItem") && /auto|scroll/.test(getComputedStyle(box).overflowX)) { place = box; break; }
+    if (place === table) for (const box of [table.parentElement, table.parentElement.parentElement]) if (!box.matches("section,.panel,.dashItem,.dashBody") && /auto|scroll/.test(getComputedStyle(box).overflowX)) { place = box; break; }
     for (let i = 0; i < 3; i++) {
       const box = getComputedStyle(place.parentElement);
       if (place.parentElement.matches("section,.panel,.dashItem")) break;
@@ -247,7 +248,8 @@ const graphs = (() => {
       }
       if (head.box.previousElementSibling !== head) head.box.before(head);
       const {heading, title} = nameOf(table), shown = head.querySelector("b");
-      shown.hidden = !heading || headed(head, heading);
+      const quiet = !heading || headed(head, heading);
+      if (shown.hidden !== quiet) shown.hidden = quiet;    // only a change, because the page is watched
       if (head.said === title + heading) continue;
       head.said = title + heading;
       shown.textContent = heading;

@@ -29,9 +29,14 @@ CHART_WIDTH, CHART_HEIGHT = 760, 400
 Cell = float | str | None
 
 
+# "$1,234.50", "CA$12", "-0.7%" and "+23,900" of a mixed column
+WRITTEN = re.compile(r"([+-]?)([^\d\s.,+-]{0,4})([\d,]*\.?\d+)([KMBT]?)([%×]?)")
+TIMES = {"": 1, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
+
+
 class Column(BaseModel):
     name: str = Field(max_length=200)
-    kind: Literal["date", "minute", "price", "rate", "money", "number", "ratio", "percent", "yield", "change", "points", "text"] = "number"
+    kind: Literal["date", "minute", "price", "rate", "money", "number", "ratio", "percent", "yield", "change", "points", "text", "mixed"] = "number"    # mixed: numbers written as the page has them, each with its own unit, such as "4.0%" and "$12"
 
 
 class Graph(BaseModel):
@@ -116,10 +121,22 @@ def value_of(value, kind):
     return value[:CELL] if isinstance(value, str) else value
 
 
+def written(text):
+    """The number in a text and how Excel shows it the same way, or None if it isn't one."""
+    found = WRITTEN.fullmatch(text)
+    if not found:
+        return None
+    sign, currency, digits, size, unit = found.groups()
+    value = float(digits.replace(",", "")) * TIMES[size] / (100 if unit == "%" else 1) * (-1 if sign == "-" else 1)
+    places = 0 if size else len(digits.partition(".")[2])
+    shown = "#,##0" + (f".{'0' * places}" if places else "") + {"%": "%", "×": '"×"', "": ""}[unit]
+    return value, (f'"{currency}"' if currency and '"' not in currency else "") + shown
+
+
 # ------------------------------------------------------------------ the file
 def draw(book, sheet, graph, heads, first, last, at):
     """The same graph as Excel's own, which follows the table when a number in it is changed. at: the column it goes in."""
-    numbers = [i for i, c in enumerate(graph.columns) if i and c.kind not in ("text", "date", "minute")]
+    numbers = [i for i, c in enumerate(graph.columns) if i and c.kind not in ("text", "date", "minute", "mixed")]
     lines = [i for i in graph.plot if i in numbers][:MOST_LINES] if graph.plot else numbers[:MOST_LINES]
     if not graph.chart or not lines or len(heads) < 2:
         return
@@ -185,18 +202,22 @@ def write_graph(graph, about):
     head = len(about) + 2
     first, last = head + 1, head + len(graph.rows)
     for c, column in enumerate(graph.columns):
-        style, longest = book.kind(column.kind), 0
+        kind = "text" if column.kind == "mixed" else column.kind
+        style, longest = book.kind(kind), 0
         for r, row in enumerate(graph.rows, first):
             value = value_of(row[c] if c < len(row) else None, column.kind)
             if value is None:
                 continue
-            book.write(sheet, r, c, value, column.kind) if isinstance(value, (str, date)) else sheet.write_number(r, c, value, style)
+            if column.kind == "mixed" and isinstance(value, str) and (number := written(value)):
+                sheet.write_number(r, c, number[0], book.look(num_format=number[1], align="right"))
+                continue
+            book.write(sheet, r, c, value, kind, **({"align": "right"} if column.kind == "mixed" else {})) if isinstance(value, (str, date)) else sheet.write_number(r, c, value, style)
             if isinstance(value, str):
                 longest = max(longest, len(value))
         words = max((len(w) for w in heads[c].split()), default=0)
         label = max((len(name) for name, _ in about), default=0) if not c else 0
-        sheet.set_column(c, c, min(60, max(WIDTHS[column.kind], words + 5, len(heads[c]) / 2 + 5, longest + 2, label + 3)))    # with room for the button that filters
-    look = lambda c: book.look(bold=True, font_color="#FFFFFF", bg_color=HEAD, text_wrap=True, valign="vcenter", align="right" if c.kind in RIGHT else "left")
+        sheet.set_column(c, c, min(60, max(WIDTHS[kind], words + 5, len(heads[c]) / 2 + 5, longest + 2, label + 3)))    # with room for the button that filters
+    look = lambda c: book.look(bold=True, font_color="#FFFFFF", bg_color=HEAD, text_wrap=True, valign="vcenter", align="right" if c.kind in RIGHT or c.kind == "mixed" else "left")
     sheet.set_row(head, 34)
     sheet.add_table(head, 0, last, wide - 1, {"name": table_name(graph.title), "style": "Table Style Light 1", "columns": [{"header": h, "header_format": look(c)} for h, c in zip(heads, graph.columns)]})
     draw(book, sheet, graph, heads, first, last, wide)
