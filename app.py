@@ -53,6 +53,7 @@ from orders import OrderBook
 from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
+from portfolio_time import portfolio_time_router
 from practice import Practice, check_room, why_not
 from private_investments import private_investments_router
 from metrics import metrics_router
@@ -547,7 +548,7 @@ def account_history():
     """What compare in performance.py needs to follow the account from day to day, or None before the first trade."""
     practice.settle_expired()
     with closing(connect()) as con:
-        trades = saved_trades(con)
+        trades = [(trading_date(ts), *rest, ts) for ts, *rest in con.execute("SELECT ts, symbol, side, qty, price FROM trades ORDER BY id")]
         first_ts = positions.first_moment(con)
     if not first_ts:
         return None
@@ -560,10 +561,13 @@ def account_history():
     with closing(connect()) as con:
         now = account(con, *data, trades=trades)
     book = now["book"]
-    return {"first_trade": trading_date(first_ts), "trades": together(now), "closes": book.all_closes(), "sp500": sp500,
+    timed = [(t[5] if len(t) > 5 else None, t[:5]) for t in now["trades"]]    # a split or a merger has no moment of its own
+    return {"first_trade": trading_date(first_ts), "first_ts": first_ts, "trades": [t[:5] for t in together(now)], "closes": book.all_closes(), "sp500": sp500,
             # Cash added or removed before the first trade is part of the starting money
             "start": portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts),
             "changes": [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
+            # The same with the moment of each, for the hours and minutes of a day
+            "timed": [*timed, *book.timed], "timed_changes": [(c["ts"], c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
             "dividends": now["dividends"], "short_dividends": book.dividends, "interest": book.interest, "missing": [s for s in symbols if not closes[s]]}
 
 
@@ -581,6 +585,9 @@ def performance():
 
 
 app.get("/api/performance")(traced(about_account.performance)(performance))
+
+
+app.include_router(portfolio_time_router(account_history, performance))    # the account by minute, hour and day
 
 
 add_script(app, "risk.js")

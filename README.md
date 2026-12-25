@@ -57,6 +57,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
 - **Reports and export:** an Excel report about your portfolio, the market and the economy, with charts and tables. Lists can be saved as CSV.
+- **Over time:** what your account was worth by minute, hour or day, with the gain over any range.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
@@ -244,7 +245,20 @@ The buttons above the price chart switch each tool on or off, and the app rememb
 
 A turning point needs five later days to confirm it, so a divergence or a new level always shows up at least five trading days late. It would not have been visible on the day itself. A crossover from today can still disappear before the market closes.
 
-### Performance against the S&P 500
+### Your portfolio over time
+
+A graph of what your account was worth, in the Portfolio tab. One point is a minute, an hour or a day, and you pick the range.
+
+- **Gains** count from the dashed line: the close before the range, or your money before your first trade. Cash you add or withdraw moves the line, but isn't a gain or a loss. **Gain or loss** at the top draws only the gain.
+- **Minutes and hours** cover US market hours. Yahoo keeps 1-minute prices for about a week. Each trade counts from the minute you made it.
+- **One price a day** is all there is for exchange rates, bonds, options and money in other currencies, so those change at the end of each day.
+- **It updates** every 3 minutes while it is on screen, every 15 at night and on weekends, and after a trade.
+
+### Your account against the indexes
+
+One section with two graphs. **S&P 500** and **All indexes** at the top switch between them.
+
+#### The S&P 500
 
 ![Account value and the same money in the S&P 500, as two lines over the first trading day](docs/screenshots/performance.png)
 
@@ -314,7 +328,9 @@ The journal shows your last 100 trades. Pick **Last 500** or **All time** above 
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
-### Returns against benchmarks
+### All indexes
+
+The second graph of **Your account against the indexes**. The table shows what the same money would be worth in each benchmark, what it would have earned, and how far you are ahead or behind in money and percent. **Percent** and **Money** switch what the graph shows.
 
 Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. Each one is a line on the chart next to your account. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
@@ -945,6 +961,7 @@ This project is for education only and is not investment advice.
 | `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
+| `portfolio_time.py`, `portfolio_time.js` | The account by minute, hour and day, and its section of the page |
 | `risk.py`, `risk.js` | The parts of the account by stock and sector, for the reports, and its biggest drop, with the Portfolio risk section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
 | `short_rate.py` | The safe rate in the Sharpe and Sortino ratios: what 3-month government rates paid while something was measured, by currency |
@@ -1036,6 +1053,7 @@ This project is for education only and is not investment advice.
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
+| `test_portfolio_time.py` | Checks of the account by minute, hour and day, and of the same money in a benchmark |
 | `test_report.py` | Checks of the Excel report |
 | `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

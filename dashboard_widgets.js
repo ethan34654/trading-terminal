@@ -84,7 +84,7 @@
       text.replaceChildren(key("#c98500", "Your account", now.account), key("#3987e5", "Same money in the S&P 500", now.sp500));
       account.setData(points.map(p => ({time: p.time, value: p.account})));
       sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
-      graphs.add(place, () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 is the fund SPY"},
+      graphs.add(place, () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
         [{name: "Your account", points: points.map(p => [p.time, p.account])}, {name: "Same money in the S&P 500", points: points.map(p => [p.time, p.sp500])}]));
       chart.timeScale().fitContent();
       return {source: PRICES, at: r.at};

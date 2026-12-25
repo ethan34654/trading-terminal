@@ -227,7 +227,8 @@ def keep_price(con, series, price, stock, at):
 class Book:
     """The shorts, options, bonds and other currencies of the current portfolio. Amounts are in its currency, unless a name says usd.
 
-    trades: all of them as (day, key, side, qty, price), like the trades of shares. The key of a short position is
+    trades: all of them as (day, key, side, qty, price), like the trades of shares. timed: the same as (when it was made, trade), without
+    a time for what happened by itself, such as a bond that was paid back. The key of a short position is
     "short:" and the stock, that of an option is its Series, and the others have a Bond or Money. closes: a price per day for each key. With both, the
     code that follows shares through time follows these too.
     """
@@ -240,6 +241,7 @@ class Book:
         self.empty = not shorts and not options and not bonds and not exchanges
         self.bonds, self.money, self.interest, self.repaid, self.series_of = {}, {}, [], [], {}
         self.shorts, self.options, self.trades, self.dividends, self.split_notes, self.swaps = {}, {}, [], [], [], []
+        self.timed = []
         self.cash = self.realized = 0
         if self.empty:
             return
@@ -249,6 +251,7 @@ class Book:
         self.read_options(con, options)
         self.read_bonds(con, bonds)
         self.read_exchanges(exchanges)
+        self.trades = [t for _, t in self.timed]
         self.short_trades = [t for t in self.trades if isinstance(t[1], str)]
         self.option_trades = [t for t in self.trades if isinstance(t[1], Series)]
         self.bond_trades = [t for t in self.trades if isinstance(t[1], Bond)]
@@ -265,18 +268,18 @@ class Book:
     def read_shorts(self, con, rows, paid):
         if not rows:
             return
-        mirrored = [(trading_date(r["ts"]), r["symbol"], "buy" if r["side"] == "short" else "sell", r["qty"], r["price"]) for r in rows]
+        mirrored = [(trading_date(r["ts"]), r["symbol"], "buy" if r["side"] == "short" else "sell", r["qty"], r["price"], r["ts"]) for r in rows]
         restated, applied, swaps = restate(mirrored, self.splits, self.closes, saved_changes(con))
         self.dividends = [{**d, "amount": -d["amount"]} for d in pay_dividends(con, restated, self.splits, paid, "short_dividends")]
         self.split_notes = [{**s, "cash": -s["cash"]} for s in applied]
         self.swaps = [{**s, "cash": -s["cash"]} for s in swaps]
-        self.trades += [(day, f"short:{symbol}", "sell" if side == "buy" else "buy", qty, price) for day, symbol, side, qty, price in restated]
+        self.timed += [(ts[0] if ts else None, (day, f"short:{symbol}", "sell" if side == "buy" else "buy", qty, price)) for day, symbol, side, qty, price, *ts in restated]
 
     def read_options(self, con, rows):
         self.known = {}    # {series: [Known, ...]}, oldest first
         for r in rows:
             day, series, ahead = self.today(r)
-            self.trades.append((day, series, r["side"], r["qty"] * SHARES * ahead, r["price"] / ahead))
+            self.timed.append((r["ts"], (day, series, r["side"], r["qty"] * SHARES * ahead, r["price"] / ahead)))
             if r["note"] != EXPIRED:
                 self.known.setdefault(series, []).append(Known(day, False, r["local_price"] / ahead, r["stock"] / ahead, datetime.fromisoformat(r["ts"]).replace(tzinfo=timezone.utc)))
         for symbol in {r["symbol"] for r in rows}:
@@ -302,11 +305,11 @@ class Book:
             trades = [(trading_date(r["ts"]), r["side"], r["face"] / 100, r["value"] / r["face"] * 100, (r["price"] + r["accrued"]) * r["factor"]) for r in mine]
             coupons, back = bond_positions.pay(con, key, priced, [t[:3] for t in trades], self.today_there, rate)
             self.interest += coupons
-            self.trades += [(day, key, side, units, price) for day, side, units, price, _ in trades]
+            self.timed += [(r["ts"], (day, key, side, units, price)) for r, (day, side, units, price, _) in zip(mine, trades)]
             self.series_of[key] = [(day, key, side, units, local) for day, side, units, _, local in trades]
             if back:
                 self.repaid.append(back)
-                self.trades.append((back["date"], key, "sell", back["face"] / 100, back["amount"] / back["face"] * 100))
+                self.timed.append((None, (back["date"], key, "sell", back["face"] / 100, back["amount"] / back["face"] * 100)))
         self.interest.sort(key=lambda p: (p["date"], p["name"]))
 
     def read_exchanges(self, rows):
@@ -314,7 +317,7 @@ class Book:
         for r in rows:
             for currency, side, amount in ((r["sold"], "sell", r["sold_amount"]), (r["bought"], "buy", r["bought_amount"])):
                 if currency != home:
-                    self.trades.append((trading_date(r["ts"]), Money(currency), side, amount, r["value"] / amount))
+                    self.timed.append((r["ts"], (trading_date(r["ts"]), Money(currency), side, amount, r["value"] / amount)))
 
     def rate_of(self, currency):
         """A function that gives what one unit of a currency was worth in the portfolio's on a day."""

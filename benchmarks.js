@@ -1,8 +1,8 @@
-// The account next to indices and funds from the benchmark library. Uses $, api, table, tone and clock from index.html.
+// The account next to indices and funds from the benchmark library, in percent or money. It is the second view of the section in performance.js. Uses $, api, table, tone and clock from index.html.
 (() => {
   const ACCOUNT = "#c98500";
   const LOOKS = LINE_LOOKS;    // one for each benchmark at once
-  const benchmarks = document.createElement("section");
+  const benchmarks = document.createElement("div");
   benchmarks.innerHTML = `
     <style>
       #benchHead{font-size:18px;margin:0 0 8px}
@@ -17,6 +17,7 @@
       .bubble .benchAt b{margin-left:auto;padding-left:16px;font-weight:600}
       #benchMsg{color:var(--act)}
       #benchNote{max-width:90ch;margin-top:8px}
+      #benchUnit{margin-top:12px}
       #benchPicks{margin-top:12px}
       #benchPicks span{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
       #benchPicks span button{background:none;color:var(--dim);padding:4px 8px}
@@ -27,10 +28,10 @@
       #libraryTable tr.group th{text-align:left;color:var(--text);font-weight:600;padding-top:14px}
       #libraryTable label{display:flex;gap:8px;align-items:baseline;cursor:pointer}
     </style>
-    <h2>Your returns against benchmarks</h2>
     <div id="benchBody" hidden>
       <p id="benchHead"></p>
-      <table id="benchTable"></table>
+      <div class="scroll" tabindex="0" role="region" aria-label="Your account and the benchmarks" style="max-height:none"><table id="benchTable"></table></div>
+      <div id="benchUnit" class="picks" role="group" aria-label="What the graph counts"><button type="button" data-unit="percent">Percent</button><button type="button" data-unit="money">Money (${shownPortfolio.currency})</button></div>
       <div id="benchKey" class="key"></div>
       <div id="benchChart"></div>
       <div id="benchDay" class="read"></div>
@@ -46,7 +47,7 @@
       <p id="libraryNote" role="status">Loading…</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Benchmark library" style="max-height:560px"><table id="libraryTable"></table></div>
     </details>`;
-  $("perfBody").closest("section").after(benchmarks);
+  $("vs-all").append(benchmarks);
 
   const percent = (n, digits = 2) => signedPct(n, digits);
   const two = n => n === null ? "–" : fixed(Math.abs(n) < 0.005 ? 0 : n, 2);
@@ -55,10 +56,12 @@
   // ---------------------------------------------------------------- funds
   let chart, accountLine, fundLines, shown = null;
   const looks = new Map();    // {name: its place in LOOKS}, so a benchmark keeps its color when you add or drop another
+  let inMoney = false;    // whether the graph shows what each is worth instead of its return
+  try { inMoney = localStorage.getItem("benchUnit") === "money"; } catch { /* starts with percent */ }
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   function makeChart() {
-    chart = newChart($("benchChart"), {label: "Your account and the benchmarks you picked, as returns since your first trade", axis: n => `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
+    chart = newChart($("benchChart"), {label: "Your account and the benchmarks you picked, since your first trade", axis: n => inMoney ? accountMoney(n, 0) : `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
     const line = (color, lineWidth, dashed) => chart.addLineSeries({color, lineWidth, lineStyle: dashed ? 2 : 0, priceLineVisible: false});
     fundLines = LOOKS.map(({color, dashed}) => line(color, 2, dashed));
     accountLine = line(ACCOUNT, 3);    // last, so it is on top
@@ -66,8 +69,8 @@
   }
 
   function showDay(i) {
-    $("benchDay").innerHTML = i < 0 ? "Point at the chart to see a day's returns."
-      : `${day(shown.times[i])}: ` + Object.entries(shown.lines).sort((a, b) => b[1][i] - a[1][i]).map(([name, line]) => `<span class="benchAt">${named(name)} <b>${percent(line[i] - 1)}</b></span>`).join("");
+    $("benchDay").innerHTML = i < 0 ? "Point at the chart to see a day's numbers."
+      : `${day(shown.times[i])}: ` + Object.entries(shown.lines).sort((a, b) => b[1][i] - a[1][i]).map(([name, line]) => `<span class="benchAt">${named(name)} <b>${accountMoney(shown.worth[name][i])} (${percent(line[i] - 1)})</b></span>`).join("");
   }
 
   function chooseLooks(funds) {
@@ -82,7 +85,8 @@
 
   function drawChart() {
     if (!chart) makeChart();
-    const points = name => name ? shown.lines[name].map((v, i) => ({time: shown.times[i], value: (v - 1) * 100})) : [];
+    for (const b of $("benchUnit").children) b.setAttribute("aria-pressed", (b.dataset.unit === "money") === inMoney);
+    const points = name => name ? shown.times.map((time, i) => ({time, value: inMoney ? shown.worth[name][i] : (shown.lines[name][i] - 1) * 100})) : [];
     accountLine.setData(points("account"));
     fundLines.forEach((line, i) => line.setData(points([...looks.keys()].find(name => looks.get(name) === i))));
     // Four labels at most next to the axis, because more would cover each other. The table has every return
@@ -90,9 +94,16 @@
     $("benchKey").innerHTML = Object.keys(shown.lines).map(name => `<span>${named(name)}</span>`).join("");
     chart.timeScale().fitContent();
     showDay(-1);
-    graphs.add($("benchChart"), () => graphs.lines({title: "Your account and the benchmarks you picked", account: true, y: "Return since your first trade, %", kind: "yield", source: "Yahoo Finance"},
-      Object.entries(shown.lines).map(([name, line]) => ({name: name === "account" ? "Your account" : name, points: graphs.zip(shown.times, line.map(v => v - 1))}))));
+    graphs.add($("benchChart"), () => graphs.lines({title: inMoney ? "Your account and the same money in each benchmark" : "Your account and the benchmarks you picked", account: true, source: "Yahoo Finance",
+      y: inMoney ? `Value, ${shownPortfolio.currency}` : "Return since your first trade, %", kind: inMoney ? "money" : "yield"},
+      Object.entries(shown.lines).map(([name, line]) => ({name: name === "account" ? "Your account" : name, points: graphs.zip(shown.times, inMoney ? shown.worth[name] : line.map(v => v - 1))}))));
   }
+  $("benchUnit").onclick = e => {
+    if (!e.target.dataset.unit) return;
+    inMoney = e.target.dataset.unit === "money";
+    try { localStorage.setItem("benchUnit", e.target.dataset.unit); } catch { /* it lasts until the page is closed */ }
+    drawChart();
+  };
 
   function drawFunds(r) {
     drawPicks(r);
@@ -110,16 +121,19 @@
     const enough = r.days >= r.min_days;
     const row = (name, title, about) => {
       const m = r.rows[name];
-      return `<tr><td>${title}<span class="dim">${about}</span></td><td class="${tone(m.return)}">${percent(m.return)}</td><td>${name === "account" ? "" : percent(own - m.return)}</td><td>${percent(m.worst_drop)}</td>` +
+      const cents = n => Math.round(n * 100) / 100, gap = cents(r.rows.account.earned) - cents(m.earned);    // so it matches the two amounts as shown
+      return `<tr><td>${title}<span class="dim">${about}</span></td><td>${accountMoney(m.worth)}</td><td class="${tone(cents(m.earned))}">${signed(m.earned)}</td><td class="${tone(m.return)}">${percent(m.return)}</td>
+        <td>${name === "account" ? "" : `<span class="${tone(cents(gap))}">${signed(gap)}</span><span class="dim">${percent(own - m.return)}</span>`}</td><td>${percent(m.worst_drop)}</td>` +
         (enough ? `<td>${(m.volatility * 100).toFixed(1)}%</td><td>${two(m.sharpe)}</td><td>${two(m.sortino)}</td><td>${two(m.beta)}</td>` : "") + "</tr>";
     };
-    table($("benchTable"), ["", "Return", "You against it", "Biggest drop", ...(enough ? ["Volatility", "Sharpe", "Sortino", "Beta"] : [])],
+    table($("benchTable"), ["", "Same money there", "Earned", "Return", "You against it", "Biggest drop", ...(enough ? ["Volatility", "Sharpe", "Sortino", "Beta"] : [])],
       [row("account", "Your account", "Cash included"), ...funds.map(name => row(name, safe(name), safe(r.about[name])))]);
     chooseLooks(funds);
     drawChart();
     $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
       (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%, ${r.risk_free_day ? `the average ${r.risk_free_name} over that time` : "a stand-in because the interest rates weren't available"}. Under a few years chance can move them a lot. Beta is against SPY. `
         : `Volatility, Sharpe, Sortino and beta of your own results appear after ${r.min_days} trading days, because fewer say almost nothing. Until then, Portfolio risk shows them for the stocks you hold today. `) +
+      `Each benchmark's amounts are what your money would have become there, put in and taken out on the same days as yours. ` +
       "Dividends count on every side, unless a line says otherwise. Cash you add or withdraw doesn't count as a return, so this can differ a little from the percentage above, which is your profit as part of the money you put in." +
       (shownPortfolio.currency === "USD" ? "" : ` Everything is counted in ${shownPortfolio.currency}, at each day's exchange rate.`) +
       (r.missing.length ? ` Yahoo had no usable prices for ${r.missing.join(", ")}.` : "");
@@ -210,7 +224,7 @@
     }
   }
 
-  keepFresh($("benchMsg").closest("section"), 3, updateFunds);
+  keepFresh(benchmarks, 3, updateFunds);
   document.addEventListener("traded", updateFunds);
   document.addEventListener("cashchanged", updateFunds);
   updateFunds();
