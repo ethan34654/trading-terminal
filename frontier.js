@@ -8,7 +8,7 @@
     controls: `
       <style>
         #efStocks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-        #efStocks button{background:none;color:var(--text);border:1px solid var(--line);font-weight:400;padding:4px 10px}
+        #efStocks button{background:none;color:var(--text);border:1px solid var(--line);font-weight:400;padding:2px 8px;font-size:12px;line-height:18px}
         #efPlot{position:relative;height:420px;margin:8px 0;touch-action:pan-y;cursor:crosshair}
         #efPlot canvas,#efPlot svg{position:absolute;inset:0;width:100%;height:100%}
         #efPlot text{fill:var(--dim);font-size:12px}
@@ -51,7 +51,7 @@
       <div class="row" style="margin-top:10px"><button type="button" id="efUse">Use as my rebalancing targets</button></div>
       <h3>Fair check: did this work last year?</h3>
       <p id="efCheckText"></p>
-      <table id="efCheck"></table>
+      <table id="efCheck" aria-label="Fair check of last year"></table>
       <div id="efNotes"></div>`
   });
 

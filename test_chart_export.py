@@ -81,6 +81,13 @@ class Export(unittest.TestCase):
         self.assertEqual(sheet._charts, [])
         self.assertEqual(self.top(sheet)["Shows"], "Correlation")
 
+    def test_a_column_with_different_units(self):
+        texts = ["4.0%", "-6,000", "$1,234.50", "CA$12", "8.5×", "-1.23%", "$2.5B", "No free source", "4.00% to 4.25%", None]
+        _, sheet = self.open({"title": "The economy now", "chart": "", "columns": [{"name": "Name", "kind": "text"}, {"name": "Japan", "kind": "mixed"}], "rows": [[str(i), t] for i, t in enumerate(texts)]})
+        cells = [row[1] for row in sheet[self.table(sheet)[0].ref][1:]]
+        self.assertEqual([c.value for c in cells], [0.04, -6000, 1234.5, 12, 8.5, -0.0123, 2.5e9, "No free source", "4.00% to 4.25%", None])
+        self.assertEqual([c.number_format for c in cells[:7]], ["#,##0.0%", "#,##0", '"$"#,##0.00', '"CA$"#,##0', '#,##0.0"×"', "#,##0.00%", '"$"#,##0'])
+
     def test_names_that_excel_allows(self):
         self.assertEqual(x.sheet_name("A/B: [test]?"), "A B test")
         self.assertEqual(x.sheet_name("History"), "Graph")

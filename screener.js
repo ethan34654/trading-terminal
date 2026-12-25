@@ -20,7 +20,6 @@
       #screenUnclearBox{margin-top:12px}
       #screenUnclearBox .scroll{margin-top:8px}
       #screener .new td:first-child{box-shadow:inset 3px 0 var(--act)}
-      #screener td .plain{padding:4px 8px}
       #screenState.bad{color:var(--down)}
       #screenBanner{margin-top:8px;color:var(--act)}
       #screenBanner[hidden]{display:none}

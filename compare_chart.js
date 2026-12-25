@@ -12,7 +12,7 @@
       #cmpPicked span{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
       #cmpPicked i,#cmpTable i{display:inline-block;flex:none;width:14px;height:3px;margin-right:8px;vertical-align:middle}
       #cmp i.dashed{height:0!important;border-top:3px dashed}
-      #cmpPicked button{background:none;color:var(--dim);padding:4px 8px}
+      #cmpPicked button{background:none;color:var(--dim);padding:2px 8px;font-size:12px;line-height:20px}
       #cmpChart{height:340px;margin:12px 0 8px}
       #cmpMsg{color:var(--act);margin-top:8px}
       #cmpDay span{display:inline-flex;align-items:center;margin-right:14px}

@@ -10,8 +10,8 @@
       #rivals p{margin:0 0 10px;max-width:90ch}
       #rivals i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
       #rivalPicked{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
-      #rivalPicked span{border:1px solid var(--line);padding:4px 4px 4px 10px}
-      #rivalPicked button{background:none;color:var(--dim);padding:2px 8px}
+      #rivalPicked span{border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
+      #rivalPicked button{background:none;color:var(--dim);padding:2px 8px;font-size:12px;line-height:20px}
       #rivalMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #rivalLeaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0 18px}
       #rivalLeaders>div{border:1px solid var(--line);padding:10px 12px}

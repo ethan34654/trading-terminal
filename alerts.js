@@ -13,7 +13,6 @@
       #alertForm select{max-width:100%}
       #alertHint{margin:8px 0 0!important;min-height:20px}
       #alertMsg{min-height:20px;margin:4px 0 8px;color:var(--act)}
-      #alerts td .plain{padding:4px 8px}
       #alerts .note{color:var(--dim);font-size:12px}
       #alertsOn :is(td,th):is(:nth-child(2),:nth-child(3)),#alertsDone :is(td,th):nth-child(2){text-align:left}
       #alertsDone .new td:first-child{box-shadow:inset 3px 0 var(--act)}
