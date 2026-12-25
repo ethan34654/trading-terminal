@@ -25,7 +25,7 @@ const bonds = (() => {
     #panel-bonds .wide{overflow-x:auto}
     #panel-bonds td small{display:block;color:var(--dim)}
     #panel-bonds .plain[data-more]{margin-top:10px}
-    #bondOut [hidden]{display:none!important}#bondNone{margin:12px 0}#bondFound .buyBond{padding:4px 12px}
+    #bondOut [hidden]{display:none!important}#bondNone{margin:12px 0}#bondFound .buyBond{padding:2px 8px;font-size:12px;line-height:20px}
     #bondFound{min-width:880px}#bondFound td:first-child{max-width:260px}#bondFound .link,#mineBonds .link{text-align:left}
     #bondFind .dot{cursor:pointer}
     #bondTheory{min-width:460px}
@@ -157,7 +157,7 @@ const bonds = (() => {
           <div class="row"><select id="curveCountry" aria-label="Country"></select><select id="curveYears" aria-label="Period"><option value="1">1 year</option><option value="5">5 years</option><option value="10" selected>10 years</option><option value="20">20 years</option><option value="0">All</option></select></div>
           <div class="key" id="curveLinesKey"></div><div class="bondLine" id="curveLines" style="height:180px"></div><div class="read"></div></div>
       </div>
-      <details><summary>Show the numbers</summary><div class="wide"><table id="curveNumbers"></table></div></details>
+      <details><summary>Show the numbers</summary><div class="wide"><table id="curveNumbers" aria-label="Yields by length"></table></div></details>
       <p class="note">A yield curve usually slopes up, because lenders want more for waiting longer. When short loans pay more than long ones the curve is inverted: investors expect rates to fall. That has often come before a recession, though not every time and with long delays.</p>
       <p class="note">"US, above inflation" is what inflation-protected Treasuries (TIPS) pay on top of inflation. The euro curve is that of the euro countries with the best credit rating, such as Germany. Canada's 30-year point is the Bank of Canada's long-term benchmark bond.</p>
       <p class="note" id="curveSource"></p>
@@ -306,7 +306,7 @@ const bonds = (() => {
         <div><h3>Over time</h3><select id="spreadLine" aria-label="Which bonds"></select><div class="bondLine" id="spreadChart" style="margin-top:8px"></div><div class="read"></div></div>
       </div>
       <p id="spreadSays"></p>
-      <div class="wide"><table id="spreadNumbers" style="min-width:640px"></table></div>
+      <div class="wide"><table id="spreadNumbers" aria-label="Spreads by rating" style="min-width:640px"></table></div>
       <h3>By industry</h3>
       <div class="row"><select id="industryPick" aria-label="Which companies"><option value="us">US-dollar bonds, investment grade</option><option value="canada">Canadian-dollar bonds</option></select></div>
       <div id="industryMsg" role="status">Loading the prices of single bonds…</div>
