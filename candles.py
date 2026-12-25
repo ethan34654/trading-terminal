@@ -12,6 +12,7 @@ from fastapi import HTTPException
 
 import currencies
 import extended_hours
+from performance import MARKET_TIME
 from shared import num
 from yahoo import PRICES, Together, sound
 
@@ -52,6 +53,22 @@ def short_candles(symbol, interval, outside=False):
     outside: also the candles before and after market hours. The column "outside" then says which those are.
     """
     return downloads.get((symbol, interval, outside), lambda: download(symbol, interval, outside))
+
+
+def market_hours(interval):
+    """[(open, close), ...] of each US trading day that Yahoo has candles of this size for, oldest first. It knows about holidays and half days.
+
+    The candles themselves can stop early: on a half day, Yahoo lacks the last quarter of an hour of many stocks.
+    """
+    def load():
+        try:
+            ticker = yf.Ticker("SPY")
+            ticker.history(period=FETCH[interval], interval=interval)
+            hours = ticker.history_metadata["tradingPeriods"]
+            return sorted(zip(hours["start"].dt.tz_convert(MARKET_TIME), hours["end"].dt.tz_convert(MARKET_TIME)))
+        except Exception:
+            raise HTTPException(502, "Price data unavailable, try again shortly")
+    return downloads.get(("hours", interval), load)
 
 
 def within(data, period):
