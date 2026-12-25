@@ -148,14 +148,15 @@ def draw(book, sheet, graph, heads, first, last, at):
         chart.set_high_low_lines({"line": {"color": DIM, "width": 0.75}})
     text = {"color": DIM, "size": 9}
     x_kind, y_kind = graph.columns[0].kind, graph.columns[lines[0]].kind
-    across = {"name": graph.x or heads[0], "name_font": text, "num_font": text, "label_position": "low", "line": {"color": LINE}}
+    named = (graph.y, graph.x) if kind == "bar" and graph.x else (graph.x, graph.y)    # bars lie on their side, so what the bottom counts is their size
+    across = {"name": named[0] or heads[0], "name_font": text, "num_font": text, "label_position": "low", "line": {"color": LINE}}
     if x_kind == "date" and kind != "scatter":
         across.update(date_axis=True, num_format="d mmm yyyy")
     elif x_kind == "minute":
         across.update(text_axis=True, num_format="d mmm hh:mm", interval_unit=max(1, (last - first) // 8))
     elif x_kind != "text":
         across["num_format"] = FORMATS[x_kind]
-    up = {"name": graph.y or (heads[lines[0]] if len(lines) == 1 else ""), "name_font": text, "num_font": text, "num_format": FORMATS[y_kind], "line": {"none": True}, "major_gridlines": {"visible": True, "line": {"color": LINE, "width": 0.75}}}
+    up = {"name": named[1] or (heads[lines[0]] if len(lines) == 1 else ""), "name_font": text, "num_font": text, "num_format": FORMATS[y_kind], "line": {"none": True}, "major_gridlines": {"visible": True, "line": {"color": LINE, "width": 0.75}}}
     if kind == "bar":    # lies on its side, and so do its axes
         across["reverse"] = True
         across, up = up, across
@@ -205,6 +206,13 @@ def write_graph(graph, about):
     return book.close()
 
 
+def sides(graph):
+    """What each side counts. Bars lie on their side, and a pie or a table has no sides."""
+    if graph.chart == "bar" and not graph.x:
+        return [("Along the bottom", graph.y)]
+    return [("Up the side" if graph.chart not in ("pie", "") else "Shows", graph.y), ("Along the bottom", graph.x)]
+
+
 router = APIRouter()
 add_script(router, "chart_export.js")
 
@@ -218,7 +226,7 @@ def export_graph(graph: Graph):
     if graph.account:
         about += [("Portfolio", f"{portfolios.current().name}, a practice account with virtual money"), ("Currency", currencies.NAMES[portfolios.current().currency])]
     about += graph.about
-    about += [(name, text) for name, text in (("Up the side", graph.y), ("Along the bottom", graph.x)) if text]
+    about += [(name, text) for name, text in sides(graph) if text]
     about.append(("Rows", f"{len(graph.rows):,}"))
     if graph.source:
         about.append(("Source", graph.source))

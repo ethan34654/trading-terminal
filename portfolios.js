@@ -54,6 +54,7 @@ function showPortfolio(id, tab) {
       <label>Currency <select name="currency"></select></label>
       <label>Starting cash <input name="start" type="number" min="1" max="1000000000" step="0.01" value="100000" required></label>
       <button>Create</button>
+      <button type="button" class="plain" id="pfCancel">Cancel</button>
     </form>
     <div id="pfMsg" role="status"></div>
     <p class="dim">Each portfolio has its own cash, trades, orders, alerts, dividends, targets and journal. Your watchlist, screens and saved articles are shared. Orders, alerts and dividend reinvestment keep working in every portfolio, also in the ones you aren't looking at.</p>
@@ -126,6 +127,16 @@ function showPortfolio(id, tab) {
     $("pfMsg").textContent = done;
   }
 
+  // Closes without making one, and forgets what was typed
+  $("pfCancel").onclick = () => {
+    $("pfNew").reset();
+    $("pfNew").currency.value = shownPortfolio.currency;
+    $("pfMsg").textContent = "";
+    $("pfAsk").hidden = true;
+    renaming = null;
+    $("pfManage").click();
+    $("pfManage").focus();
+  };
   $("pfManage").onclick = () => {
     panel.hidden = !panel.hidden;
     $("pfManage").setAttribute("aria-expanded", !panel.hidden);

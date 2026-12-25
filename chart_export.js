@@ -26,6 +26,16 @@ const graphs = (() => {
   const plainText = text => { const box = document.createElement("textarea"); box.innerHTML = text; return box.value; };
   const written = text => /&[a-z#0-9]+;/i.test(text) ? plainText(text) : String(text);
 
+  // Bars lie on their side. A pie, a table and a graph of links have no side for what they count
+  const sidesOf = ({x, y, chart = "line"}) => (chart === "bar" && !x ? [y && `Across: ${y}`] : [y && `${["pie", ""].includes(chart) ? "Shows" : "Up"}: ${y}`, x && `Across: ${x}`]).filter(Boolean).join(". ");
+
+  // Whether the heading just above says the same already
+  function headed(head, title) {
+    const same = text => text.trim().toLowerCase() === written(title).trim().toLowerCase();
+    for (let el = head.previousElementSibling || head.parentElement?.previousElementSibling, i = 0; el && i < 4; el = el.previousElementSibling, i++) if (/^H[2-4]$/.test(el.tagName)) return same(el.textContent);
+    return false;
+  }
+
   // inside: puts the line in the box, for one that is written anew each time and whose place on the page leaves no room above it
   function add(box, read, {inside = false} = {}) {
     if (!box) return;
@@ -44,7 +54,8 @@ const graphs = (() => {
     if (!spec) return;
     const [title, sides] = head.querySelectorAll("b,span");
     title.textContent = written(spec.title);
-    sides.textContent = written([spec.y && `Up: ${spec.y}`, spec.x && `Across: ${spec.x}`].filter(Boolean).join(". "));
+    title.hidden = headed(head, spec.title);
+    sides.textContent = written(sidesOf(spec));
     head.lastChild.title = "Save the numbers of this graph as an Excel file";
     head.lastChild.setAttribute("aria-label", `Save the numbers of “${written(spec.title)}” as an Excel file`);
   }

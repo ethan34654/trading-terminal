@@ -109,6 +109,23 @@ def performance(r):
     ]
 
 
+def over_time(r):
+    if not r["points"]:
+        return []
+    last, daily = r["points"][-1], r["size"] == "1d"
+    end = last["time"] if daily else None
+    prices = f"{YAHOO}, {'closing prices' if daily else 'hourly prices' if r['size'] == '1h' else '1-minute prices'}"
+    worth = ("Worth now", last["value"], "money", CALCULATED, f"Your trades and {prices}", end)
+    start = ("Worth at the start", r["base"], "money", CALCULATED, "The close before this range, or your money before your first trade", None)
+    marks = gone(r["missing"])
+    return [
+        figure("Worth now", "Cash + shares held × latest price", source=prices, as_of=end, **marks),
+        figure("Gain or loss", "Worth now − worth at the start − cash you added + cash you withdrew", [worth, start],
+               ["The percentage links the change of every point, so cash you added or withdrew doesn't count in it either."], as_of=end, **marks),
+        figure("Highest", "The highest point of the graph", source=prices, as_of=end), figure("Lowest", "The lowest point of the graph", source=prices, as_of=end),
+    ]
+
+
 def gone(symbols):
     return {"mark": MISSING, "why": f"Yahoo has no prices for {', '.join(symbols)}."} if symbols else {}
 
@@ -144,7 +161,11 @@ def benchmarks(r):
     names = {("Your account" if name == "account" else name): row for name, row in r["rows"].items()}
     return [
         figure("Return", "Value at the end ÷ value at the start − 1", [days], [lines], as_of=end),
-        figure("You against it", "Your return − its return, in points", as_of=end, rows={n: detail([("Your return", yours, "percent", CALCULATED, YOURS, end), ("Its return", x["return"], "percent", CALCULATED, CLOSES, end)]) for n, x in names.items()}),
+        figure("Same money there", "Your money put into it on the days you put it in", source=CLOSES, as_of=end),
+        figure("Earned", "Same money there − the money you put in", as_of=end, rows={n: detail([("Worth", x["worth"], "money", CALCULATED, CLOSES, end), ("Put in", r["put_in"], "money", CHOICE, "Starting cash and cash changes", None)]) for n, x in names.items()}),
+        figure("You against it", "Your return − its return, in points. The amount is what you earned − what it would have earned", as_of=end,
+               rows={n: detail([("Your return", yours, "percent", CALCULATED, YOURS, end), ("Its return", x["return"], "percent", CALCULATED, CLOSES, end),
+                                ("You earned", r["rows"]["account"]["earned"], "money", CALCULATED, YOURS, end), ("It would have earned", x["earned"], "money", CALCULATED, CLOSES, end)]) for n, x in names.items()}),
         figure("Biggest drop", "The largest fall from a high to a later low", [days], as_of=end),
         figure("Volatility", "Standard deviation of daily returns × √252", [days], missing=short, as_of=end),
         figure("Sharpe", "(Average daily return × 252 − safe rate) ÷ volatility", [safe, days], missing=short, as_of=end),

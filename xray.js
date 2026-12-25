@@ -164,7 +164,7 @@
     const all = [["own", "Owned directly", s.direct], ["through", "In funds, company known", s.listed], ["dark", "In funds, not named by free lists", s.unlisted], ["safe", "Bonds, cash and other things in funds", s.other], ...ownMoney(r).map(([name, value, look]) => [look, name, Math.max(value, 0)])].filter(([, , n]) => n / whole > 0.0005);
     $("xraySplit").innerHTML = all.map(([look, , n]) => `<i class="${look}" style="flex:${n}"></i>`).join("");
     $("xraySplit").setAttribute("aria-label", all.map(([, name, n]) => `${name} ${pct(n / whole)}`).join(", "));
-    graphs.add($("xraySplit"), () => ({title: "Where your money is, through your funds", account: true, y: "Part of the account, %", chart: "pie", plot: [1], source: "Yahoo Finance and the funds' own lists", columns: [["Part", "text"], ["Value, USD", "money"], ["Of account", "yield"]], rows: () => all.map(([, name, n]) => [name, n, n / whole])}));
+    graphs.add($("xraySplit"), () => ({title: "Where your money is, through your funds", account: true, y: "Part of the account, %", chart: "pie", plot: [1], source: "Yahoo Finance and the funds' own lists", columns: [["Part", "text"], [`Value, ${shownPortfolio.currency}`, "money"], ["Of account", "yield"]], rows: () => all.map(([, name, n]) => [name, n, n / whole])}));
     $("xraySplitKey").innerHTML = all.map(([look, name, n]) => `<span><i class="block ${look}"></i>${name} <b style="color:var(--text)">${pct(n / whole)}</b></span>`).join("");
     const partly = r.fund_rows.filter(f => !f.bets && !f.complete && f.known > 0 && f.known < 0.98), bets = r.fund_rows.filter(f => f.bets).map(f => f.symbol);
     $("xrayGaps").textContent = [partly.length && `Free lists name only ${list(partly.map(f => `${pct(f.known, 0)} of ${f.symbol}`))}, so you can own more of a company than shown here.`,
@@ -187,7 +187,7 @@
       ...r.not_companies.filter(p => p.value > 0.005).map(p => gray(p.name, safe(`from ${list(Object.keys(p.from))}`), p.value, CASH_WORDS[p.name] || "dark")), ...ownMoney(r).map(([name, value, look]) => gray(name, "", value, look))]);
     $("xrayKey").hidden = !r.funds.length;
     graphs.add($("xrayCompanies").closest(".scroll"), () => r.companies.length ? {title: "What you really own, by company", account: true, y: "Part of the account, %", chart: "bar", plot: [1, 2], source: "Yahoo Finance and the funds' own lists",
-      columns: [["Company", "text"], ["Owned directly", "yield"], ["Through funds", "yield"], ["Together", "yield"], ["Value, USD", "money"], ["Name", "text"], ["From", "text"]], rows: () => [...r.companies.map(p => [p.name, p.direct / whole, (p.value - p.direct) / whole, p.value / whole, p.value, p.title, sources(p, r)]),
+      columns: [["Company", "text"], ["Owned directly", "yield"], ["Through funds", "yield"], ["Together", "yield"], [`Value, ${shownPortfolio.currency}`, "money"], ["Name", "text"], ["From", "text"]], rows: () => [...r.companies.map(p => [p.name, p.direct / whole, (p.value - p.direct) / whole, p.value / whole, p.value, p.title, sources(p, r)]),
         ...(more.count ? [[`${more.count} smaller companies`, null, more.value / whole, more.value / whole, more.value]] : []), ...r.not_companies.filter(p => p.value > 0.005).map(p => [p.name, null, null, p.value / whole, p.value]), ...ownMoney(r).map(([name, value]) => [name, null, null, value / whole, value])]} : null);
     const box = $("xrayCompanies");
     box.onmouseover = e => {
@@ -211,8 +211,11 @@
       ...r[id].filter(p => r.gray.includes(p.name) && p.value / whole > 0.0005).map(p => line(p.name, plain(p.value, CASH_WORDS[p.name] || "dark"), p.value, true)), ...ownMoney(r).map(([name, value, look]) => line(name, plain(Math.max(value, 0), look), value, true))]);
   }
 
-  function nameParts() {
-    for (const [id, name] of [["sectors", "sector"], ["countries", "country"]]) graphs.table(section.querySelector(`[data-part=${id}]`), {title: `What you really own, by ${name}`, account: true, y: "Value in USD, and part of the account in %", chart: "bar", plot: [2], source: "Yahoo Finance and the funds' own lists"});
+  function nameParts(r) {
+    const whole = r.total || 1;
+    for (const [id, name] of [["sectors", "Sector"], ["countries", "Country"]]) graphs.add(section.querySelector(`[data-part=${id}]`), () => r[id].length ? {title: `What you really own, by ${name.toLowerCase()}`, account: true, y: "Part of the account, %", chart: "bar", plot: [1], source: "Yahoo Finance and the funds' own lists",
+      columns: [[name, "text"], ["Of account", "yield"], [`Value, ${shownPortfolio.currency}`, "money"], ["Owned directly", "yield"], ["Through funds", "yield"]],
+      rows: () => [...r[id].map(p => [p.name, p.value / whole, p.value, p.direct / whole, (p.value - p.direct) / whole]), ...ownMoney(r).map(([name, value]) => [name, value / whole, value])]} : null);
   }
 
   function drawFunds(r) {
@@ -276,7 +279,7 @@
     drawCompanies(r);
     drawParts(r, "sectors", "Sector", "smaller sectors", 12);
     drawParts(r, "countries", "Country", "smaller countries", 9);
-    nameParts();
+    nameParts(r);
     drawFunds(r);
     drawFindings();
     const notes = [], methods = r.funds.length ? ["companies", "sectors", "countries", "spread", "overlap", "fees", "moves"] : ["sectors", "countries", "spread"];
