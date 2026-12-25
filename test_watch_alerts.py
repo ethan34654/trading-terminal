@@ -97,7 +97,7 @@ class Risk(Kept):
         account = Account(lambda: {"total": 1000.0, "cash": 100.0, "holdings": list(holdings)}, None, None)
         with patch.object(watch_alerts.value_at_risk, "risk_limits", lambda h, t: {"var": {"95": .02, "99": .04}, "shortfall": {"95": .03, "99": .05}}), \
                 patch.object(watch_alerts.metrics, "measure", lambda h, t: {"account": {"volatility": .2, "beta": 1.1}}), \
-                patch.object(watch_alerts.portfolio_risk, "by_holding", lambda h: {"stocks": [{"symbol": "BBB", "risk": .3, "money": .6}, {"symbol": "AAA", "risk": .7, "money": .4}]}):
+                patch.object(watch_alerts.portfolio_risk, "by_holding", lambda h, t: {"stocks": [{"symbol": "BBB", "risk": .3, "money": .6}, {"symbol": "AAA", "risk": .7, "money": .4}]}):
             return judge_watch({"symbol": "", "kind": kind, "target": target, "option": option, "currency": "USD", "start": {}}, account, time.time())
 
     def test_every_measure(self):

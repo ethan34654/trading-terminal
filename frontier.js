@@ -169,6 +169,14 @@
       `<path d="${line}" fill="none" stroke="var(--panel)" stroke-width="6"/><path d="${line}" fill="none" stroke="${YOURS}" stroke-width="2.5" stroke-linejoin="round"/>${dots}${names}
        <circle id="efHover" r="6" fill="none" stroke="var(--text)" stroke-width="2" visibility="hidden"/><circle id="efMark" r="8" fill="none" stroke="var(--text)" stroke-width="2.5"/>`;
     mark();
+    graphs.add(plot, () => {
+      const {cloud, symbols} = result, mix = weights => symbols.map((_, i) => weights ? weights[i] : null);
+      const row = (what, p, at, weights) => [p.volatility, ...[0, 1, 2, 3].map(i => i === at ? p.return : null), what, ...mix(weights)];
+      return {title: `Risk and return of mixes of ${symbols.length} stocks`, symbols, account: !!result.current, y: "Expected return a year, %", x: "Risk (volatility a year), %", chart: "scatter", plot: [1, 2, 3, 4], source: "Worked out by this app from the prices of Yahoo Finance",
+        columns: [["Risk", "yield"], ["Random mixes", "yield"], ["Best mix for each risk", "yield"], ["Single stocks", "yield"], ["Named mixes", "yield"], ["What it is", "text"], ...symbols.map(s => [`Part in ${s}`, "percent"])],
+        rows: () => [row("Best return for the risk", result.best, 3, result.best.weights), row("Lowest risk", result.frontier[0], 3, result.frontier[0].weights), ...(result.current ? [row("Your mix today", result.current, 3, result.current.weights)] : []),
+          ...result.stocks.map(p => row(`All in ${p.symbol}`, p, 2)), ...result.frontier.map(p => row("Best mix for this risk", p, 1, p.weights)), ...cloud.return.map((r, i) => row("Random mix", {return: r, volatility: cloud.volatility[i]}, 0, cloud.weights[i].map(w => w / 1000)))]};
+    });
   }
   function mark() {
     if (!scale || !chosen || !$("efMark")) return;

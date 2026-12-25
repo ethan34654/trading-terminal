@@ -54,6 +54,11 @@
     : r.competitors.length ? `The app picked the ${r.competitors.length > 1 ? `${r.competitors.length} largest companies` : "only other company"} in the same industry, so some may not be real rivals.${r.industry.kind === "sector" ? " This industry has few companies, so it is worth naming your own." : ""}`
     : "Yahoo lists no other companies in its industry. Name some yourself.";
 
+  // For the line above those bars
+  const about = (r, m) => ({title: `${r.symbol}: ${m.name} against its industry and competitors`, symbols: [r.symbol], y: `${m.name}, ${{times: "times", percent: "%", change: "% change", number: "number"}[m.kind]}`, about: [["Period", m.period], ["Industry", groupName(r)]], chart: "bar", source: "Yahoo Finance",
+    columns: [["Company", "text"], [m.name, {times: "ratio", percent: "yield", change: "change", number: "ratio"}[m.kind]], ["Ticker", "text"]], rows: () => [[r.name, m.value, r.symbol], [`${r.industry.kind === "sector" ? "Sector" : "Industry"} median`, m.industry.median], ["Competitors' median", m.competitors.median],
+      ...r.competitors.filter(c => !c.problem).map(c => [c.name, m.each[c.symbol], c.symbol]).sort((a, b) => (b[1] ?? -Infinity) - (a[1] ?? -Infinity))]});
+
   // One measure as bars: the company, the two medians, then each competitor from high to low
   function bars(r, m) {
     const each = r.competitors.filter(c => !c.problem).map(c => ({name: c.name, title: `${c.name} (${c.symbol})`, value: m.each[c.symbol]}));
@@ -109,6 +114,7 @@
       const m = rows.find(x => x.name === chosen) || rows[0], shown = r.competitors.filter(c => !c.problem);
       part("peerTitle").textContent = m ? m.name : "No figures";
       part("peerBars").innerHTML = m ? `<p class="dim">${safe(m.period)}.</p>${bars(r, m)}` : "<p>Yahoo has no ratios for this company.</p>";
+      if (m) graphs.add(part("peerBars").querySelector(".peerBars"), () => about(r, m));
       part("peerTable").style.minWidth = `${360 + shown.length * 80}px`;
       let group = "";
       part("peerTable").innerHTML = `<tr><th><span class="unseen">Figure</span></th><th scope="col">${safe(r.symbol)}</th><th scope="col">${r.industry.kind === "sector" ? "Sector" : "Industry"}<small>median</small></th><th scope="col">Competitors<small>median</small></th>${shown.map(c => `<th scope="col" title="${safe(c.name)}">${safe(c.symbol)}</th>`).join("")}</tr>` +
@@ -219,6 +225,7 @@
           <p class="dim">${safe(aboutIndustry(r))} ${safe(aboutCompetitors(r))}</p>
           <div class="row"><button type="button" class="plain" data-all>All figures, and change the competitors</button><button type="button" class="plain" data-close>Close</button></div>`;
         place.closest("dl").after(panel);
+        graphs.add(panel.querySelector(".peerBars"), () => about(r, m));
       }
     }
   }

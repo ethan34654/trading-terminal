@@ -141,6 +141,14 @@
   const bandLine = () => chart.addLineSeries({color: BLUE, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
   const [upper, lower] = [bandLine(), bandLine()];
   let levelLines = [];
+  moreLines = () => on("bands") && data ? [["Upper Bollinger Band", upper.data()], ["Lower Bollinger Band", lower.data()]] : [];    // for the Excel file of the chart
+  // The same for a chart below it. kinds: [[name, how to find it in a day's numbers], ...]
+  function namePane(pane, name, y, about, kinds) {
+    const {symbol, interval, period} = shown, daily = interval === "1d";
+    graphs.add(pane, () => !data || !bars.length ? null : {title: `${name} of ${symbol}, ${CANDLES[interval]} candles, ${SIZES[interval].ranges[period] || period}`, symbols: [symbol], about: [["How it is worked out", about]], y, x: daily ? "Trading day" : "Date and time where it trades",
+      source: "Worked out by this app from the prices of Yahoo Finance", columns: [[daily ? "Date" : "Date and time", daily ? "date" : "minute"], ["Closing price", "price"], ...kinds.map(([title]) => [title, "number"])], plot: kinds.map((_, i) => i + 2),
+      rows: () => bars.map(b => { const d = days.get(b.time); return [b.time, b.close, ...kinds.map(([, find]) => d ? find(d) : null)]; })});
+  }
 
   // ---------------------------------------------------------------- the RSI and MACD charts below it
   let over = null;     // the chart under the pointer. The others only copy its crosshair
@@ -304,12 +312,15 @@
     upper.setData(bands ? column("upper") : []);
     lower.setData(bands ? column("lower") : []);
     if (on("rsi")) {
+      namePane($("taRsi").querySelector(".taPane"), "RSI", "Index from 0 to 100", `The relative strength index over 14 ${unit()}s. 70 or more is called overbought, 30 or less oversold.`, [["RSI", d => d.rsi]]);
       panes.rsi.main.setData(column("rsi"));
       panes.rsi.marks.set(!data ? [] : data.divergences.filter(x => at.has(x.from) && at.has(x.to)).map(x =>
         ({i1: at.get(x.from), i2: at.get(x.to), p1: x.rsi[0], p2: x.rsi[1], color: x.kind === "bullish" ? UP : DOWN, dash: [5, 3], width: 2})));
     }
     if (on("macd")) {
       const p = panes.macd;
+      namePane($("taMacd").querySelector(".taPane"), "MACD", `Price, ${currentCurrency}`, `The 12-${unit()} average of the price minus the 26-${unit()} one. The signal is its 9-${unit()} average.`,
+        [["MACD", d => d.macd], ["Signal", d => d.signal], ["MACD minus signal", d => d.signal === null ? null : d.macd - d.signal]]);
       p.chart.applyOptions({localization: {priceFormatter: n => fixed(n, digits())}});
       p.main.setData(column("macd"));
       p.signal.setData(column("signal"));

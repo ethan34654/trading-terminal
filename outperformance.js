@@ -102,6 +102,9 @@
 
   const scale = (low, high) => { const t = roundTicks(low, high); return {...t, write: n => signedTick(n, t.digits)}; };
 
+  // For the lines above the graphs
+  const aboutIt = r => ({account: true, y: "Percentage points", about: [["Compared with", r.name], ["Period", `${day(r.from)} to ${day(r.to)}`]], source: "Yahoo Finance and iShares Canada"});
+
   // From the index's return, one reason at a time, to yours
   function drawSteps(r) {
     let at = r.index;
@@ -119,6 +122,7 @@
       <div class="whyBar">${lines}<i class="${s.whole ? "all" : tone(s.n)}" style="left:${x(Math.min(s.from, s.to))}%;width:${Math.abs(s.to - s.from) / span * 100}%"></i></div>
       <span>${s.whole ? signedPct(s.to, 2) : colored(s.n)}</span></div>`).join("") +
       `<div class="whyStep" aria-hidden="true"><span></span><div class="whyScale">${ticks.map(n => `<span style="left:${x(n)}%">${write(n)}</span>`).join("")}</div><span></span></div>`;
+    graphs.add($("whySteps"), () => ({title: `From the return of the ${r.name} to yours`, ...aboutIt(r), chart: "bar", plot: [1], columns: [["Step", "text"], ["Percentage points", "ratio"], ["Return so far, %", "ratio"]], rows: () => steps.map(s => [s.name, (s.whole ? s.to : s.n) * 100, s.to * 100])}));
   }
 
   const partsOf = effects => PARTS.map(p => ({...p, n: p.keys.reduce((sum, key) => sum + effects[key], 0)}));
@@ -139,6 +143,8 @@
     $("whyPlot").innerHTML = ticks.map(n => `<hr class="${n ? "" : "zero"}" style="top:${y(n)}%">`).join("") + columns.map((c, i) =>
       `<button type="button" data-at="${i}" aria-label="${c.name}: ${points(c.gap)} points against the index">${c.pieces.map(p => `<i style="top:${y(p.to)}%;height:${y(p.from) - y(p.to)}%;background:${p.color}"></i>`).join("")}<em style="top:${y(c.gap)}%"></em></button>`).join("");
     const every = Math.ceil(columns.length / Math.max(2, Math.floor((section.clientWidth - 90) / 84)));
+    graphs.add($("whyColumns"), () => ({title: `Why you beat or trailed the ${r.name}, by ${unit}`, ...aboutIt(r), x: `Each ${unit}`, chart: "stacked", plot: PARTS.map((_, i) => i + 1),
+      columns: [["Period", "text"], ...PARTS.map(p => [p.name, "ratio"]), ["Your return minus the index's", "ratio"], ["Your return, %", "ratio"], [`${r.name}, %`, "ratio"]], rows: () => columns.map(c => [c.name, ...partsOf(c.effects).map(p => p.n * 100), c.gap * 100, c.yours * 100, c.index * 100])}));
     $("whyNames").innerHTML = columns.map((c, i) => `<span>${i % every ? "" : c.name.replace("Week of ", "")}</span>`).join("");
     const show = e => {
       const at = e.target.closest?.("button")?.dataset.at;
@@ -165,6 +171,8 @@
     table($("whyStocks"), ["Stock", "Effect", "Its return", "Compared with", "Which returned", "Part of your account"], r.stocks.map(s =>
       `<tr><td><button type="button" class="link" data-show="${safe(s.symbol)}" title="Open this stock">${safe(s.symbol)}</button><div class="whyLine"><i class="${tone(s.effect)}" style="left:${x(Math.min(0, s.effect))}%;width:${Math.abs(s.effect) / span * 100}%"></i><b style="left:${x(0)}%"></b></div></td>
         <td>${colored(s.effect)}</td><td>${change(s.return)}</td><td>${safe(against(s))}</td><td>${change(s.against)}</td><td>${pct(s.weight)}</td></tr>`));
+    graphs.table($("whySectors"), {title: `Your sectors against the ${r.name}`, ...aboutIt(r), y: "Part of your account and of the index, %", chart: "bar", plot: [1, 2]});
+    graphs.table($("whyStocks"), {title: "Your stocks against their sectors", ...aboutIt(r), y: "Effect in percentage points", chart: "bar", plot: [1]});
     $("whyMoneyBox").hidden = !r.currencies.length;
     table($("whyMoney"), ["Currency", "Added to your return", "Added to the index's", "Effect"], r.currencies.map(c => `<tr><td>${safe(c.name)}</td><td>${colored(c.yours)}</td><td>${colored(c.index)}</td><td>${colored(c.effect)}</td></tr>`));
   }

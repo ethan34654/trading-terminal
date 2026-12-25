@@ -66,6 +66,8 @@
 
   // ---------------------------------------------------------------- writing numbers
   const price = (c, v) => c.sign ? c.sign + v.toLocaleString("en-US", {minimumFractionDigits: c.digits, maximumFractionDigits: c.digits}) : `${v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})}¢`;
+  const SOURCES = "Yahoo Finance, and the International Monetary Fund for coal and nickel";    // for the Excel files
+  const unitOf = c => `${c.sign === "€" ? "euros" : c.sign ? "US dollars" : "US cents"} ${c.unit.replace("cents ", "")}`;
   const month = iso => day(iso, {month: "short", year: "numeric"});
   const dated = c => c.monthly ? `${month(c.date)} average` : day(c.date, {month: "short", day: "numeric"});
   const paint = (color, strength) => `background:color-mix(in srgb,${color} ${Math.round(Math.min(1, strength) * 60)}%,transparent)`;
@@ -100,7 +102,7 @@
   // ---------------------------------------------------------------- one commodity
   const charts = {};
   const timeOf = t => typeof t === "string" ? t : t ? `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}` : null;
-  function line(id, rows, label, write, says) {
+  function line(id, rows, label, write, says, about) {    // about: what it shows, see graphs.lines
     const made = charts[id] ||= (() => {
       const chart = newChart($(id), {label}), series = chart.addLineSeries({color: BLUE, lineWidth: 2, priceLineVisible: false});
       const made = {chart, series};
@@ -114,6 +116,8 @@
     made.series.applyOptions({priceFormat: {type: "custom", minMove: 0.0001, formatter: write}});
     made.series.setData(made.rows.map(([time, value]) => ({time, value})));
     made.chart.timeScale().fitContent();
+    const now = made.rows, length = $("comSpan").selectedOptions[0].text;
+    graphs.add($(id), () => graphs.lines({...about, title: `${about.title}, ${length}`, source: one().monthly ? "International Monetary Fund, from FRED" : "Yahoo Finance"}, [{name: about.name, points: now}]));
     $(`${id}Read`).textContent = says(null);
   }
 
@@ -125,11 +129,13 @@
       ...(c.swing === null ? [] : [["Volatility, past year", pct(c.swing, 0), "From daily changes, a year"]]), ...(c.month_swing === null ? [] : [["Usual month", `±${pct(c.month_swing)}`, "Middle change of the average price, 5 years"]])];
     $("comFacts").innerHTML = facts.map(([name, value, about]) => `<div>${name}<b>${value}</b>${about}</div>`).join("");
     $("comPriceTitle").textContent = c.monthly ? "Average price of each month" : "Price";
-    line("comPrice", c.points, "Price of the chosen commodity over time", v => price(c, v), row => row ? `${c.monthly ? month(row[0]) : day(row[0])}: ${price(c, row[1])}` : c.monthly ? "One point for each month." : "One point for each week.");
+    line("comPrice", c.points, "Price of the chosen commodity over time", v => price(c, v), row => row ? `${c.monthly ? month(row[0]) : day(row[0])}: ${price(c, row[1])}` : c.monthly ? "One point for each month." : "One point for each week.",
+      {title: `${c.name}: ${c.monthly ? "average price of each month" : "price"}`, name: "Price", y: `Price, ${unitOf(c)}`, kind: "price"});
     $("comDaily").hidden = c.monthly;
     $("comMonthly").hidden = !c.monthly;
     if (c.monthly) return;
-    if (found) line("comSwing", found.swings, "Volatility of the chosen commodity over time", v => pct(v, 0), row => row ? `${day(row[0])}: ${pct(row[1], 0)} a year` : "Volatility over the three months before each day.");
+    if (found) line("comSwing", found.swings, "Volatility of the chosen commodity over time", v => pct(v, 0), row => row ? `${day(row[0])}: ${pct(row[1], 0)} a year` : "Volatility over the three months before each day.",
+      {title: `${c.name}: volatility`, name: "Volatility", y: "Volatility over 3 months, % a year", kind: "yield"});
     drawCurve(c, found);
   }
 
@@ -171,6 +177,8 @@
       ${names.map(r => `<text x="${x(r)}" y="${tall - 6}" text-anchor="${r === rows[0] ? "start" : "middle"}">${month(r.month)}</text>`).join("")}
       <path d="${path("before")}" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="4 4"/><path d="${path("price")}" fill="none" stroke="${BLUE}" stroke-width="2"/>
       ${rows.map(r => `<circle cx="${x(r)}" cy="${y(r.price)}" r="4" fill="${BLUE}" stroke="var(--panel)" stroke-width="2"/>`).join("")}<line id="comCross" y1="${top}" y2="${tall - bottom}" stroke="var(--dim)" visibility="hidden"/></svg>`;
+    graphs.add(box, () => ({title: `${c.name}: futures prices by delivery month`, y: `Price, ${unitOf(c)}`, x: "Delivery month", about: [["Prices of", day(curve.day)], ["Exchange", details[c.id].contract.exchange]], source: "Yahoo Finance", plot: [1, 2],
+      columns: [["Delivery", "date"], ["Price", "price"], ["Price a month earlier", "price"], ["Contracts traded, past month", "number"]], rows: () => rows.map(r => [`${r.month.slice(0, 7)}-01`, r.price, r.before, r.traded])}));
     const idle = "Point at a month for its price.", cross = $("comCross");
     $("comCurveRead").textContent = idle;
     box.onpointermove = box.onpointerdown = e => {
@@ -215,15 +223,24 @@
       const v = c.years[y];
       return v === undefined ? "<td></td>" : `<td style="${paint(`var(--${v < 0 ? "down" : "up"})`, Math.abs(v) / 0.6)}">${signedPct(v, 0)}</td>`;
     }).join("")}</tr>`).join("");
+    nameYears();
   }
 
+  const nameYears = () => graphs.add($("comYears").closest(".scroll,.wide") || $("comYears"), () => ({title: "How each commodity's price changed, year by year", y: "Commodity", x: "Change in price in the year, %", chart: "", source: SOURCES,
+    columns: [["Commodity", "text"], ...data.years.map((y, i) => [`${y}${i === data.years.length - 1 ? " so far" : ""}`, "yield"])], rows: () => data.rows.map(c => [c.name, ...data.years.map(y => c.years[y])])}));
   const press = (box, by) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.by === by));
   function drawSwings() {
     const by = chosen.swing, rows = data.rows.filter(r => r[by] !== null), grid = barGrid(0, Math.max(...rows.map(r => r[by])), pctTick);
     press($("comSwingBy"), by);
     $("comSwingSays").textContent = by === "swing" ? "Volatility a year, from daily changes. Coal and nickel aren't here, because they only have monthly prices." : "The middle size of the change from one month's average price to the next.";
     $("comBars").innerHTML = `<div class="comBars">${groups(rows).map(([name, own]) => `<h3>${name}</h3><div>${grid.lines}</div>${own.sort((a, b) => b[by] - a[by]).map(r => `<span>${r.name}</span><div class="comBar">${grid.lines}<em style="left:${grid.at(r[by])}%">${pct(r[by], by === "swing" ? 0 : 1)}</em><i style="width:${grid.at(r[by])}%"></i></div>`).join("")}`).join("")}<span></span>${grid.scale}</div>`;
+    nameSwings();
   }
+  const nameSwings = () => graphs.add($("comBars"), () => {
+    const by = chosen.swing, rows = data.rows.filter(r => r[by] !== null).sort((a, b) => b[by] - a[by]);
+    return {title: by === "swing" ? "Volatility of each commodity, past year" : "Usual change of each commodity from month to month", y: "Commodity", x: by === "swing" ? "Volatility, % a year" : "Middle size of a month's change, %", chart: "bar", plot: [2], source: SOURCES,
+      columns: [["Commodity", "text"], ["Group", "text"], [by === "swing" ? "Volatility a year" : "Usual change in a month", "yield"]], rows: () => rows.map(r => [r.name, r.group, r[by]])};
+  });
   $("comSwingBy").onclick = e => { if (data && e.target.dataset.by) chosen.swing = e.target.dataset.by, keep(), drawSwings(); };
 
   function drawPairs() {
@@ -233,6 +250,8 @@
     $("comTogether").innerHTML = "";
     if (!r) return $("comPairsSays").textContent = "There aren't enough prices for this right now. Try again in 15 minutes.";
     $("comPairsSays").textContent = chosen.pairs === "days" ? `${r.count} trading days up to ${day(r.to)}. Coal and nickel aren't here, because they only have monthly prices.` : `Changes in the average price of ${r.count} months, ${month(r.from)} to ${month(r.to)}.`;
+    graphs.add($("comTogether").closest(".scroll"), () => ({title: "Commodities that move together", y: "Correlation, from −1 to 1", about: [["Compared", chosen.pairs === "days" ? "Daily changes, past year" : "Monthly changes, 5 years"], ["Up to", day(r.to)]], chart: "", source: SOURCES,
+      columns: [["Commodity", "text"], ...r.ids.map(id => [name(id), "number"])], rows: () => r.matrix.map((row, i) => [name(r.ids[i]), ...row])}));
     $("comTogether").innerHTML = `<tr><th><span class="unseen">Commodity</span></th>${r.ids.map(id => `<th scope="col"><span>${safe(short(id))}</span></th>`).join("")}</tr>` + r.matrix.map((row, i) => `<tr><td>${safe(short(r.ids[i]))}</td>${row.map((v, j) => i === j ? "<td></td>"
       : v === null ? "<td>n/a</td>" : `<td style="${paint(v < 0 ? ORANGE : BLUE, Math.abs(v))}" title="${safe(short(r.ids[i]))} and ${safe(short(r.ids[j]))}: ${fixed(v, 2)}">${fixed(Math.round(v * 100) / 100 || 0, 2).replace("0.", ".")}</td>`).join("")}</tr>`).join("");
   }

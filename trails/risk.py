@@ -48,8 +48,12 @@ def metrics(r):
     vol = "Standard deviation of daily returns × √252"
     ratio = lambda x: [*average(x), safe, ("Volatility", x.get("volatility"), "percent", CALCULATED, vol, end)]
     rows = lambda make: {n: detail(make(x)) for n, x in names.items()}
+    more = r.get("others")
+    if more:
+        volatility = figure("Volatility of your account", "Standard deviation of the account's daily returns × √252. Each day's return = sum of (size of a position ÷ account value) × the return of what it moves with",
+                            [days, ("Counted next to your stocks", ", ".join(more["kinds"]), "text", CALCULATED, YOURS, None)], [WEIGHTS, *more["notes"]], as_of=end, missing=SHORT, **gap)
     return [
-        figure("Volatility of your account", "Volatility of your stocks × part of your account in them, because cash doesn't move", [days, ("Volatility of your stocks", together.get("volatility"), "percent", CALCULATED, "Without the cash", end), ("Part of your account in stocks", in_stocks, "percent", CALCULATED, "Value of your stocks ÷ account value", None)], [WEIGHTS], as_of=end, missing=SHORT, **gap),
+        volatility if more else figure("Volatility of your account", "Volatility of your stocks × part of your account in them, because cash doesn't move", [days, ("Volatility of your stocks", together.get("volatility"), "percent", CALCULATED, "Without the cash", end), ("Part of your account in stocks", in_stocks, "percent", CALCULATED, "Value of your stocks ÷ account value", None)], [WEIGHTS], as_of=end, missing=SHORT, **gap),
         figure("Beta of your account", beta, beta_inputs(account), [WEIGHTS], as_of=end, missing=SHORT, **gap),
         figure("Sharpe ratio of your stocks", sharpe, ratio(together), [WEIGHTS], as_of=end, missing=SHORT, **gap),
         figure("Sortino ratio of your stocks", sortino, ratio(together)[:-1], [WEIGHTS], as_of=end, missing=SHORT, **gap),
@@ -61,7 +65,7 @@ def metrics(r):
 
 def value_at_risk(r):
     inputs, end, gap = as_inputs(r["method"]), r["to"], left_out(r["left_out"])
-    notes, period = [WEIGHTS, *r["method"]["notes"]], r["period"]
+    notes, period = [WEIGHTS, *r["method"]["notes"], *(r.get("others") or {}).get("notes", [])], r["period"]
     var = ("Value at risk", r["var"], "percent", CALCULATED, "Of the account", end)
     count = max(1, round(r["separate"]))
     few = [f"Only about {count} separate {period}s were this bad, so the answer hangs on a few events."] if r["few"] else []
@@ -82,16 +86,18 @@ def value_at_risk(r):
 def by_holding(r):
     inputs, end, gap = as_inputs(r["method"]), r["to"], left_out(r["left_out"])
     stocks = {s["symbol"]: s for s in r["stocks"]}
-    own = {s: detail([("Money", x["money"], "percent", CALCULATED, "Part of your stocks", None), ("Own volatility", x["volatility"], "percent", CALCULATED, CLOSES, end),
-                      ("Volatility of your stocks", r["volatility"], "percent", CALCULATED, "All of them together", end)]) for s, x in stocks.items()}
-    parts = "Weight × covariance with all your stocks ÷ variance of all your stocks"
-    both = [("If they all moved in step", r["separately"], "percent", CALCULATED, "Each stock's volatility × its weight, added up", end), ("Volatility of your stocks", r["volatility"], "percent", CALCULATED, CLOSES, end)]
+    more = r.get("others")
+    whole, weights = ("your account", [WEIGHTS, *more["notes"]]) if more else ("your stocks", [WEIGHTS])
+    own = {s: detail([("Money", x["money"], "percent", CALCULATED, f"Part of {whole}", None), ("Own volatility", x["volatility"], "percent", CALCULATED, CLOSES, end),
+                      (f"Volatility of {whole}", r["volatility"], "percent", CALCULATED, "All of them together", end)]) for s, x in stocks.items()}
+    parts = f"Weight × covariance with {whole if more else 'all your stocks'} ÷ variance of {whole if more else 'all your stocks'}"
+    both = [("If they all moved in step", r["separately"], "percent", CALCULATED, "Each stock's volatility × its weight, added up", end), (f"Volatility of {whole}", r["volatility"], "percent", CALCULATED, CLOSES, end)]
     return [
-        figure("Volatility of your stocks", "√(weights × covariances of daily returns × weights) × √252", inputs, [WEIGHTS], as_of=end, missing=SHORT, **gap),
+        figure(f"Volatility of {whole}", "√(weights × covariances of daily returns × weights) × √252", inputs, weights, as_of=end, missing=SHORT, **gap),
         figure("If they all moved in step", "Sum of weight × own volatility", as_of=end, missing=SHORT),
-        figure("Removed by spreading", "1 − volatility of your stocks ÷ volatility if they all moved in step", both, as_of=end),
-        figure("Average loss on the worst days", "Average return of your stocks on the worst 5% of days", inputs[1:4], [WEIGHTS], as_of=end),
-        figure("Money", "Value ÷ value of all your stocks", source=YOURS), figure("Risk", parts, inputs, as_of=end, rows=own, missing=SHORT),
+        figure("Removed by spreading", f"1 − volatility of {whole} ÷ volatility if they all moved in step", both, as_of=end),
+        figure("Average loss on the worst days", f"Average return of {whole} on the worst 5% of days", inputs[1:4], weights, as_of=end),
+        figure("Size" if more else "Money", "Value ÷ account value. For an option, the value of the shares it moves like" if more else "Value ÷ value of all your stocks", source=YOURS), figure("Risk", parts, inputs, as_of=end, rows=own, missing=SHORT),
         figure("Risk for its size", "Risk ÷ money. Above 1, it adds more risk than its size", as_of=end), figure("Loss on the worst days", "Weight × its average return on those days ÷ the average of all your stocks on them", as_of=end),
         figure("Own volatility", "Standard deviation of its daily returns × √252", source=CLOSES, as_of=end), figure("Volatility of all if you sold it", "Volatility of your stocks with this one as cash", source=CLOSES, as_of=end),
     ]
@@ -106,11 +112,11 @@ def factors(r):
         figure("Risk from the whole market", part, inputs, **fit, **gap), figure("Risk from the other factors", part + ", added up for size, value, quality, investment and momentum", inputs, **fit),
         figure("Risk from your own picks", "1 − the part of the moves that the factors explain (R²)", inputs, **fit),
         figure("Exposure", m["formula"], inputs, m["notes"], **fit), figure("Part of the risk", part, inputs, **fit), figure("Return from it, a year", "Exposure × the factor's average daily return × 252", **fit),
-        figure("Your stocks", "Slope of your weekly returns on the change, next to the S&P 500 × the size of the change", inputs[2:3], kind=ESTIMATE, as_of=r["economy_to"], missing="A market without a year of prices is left out."),
+        figure("Your account" if r.get("others") else "Your stocks", "Slope of your weekly returns on the change, next to the S&P 500 × the size of the change", inputs[2:3], kind=ESTIMATE, as_of=r["economy_to"], missing="A market without a year of prices is left out."),
         figure("Likely range", "The estimate ± about 2 standard errors", kind=ESTIMATE, as_of=r["economy_to"]),
         figure("Moves explained", "R² of the fit on the six factors", inputs[:2], **fit),
         *[figure(name, "Exposure: how much it moved when the factor moved 1%, with the other factors held still", inputs[:2], **fit) for name in ("Market", "Size", "Value", "Quality", "Investment", "Momentum")],
-        figure("Part of your stocks", "Value ÷ value of all your stocks", source=YOURS),
+        figure("Part of your account", "Value ÷ account value", source=YOURS) if r.get("others") else figure("Part of your stocks", "Value ÷ value of all your stocks", source=YOURS),
     ]
 
 
@@ -146,7 +152,7 @@ def stress(r):
     money = f", in {r['currency']} at the exchange rates of those days (Federal Reserve, through FRED)" if r["currency"] != "USD" or r["converted"] else ""
     return [
         figure("S&P 500", "Return from the high to the low, by closing prices, with dividends" + money, source=f"^SP500TR, {YAHOO}", rows={n: detail(as_of=c["to"]) for n, c in names.items()}),
-        figure("Your account", "Sum of each stock's value today × its change in that crash" + money, source=CLOSES, notes=beta, rows=rows), figure("Change", "What today's account would have lost ÷ account value", source=CLOSES, notes=beta, rows=rows),
+        figure("Your account", "Sum of each stock's value today × its change in that crash" + money, source=CLOSES, notes=[*beta, *(r.get("others") or {}).get("notes", [])], rows=rows), figure("Change", "What today's account would have lost ÷ account value", source=CLOSES, notes=beta, rows=rows),
         figure("S&P 500 back at its high", "First day that the index closed at its old high again, in US dollars", source=f"^SP500TR, {YAHOO}"),
     ]
 
@@ -201,14 +207,15 @@ def optimize(r):
 def montecarlo(r):
     end = r["to"]
     both = [("Simulated futures", r["runs"], "number", ASSUMPTION, "Fixed in the app", None), ("Account value", r["start"], "money", CALCULATED, "The latest prices", None), ("Part in stocks", r["in_stocks"], "percent", CALCULATED, "The rest is cash that earns nothing", None),
-            ("Added each month", r["monthly"], "money", CHOICE, "The box above", None), ("Years", r["years"], "number", CHOICE, "The box above", None), ("Past returns", f"{r['from']} to {end}", "text", PRICE, CLOSES, end)]
+            ("Added each month", r["monthly"], "money", CHOICE, "The box above", None), ("Years", r["years"], "number", CHOICE, "The box above", None), ("Past returns", f"{r['from']} to {end}", "text", PRICE, CLOSES, end),
+            *([("Counted next to stocks", ", ".join(r["others"]["kinds"]), "text", CALCULATED, YOURS, None)] if r.get("others") else [])]
     guess = {"kind": ESTIMATE, "as_of": end, "missing": SHORT}
     repeat = ["The random numbers start the same way every time, so the same inputs give the same result."]
     safe = ("Safe rate", r["risk_free"], "percent", PRICE, f"10-year US Treasury yield, {YAHOO}" if r["risk_free_day"] else "Stand-in", r["risk_free_day"])
     ordinary = [safe, ("Beta of your stocks", r["beta"], "number", CALCULATED, CLOSES, end), ("Premium for the risk", r["premium"], "percent", ASSUMPTION, "Fixed in the app", None), ("Part in stocks", r["in_stocks"], "percent", CALCULATED, YOURS, None)]
     share = lambda what: figure(what[0], what[1], both, repeat, **guess, mark=ESTIMATED, why="A simulation from past returns, not a forecast.")
     return [
-        figure("Average return a year", "Past average: average daily return × 252. Ordinary: (safe rate + beta × premium for the risk) × part in stocks", ordinary, **guess),
+        figure("Average return a year", "Past average: average daily return × 252. Ordinary: (safe rate + beta × premium for the risk) × part in stocks" + ". Plus the yield of bonds and what short positions and options are expected to make or lose" * bool(r.get("others")), ordinary, **guess),
         *map(share, [("Chance of reaching", "Futures that end at or above your goal ÷ all futures"), ("Middle result", "Half of the futures end above it"), ("90% of the runs end between", "The 5th and 95th percentile of the end values"),
                      ("Chance of ending with less than you put in", "Futures that end below what you put in ÷ all futures"), ("The worst 1 run in 20", "What you put in − the 5th percentile of the end values"),
                      ("Biggest drop along the way, typical run", "The middle of each future's largest fall from a high"), ("Biggest drop along the way, worst 1 run in 20", "The 95th percentile of each future's largest fall"),

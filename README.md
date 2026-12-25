@@ -17,7 +17,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
 | **Portfolio** | Holdings, single bonds and other currencies, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, trading journal, transaction log, reports and export |
-| **Ideas** | Stock ideas, the test of their rules, and the stock screener |
+| **Ideas** | Stock ideas to buy, which of your own stocks to consider selling, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
@@ -48,7 +48,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
 - **Dividend reinvestment:** a switch that puts new dividends back into the stock that paid them.
 - **Cash flow:** cash added, cash withdrawn and dividends by month or year.
-- **Tax estimate:** what your gains and dividends would cost in tax in your country, and what selling a stock now would add.
+- **Tax estimate:** what your gains, dividends and interest would cost in tax in your country, and what selling a stock now would add.
 - **Several portfolios:** up to 10 separate accounts, each with its own cash, trades, orders, alerts and journal.
 - **Currencies:** a portfolio can count in US or Canadian dollars, euros, pounds and six other currencies, and hold stocks from other countries, such as RY.TO.
 - **Paper trading:** buy and sell whole shares, with holdings, a pie chart of them by value, average cost, profit and loss, what moved your account today, and recent trades.
@@ -57,6 +57,8 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
 - **Reports and export:** an Excel report about your portfolio, the market and the economy, with charts and tables. Lists can be saved as CSV.
+- **Excel button on every graph:** each graph says what it shows and has a small button that saves its numbers as an Excel file, for the view that is open, such as the 1-hour candles.
+- **Over time:** what your account was worth by minute, hour or day, with the gain over any range.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
 - **Profit by stock:** which stocks added to your return and which cost you, counting sold ones and dividends.
@@ -82,6 +84,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Earnings reactions:** how a stock moved in the days and weeks after past reports, after beats and after misses.
 - **Dividend center:** a stock's dividend history and growth, whether the company can afford it, and what reinvesting could do.
 - **Stock ideas:** stocks that pass a set of simple rules, with reasons and share amounts that fit your cash.
+- **Stocks to consider selling:** which of your own stocks fail those checks or have become too large a part of your account, with reasons and the number of shares.
 - **Stock screener:** your own filters over about 3,200 US stocks, with alerts in the app when a new stock passes a saved screen.
 - **ETFs and funds:** what a fund holds, what it costs, and how much any two funds have in common, for US and Canadian funds.
 - **Company comparison:** 2 to 5 companies side by side, with the leader in value, growth, profit, debt and past performance highlighted.
@@ -163,7 +166,7 @@ The layout is kept in `trades.db`.
 - **Its own in each portfolio:** cash, trades, orders, alerts, dividends, reinvestment, targets, recorded mergers and journal. Orders, alerts and reinvestment keep working in the portfolios you aren't looking at.
 - **Shared by all:** watchlist, saved screens and articles, and the dashboard's layout.
 - **Currency:** you choose it when you create a portfolio, and it can't be changed later. The first one is in US dollars.
-- **Stocks in another currency** are converted at the exchange rate of the day, without a fee. Holdings show both amounts, and how much of a gain comes from the exchange rate alone.
+- **Stocks in another currency** are converted at the exchange rate of the day, without a fee. If you hold money in the stock's currency, you can pay with that instead, and a sale can bring in that currency: pick it under **Money to use**, next to Buy. Holdings show both amounts, and how much of a gain comes from the exchange rate alone.
 - **Tickers** from other markets need Yahoo's ending, such as `RY.TO` for Toronto or `VOD.L` for London.
 
 Rates come from Yahoo and can be delayed.
@@ -243,7 +246,20 @@ The buttons above the price chart switch each tool on or off, and the app rememb
 
 A turning point needs five later days to confirm it, so a divergence or a new level always shows up at least five trading days late. It would not have been visible on the day itself. A crossover from today can still disappear before the market closes.
 
-### Performance against the S&P 500
+### Your portfolio over time
+
+A graph of what your account was worth, in the Portfolio tab. One point is a minute, an hour or a day, and you pick the range.
+
+- **Gains** count from the dashed line: the close before the range, or your money before your first trade. Cash you add or withdraw moves the line, but isn't a gain or a loss. **Gain or loss** at the top draws only the gain.
+- **Minutes and hours** cover US market hours. Yahoo keeps 1-minute prices for about a week. Each trade counts from the minute you made it.
+- **One price a day** is all there is for exchange rates, bonds, options and money in other currencies, so those change at the end of each day.
+- **It updates** every 3 minutes while it is on screen, every 15 at night and on weekends, and after a trade.
+
+### Your account against the indexes
+
+One section with two graphs. **S&P 500** and **All indexes** at the top switch between them.
+
+#### The S&P 500
 
 ![Account value and the same money in the S&P 500, as two lines over the first trading day](docs/screenshots/performance.png)
 
@@ -286,6 +302,9 @@ Choose the country you live in and answer its questions, such as your province o
 
 - **The cost of a sale** follows each country's rule: average cost in Canada, matching with recent purchases first in the UK, and oldest shares first elsewhere.
 - **Losses** lower gains and carry forward. The rules in Canada, the US and the UK for buying a stock back within 30 days are included.
+- **Bonds:** interest is taxed like income in most countries, and what you paid the seller for built-up interest comes off it. A gain counts like that of a stock, except in Australia and India, and in Germany in its own way.
+- **Other currencies:** a gain counts in Australia, Canada (above C$200 a year), India and the US. Germany's and the UK's are listed but not taxed here. Paying for a stock with such money counts as selling it.
+- **Not included:** short positions and options.
 - **Dividends** are treated as coming from US companies. The US keeps part of them, and that counts towards the tax at home.
 - **Exchange rates** of each day are used, so a gain can come from the rate alone.
 - **Tax years** follow the country, for example April 6 to April 5 in the UK.
@@ -313,7 +332,9 @@ The journal shows your last 100 trades. Pick **Last 500** or **All time** above 
 
 Notes are saved in `trades.db` on your computer, next to your trades.
 
-### Returns against benchmarks
+### All indexes
+
+The second graph of **Your account against the indexes**. The table shows what the same money would be worth in each benchmark, what it would have earned, and how far you are ahead or behind in money and percent. **Percent** and **Money** switch what the graph shows.
 
 Percentages count from the last close before your first trade, with dividends on every side. Every result is turned into your portfolio's currency. Pick up to 6 benchmarks from the library, or type another ticker. Each one is a line on the chart next to your account. The library also shows each one's past returns. A few indices only come without dividends, and say so. Cash you add or withdraw doesn't count as a return.
 
@@ -372,7 +393,7 @@ Your largest companies and sectors are in Portfolio X-ray, which also counts wha
 
 The biggest drop is the largest fall from a high to a later low since your first trade, using each day's closing value and the latest prices. A fall that recovers within the same day isn't counted. Cash you add or withdraw doesn't count as a rise or a drop.
 
-**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the average 3-month government rate of that year, in your portfolio's currency. A stock needs a year of prices to be included.
+**Volatility, beta, Sharpe ratio and Sortino ratio** show how the stocks and other positions you hold today would have moved over the past year. They are not your account's results. Volatility and beta count your cash, and the two ratios leave it out. The safe rate is the average 3-month government rate of that year, in your portfolio's currency. A stock needs a year of prices to be included.
 
 ### Suggested mix
 
@@ -524,6 +545,17 @@ A small chart in each idea shows its past year, with dividends counted.
 
 To limit requests to Yahoo, company figures are kept for 6 hours. Only the prices of the suggested stocks update every 3 minutes.
 
+### Your stocks to consider selling
+
+The app checks every stock you own, and suggests a sale in two cases:
+
+- **Sell all** of a stock whose price is below its 200-day average and that scores below 40 out of 100. The score uses the same checks as the ideas to buy.
+- **Sell part** of a company that is more than 15% of your account, to bring it back to 10%. Funds are left out, because they hold many companies.
+
+Buying takes a score of 60 and selling a score below 40, so a stock in between is simply kept. A figure that Yahoo doesn't have is left out of the score here. With under half of the points known, there is no score and no suggestion to sell all. Real estate and utilities don't get a score either.
+
+Each card shows the reasons on both sides and the profit or loss you would lock in, before tax. **Stocks you can keep** says why each of the others stays. Nothing is sold unless you press Sell. The rules haven't been tested on past prices.
+
 ### Stock idea test
 
 Click **Run the test** to see how the rules would have done. It covers only the price trend part, 30 of the score's 100 points. Yahoo doesn't show what a company's profits, cash flow and debt looked like on a past day, and using today's would let the test see the future.
@@ -658,7 +690,8 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 **Short positions and options** in the Portfolio tab lists what is open, with its profit or loss, and closes it.
 
 - **Included everywhere it counts:** your account value, return, the comparison with the S&P 500, profit by stock, cash, transaction log and export.
-- **Counted as cash,** as if you closed them now: portfolio risk, analytics, X-ray, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
+- **In the risk tools,** a short position counts the other way round from a stock, and an option as the shares it moves like right now (its delta). Value at risk and the stress test price options again for every move, because they don't move in a straight line. This covers portfolio risk, most analytics, Monte Carlo and the risk alerts.
+- **Counted as cash,** as if you closed them now: X-ray, the efficient frontier, liquidity, suggested mix and the forecast of your portfolio. These sections say so when you have such positions.
 - **Left out:** the tax estimate and the trading journal.
 - **Not like real life:** there are no fees for borrowing or trading and no interest, shares can always be borrowed, options are never used early, and there are no limit or stop orders for shorts and options. Prices are delayed. On days without a saved option price, your charts use an estimate from the same kind of model as the options page.
 
@@ -699,7 +732,7 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 
 All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs, what it pays and what happens to your free cash.
 
-**Bonds:** click one under Find a bond in the Bonds tab, and buy it in the calculator. To sell it, use **Bonds and currencies** in the Portfolio tab.
+**Bonds:** click **Buy** next to one under Find a bond in the Bonds tab. The search goes by who issued the bond, and says what to try when it finds nothing. To sell it, use **Bonds and currencies** in the Portfolio tab.
 
 - **Price:** free prices come out once a day. A bond trades at iShares' price of the last evening, carried on to today at the same yield, plus the interest since the last coupon. That way today's price fits the days since.
 - **Steps:** $1,000 of face value, and $100 for US Treasuries.
@@ -708,11 +741,13 @@ All of it is paper money, in the portfolio that is open. Before you confirm a tr
 - **Which bonds:** those with a fixed coupon twice a year, about 98% of the list. The app says so when a bond pays in another way or has stopped paying, and doesn't sell it to you.
 - **Off the list:** iShares stops listing most bonds in their last year. Yours then keeps its last yield, so its price moves towards 100 until it is paid back, and you can still sell it. Your charts do the same for days without a saved price.
 
-**Currencies:** use **Exchange money** in the Currencies tab. Any of the 18 currencies can be exchanged for any other, at Yahoo's latest rate. You can only give money that you have, so there is no betting on a fall with borrowed money. Stocks and bonds are still paid from the cash in your portfolio's currency.
+**Currencies:** use **Exchange money** in the Currencies tab. Any of the 18 currencies can be exchanged for any other, at Yahoo's latest rate. You can only give money that you have, so there is no betting on a fall with borrowed money. Bonds, orders that wait for a price, and dividends use the cash in your portfolio's currency. **Your cash by currency** in the Portfolio tab, under Holdings, lists all your cash once you hold a second currency. Paying for a stock with held money shows in the log as an exchange and a purchase at the same moment.
 
 - **Included everywhere it counts:** your account value, today's change, return, the comparison with the S&P 500, profit by stock, why you beat or trailed an index, cash, currencies, X-ray, My bonds, transaction log, export and report.
-- **Counted as cash,** as if you sold them now: portfolio risk, analytics, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so.
-- **Left out:** the tax estimate and the trading journal.
+- **In the risk tools,** money moves with its exchange rate. Free data has no past prices of single bonds, so a bond's past moves are worked out from past government yields and, for companies, from what Moody's Baa companies paid on top. News about one company isn't in there. This covers portfolio risk, most analytics, Monte Carlo and the risk alerts.
+- **In the tax estimate:** interest, gains on bonds, and gains on currencies where your country taxes them.
+- **Counted as cash,** as if you sold them now: the efficient frontier, liquidity, suggested mix and the forecast of your portfolio. These sections say so.
+- **Left out:** the trading journal.
 - **Not like real life:** there are no fees and no gap between buying and selling prices, no issuer pays late, goes bankrupt or pays back early, and money in other currencies earns no interest.
 
 `python -m unittest test_exchange` checks the prices, payments and sums.
@@ -833,6 +868,8 @@ Both are at the bottom of the Portfolio tab, and are about the portfolio that is
 - **Valuations** cover your 12 largest holdings that trade and report in US dollars.
 - **What can't be loaded** is left out, and the report says why. The first report of a day can take a minute.
 
+**The Excel button above a graph** saves the points the graph is drawn from, in the view that is open, and works in every tab. The top of the file says what the graph shows, which company or fund it is about, what its sides count and where the numbers are from. Below that is a named Excel table with a heading above each column, and next to it the same graph as one of Excel's own. A correlation grid or another colored table comes as a table only. Files about your account name the portfolio.
+
 A CSV file holds one list. The files include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
 
 ### Orders
@@ -933,6 +970,7 @@ This project is for education only and is not investment advice.
 | `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
 | `performance.py` | Daily account value and the S&P 500 comparison |
+| `portfolio_time.py`, `portfolio_time.js` | The account by minute, hour and day, and its section of the page |
 | `risk.py`, `risk.js` | The parts of the account by stock and sector, for the reports, and its biggest drop, with the Portfolio risk section of the page |
 | `splits.py` | Adjusts holdings for stock splits |
 | `short_rate.py` | The safe rate in the Sharpe and Sortino ratios: what 3-month government rates paid while something was measured, by currency |
@@ -950,11 +988,14 @@ This project is for education only and is not investment advice.
 | `optimize.py`, `optimize.js` | Suggested mix: its inputs, limits, fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
 | `positions.py` | What short positions, options, bonds and other currencies are worth, how much cash backs them, and how they follow splits and dividends |
+| `risk_positions.py` | How short positions, options, bonds and other currencies move, for the risk tools |
 | `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
+| `chart_export.py`, `chart_export.js` | The line and the Excel button above each graph, and the file it saves |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
 | `tax_countries.py` | Each country's tax rules and rates |
+| `tax_others.py` | Bonds and money in other currencies for the tax estimate |
 | `tax_lots.py` | The cost and gain of each sale, by each country's rule |
 | `tax_rates.py` | Canadian federal and provincial tax rates |
 | `rebalance.py`, `rebalance.js` | Target percentages, the trades that reach them and their section of the page |
@@ -982,6 +1023,7 @@ This project is for education only and is not investment advice.
 | `fund_holdings.py` | What a fund holds, funds inside funds, matching companies between lists, and the overlap |
 | `fund_companies.py` | Readers of the fund companies' own lists |
 | `competitors.py`, `competitors.js` | Company comparison: measures, leaders and their section of the page |
+| `sell_ideas.py`, `sell_ideas.js` | Which of your own stocks to consider selling: rules, share amounts and their section of the page |
 | `idea_test.py`, `idea_test.js` | Test of the stock ideas' price trend rules on past prices, and its section of the page |
 | `market.py`, `market.js` | Market dashboard: Yahoo's stock lists, sector funds, volatility and the Market tab |
 | `events.py`, `events.js` | Events and news by stock, and their section of the page |
@@ -1019,10 +1061,12 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_chart_export.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_risk_positions.py` | Checks of short positions, options, bonds and other currencies in the risk tools and the tax estimate |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
+| `test_portfolio_time.py` | Checks of the account by minute, hour and day, and of the same money in a benchmark |
 | `test_report.py` | Checks of the Excel report |
 | `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

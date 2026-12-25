@@ -209,6 +209,55 @@ class Bonds(World):
         self.assertAlmostEqual(exposed["CAD"], p["bond_value"])
         self.assertAlmostEqual(exposed["USD"], p["cash"])
 
+    def stock(self, qty, side="buy", status=200, held=True, symbol="CAN.TO"):
+        made = self.send("POST", "trade", {"symbol": symbol, "side": side, "qty": qty, "held": held}, status=status)
+        self.date_trades()
+        return made
+
+    def test_a_stock_paid_with_held_money(self):
+        start = self.send("GET", "portfolio")["cash"]
+        self.assertIn("you hold", self.stock(10, status=400)["detail"])
+        self.change("USD", "CAD", 2000, of="buy")
+        cash = self.check()["cash"]
+        price = self.send("POST", "trade", {"symbol": "CAN.TO", "side": "buy", "qty": 10**6, "held": True}, status=400)["detail"]
+        self.assertIn("CA$2,000.00", price)
+        made = self.stock(10)
+        cost = made["local_price"] * 10
+        p = self.check()
+        self.assertAlmostEqual(p["cash"], cash)    # the main cash stays
+        self.assertAlmostEqual(p["currencies"][0]["amount"], 2000 - cost, 2)
+        self.assertEqual(p["holdings"][0]["qty"], 10)
+        self.go("2026-10-16")
+        self.rate("CAD", 1.0)
+        self.check()
+        sold = self.stock(10, "sell")
+        p = self.check()
+        self.assertAlmostEqual(p["cash"], cash)
+        self.assertAlmostEqual(p["currencies"][0]["amount"], 2000 - cost + sold["local_price"] * 10, 2)
+        self.assertEqual(p["holdings"], [])
+        self.assertLess(p["cash"], start)
+
+    def test_held_money_works_without_free_main_cash(self):
+        self.change("USD", "CAD", self.send("GET", "portfolio")["free"] - 1)
+        self.assertEqual(self.stock(10)["held"], True)
+        self.stock(10, held=False, status=400)
+        self.check()
+
+    def test_held_money_is_for_the_stocks_own_currency(self):
+        self.change("USD", "CAD", 1000)
+        self.assertIn("main cash", self.stock(1, symbol="AAA", status=400)["detail"])
+        self.stock(1, symbol="AAA", held=False)
+        self.assertIn("main cash", self.stock(1, "sell", symbol="AAA", status=400)["detail"])
+        self.assertEqual(self.check()["holdings"][0]["qty"], 1)    # nothing of a refused trade stays
+
+    def test_a_sale_can_bring_in_a_first_other_currency(self):
+        self.stock(10, held=False)
+        cash = self.check()["cash"]
+        sold = self.stock(4, "sell")
+        p = self.check()
+        self.assertAlmostEqual(p["cash"], cash)
+        self.assertAlmostEqual(p["currencies"][0]["amount"], sold["local_price"] * 4, 2)
+
     def test_inflation_protected(self):
         tips = bond("TIP1", kind="tips", name="Treasury", coupon=2.0, issued="2020-11-30", real=2.0)
         self.list(tips)

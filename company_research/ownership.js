@@ -28,6 +28,7 @@
       ${r.insiders.length ? `<h3>Insiders</h3><div class="wide" tabindex="0" role="region" aria-label="Insiders"><table class="names" style="min-width:640px"><tr><th>Name</th><th>Role</th><th>Shares</th><th>Latest trade</th><th>Date</th></tr>
         ${r.insiders.map(i => `<tr><td>${safe(i.name)}</td><td>${safe(i.role)}</td><td>${compact(i.shares)}</td><td>${safe(i.last) || none}</td><td>${i.date ? day(i.date) : none}</td></tr>`).join("")}</table></div>` : ""}
       ${foot(r, "Institutions have up to 45 days after a quarter ends to report, so these numbers are always some weeks old.")}`;
-    if (totals.length > 1) bars(part("ownBars"), totals.map(t => [month(t.reported), t.percent]), n => pct(n), "Part held by institutions");
+    if (totals.length > 1) bars(part("ownBars"), totals.map(t => [month(t.reported), t.percent]), n => pct(n), "Part held by institutions", undefined,
+      {title: `${r.symbol}: part held by institutions`, symbols: [r.symbol], y: "Part of the shares, %", kind: "yield", source: "Yahoo Finance, saved by this app each quarter", at: [["Quarter ended", "date"], totals.map(t => t.reported)]});
   });
 })();

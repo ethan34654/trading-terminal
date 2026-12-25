@@ -37,19 +37,19 @@
     const move = Math.abs(r.account.beta);
     const way = r.account.beta < 0 ? "the other way" : "the same way";
     return stat("Volatility of your account", pct(r.account.volatility),
-        `Your stocks without the cash: ${pct(r.together.volatility)}. S&amp;P 500: ${pct(r.market.volatility)}.`) +
+        `${r.together ? `Your stocks without the cash: ${pct(r.together.volatility)}. ` : ""}S&amp;P 500: ${pct(r.market.volatility)}.`) +
       stat("Beta of your account", two(r.account.beta),
-        `When the S&amp;P 500 moved 1%, your account would have moved about ${move.toFixed(2)}% ${way}. Your stocks without the cash: ${two(r.together.beta)}.`) +
+        `When the S&amp;P 500 moved 1%, your account would have moved about ${move.toFixed(2)}% ${way}.${r.together ? ` Your stocks without the cash: ${two(r.together.beta)}.` : ""}`) + (!r.together ? "" :
       stat("Sharpe ratio of your stocks", two(r.together.sharpe), `S&amp;P 500: ${two(r.market.sharpe)}. Higher is better, but one year is too short to trust it.`) +
-      stat("Sortino ratio of your stocks", two(r.together.sortino), `S&amp;P 500: ${two(r.market.sortino)}. Like the Sharpe ratio, but only falls count as risk.`);
+      stat("Sortino ratio of your stocks", two(r.together.sortino), `S&amp;P 500: ${two(r.market.sortino)}. Like the Sharpe ratio, but only falls count as risk.`));
   }
 
   function draw(r) {
-    $("metricIntro").textContent = `These are not your account's results. They show how the stocks you hold today would have moved from ${day(r.from)} to ${day(r.to)}.`;
+    $("metricIntro").textContent = `These are not your account's results. They show how ${r.others ? "what" : "the stocks"} you hold today would have moved from ${day(r.from)} to ${day(r.to)}.`;
     $("metricStats").innerHTML = stats(r);
     const row = (name, m) => `<tr><td>${name}</td><td>${pct(m.volatility)}</td><td>${two(m.beta)}</td><td>${two(m.sharpe)}</td><td>${two(m.sortino)}</td></tr>`;
     table($("metricTable"), ["", "Volatility", "Beta", "Sharpe ratio", "Sortino ratio"], [
-      ...(r.together ? [row("Your stocks together", r.together)] : []), ...r.stocks.map(s => row(s.symbol, s)), row("S&amp;P 500", r.market)
+      ...(r.together ? [row("Your stocks together", r.together)] : []), ...r.stocks.map(s => row(s.symbol, s)), ...r.positions.map(p => row(safe(p.symbol), {...p, sharpe: null, sortino: null})), row("S&amp;P 500", r.market)
     ]);
     $("metricNote").innerHTML = [
       "<b>Volatility</b> is how much a year's return typically varies. At 20%, about two years in three would land within 20 points of the average, and the rest further away.",
@@ -59,7 +59,8 @@
         " Over a single year, chance alone can easily move it by 1 or more. It leaves out your cash, which earns nothing in this app.",
       "<b>Sortino ratio</b> divides by the size of the falls instead of all moves, so big gains don't count against a stock. Chance moves it at least as much.",
       "The mix is kept at today's percentages all year. You chose these stocks knowing how their year went, so both ratios are probably flattering.",
-      "The S&amp;P 500 is the fund SPY. Dividends count on both sides."
+      "The S&amp;P 500 is the fund SPY. Dividends count on both sides.",
+      ...(r.others ? r.others.notes.map(safe) : [])
     ].map(text => `<li>${text}</li>`).join("");
     const missing = Object.entries(r.left_out);
     $("metricMsg").textContent = missing.length ? `Left out: ${missing.map(([s, why]) => `${s}, because ${why}`).join("; ")}. ` +
@@ -74,7 +75,7 @@
       if (id !== latest) return;
       if (r.stocks.length || r.market) return draw(r);
       $("metricBody").hidden = true;
-      $("metricMsg").textContent = "You don't own any stocks, so there is nothing to measure yet.";
+      $("metricMsg").textContent = "You don't own anything but cash, so there is nothing to measure yet.";
     } catch (e) {
       if (id === latest) $("metricMsg").textContent = `Couldn't update these numbers at ${clock()}: ${e.message}`;
     }

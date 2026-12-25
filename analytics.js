@@ -43,6 +43,7 @@ const analytics = (() => {
     const names = Object.keys(r.left_out);
     return names.length && `Left out: ${names.map(s => `${s}, because ${r.left_out[s]}`).join("; ")}.`;
   };
+  const others = r => r.others ? r.others.notes.map(safe) : [];    // how positions other than shares count
   // How a figure was worked out: its formula, and every number that went into it with where it came from. m: shared.method's in Python
   const asRead = i => i.unit === "percent" ? pct(i.value, 2) : i.unit === "money" ? accountMoney(i.value) : i.unit === "number" ? i.value.toLocaleString("en-US") : safe(i.value);
   const method = m => `<details class="anMethod"><summary>How this is worked out, and from what</summary><p>${safe(m.formula)}</p>
@@ -115,7 +116,8 @@ const analytics = (() => {
       chart = newChart(box, {label, axis: n => `${fixed(n, 0)}%`});
       chart.subscribeCrosshairMove(e => read(days.indexOf(e.time)));
     }
-    return (times, lines) => {
+    return (times, lines, about) => {    // about: what it shows, see graphs.lines
+      graphs.add(box, () => graphs.lines({kind: "yield", ...about}, lines.map(l => ({name: l.name, points: graphs.zip(times, l.values)}))));
       if (!chart) make();
       series.forEach(s => chart.removeSeries(s));
       days = times;
@@ -144,5 +146,5 @@ const analytics = (() => {
   document.addEventListener("traded", changed);
   document.addEventListener("cashchanged", changed);
 
-  return {add, day, pct, signed, notes, leftOut, stat, method, lineChart, YOURS, MARKET};
+  return {add, day, pct, signed, notes, leftOut, others, stat, method, lineChart, YOURS, MARKET};
 })();

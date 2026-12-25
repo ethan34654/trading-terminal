@@ -33,6 +33,17 @@ class IndexFund:
         return self.units * index - self.owed
 
 
+def same_money(points, prices):
+    """What the account's money would be worth in a fund or index. points: compare's. prices: the fund's on the days of the points."""
+    fund = IndexFund(points[0]["account"], prices[0])
+    worth = [points[0]["account"]]
+    for point, before, price in zip(points[1:], prices, prices[1:]):
+        fund.move(point["early"], before)
+        fund.move(point["changed"] - point["early"], price)
+        worth.append(fund.value(price))
+    return worth
+
+
 def compare(trades, closes, sp500, start_cash, dividends=(), changes=()):
     """One point per trading day, starting at the last close before the day of the first trade.
 
@@ -43,13 +54,13 @@ def compare(trades, closes, sp500, start_cash, dividends=(), changes=()):
     changes: [(date, amount), ...], cash added or removed since the first trade, oldest first
 
     Each point's growth is what one dollar in the account since the start has become. Added and removed cash doesn't
-    affect it. Cash counts from the start of the day it was added and until the end of the day it was removed.
+    affect it. Cash counts from the start of the day it was added and until the end of the day it was removed. changed is
+    the cash added and removed on that day, and early the part of it that counts from the start.
     """
     first = trades[0][0]
     before = [i for i, (day, _) in enumerate(sp500) if day < first]
     days = sp500[before[-1] if before else 0:]
-    fund = IndexFund(start_cash, days[0][1])
-    points = [{"time": days[0][0], "account": start_cash, "sp500": start_cash, "growth": 1, "changed": 0}]
+    points = [{"time": days[0][0], "account": start_cash, "growth": 1, "changed": 0, "early": 0}]
 
     # Trades and closes in date order. On the same day the trade goes first, so the close replaces its price.
     events = [(t[0], 0, t) for t in trades]
@@ -62,7 +73,7 @@ def compare(trades, closes, sp500, start_cash, dividends=(), changes=()):
     price = {}
     done = 0
     changes = list(changes)
-    for n, (day, index) in enumerate(days[1:], 2):
+    for n, (day, _) in enumerate(days[1:], 2):
         # The last point takes everything up to now, so it matches the total at the top of the page
         while done < len(events) and (n == len(days) or events[done][0] <= day):
             _, kind, event = events[done]
@@ -88,9 +99,9 @@ def compare(trades, closes, sp500, start_cash, dividends=(), changes=()):
         value = cash + sum(qty * price[symbol] for symbol, qty in held.items() if qty)
         last = points[-1]
         base = last["account"] + early
-        fund.move(early, days[n - 2][1])
-        fund.move(late, index)
-        points.append({"time": day, "account": value, "sp500": fund.value(index),
+        points.append({"time": day, "account": value,
                        "growth": last["growth"] * (value - late) / base if base > 0.005 else last["growth"],
-                       "changed": early + late})
+                       "changed": early + late, "early": early})
+    for point, worth in zip(points, same_money(points, [index for _, index in days])):
+        point["sp500"] = worth
     return points

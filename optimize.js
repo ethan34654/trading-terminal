@@ -231,6 +231,8 @@
     table($("optTable"), ["Stock", grid.head, ...(now ? ["You own", "Now"] : []), "Suggested", `<span class="extra">Part of risk</span>`, ...(trades ? ["Change"] : [])], used.map(s =>
       `<tr><td><button type="button" class="link" data-symbol="${s.symbol}" title="${safe(s.name)}">${s.symbol}</button></td><td>${bar(s.part, s.current, grid)}</td>${now ? `${ownCell(s.owned, s.price)}<td>${pct(s.current)}</td>` : ""}<td><b>${pct(s.part)}</b></td><td class="extra">${pct(s.risk)}</td>${trades ? tradeCell(s.change, s.owned, s.price) : ""}</tr>`));
     $("optUse").hidden = r.share < 0.001;
+    const about = {account: !!now, y: "Part of the money, %", about: [["Method", mix.name]], source: "Yahoo Finance, worked out by this app"};
+    graphs.add($("optTable").closest(".scroll"), () => ({title: `Suggested mix: ${mix.name}`, ...about, symbols: used.map(s => s.symbol), chart: "bar", plot: now ? [1, 2] : [1], columns: [["Stock", "text"], ["Suggested", "yield"], ["Now", "yield"], ["Part of the risk", "yield"], ["Name", "text"]], rows: () => used.map(s => [s.symbol, s.part, s.current, s.risk, s.name])}));
 
     // Sectors and types, with your limit where there is one
     const parts = (title, what) => {
@@ -247,6 +249,8 @@
       return names.length ? `<tr class="title"><th>${title}</th><th>${grid.head}</th>${now ? "<th>Now</th>" : ""}<th>Suggested</th></tr>` +
         names.map(x => `<tr><td title="${safe(x.title)}">${safe(x.name)}${rule(x)}</td><td>${bar(x.part, x.now, grid)}</td>${now ? `<td>${pct(x.now)}</td>` : ""}<td><b>${pct(x.part)}</b></td></tr>`).join("") : "";
     };
+    graphs.add($("optParts"), () => ({title: `What the suggested mix holds: ${mix.name}`, ...about, chart: "bar", plot: now ? [2, 3] : [2], columns: [["Part", "text"], ["Group", "text"], ["Suggested", "yield"], ["Now", "yield"]],
+      rows: () => [["Sector", "sectors"], ["Type of investment", "kinds"]].flatMap(([title, what]) => [...new Set([...Object.keys(mix[what]), ...Object.keys(now?.[what] || {})])].map(name => [name, title, mix[what][name] || 0, now ? now[what][name] || 0 : null]).sort((a, b) => b[2] - a[2]))}));
     $("optParts").innerHTML = parts("Sector", "sectors") + parts("Type of investment", "kinds");
 
     // The returns behind Black-Litterman
@@ -261,6 +265,9 @@
     const top = Math.max(...inAny.flatMap(s => [s.current || 0, ...r.mixes.map(m => m.weights[s.i])]));
     const cell = part => part >= 0.0005 ? `<td style="background:color-mix(in srgb,#3987e5 ${Math.round(8 + part / top * 52)}%,transparent)">${pct(part)}</td>` : `<td class="quiet">–</td>`;
     table($("optGrid"), ["Stock", ...(now ? ["Your mix today"] : []), ...r.mixes.map(m => m.key === mix.key ? `<span class="on">${m.name}</span>` : m.name)], inAny.map(s => `<tr><td>${s.symbol}</td>${now ? cell(s.current) : ""}${r.mixes.map(m => cell(m.weights[s.i])).join("")}</tr>`));
+
+    graphs.add($("optGrid").closest(".scroll"), () => ({title: "Every stock's part in each method", ...about, about: [], symbols: inAny.map(s => s.symbol), chart: "", columns: [["Stock", "text"], ...(now ? [["Your mix today", "yield"]] : []), ...r.mixes.map(m => [m.name, "yield"])],
+      rows: () => inAny.map(s => [s.symbol, ...(now ? [s.current] : []), ...r.mixes.map(m => m.weights[s.i])])}));
 
     // Green marks the best method in each column
     const COLUMNS = [["Volatility", m => m.volatility, pct, -1], ["Biggest drop", m => m.worst_drop, pct, 1, true], ["Beta", m => m.beta, n => fixed(n, 2), 0, true], ["Diversification", m => m.diversification, times, 1, true],

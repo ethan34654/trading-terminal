@@ -44,7 +44,7 @@
         <div class="scroll" tabindex="0" role="region" aria-label="Stocks the rules picked each month"><table id="itPicks"></table></div>
       </details>
     </div>`;
-  $("ideasList").closest("section").after(section);
+  $("sellList").closest("section").after(section);
 
   const dollars = n => "$" + Math.round(n).toLocaleString("en-US");
   let chart, series, last;
@@ -93,6 +93,8 @@
     if (!chart) makeChart();
     LINES.forEach(([key]) => series[key].setData(r.curve.map(p => ({time: p.time, value: p[key]}))));
     chart.timeScale().fitContent();
+    graphs.add($("itChart"), () => graphs.lines({title: "The trend rules, the listed stocks and the S&P 500", y: "Worth, USD", kind: "money", about: [["Starts with", dollars(r.start)], ["Stocks on the list", String(r.stocks)]], source: "Yahoo Finance, with dividends"},
+      LINES.map(([key, , name]) => ({name, points: r.curve.map(p => [p.time, p[key]])}))));
     showDay();
 
     const row = (name, v) => `<tr><td>${name}</td><td>${dollars(v.final)}</td><td class="${tone(v.yearly)}">${pct(v.yearly)}</td><td>${pct(v.worst_drop)}</td></tr>`;

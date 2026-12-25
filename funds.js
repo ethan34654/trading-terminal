@@ -113,7 +113,8 @@ const fundPage = (() => {
     if ($("fundRing").hidden) return;
     const parts = top.map((h, i) => ({...(opens.test(h.symbol) ? {symbol: h.symbol} : {name: safe(h.name)}), value: h.part, color: RING[i]}));
     if (known < 0.995) parts.push({name: "Everything else", value: 1 - known, color: REST, last: true});
-    pie($("fundRing"), parts, `Where ${put} in ${fund.symbol} goes`, n => money(1000 * n, fund.currency));
+    pie($("fundRing"), parts, `Where ${put} in ${fund.symbol} goes`, n => money(1000 * n, fund.currency), {title: `Largest holdings of ${fund.symbol}`, symbols: [fund.symbol], account: false, y: "Part of the fund", chart: "pie", source: fund.listed?.source,
+      about: fund.listed?.date ? [["Holdings of", day(fund.listed.date)]] : [], columns: [["Holding", "text"], ["Part of the fund", "yield"], ["Part of the whole", "yield"]]});
     $("fundRing").querySelector("svg").insertAdjacentHTML("beforeend", `<text x="21" y="20.5" text-anchor="middle" font-size="3.4" font-weight="600" fill="var(--text)">${put}</text><text x="21" y="24.5" text-anchor="middle" font-size="2.6" fill="var(--dim)">in the fund</text>`);
     $("fundRing").onclick = e => {
       const h = top.find(h => h.symbol === e.target.dataset.show);
@@ -151,6 +152,7 @@ const fundPage = (() => {
         if (!chart) make();
         lines.forEach((line, i) => line.setData(funds[i] ? r.lines[funds[i].symbol].map((v, d) => ({time: r.times[d], value: v * 100})) : []));
         chart.timeScale().fitContent();
+        graphs.add(place, () => graphs.lines({title: `Return of ${funds.map(f => f.symbol).join(" and ")}, ${TIMES[period]}`, symbols: funds.map(f => f.symbol), y: "Return since the start, with dividends, %", kind: "yield", source: "Yahoo Finance"}, funds.map(f => ({name: f.symbol, points: graphs.zip(r.times, r.lines[f.symbol])}))));
         read.textContent = idle;
         key.innerHTML = funds.map((f, i) => `<span>${mark(i)}${f.symbol}<b>${change(r.rows[f.symbol].return)}</b>${r.rows[f.symbol].per_year == null ? "" : `, ${change(r.rows[f.symbol].per_year)} a year`}. Biggest drop ${pct(r.rows[f.symbol].drop, 0)}</span>`).join("");
         const young = Object.entries(r.since);
@@ -199,6 +201,8 @@ const fundPage = (() => {
       (r.turnover ? stat("Turnover", pct(r.turnover, 0), "Part of its holdings it replaced in a year") : "");
     $("fundNotes").innerHTML = r.bets ? `<p id="fundWhy">This fund multiplies or reverses the daily moves of its market with contracts, so its list of holdings says little about how it behaves.</p>` : "";
     drawList(r.companies.length && r.through.known > 0.5 && r.count === 1 ? "inside" : "own");
+    graphs.add($("fundParts"), () => r.assets.length + r.sectors.length + r.ratings.length ? {title: `What is in ${r.symbol}`, symbols: [r.symbol], y: "Part of the fund, %", chart: "bar", plot: [2], source: "Yahoo Finance",
+      columns: [["Part", "text"], ["Group", "text"], ["Of the fund", "yield"]], rows: () => [["Stocks and bonds", r.assets], ["Sectors", r.sectors], ["Credit ratings of its bonds", r.ratings]].flatMap(([group, rows]) => rows.map(x => [x.name, group, x.part]))} : null);
     $("fundParts").innerHTML = partList("Stocks and bonds", r.assets.length > 1 ? r.assets : []) + partList("Sectors", r.sectors) + partList("Credit ratings of its bonds", r.ratings);
     $("fundAbout").hidden = !r.about;
     $("fundAbout").open = false;
@@ -244,6 +248,9 @@ const fundPage = (() => {
       </svg>
       <ul><li><span>In common${large(r.shared).length ? `<small>Mostly ${names(r.shared)}</small>` : ""}</span><b>${least}${part}</b></li>
         ${same ? "" : [[a, r.only_a, b], [b, r.only_b, a]].map(([f, only, other]) => `<li><span>The rest of ${f.symbol}${a.complete && b.complete && large(only).length ? `<small>Not in ${other.symbol}: ${names(only)}</small>` : ""}</span><b>${most}${rest}</b></li>`).join("")}</ul>`;
+    graphs.add(box, () => ({title: `Overlap of ${a.symbol} and ${b.symbol}`, symbols: [a.symbol, b.symbol], about: [["In common", `${least}${part} of each fund`], ["Companies in both", String(r.shared_count)], ["Lists", exact ? "All holdings of both" : "Only the holdings that free sources list, so the overlap can be larger"]], y: "Holding", x: "Part of the fund, %", chart: "bar",
+      source: [...new Set([...a.lists, ...b.lists].map(l => l.source))].join(", "), plot: [1, 2], columns: [["Holding", "text"], [`Part of ${a.symbol}`, "yield"], [`Part of ${b.symbol}`, "yield"], ["In common", "yield"], ["Ticker", "text"]],
+      rows: () => [...r.shared.map(h => [h.name, h.a, h.b, Math.min(h.a, h.b), h.symbol]), ...r.only_a.map(h => [h.name, h.part, null, null, h.symbol]), ...r.only_b.map(h => [h.name, null, h.part, null, h.symbol])]}));
     box.onmouseover = e => {
       const at = e.target.dataset?.at;
       if (!at) return;

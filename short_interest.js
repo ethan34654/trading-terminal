@@ -70,7 +70,8 @@ const shortInterest = (() => {
 
     const drawBars = key => {
       const write = {short: compact, percent: n => pct(n), days: n => n.toFixed(1)}[key];
-      bars(at("bars"), recent.map(x => [day(x.date, {month: "short", day: "numeric"}), x[key]]), write, MEASURES[key]);
+      bars(at("bars"), recent.map(x => [day(x.date, {month: "short", day: "numeric"}), x[key]]), write, MEASURES[key], undefined, {title: `${symbol} short interest: ${MEASURES[key].toLowerCase()}`, symbols: [symbol], source: r.source,
+        y: {short: "Shares sold short", percent: "Part of the shares that trade, %", days: "Days to buy them back"}[key], kind: {short: "number", percent: "yield", days: "ratio"}[key], at: [["Report for", "date"], recent.map(x => x.date)]});
     };
     const usable = Object.entries(MEASURES).filter(([key]) => recent.some(x => x[key] != null));
     pick(at("pick"), "What to show", usable, "short", drawBars);

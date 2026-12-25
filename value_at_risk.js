@@ -1,6 +1,6 @@
 // Value at risk and expected shortfall. Uses analytics.js, and $, api, table, change and newChart from index.html.
 (() => {
-  const {add, day, pct, signed, notes, leftOut, stat, method, YOURS, MARKET} = analytics;
+  const {add, day, pct, signed, notes, leftOut, others, stat, method, YOURS, MARKET} = analytics;
   const whole = n => accountMoney(n, 0);    // cents would look more exact than this is
   const W = 620, H = 250, LEFT = 40, RIGHT = 8, TOP = 24, BOTTOM = 24;
   const PASSED = "#f0776c", CALM = "#46607a";
@@ -66,6 +66,9 @@
       parts.map((_, i) => `<rect data-i="${i}" x="${LEFT + i * slot}" y="${TOP}" width="${slot}" height="${H - TOP - BOTTOM}" fill="transparent"/>`).join("") + "</svg>";
     const idle = `Red is past the limit: ${pct(1 - r.confidence, r.confidence === 0.975 ? 1 : 0)} of the ${r.period}s. The outer bars hold everything beyond them. Point at a bar for its numbers.`;
     $("varBarsRead").textContent = idle;
+    graphs.add($("varBars"), () => ({title: `What today's account would have done in a ${r.period}`, account: true, y: `Part of the ${r.period}s, %`, x: `Gain or loss in a ${r.period}, from`, chart: "column", plot: [2], source: "Yahoo Finance, with dividends",
+      about: [["Prices", `${day(r.from)} to ${day(r.to)}`], [`Value at risk, ${pct(r.confidence, r.confidence === 0.975 ? 1 : 0)}`, `${pct(r.var, 2)} of the account, ${accountMoney(r.var_money)}`], ["First and last row", "They hold everything beyond them"]],
+      columns: [["From", "yield"], ["To", "yield"], [`Part of the ${r.period}s`, "yield"]], rows: () => parts.map((p, i) => [from + i * width, from + (i + 1) * width, p])}));
     const picture = $("varBars").firstChild;
     picture.onpointermove = e => {
       const i = Number(e.target.dataset?.i ?? -1), low = from + i * width;
@@ -98,6 +101,8 @@
       return line;
     })];
     chart.timeScale().fitContent();
+    graphs.add($("varChart"), () => graphs.lines({title: "Each day's result and the loss limits known the day before", account: true, y: "Gain or loss in a day, %", kind: "yield", about: [["Level", pct(r.confidence, r.confidence === 0.975 ? 1 : 0)]], source: "Yahoo Finance, with dividends"},
+      [{name: "Result of the day", points: graphs.zip(c.times, c.returns)}, {name: "Limit from the past as it was", points: graphs.zip(c.times, c.limits.past.map(v => -v))}, {name: "Limit at that day's volatility", points: graphs.zip(c.times, c.limits.now.map(v => -v))}]));
     read(-1);
   }
   function read(i) {
@@ -126,13 +131,13 @@
       `<tr><td>${w.name}</td><td><b>${whole(w.var_money)}</b></td><td class="anDim">${pct(w.var)}</td><td><b>${whole(w.shortfall_money)}</b></td><td class="anDim">${pct(w.shortfall)}</td></tr>`));
     $("varWorstTitle").textContent = `The worst ${p}s for what you hold today`;
     table($("varWorst"), [r.days === 1 ? "Day" : "Up to", "Your account", "", "S&amp;P 500", "Cost you most"], r.worst.map(w =>
-      `<tr><td>${day(w.to)}</td><td>${change(w.change)}</td><td class="down">${whole(w.change * r.total)}</td><td>${change(w.market)}</td><td>${w.most} <span class="anDim">${signed(w.most_change)}</span></td></tr>`), "No losses in this period.");
+      `<tr><td>${day(w.to)}</td><td>${change(w.change)}</td><td class="down">${whole(w.change * r.total)}</td><td>${change(w.market)}</td><td>${safe(w.most)} <span class="anDim">${signed(w.most_change)}</span></td></tr>`), "No losses in this period.");
     drawCheck(r);
     $("varNotes").innerHTML = notes([
       "VaR isn't the most you can lose. It says where the bad cases start, and the worst one can be several times larger. The stress test shows what whole crashes would do.",
       "“The past at today's volatility” makes past moves larger when the market is wild now and smaller when it is calm. “Normal distribution” is the textbook formula, which makes very bad days look rarer than they are.",
-      `These are not your account's results. They show today's mix on every past ${p}, with the ${pct(1 - r.in_stocks, 0)} in cash not moving.${r.days > 1 ? ` The ${p}s overlap, so there are fewer separate ones than it seems.` : ""}`,
+      `These are not your account's results. They show today's mix on every past ${p}, with ${r.others ? "your cash" : `the ${pct(1 - r.in_stocks, 0)} in cash`} not moving.${r.days > 1 ? ` The ${p}s overlap, so there are fewer separate ones than it seems.` : ""}`,
       `Prices: Yahoo Finance, ${day(r.from)} to ${day(r.to)}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`,
-      !r.check && "The check of the limits needs about three years of prices for every stock.", leftOut(r)]) + method(r.method);
+      !r.check && "The check of the limits needs about three years of prices for every stock.", ...others(r), leftOut(r)]) + method(r.method);
   }
 })();

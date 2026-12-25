@@ -14,6 +14,7 @@ import currencies
 import portfolios
 import short_rate
 from performance import MARKET_TIME
+from risk_positions import add_returns, described, everything, others, shares, underlying
 from shared import add_script
 from trails import risk as how, traced
 from yahoo import OLD_PRICE_DAYS, finished_closes
@@ -98,9 +99,13 @@ def sortino(returns, risk_free):
 
 
 def measure(holdings, total):
-    """holdings: app.py's, with at least one stock. total: the whole account, cash included."""
-    returns, left_out = daily_returns([h["symbol"] for h in holdings])
-    past = returns.tail(YEAR)
+    """holdings: app.py's, with the other positions of risk_positions.py behind them and at least one of either. total: the whole account, cash included."""
+    if total <= 0:
+        raise HTTPException(400, "Your account has no money left, so its risk can't be measured")
+    more, holdings = others(holdings), shares(holdings)
+    returns, missing = daily_returns(list(dict.fromkeys([*(h["symbol"] for h in holdings), *underlying(more)])))
+    left_out = {h["symbol"]: missing[h["symbol"]] for h in holdings if h["symbol"] in missing}
+    past = add_returns(returns, more, missing, FUND).tail(YEAR)
     market = past[FUND]
     safe = short_rate.over(past.index, portfolios.current().currency)
     risk_free = safe["risk_free"]
@@ -115,14 +120,19 @@ def measure(holdings, total):
         "from": past.index[0].strftime("%Y-%m-%d"), "to": past.index[-1].strftime("%Y-%m-%d"),
         **safe, "total": total, "left_out": left_out,
         "market": row(market), "stocks": [{"symbol": s, **row(past[s])} for s in sorted(measured, key=lambda s: -measured[s])],
-        "together": None, "account": None,
+        "together": None, "account": None, "others": described(more, missing),
+        "positions": [{"symbol": h["symbol"], "volatility": volatility(r := past[h["symbol"]]), "beta": beta(r, market) * (1 if h["value"] > 0 else -1)} for h in more],
     }
     if sum(measured.values()) >= invested * (1 - MOST_LEFT_OUT):
         # Today's weights every day. The stocks left out count as if their money were spread over the others.
-        weights = pd.Series(measured) / sum(measured.values())
-        together = past[weights.index] @ weights
-        account = together * (invested / total)    # cash doesn't move
-        result["together"] = row(together)
+        account = pd.Series(0.0, past.index)    # cash doesn't move
+        if measured:
+            weights = pd.Series(measured) / sum(measured.values())
+            together = past[weights.index] @ weights
+            account = together * (invested / total)
+            result["together"] = row(together)
+        for h in more:
+            account = account + past[h["symbol"]] * (h["value"] / total)
         result["account"] = {"volatility": volatility(account), "beta": beta(account, market)}
     return result
 
@@ -136,7 +146,7 @@ def metrics_router(portfolio):
     @router.get("/api/metrics")
     @traced(how.metrics)
     def metrics():
-        account = portfolio()
-        return measure(account["holdings"], account["total"]) if account["holdings"] else {"stocks": []}
+        account = everything(portfolio())
+        return measure(account["holdings"], account["total"]) if account["holdings"] and account["total"] > 0 else {"stocks": []}
 
     return router

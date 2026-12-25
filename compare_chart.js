@@ -95,6 +95,9 @@
       line.applyOptions({lastValueVisible: at.size <= 3});    // more labels would cover each other, and the table has every return
     });
     chart.timeScale().fitContent();
+    const all = Object.keys(r.lines), called = s => names[s] ? `${names[s]} (${s})` : s;
+    graphs.add($("cmpChart"), () => graphs.lines({title: `Returns compared: ${all.map(s => names[s] || s).join(", ")}, ${PERIODS[$("cmpPeriod").value]}`, symbols: all.filter(s => !names[s]), y: "Return since the first day, %", kind: "yield", source: "Yahoo Finance"},
+      all.map(s => ({name: called(s), points: graphs.zip(r.times, r.lines[s])}))));
     showDay(-1);
     const rows = Object.entries(r.rows).sort((a, b) => b[1].return - a[1].return), years = rows.some(([, x]) => x.per_year !== null);
     table($("cmpTable"), ["", "Return", ...(years ? ["Per year"] : []), "Biggest drop", "$1,000 became"], rows.map(([s, x]) =>

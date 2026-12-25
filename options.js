@@ -166,7 +166,8 @@
   /* Draws lines over a number axis. lines: [{color, points: [[x, y], ...]}]. Options: label is for screen readers, height, xText and yText write the axis,
      now marks a vertical line with a label, dots: [[x, label], ...] sit on the zero line, areas colors profit and loss,
      read(x, ys) gives the text while pointing, and idle the text otherwise. */
-  function plot(box, reader, lines, {label, height = 220, xText, yText, now, dots = [], areas = false, read, idle}) {
+  function plot(box, reader, lines, {label, height = 220, xText, yText, now, dots = [], areas = false, read, idle, about}) {    // about: what it shows, see graphs.add, with columns: the names and kinds of x and of the lines
+    graphs.add(box, () => ({chart: "scatter", ...about, rows: () => lines[0].points.map((p, i) => [p[0] / (about.per || 1), ...lines.map(l => l.points[i][1])])}));
     const W = Math.max(280, box.clientWidth), LEFT = 62, RIGHT = 16, TOP = 24, BOTTOM = 26, id = box.id || Math.random().toString(36).slice(2);
     const xs = lines[0].points.map(p => p[0]), all = lines.flatMap(l => l.points.map(p => p[1])).filter(v => v != null);
     let low = Math.min(...all, areas ? 0 : Infinity), high = Math.max(...all, areas ? 0 : -Infinity);
@@ -392,6 +393,9 @@
     const lines = [{color: END, points: r.curve.map(p => [p[0], p[1]])}];
     if (known) lines.push({color: BEFORE, points: r.curve.map(p => [p[0], p[2]])});
     plot($("osChart"), $("osRead"), lines, {
+      about: {title: `${planned().name} on ${r.symbol}: profit or loss at each stock price`, symbols: [r.symbol], y: "Profit or loss, USD", x: `Price of ${r.symbol}, USD`, source: "Prices from Yahoo Finance. The value before expiration is an estimate",
+        about: [["Expires on", day(r.expiry)], ["Stock price now", money(r.stock)], ["Legs", r.legs.map(l => l.kind === "stock" ? `${count(r.size)} shares at ${money(l.price)}` : `${l.count > 0 ? "Buy" : "Sell"} ${r.contracts} ${l.kind} at a strike of ${money(l.strike)} for ${money(l.price)}`).join("; ")], ["Breaks even at", r.even.map(v => money(v)).join(" and ") || "Never"]],
+        columns: [[`${r.symbol} at`, "price"], ["Profit or loss at expiration", "money"], ...(known ? [[`${when}, estimated`, "money"]] : [])]},
       label: "Profit or loss at each stock price", height: 320, areas: true, now: {x: r.stock, label: `${r.symbol} today, ${money(r.stock)}`}, dots: r.even.filter(v => v >= r.curve[0][0] && v <= r.curve.at(-1)[0]).map(v => [v]),
       xText: axisMoney, yText: axisMoney,
       read: (x, [end, before]) => `With ${r.symbol} at ${money(x)} (${change(x)}): ${signedMoney(end)} at expiration${before == null ? "" : `, and about ${signedMoney(before)} ${when === "Today" ? "today" : when === "At expiration" ? "just before it" : when.toLowerCase()}`}.`,
@@ -524,6 +528,7 @@
   const AXES = {stock: ["the stock price", axisMoney, v => `With the stock at ${money(v)}`], volatility: ["volatility", v => `${+v.toFixed(1)}%`, v => `At ${v.toFixed(1)}% volatility`],
     days: ["time left", v => `${+v.toFixed(2)} d`, v => `With ${v.toFixed(1)} days left`], rate: ["the interest rate", v => `${+v.toFixed(2)}%`, v => `At a rate of ${v.toFixed(1)}%`]};
   $("ogMeasure").innerHTML = Object.entries(MEASURES).map(([key, [name]]) => `<option value="${key}">${name}</option>`).join("");
+  const UNITS = {stock: ["Stock price, USD", "price"], volatility: ["Volatility, % a year", "yield"], days: ["Days left", "ratio"], rate: ["Interest rate, % a year", "yield"]};    // for the Excel files
   let greeks = null, greeksAsked = 0;
 
   function drawGreekCharts() {
@@ -533,6 +538,8 @@
     for (const [axis, [, xText, where]] of Object.entries(AXES)) {
       const box = $(`og-${axis}`);
       plot(box, box.nextElementSibling, [{color: END, points: greeks.curves[axis].map(p => [p.x, p[key]])}], {
+        about: {title: `${name} of the option and ${AXES[axis][0]}`, y: unit ? `${name}, USD` : name, x: UNITS[axis][0], source: "Worked out by this app with the Black-Scholes formula", per: UNITS[axis][1] === "yield" ? 100 : 1,
+          about: [["Option", $("ogKind").selectedOptions[0].textContent], ...["Stock", "Strike", "Days", "Volatility", "Rate", "Dividend"].map(n => [$(`og${n}`).closest("label").firstChild.textContent, $(`og${n}`).value])], columns: [UNITS[axis], [name, "rate"]]},
         label: `${name} and ${AXES[axis][0]}`, now: {x: greeks.now[axis], label: "Your number"}, xText,
         yText: (v, step) => `${v < 0 ? "−" : ""}${unit}${Math.abs(v).toFixed(decimals(step))}`,
         read: (x, [v]) => `${where(x)}: ${name.toLowerCase()} ${write(v)}.`, idle: axis === "days" ? "Time runs from right to left here." : ""

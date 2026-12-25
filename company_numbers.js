@@ -3,10 +3,11 @@
 
 // Lines on a real time axis, so that fiscal years which end in different months stand where they belong. Lightweight Charts
 // puts its dates at equal distances instead. series: [{name, look: one of LINE_LOOKS, points: [{end, value or null, group}, ...]}, ...], oldest
-// first. Points of the same group are read out together. guides: [[value, name], ...] for lines across the chart.
+// first. Points of the same group are read out together. guides: [[value, name], ...] for lines across the chart. about: what it shows, for graphs.lines.
 const lineColor = ({color, css = color}) => css;
 const lineKey = look => `<i ${look.dashed ? `class="dashed" style="border-color:${lineColor(look)}"` : `style="background:${lineColor(look)}"`}></i>`;
-function linesOverTime(box, read, series, {write, label, step, guides = [], clip = false, idle = "Point at the chart to see a period."}) {
+function linesOverTime(box, read, series, {write, label, step, guides = [], clip = false, idle = "Point at the chart to see a period.", about}) {
+  if (about) graphs.add(box, () => graphs.lines({at: [step < 30 ? "Week to" : "Period ended", "date"], ...about}, series.map(s => ({name: s.name, points: s.points.map(p => [p.end, p.value])}))));
   box.classList.add("lineChart");
   const DAY = 86400000, at = end => Date.parse(end) / DAY;
   const all = series.flatMap(s => s.points.map(p => ({...p, series: s, at: at(p.end)}))).filter(p => p.value != null);
@@ -217,6 +218,9 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     return {weekly, span, view, currency, convert, series, missing, base};
   }
 
+  // What a kind of figure counts, and how Excel writes it
+  const UNITS = {money: ["money", c => c], "per share": ["price", c => `${c} per share`], count: ["number", () => "Number"], percent: ["yield", () => "%"], times: ["ratio", () => "Times"], score: ["ratio", () => "Score"]};
+
   function draw() {
     const m = measures.get(state.measure) || measures.get("sales");
     $("cnMeasure").value = m.key;
@@ -248,7 +252,9 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
       view === "index" && !c.base && !c.missing.length && "There is no period in which all of these companies have a number above zero, so they can't start together.",
       ...others.map(s => `${s} couldn't be loaded: ${sentence(loaded.get(s).problem)}`)].filter(Boolean);
     $("cnGaps").innerHTML = gaps.map(t => `<p class="dim">${safe(t)}</p>`).join("");
-    if (series.length) linesOverTime($("cnChart"), $("cnRead"), series, {write, label: $("cnTitle").textContent, step: span === "years" ? 366 : quarterly ? 92 : 7, clip: m.kind === "times" && view === "values",
+    if (series.length) linesOverTime($("cnChart"), $("cnRead"), series, {write, label: $("cnTitle").textContent, step: span === "years" ? 366 : quarterly ? 92 : 7,
+      about: {title: `${$("cnTitle").textContent}: ${list(series.map(s => s.symbol))}`, symbols: series.map(s => s.symbol), about: [["Figure", m.name], ...(m.about ? [["What it is", m.about]] : [])], source: "Yahoo Finance and the companies' reports to the SEC",
+        y: view === "growth" ? `${m.name}, % change on a year earlier` : view === "index" ? `${m.name}, ${c.base} = 100` : `${m.name}, ${UNITS[m.kind][1](c.currency || "each company's own currency")}`, kind: view === "growth" ? "change" : view === "index" ? "ratio" : UNITS[m.kind][0]}, clip: m.kind === "times" && view === "values",
       guides: view === "index" ? [[100, "Start"]] : score ? [[2.6, "Low risk above 2.6"], [1.1, "High risk below 1.1"]] : m.key === "Interest cover" ? [[1, "1× only just pays the interest"]] : []});
 
     // The table has a row for each period. By week that would be hundreds, so it has the last week of each quarter

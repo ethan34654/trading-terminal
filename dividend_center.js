@@ -98,6 +98,9 @@
         (r.special ? block(x, r.regular, total(r), 'fill="none" stroke="var(--text)" stroke-dasharray="3 3"') : "") +
         ((list.length - 1 - i) % every ? "" : `<text x="${x + bar / 2}" y="${height - 6}" text-anchor="middle">${r.year}</text>`) + "</g>";
     }).join("") + `</svg><p class="dim">${thisYear} is so far this year.${list.some(r => r.special) ? " Dashed blocks are special dividends." : ""} Amounts are in today's shares.</p>`;
+    const {symbol} = shown;
+    graphs.add($("dcChart"), () => ({title: `${symbol} dividends per share by year`, symbols: [symbol], y: "Dividends per share, USD", x: "Year", about: [["Splits", "Amounts are in today's shares"], ["This year", `${thisYear} is only so far`]], chart: "stacked", plot: [1, 2], source: "Yahoo Finance",
+      columns: [["Year", "text"], ["Regular dividends", "rate"], ["Special dividends", "rate"], ["Payments", "number"]], rows: () => list.map(r => [String(r.year), r.regular, r.special, r.count])}));
     const svg = $("dcChart").firstChild;
     const show = e => {
       const g = e.target.closest("[data-at]");

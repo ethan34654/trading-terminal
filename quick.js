@@ -36,8 +36,8 @@
   $("qty").after(most, all);
   function drawAmounts() {
     const p = latestPortfolio, own = Math.floor(p?.holdings.find(h => h.symbol === current)?.qty || 0);
-    // What a stock in another currency costs you depends on the exchange rate, which isn't known here
-    const can = p && costPrice > 0 && currentCurrency === p.currency ? Math.floor(p.free / costPrice) : 0;
+    // What a stock in another currency costs from your main cash depends on the exchange rate, which isn't known here
+    const cash = payHeld() ? heldMoney() : currentCurrency === p?.currency ? p.free : 0, can = p && costPrice > 0 ? Math.floor(cash / costPrice) : 0;
     for (const [b, n, text, title] of [[most, can, "Most I can buy", "As many shares as your cash pays for at this price"], [all, own, "All I own", "Every whole share you own"]]) {
       b.hidden = !(n > 0);
       b.textContent = `${text}: ${n.toLocaleString("en-US")}`;
@@ -50,6 +50,7 @@
   }
   new MutationObserver(drawAmounts).observe($("quote"), {childList: true});    // the chart writes its price here
   document.addEventListener("portfolio", drawAmounts);
+  $("wallet").addEventListener("change", drawAmounts);
   drawAmounts();
 
   // ---------------------------------------------------------------- the stocks you opened last

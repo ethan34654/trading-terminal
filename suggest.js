@@ -1,30 +1,31 @@
 // Stock ideas for the available cash. Uses $, api, money, table, clock, openChart and current from index.html.
-(() => {
+// The parts of its cards, and the styles of the class ideaCards, are also for sell_ideas.js.
+const ideaCard = (() => {
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
-      #ideasIntro,#ideasNote,#ideasList .dim{color:var(--dim)}
+      #ideasIntro,#ideasNote,.ideaCards .dim{color:var(--dim)}
       #ideasIntro{margin:0 0 8px}
       #ideasMsg{min-height:20px;color:var(--act)}
       #ideasHead{font-size:18px;margin:8px 0}
-      #ideasList{max-height:min(620px,75vh);margin:12px 0}
-      #ideasList article{border:1px solid var(--line);padding:14px;margin:0 0 12px}
-      #ideasList article:last-child{margin:0}
-      #ideasList .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:start}
-      #ideasList h3{font-size:16px;margin:0}
-      #ideasList .amount{font-size:20px;font-weight:600}
-      #ideasList dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px;margin:12px 0}
-      #ideasList dt{color:var(--dim)}
-      #ideasList dd{margin:0}
-      #ideasList .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
-      #ideasList h4{font-size:14px;margin:0}
-      #ideasList .ideaYear{margin:8px 0}
-      #ideasList .ideaYear svg{display:block;width:100%;height:100px;overflow:visible}#ideasList .ideaYear .plotBox{vector-effect:non-scaling-stroke}.ideaYear .plotBox *{vector-effect:inherit}
+      .ideaCards{max-height:min(620px,75vh);margin:12px 0}
+      .ideaCards article{border:1px solid var(--line);padding:14px;margin:0 0 12px}
+      .ideaCards article:last-child{margin:0}
+      .ideaCards .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:start}
+      .ideaCards h3{font-size:16px;margin:0}
+      .ideaCards .amount{font-size:20px;font-weight:600}
+      .ideaCards dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px;margin:12px 0}
+      .ideaCards dt{color:var(--dim)}
+      .ideaCards dd{margin:0}
+      .ideaCards .why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
+      .ideaCards h4{font-size:14px;margin:0}
+      .ideaCards .ideaYear{margin:8px 0}
+      .ideaCards .ideaYear svg{display:block;width:100%;height:100px;overflow:visible}.ideaCards .ideaYear .plotBox{vector-effect:non-scaling-stroke}.ideaYear .plotBox *{vector-effect:inherit}
       .ideaPlot{display:grid;grid-template-columns:auto 1fr;gap:0 8px;margin:10px 0}.ideaAxis{position:relative;color:var(--dim);font-size:12px}.ideaAxis span{display:block;height:0;visibility:hidden}.ideaAxis b{position:absolute;right:0;translate:0 -50%;font-weight:400;white-space:nowrap}
-      #ideasList .ideaYear>div:last-child{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
-      #ideasList ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
-      #ideasList details{margin:4px 0 12px}
-      #ideasList details p{margin:6px 0 0;max-width:90ch}
+      .ideaCards .ideaYear>div:last-child{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
+      .ideaCards ul,#ideasRules ul{margin:4px 0 8px;padding-left:18px}
+      .ideaCards details{margin:4px 0 12px}
+      .ideaCards details p{margin:6px 0 0;max-width:90ch}
       #ideasOut summary{cursor:pointer}
       #ideasOthers td,#ideasOthers th{text-align:left}
       #ideasRules,#ideasRest{margin-top:12px}
@@ -35,7 +36,7 @@
     <div id="ideasMsg" role="status">Checking companies. The first time can take a minute…</div>
     <div id="ideasOut" hidden>
       <div id="ideasHead"></div>
-      <div id="ideasList" class="scroll" tabindex="0" role="region" aria-label="Stock ideas"></div>
+      <div id="ideasList" class="ideaCards scroll" tabindex="0" role="region" aria-label="Stock ideas"></div>
       <div id="ideasNote" class="note"></div>
       <details id="ideasRules"><summary>How the rules work</summary><ul></ul></details>
       <details id="ideasRest"><summary>Stocks that were checked but not suggested</summary>
@@ -51,19 +52,29 @@
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   // The past year as a line, in the space that a short list of weaknesses leaves
-  function yearLine({symbol, year}) {
+  function yearLine({symbol, year, currency = "USD"}) {
+    const money = n => inCurrency(n, currency);
     if (!year || year.length < 2) return "";
     const low = Math.min(...year), high = Math.max(...year), grid = roundTicks(low, high, 3), y = v => (grid.high - v) / (grid.high - grid.low) * 100, rose = year.at(-1) >= year[0];
     const points = year.map((c, i) => `${(i / (year.length - 1) * 400).toFixed(1)},${y(c).toFixed(1)}`);
-    return `<div class="ideaYear"><h4>The past year</h4><div class="ideaPlot"><div class="ideaAxis" aria-hidden="true">${grid.ticks.map(v => `<span>${money(v)}</span><b style="top:${y(v)}%">${money(v)}</b>`).join("")}</div><svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="${symbol} went from ${money(year[0])} to ${money(year.at(-1))}, between ${money(low)} and ${money(high)}">
+    return `<div class="ideaYear"><div class="ideaPlot" data-year="${symbol}"><div class="ideaAxis" aria-hidden="true">${grid.ticks.map(v => `<span>${money(v)}</span><b style="top:${y(v)}%">${money(v)}</b>`).join("")}</div><svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="${symbol} went from ${money(year[0])} to ${money(year.at(-1))}, between ${money(low)} and ${money(high)}">
         ${plotBox(0, 0, 400, 100, [100, 200, 300], grid.ticks.map(y))}<path d="M0,100L${points.join("L")}L400,100Z" fill="var(--${rose ? "up" : "down"})" opacity=".12"/><polyline points="${points.join(" ")}" fill="none" stroke="var(--${rose ? "up" : "down"})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg></div>
       <div><span>A year ago ${money(year[0])}</span><span>Low ${money(low)}, high ${money(high)}</span><span>Now ${money(year.at(-1))}</span></div></div>`;
   }
 
+  const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+  const list = (title, items, none, more = "") => `<div><h4>${title}</h4><ul>${(items.length ? items : [none]).map(x => `<li>${safe(x)}</li>`).join("")}</ul>${more}</div>`;
+
+  // The line above each of these graphs, with its button for an Excel file. items: what the cards in the list were drawn from
+  function nameYears(box, items) {
+    for (const plot of box.querySelectorAll("[data-year]")) {
+      const {symbol, year, year_days: days, currency = "USD"} = items.find(i => i.symbol === plot.dataset.year);
+      graphs.add(plot, () => graphs.lines({title: `${symbol} price, past year`, symbols: [symbol], y: `Closing price, ${currency}`, kind: "price", source: "Yahoo Finance"}, [{name: "Closing price", points: graphs.zip(days, year)}]));
+    }
+  }
+
   function card(i) {
     const r = i.ratios;
-    const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
-    const list = (title, items, none, more = "") => `<div><h4>${title}</h4><ul>${(items.length ? items : [none]).map(x => `<li>${safe(x)}</li>`).join("")}</ul>${more}</div>`;
     return `<article>
       <div class="top">
         <div><h3>${safe(i.name)} (${i.symbol})</h3><span class="dim">${safe(i.industry ? `${i.sector}, ${i.industry}` : i.sector)}</span></div>
@@ -97,6 +108,7 @@
     const place = $("ideasList").scrollTop;    // a refresh shouldn't move the list while it's being read
     $("ideasHead").textContent = heading(r);
     $("ideasList").innerHTML = r.ideas.map(card).join("");
+    nameYears($("ideasList"), r.ideas);
     $("ideasList").querySelectorAll("details").forEach(d => d.open = open.includes(d.dataset.about));
     $("ideasList").hidden = !r.ideas.length;
     $("ideasList").scrollTop = place;
@@ -109,7 +121,7 @@
       `The score gives up to 40 points for a low price compared with profit and cash flow, 30 for profit margin, sales growth and low debt, and 30 for a rising price. An idea needs at least ${x.min_score}. For financial companies, cash flow and debt are left out and the rest is scaled to 100.`,
       `Up to ${x.max_ideas} ideas, with at most ${x.max_per_sector} from one sector.`,
       `Your cash is split evenly between them, in whole shares. No stock goes above ${pct(x.max_weight)} of your account, counting shares you own, so some cash usually stays unused.`,
-      "The cutoffs are reasonable starting points. Only the price trend part can be tested on past prices, in the section below. The rules don't read news, forecasts or your DCF, and a high score can still lose money."
+      "The cutoffs are reasonable starting points. Only the price trend part can be tested on past prices, in the stock idea test below. The rules don't read news, forecasts or your DCF, and a high score can still lose money."
     ].map(text => `<li>${text}</li>`).join("");
     table($("ideasOthers"), ["Stock", "Why not"], r.others.map(o =>
       `<tr><td>${safe(o.name)}${o.name === o.symbol ? "" : ` (${o.symbol})`}</td><td>${safe(o.reason)}</td></tr>`), "Every stock was suggested.");
@@ -140,4 +152,5 @@
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();
+  return {yearLine, nameYears, fact, list, count};
 })();

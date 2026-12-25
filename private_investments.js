@@ -24,7 +24,7 @@
     $("listedOut").hidden = false;
     $("listedFacts").innerHTML = here.map(key => { const rows = r.lines[key].rows, grown = rows.at(-1)[1] / rows[0][1]; return tile(safe(name(key)), change(grown - 1, 0), `In five years${key === "SPY" ? "" : `, ${r.lines[key].members.length} of them`}`); }).join("");
     $("listedKey").innerHTML = keyOf(here.map(key => [safe(name(key)), LOOKS[key]]));
-    lines(here.map(key => ({name: name(key), color: LOOKS[key], rows: r.lines[key].rows})));
+    lines(here.map(key => ({name: name(key), color: LOOKS[key], rows: r.lines[key].rows})), {title: "Growth of $100 in listed private equity", y: "Worth, USD", kind: "price", source: "Yahoo Finance"});
     const row = (x, title, book) => `<tr><td>${title}</td><td>${change(x.year)}</td><td>${change(x.three)}</td><td>${change(x.five)}</td><td>${change(x.drop, 0)}</td><td>${pct(x.volatility, 0)}</td><td>${x.beta == null ? "n/a" : fixed(x.beta, 2)}</td><td>${x.yield ? pct(x.yield) : "–"}</td><td>${book ? times(book, 2) : "–"}</td></tr>`;
     table($("listedTable"), ["Name", "1 year", "3 years, per year", "5 years, per year", "Biggest drop", "Volatility", "Beta", "Dividend yield", "Price to book"], [
       ...Object.keys(r.groups).flatMap(group => [`<tr><td colspan="9" style="color:var(--act);font-size:12px;font-weight:600;padding-top:14px">${safe(r.groups[group])}</td></tr>`,

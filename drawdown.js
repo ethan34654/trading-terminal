@@ -1,6 +1,6 @@
 // Drawdowns and rolling returns, of today's mix or of the account itself. Uses analytics.js, and $, api, table and tone from index.html.
 (() => {
-  const {add, day, pct, signed, notes, leftOut, stat, lineChart, YOURS, MARKET} = analytics;
+  const {add, day, pct, signed, notes, leftOut, others, stat, lineChart, YOURS, MARKET} = analytics;
 
   const controls = id => `<div class="row anControls">
     <label>Show<select id="${id}Of"><option value="mix">Today's mix on past prices</option><option value="account">My account since its first trade</option></select></label>
@@ -9,11 +9,11 @@
   const key = `<div class="key"><span><i style="background:${YOURS}"></i><span class="who"></span></span><span class="market"><i style="background:${MARKET}"></i>S&amp;P 500 (SPY)</span></div>`;
   const load = id => () => api(`/api/drawdown?of=${$(`${id}Of`).value}&years=${$(`${id}Years`).value}`);
   const who = id => $(`${id}Of`).value === "mix" ? "Today's mix" : "Your account";
-  const lines = r => [...(r.market ? [{values: r.market, color: MARKET}] : []), {values: r.yours, color: YOURS}];
+  const lines = (id, r) => [...(r.market ? [{name: "S&P 500 (SPY)", values: r.market, color: MARKET}] : []), {name: who(id), values: r.yours, color: YOURS}];
   const sources = (id, r) => [
-    who(id) === "Today's mix" && "These are not your account's results. They show today's stocks at today's percentages on every past day, without cash. You know now which stocks did well, so the past looks better than it would have been.",
+    who(id) === "Today's mix" && `These are not your account's results. They show ${r.others ? "today's positions, as parts of your whole account with its cash," : "today's stocks at today's percentages"} on every past day${r.others ? "" : ", without cash"}. You know now which stocks did well, so the past looks better than it would have been.`,
     who(id) !== "Today's mix" && "Cash you added or withdrew doesn't count as a rise or a fall.",
-    `Prices: Yahoo Finance, ${day(r.times[0])} to ${day(r.times.at(-1))}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`, leftOut(r)];
+    `Prices: Yahoo Finance, ${day(r.times[0])} to ${day(r.times.at(-1))}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`, ...others(r), leftOut(r)];
 
   function listen(id, view) {
     view.box.querySelector(".anControls").onchange = () => {
@@ -44,7 +44,7 @@
       chart ??= lineChart($("ddChart"), "How far below its last high the value was", i => {
         $("ddRead").textContent = i < 0 ? "Point at the chart to see a day." : `${day(down.times[i])}: ${who("dd").toLowerCase()} ${pct(-down.below.yours[i])} below its high${down.below.market ? `, S&P 500 ${pct(-down.below.market[i])}` : ""}`;
       });
-      chart(r.times, lines(r.below));
+      chart(r.times, lines("dd", r.below), {title: `${name}: how far below its last high`, account: true, y: "Below the last high, %", source: "Yahoo Finance, with dividends"});
       const days = n => `${n} trading ${n === 1 ? "day" : "days"}`;
       table($("ddTable"), ["High", "Low", "Fall", "Way down", "Back at the high", "Way back"], r.falls.map(f =>
         `<tr><td>${day(f.from)}</td><td>${day(f.low)}</td><td class="down">${pct(f.depth)}</td><td>${days(f.days_down)}</td><td>${f.back ? day(f.back) : "Not yet"}</td><td>${f.back ? days(f.days_up) : ""}</td></tr>`),
@@ -87,7 +87,7 @@
       const p = picked();
       $("rrRead").textContent = i < 0 ? "Point at the chart to see a day." : `${p.name} to ${day(p.times[i])}: ${who("rr").toLowerCase()} ${signed(p.lines.yours[i])}${p.lines.market ? `, S&P 500 ${signed(p.lines.market[i])}` : ""}`;
     });
-    moving(p.times, lines(p.lines));
+    moving(p.times, lines("rr", p.lines), {title: `${who("rr")}: returns over ${p.name}`, account: true, y: `Return over ${p.name}, %`, x: "Day the period ended", source: "Yahoo Finance, with dividends"});
   }
   $("rrPeriod").onchange = drawPeriod;
   listen("rr", roll);

@@ -194,7 +194,7 @@ class ValueAtRisk(unittest.TestCase):
         daily = self.daily()
         returns = pd.DataFrame({"A": daily, "SPY": daily})
         holdings = [{"symbol": "A", "value": 250.0}]
-        with patch.object(value_at_risk, "todays_mix", lambda h: (returns, pd.Series({"A": 1.0}), {}, None)):
+        with patch.object(value_at_risk, "todays_mix", lambda h, total: (returns, pd.Series({"A": 1.0}), {}, None)):
             found = value_at_risk.measure(holdings, 1000.0)
             limits = value_at_risk.risk_limits(holdings, 1000.0)
             with self.assertRaises(HTTPException):
@@ -299,7 +299,7 @@ class Drawdown(unittest.TestCase):
         days = pd.bdate_range("2024-01-02", periods=300)
         returns = pd.DataFrame({"A": 0.001, "SPY": 0.0005}, days)
         returns.attrs["first_close"] = pd.Timestamp("2023-12-29")
-        with patch.object(drawdown, "todays_mix", lambda h: (returns, pd.Series({"A": 1.0}), {}, "A")):
+        with patch.object(drawdown, "todays_mix", lambda h, total: (returns, pd.Series({"A": 1.0}), {}, "A")):
             found = drawdown.of_mix([], 1)
         self.assertEqual(len(found["times"]), 253)
         self.assertAlmostEqual(found["rolling"][2]["stats"]["yours"]["latest"], 1.001 ** 252 - 1)
@@ -310,10 +310,10 @@ class Drawdown(unittest.TestCase):
         days = pd.bdate_range("2023-01-03", periods=600).drop("2024-01-01")
         returns = pd.DataFrame({"A": 0.001, "SPY": 0.0005}, days)
         returns.attrs["first_close"] = pd.Timestamp("2022-12-30")    # January 2 was a holiday
-        with patch.object(drawdown, "todays_mix", lambda h: (returns, pd.Series({"A": 1.0}), {}, None)):
+        with patch.object(drawdown, "todays_mix", lambda h, total: (returns, pd.Series({"A": 1.0}), {}, None)):
             self.assertEqual(drawdown.of_mix([], 3)["times"][0], "2022-12-30")
         after_holiday = returns.iloc[:list(days).index(pd.Timestamp("2024-01-02")) + 252]
-        with patch.object(drawdown, "todays_mix", lambda h: (after_holiday, pd.Series({"A": 1.0}), {}, None)):
+        with patch.object(drawdown, "todays_mix", lambda h, total: (after_holiday, pd.Series({"A": 1.0}), {}, None)):
             self.assertEqual(drawdown.of_mix([], 1)["times"][0], "2023-12-29")
 
 

@@ -50,6 +50,8 @@
       drawSize();
       table($("lqSizes"), ["Money in stocks", ...r.sizes[0].markets.map(m => m.name)], r.sizes.map(s =>
         `<tr class="${s.size === 1 ? "now" : ""}"><td>${short(s.value)}${s.size === 1 ? " (yours)" : ""}</td>${s.markets.map(m => `<td style="${shade(m.days)}">${time(m.days)}<small>costs ${cost(m.cost)}</small></td>`).join("")}</tr>`));
+      graphs.add($("lqSizes").closest(".scroll,.wide") || $("lqSizes"), () => ({title: "Time and cost of selling everything, by size of the account", account: true, y: "Trading days, and cost as % of what you sell", chart: "line", plot: r.sizes[0].markets.map((_, i) => 2 * i + 1), source: `Yahoo Finance, up to ${day(r.to)}, worked out by this app`,
+        columns: [["Money in stocks", "money"], ...r.sizes[0].markets.flatMap(m => [[`${m.name}: trading days`, "ratio"], [`${m.name}: cost`, "yield"]])], rows: () => r.sizes.map(s => [s.value, ...s.markets.flatMap(m => [m.days, m.cost])])}));
       $("lqNotes").innerHTML = notes([
         `The time is for the slowest stock, when you are ${pct(r.share, 0)} of its trading each day. In a crisis it counts half of that, because fewer people want to buy.`,
         "The cost is an estimate of how far your own selling would push the price down: a day's volatility times the square root of your part of the day's trading. The gap between buying and selling prices isn't in free data and comes on top. It is tiny for large companies and can be 1% or more for very small ones.",

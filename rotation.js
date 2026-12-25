@@ -133,6 +133,8 @@
       root.append(group);
     });
     box.replaceChildren(root);
+    graphs.add(box, () => ({title: `Sector rotation, past ${long}`, y: `Points ahead of the S&P 500, past ${short}`, x: `Points ahead of the S&P 500, past ${long}`, about: [["Each row", "A sector at the end of a week. The latest one is where its dot is"], ["Measured by", "The SPDR fund of each sector, without dividends"]], chart: "scatter", plot: [1], source: "Yahoo Finance",
+      columns: [[`Points ahead, past ${long}`, "number"], [`Points ahead, past ${short}`, "number"], ["Sector", "text"], ["Date", "date"], ["Group", "text"]], rows: () => rows.flatMap(r => r.trail.toReversed().map(t => [t.ahead * 100, t.lately * 100, r.name, t.date, GROUPS[t.group][0]]))}));
     picked = null;
     hint();
   }

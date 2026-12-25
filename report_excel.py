@@ -15,10 +15,10 @@ LINK = 2_000                # and 2,079 in a link
 CHANGE, GAIN = "+0.0%;-0.0%;0.0%", "+#,##0.00;-#,##0.00;0.00"
 FORMATS = {"money": "#,##0.00", "price": "#,##0.00##", "percent": "0.0%", "bar": "0.0%", "date": "yyyy-mm-dd", "time": "yyyy-mm-dd hh:mm:ss", "text": "@", "wide": "@", "link": "@",
            "change": CHANGE, "tilt": CHANGE, "gain": GAIN, "ratio": "0.00", "value": "#,##0.00", "signed": "@", "right": "@", "number": "#,##0.######", "long": "@",
-           "minute": "yyyy-mm-dd hh:mm", "yield": "0.00%", "points": "+0.00%;-0.00%;0.00%", "jobs": "+#,##0.0;-#,##0.0;0.0"}
+           "minute": "yyyy-mm-dd hh:mm", "rate": "#,##0.0000##", "yield": "0.00%", "points": "+0.00%;-0.00%;0.00%", "jobs": "+#,##0.0;-#,##0.0;0.0"}
 WIDTHS = {"money": 15, "price": 13, "percent": 12, "bar": 14, "date": 12, "time": 20, "number": 11, "text": 18, "wide": 32, "long": 60, "link": 50, "change": 12, "tilt": 12, "gain": 15, "ratio": 11,
-          "value": 13, "signed": 16, "right": 14, "minute": 18, "yield": 12, "points": 13, "jobs": 14}
-RIGHT = {"money", "price", "percent", "bar", "date", "time", "number", "change", "tilt", "gain", "ratio", "value", "signed", "right", "minute", "yield", "points", "jobs"}
+          "value": 13, "signed": 16, "right": 14, "minute": 18, "rate": 13, "yield": 12, "points": 13, "jobs": 14}
+RIGHT = {"money", "price", "percent", "bar", "date", "time", "number", "change", "tilt", "gain", "ratio", "value", "signed", "right", "minute", "rate", "yield", "points", "jobs"}
 WRAP = {"long", "wide"}
 UP, DOWN, INK, DIM, LINE, HEAD, BAR = "#0C7552", "#C0342A", "#17242F", "#55677A", "#D5DEE6", "#17242F", "#A9C9EA"
 # In a fixed order, and tested to stay apart for color-blind readers. The account is always the first

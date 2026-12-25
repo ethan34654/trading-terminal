@@ -19,9 +19,9 @@ import currencies
 import portfolios
 import short_rate
 from metrics import FUND, YEAR, beta, sharpe, sortino, volatility
-from performance import MARKET_TIME
+from performance import MARKET_TIME, same_money
 from trails import account as how, traced
-from yahoo import OLD_PRICE_DAYS, plain_days, sound
+from yahoo import OLD_PRICE_DAYS, plain_days, sound, with_todays_close
 from shared import add_script
 
 BARE = "Without dividends, so its real return was higher"
@@ -66,7 +66,7 @@ def load(symbol, start, keep=KEEP_SECONDS):
         return hit[1]
     try:
         ticker = yf.Ticker(symbol)
-        closes = plain_days(sound(ticker.history(start=start, auto_adjust=True), ["Close"], symbol)).Close
+        closes = plain_days(sound(with_todays_close(ticker, ticker.history(start=start, auto_adjust=True)), ["Close"], symbol)).Close
         if closes.empty:
             return None
         closes = closes / currencies.learn(symbol, ticker.history_metadata["currency"])[1]
@@ -125,8 +125,12 @@ def against_funds(points, picked):
     safe = short_rate.over(days[1:], portfolios.current().currency)
     market = prices[FUND].pct_change(fill_method=None).to_numpy()[1:] if FUND in prices else None
     lines = {"account": growth, **{name: (prices[name] / prices[name].iloc[0]).tolist() for name in picked if name in prices}}
+    # In money: what the account is worth, and what it would be with the same cash put in and taken out on the same days
+    worth = {"account": [p["account"] for p in points], **{name: same_money(points, prices[name].tolist()) for name in lines if name != "account"}}
+    put_in = points[0]["account"] + sum(p["changed"] for p in points)
+    rows = {name: {**summary(g, market, safe["risk_free"]), "worth": worth[name][-1], "earned": worth[name][-1] - put_in} for name, g in lines.items()}
     return {"days": len(points) - 1, "min_days": MIN_DAYS, **safe, "times": [p["time"] for p in points],
-            "lines": lines, "rows": {name: summary(g, market, safe["risk_free"]) for name, g in lines.items()},
+            "lines": lines, "worth": worth, "rows": rows, "put_in": put_in,
             "missing": [name for name in picked if name not in prices]}
 
 

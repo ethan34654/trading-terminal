@@ -73,6 +73,12 @@
        <line id="mcCross" y1="${TOP}" y2="${H - BOTTOM}" stroke="var(--text)" visibility="hidden"/>`);
     const idle = "The line is the middle result. Half of the runs are in the darker band, and 90% are in the lighter one. The bottom axis is years. Point at the chart for a year's values.";
     $("mcFanRead").textContent = idle;
+    const named = title => ({title, account: true, about: [["Returns", NAMES[$("mcPick").value]], ["You put in", `${whole(r.start)} now${r.monthly ? ` and ${whole(r.monthly)} a month` : ""}`], ["Your goal", whole(r.target)]], source: "Simulated by this app from prices of Yahoo Finance. Not a forecast"});
+    graphs.add($("mcFan"), () => ({...named(`What your account could be worth over ${r.years} ${r.years === 1 ? "year" : "years"}`), y: `Value, ${shownPortfolio.currency}`, x: "Years from now", chart: "line", plot: [2, 3, 4, 5, 6],
+      columns: [["Months from now", "number"], ["Years from now", "ratio"], ["Bad: 5% end lower", "money"], ["25% end lower", "money"], ["Middle", "money"], ["25% end higher", "money"], ["Good: 5% end higher", "money"]],
+      rows: () => c.bands[50].map((_, m) => [m, m / 12, ...[5, 25, 50, 75, 95].map(q => c.bands[q][m])])}));
+    graphs.add($("mcBars"), () => ({...named(`Where the simulated runs ended after ${r.years} ${r.years === 1 ? "year" : "years"}`), y: "Part of the runs, %", x: `Value at the end from, ${shownPortfolio.currency}`, chart: "column", plot: [2],
+      columns: [["Ended from", "money"], ["Up to", "money"], ["Part of the runs", "yield"]], rows: () => c.bars.parts.map((p, i) => [c.bars.from + i * c.bars.width, i === c.bars.parts.length - 1 ? null : c.bars.from + (i + 1) * c.bars.width, p])}));
     const picture = $("mcFan").firstChild, cross = $("mcCross");
     picture.onpointermove = e => {
       const box = picture.getBoundingClientRect();
@@ -130,7 +136,7 @@
   function draw(r) {
     result = r;
     const {past, ordinary} = r.cases, both = [past, ordinary];
-    $("mcHead").textContent = `Chance of having ${whole(r.target)} after ${r.years} ${r.years === 1 ? "year" : "years"}: ${chance(past.reach)} if your stocks keep their past average, or ${chance(ordinary.reach)} if their returns are ordinary.`;
+    $("mcHead").textContent = `Chance of having ${whole(r.target)} after ${r.years} ${r.years === 1 ? "year" : "years"}: ${chance(past.reach)} if ${r.others ? "your positions" : "your stocks"} keep their past average, or ${chance(ordinary.reach)} if their returns are ordinary.`;
     $("mcWhy").textContent = `Your account would have averaged ${pct(past.average)} a year since ${day(r.from)}. ` + (past.average > ordinary.average
       ? "Stocks picked after they did well rarely keep that up, so trust the ordinary column more."
       : "A few years say little about the average to come, so look at both columns.");
@@ -154,7 +160,8 @@
       `<b>Each simulated month</b> is 21 trading days in a row, picked at random from ${day(r.from)} to ${day(r.to)}. All your stocks take the same days, so their real swings and correlations are kept.` +
         (r.limited_by ? ` It can't go back further, because ${r.limited_by} has no earlier prices.` : "") + " Something worse than anything in that period can still happen.",
       `<b>Ordinary returns</b> are a safe rate of ${pct(r.risk_free)}, ${r.risk_free_day ? "the 10-year US Treasury yield" : "a stand-in because today's Treasury yield wasn't available"}, plus ${pct(r.premium)} a year times your stocks' beta of ${r.beta.toFixed(2)}. Both are assumptions, not forecasts.`,
-      `<b>Your mix stays as it is today</b>, with ${pct(r.in_stocks)} in stocks and the rest in cash that earns nothing. Money you add is split the same way.`,
+      `<b>Your mix stays as it is today</b>, with ${pct(r.in_stocks)} in stocks${r.others ? `, your ${r.others.kinds.join(", ")}` : ""} and the rest in cash that earns nothing. Money you add is split the same way.`,
+      ...(r.others ? [...r.others.notes.map(safe), "For ordinary returns, a bond earns its yield, money in other currencies earns nothing, and a short position loses what its stock is expected to make."] : []),
       `${r.monthly ? `You put in ${whole(r.put_in)} in total: ${whole(r.start)} now and ${whole(r.monthly)} at the end of each month` : `You start with ${whole(r.start)} and add nothing`}. Taxes, costs and inflation are left out, so the same amount will buy less by then.`,
       ...(missing ? [`Left out: ${missing}. Its money is counted as if it were spread over your other stocks.`] : [])
     ].map(text => `<li>${text}</li>`).join("");

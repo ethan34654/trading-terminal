@@ -164,6 +164,7 @@
     const all = [["own", "Owned directly", s.direct], ["through", "In funds, company known", s.listed], ["dark", "In funds, not named by free lists", s.unlisted], ["safe", "Bonds, cash and other things in funds", s.other], ...ownMoney(r).map(([name, value, look]) => [look, name, Math.max(value, 0)])].filter(([, , n]) => n / whole > 0.0005);
     $("xraySplit").innerHTML = all.map(([look, , n]) => `<i class="${look}" style="flex:${n}"></i>`).join("");
     $("xraySplit").setAttribute("aria-label", all.map(([, name, n]) => `${name} ${pct(n / whole)}`).join(", "));
+    graphs.add($("xraySplit"), () => ({title: "Where your money is, through your funds", account: true, y: "Part of the account, %", chart: "pie", plot: [1], source: "Yahoo Finance and the funds' own lists", columns: [["Part", "text"], [`Value, ${shownPortfolio.currency}`, "money"], ["Of account", "yield"]], rows: () => all.map(([, name, n]) => [name, n, n / whole])}));
     $("xraySplitKey").innerHTML = all.map(([look, name, n]) => `<span><i class="block ${look}"></i>${name} <b style="color:var(--text)">${pct(n / whole)}</b></span>`).join("");
     const partly = r.fund_rows.filter(f => !f.bets && !f.complete && f.known > 0 && f.known < 0.98), bets = r.fund_rows.filter(f => f.bets).map(f => f.symbol);
     $("xrayGaps").textContent = [partly.length && `Free lists name only ${list(partly.map(f => `${pct(f.known, 0)} of ${f.symbol}`))}, so you can own more of a company than shown here.`,
@@ -185,6 +186,9 @@
       ...(more.count ? [gray(`${more.count.toLocaleString("en-US")} smaller companies`, "each less than the ones above", more.value, "through")] : []),
       ...r.not_companies.filter(p => p.value > 0.005).map(p => gray(p.name, safe(`from ${list(Object.keys(p.from))}`), p.value, CASH_WORDS[p.name] || "dark")), ...ownMoney(r).map(([name, value, look]) => gray(name, "", value, look))]);
     $("xrayKey").hidden = !r.funds.length;
+    graphs.add($("xrayCompanies").closest(".scroll"), () => r.companies.length ? {title: "What you really own, by company", account: true, y: "Part of the account, %", chart: "bar", plot: [1, 2], source: "Yahoo Finance and the funds' own lists",
+      columns: [["Company", "text"], ["Owned directly", "yield"], ["Through funds", "yield"], ["Together", "yield"], [`Value, ${shownPortfolio.currency}`, "money"], ["Name", "text"], ["From", "text"]], rows: () => [...r.companies.map(p => [p.name, p.direct / whole, (p.value - p.direct) / whole, p.value / whole, p.value, p.title, sources(p, r)]),
+        ...(more.count ? [[`${more.count} smaller companies`, null, more.value / whole, more.value / whole, more.value]] : []), ...r.not_companies.filter(p => p.value > 0.005).map(p => [p.name, null, null, p.value / whole, p.value]), ...ownMoney(r).map(([name, value]) => [name, null, null, value / whole, value])]} : null);
     const box = $("xrayCompanies");
     box.onmouseover = e => {
       const bar = e.target.closest(".xrayBar"), p = r.companies[bar?.closest("tr").dataset.company];
@@ -205,6 +209,13 @@
     table(section.querySelector(`[data-part=${id}]`), [title, grid.head, "Value", "Of account"], [...rows.map(p => line(p.name, split(p, whole, grid), p.value)),
       ...(crumbs.length > 1 ? [line(`${crumbs.length} ${smaller}`, plain(crumb, "through"), crumb)] : []),
       ...r[id].filter(p => r.gray.includes(p.name) && p.value / whole > 0.0005).map(p => line(p.name, plain(p.value, CASH_WORDS[p.name] || "dark"), p.value, true)), ...ownMoney(r).map(([name, value, look]) => line(name, plain(Math.max(value, 0), look), value, true))]);
+  }
+
+  function nameParts(r) {
+    const whole = r.total || 1;
+    for (const [id, name] of [["sectors", "Sector"], ["countries", "Country"]]) graphs.add(section.querySelector(`[data-part=${id}]`), () => r[id].length ? {title: `What you really own, by ${name.toLowerCase()}`, account: true, y: "Part of the account, %", chart: "bar", plot: [1], source: "Yahoo Finance and the funds' own lists",
+      columns: [[name, "text"], ["Of account", "yield"], [`Value, ${shownPortfolio.currency}`, "money"], ["Owned directly", "yield"], ["Through funds", "yield"]],
+      rows: () => [...r[id].map(p => [p.name, p.value / whole, p.value, p.direct / whole, (p.value - p.direct) / whole]), ...ownMoney(r).map(([name, value]) => [name, value / whole, value])]} : null);
   }
 
   function drawFunds(r) {
@@ -239,6 +250,8 @@
       const strong = Math.round(p.low * 100), text = `${p.exact ? "" : "≥ "}${pct(p.low, 0)}`;
       return `<td><button type="button" data-a="${a}" data-b="${b}" style="background:color-mix(in oklab,#2370cd ${strong}%,var(--line));color:${strong >= 60 ? "#fff" : "var(--text)"}" title="${a} and ${b}: ${p.exact ? "" : "at least "}${pct(p.low, 0)} the same${p.exact ? "" : `, at most ${pct(p.high, 0)}`}. Click for the details">${text}</button></td>`;
     }).join("")}</tr>`).join("");
+    graphs.add($("xrayPairScroll"), () => symbols.length < 2 ? null : {title: "How much your funds overlap", account: true, symbols, y: "Part of two funds that is the same, %", chart: "bar", plot: [1], source: "The funds' own lists",
+      columns: [["Funds", "text"], ["The same", "percent"], ["Known exactly", "text"]], rows: () => all.map(p => [`${p.a} and ${p.b}`, p.low, p.exact ? "Yes" : "No, at least this much"])});
     $("xrayPairNote").textContent = (symbols.length < 2 ? "This needs two funds with a list of what they hold." : `The part of two funds that is the same. Click one for the companies in both.${all.some(p => !p.exact) ? " ≥ means at least, because a free list leaves something out." : ""}`) + (out.length ? ` Not compared: ${list(out)}.` : "");
   }
 
@@ -266,6 +279,7 @@
     drawCompanies(r);
     drawParts(r, "sectors", "Sector", "smaller sectors", 12);
     drawParts(r, "countries", "Country", "smaller countries", 9);
+    nameParts(r);
     drawFunds(r);
     drawFindings();
     const notes = [], methods = r.funds.length ? ["companies", "sectors", "countries", "spread", "overlap", "fees", "moves"] : ["sectors", "countries", "spread"];
@@ -312,12 +326,18 @@
     const names = found => found.map(c => safe(c.symbol)).join(", ");
     table($("xrayMovedFunds"), ["Fund", "Its return", "Added", "Helped most", "Cost most", "Checked"], m.funds.map(f => `<tr><td>${open(f.symbol, true)}</td><td>${change(f.return)}</td><td>${signed(f.gain)}</td><td>${names(f.helped)}</td><td>${names(f.hurt)}</td><td>${f.covered ? pct(f.covered, 0) : ""}</td></tr>`));
   }
+  function nameMoves(r) {
+    const spec = {account: true, y: "Percentage points added to the return of your funds", about: [["Period", `${day(r.from)} to ${day(r.to)}`]], source: "Yahoo Finance and the funds' own lists"};
+    for (const [id, title] of [["xrayMoved", "What moved your funds, by company"], ["xrayMovedSectors", "What moved your funds, by sector"], ["xrayMovedFunds", "What moved your funds, by fund"]]) graphs.table($(id), {title, ...spec});
+  }
   async function loadMoves() {
     const id = ++latestMoves;
     if (!$("xrayMoves").hidden) $("xrayMovesMsg").textContent = "Updating…";
     try {
       const r = await api(`/api/xray/moves?period=${period}`);
-      if (id === latestMoves) drawMoves(r);
+      if (id !== latestMoves) return;
+      drawMoves(r);
+      if (r.moves) nameMoves(r);
     } catch (e) {
       if (id !== latestMoves) return;
       $("xrayMoves").hidden = true;
@@ -366,6 +386,8 @@
     $("corrTable").innerHTML = `<tr><th><span class="unseen">Name</span></th>${r.symbols.map(s => `<th scope="col">${s}</th>`).join("")}<th scope="col" class="rest">Average with the others</th></tr>` + r.matrix.map((row, i) =>
       `<tr><th scope="row">${r.symbols[i]}</th>${row.map((v, j) => i === j ? `<td style="color:var(--dim)">–</td>`
         : `<td style="background:${color(v)}" title="${r.symbols[i]} and ${r.symbols[j]}: ${two(v)}">${two(v)}</td>`).join("")}<td class="rest"><div>${two(r.with_others[i])}${wide ? bar(r.with_others[i]) : ""}</div></td></tr>`).join("");
+    graphs.add($("corrBox"), () => ({title: "How your stocks move together", account: true, symbols: r.symbols, y: "Correlation of daily moves, from -1 to 1", about: [["Period", `${day(r.from)} to ${day(r.to)}`]], chart: "", source: "Yahoo Finance, with dividends",
+      columns: [["Stock", "text"], ...r.symbols.map(s => [s, "ratio"]), ["Average with the others", "ratio"]], rows: () => r.matrix.map((row, i) => [r.symbols[i], ...row, r.with_others[i]])}));
     $("corrNote").textContent = `From daily moves between ${day(r.from)} and ${day(r.to)}, with dividends. In a market crash, stocks usually move together more than this.` +
       (r.count > r.symbols.length ? ` The table shows your ${r.symbols.length} largest stocks, and the numbers above it use all ${r.count}.` : "");
   }

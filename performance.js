@@ -1,10 +1,11 @@
-// Account value compared with the S&P 500. Uses $, api, retry, accountMoney, tone and clock from index.html.
+// Account value compared with the S&P 500, and the switch to the other indexes, which benchmarks.js draws in the same section. Uses $, api, retry, accountMoney, tone and clock from index.html.
 const performanceNow = (() => {
   const money = accountMoney;    // every amount here is in the portfolio's currency
   const ACCOUNT = "#c98500", SP500 = "#3987e5";
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
+      #vsPick{margin-bottom:12px}
       #perfStats{display:flex;flex-wrap:wrap;gap:8px 32px}
       #perfStats .name{color:var(--dim)}
       #perfStats i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
@@ -14,7 +15,10 @@ const performanceNow = (() => {
       #perfEarly:empty{display:none}
       #perfMsg{color:var(--act)}
     </style>
-    <h2>Your account and the S&amp;P 500</h2>
+    <h2>Your account against the indexes</h2>
+    <div id="vsPick" class="picks" role="group" aria-label="What to compare with">
+      <button type="button" data-vs="sp500">S&amp;P 500</button><button type="button" data-vs="all">All indexes</button></div>
+    <div id="vs-sp500">
     <div id="perfBody" hidden>
       <div id="perfStats"></div>
       <div id="perfChart"></div>
@@ -22,8 +26,27 @@ const performanceNow = (() => {
       <p id="perfEarly"></p>
     </div>
     <div id="perfNote" class="note">Loading…</div>
-    <div id="perfMsg" role="status"></div>`;
+    <div id="perfMsg" role="status"></div>
+    </div>
+    <div id="vs-all" hidden></div>`;
   $("holdings").closest("section").after(section);
+
+  // Which of the two graphs shows
+  function show(view) {
+    for (const b of $("vsPick").children) {
+      b.setAttribute("aria-pressed", b.dataset.vs === view);
+      $(`vs-${b.dataset.vs}`).hidden = b.dataset.vs !== view;
+    }
+  }
+  let view = "sp500";
+  try { if (localStorage.getItem("comparedWith") === "all") view = "all"; } catch { /* starts with the S&P 500 */ }
+  show(view);
+  $("vsPick").onclick = e => {
+    const {vs} = e.target.dataset;
+    if (!vs) return;
+    show(vs);
+    try { localStorage.setItem("comparedWith", vs); } catch { /* it lasts until the page is closed */ }
+  };
 
   const dollars = n => accountMoney(n, 0);
   const day = (iso, year) => new Date(iso + "T00:00").toLocaleDateString("en-US",
@@ -69,7 +92,7 @@ const performanceNow = (() => {
     const stat = (name, color, value) => `<div><span class="name"><i style="background:${color}"></i>${name}</span>
       <b>${money(value)}</b><span class="${tone(profit(value))}">${signed(profit(value))} (${percent(profit(value) / r.most_put_in)})</span></div>`;
     $("perfStats").innerHTML = stat("Your account", ACCOUNT, now.account) + stat("Same money in the S&amp;P 500", SP500, now.sp500) +
-      `<div><span class="name">Difference</span><b>${money(Math.abs(gap))}</b>${gap === 0 ? "Level with the S&amp;P 500" : `${gap > 0 ? "Ahead of" : "Behind"} the S&amp;P 500`}</div>`;
+      `<div><span class="name">Difference</span><b>${money(Math.abs(gap))} (${pct(Math.abs(gap) / r.most_put_in, 2)})</b>${gap === 0 ? "Level with the S&amp;P 500" : `${gap > 0 ? "Ahead of" : "Behind"} the S&amp;P 500`}</div>`;
 
     if (days > 1) {
       const moves = points.slice(1).map((p, i) => ({time: p.time, part: p.growth / points[i].growth - 1})).sort((a, b) => b.part - a.part);
@@ -81,6 +104,8 @@ const performanceNow = (() => {
     account.setData(points.map(p => ({time: p.time, value: p.account})));
     sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
     chart.timeScale().fitContent();
+    graphs.add($("perfChart"), () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
+      [{name: "Your account", points: points.map(p => [p.time, p.account])}, {name: "Same money in the S&P 500", points: points.map(p => [p.time, p.sp500])}]));
     showDay();
 
     const early = days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "

@@ -100,6 +100,8 @@
       <line x1="${x(ends[0])}" y1="${y(line(ends[0]))}" x2="${x(ends[1])}" y2="${y(line(ends[1]))}" stroke="var(--text)" stroke-width="2"/>
       ${m.points.map(p => `<circle cx="${x(p.market)}" cy="${y(p.stock)}" r="4" fill="var(--act)" stroke="var(--panel)"/>`).join("")}
       <circle data-ring r="7" fill="none" stroke="var(--text)" stroke-width="2" visibility="hidden"/></svg>`;
+    graphs.add(box, () => ({title: `${drawn.symbol} against the S&P 500, month by month`, symbols: [drawn.symbol], y: `${drawn.symbol} that month, %`, x: "S&P 500 that month, %", about: [["Beta, the slope of the line", two(m.beta)], ["Explained by the market", pct(m.explained, 0)]], chart: "scatter", plot: [1, 2], source: "Yahoo Finance, with dividends",
+      columns: [["S&P 500", "yield"], [drawn.symbol, "yield"], ["On the line", "yield"], ["Month", "date"]], rows: () => m.points.map(q => [q.market, q.stock, line(q.market), q.month])}));
     const svg = box.firstChild, ring = svg.querySelector("[data-ring]"), idle = "Point at a dot to see its month.";
     $("srDotsRead").textContent = idle;
     svg.onpointermove = svg.onpointerdown = e => {
@@ -143,6 +145,7 @@
     }
     line.setData(w.dates.map((time, i) => ({time, value: w.values[i]})));
     moving.timeScale().fitContent();
+    graphs.add($("srMoving"), () => graphs.lines({title: `${symbol} beta over time`, symbols: [symbol], y: "Beta, where the S&P 500 is 1", x: "2 years up to", at: ["2 years up to", "date"], kind: "ratio", source: "Yahoo Finance, by week"}, [{name: "Beta", points: graphs.zip(w.dates, w.values)}]));
     $("srMovingRead").textContent = "Point at the chart to see a week.";
     const first = w.values[0], now = w.beta;
     $("srOverSays").textContent = `Measured over the 2 years before each week. The thin line at 1 is the S&P 500. ${symbol} was at ${two(first)} in ${month(w.dates[0])} and is at ${two(now)} now` +
@@ -169,6 +172,8 @@
       (s ? stat("Yearly price swings", s.volatility == null ? none : pct(s.volatility, 0), s.volatility == null ? "It needs a year of prices" : `Volatility over the past year. S&amp;P 500: ${pct(of.volatility, 0)}`) +
         stat("Biggest fall", pct(s.fall, 0), `From a high to a later low since ${month(p.since)}. S&amp;P 500: ${pct(of.fall, 0)}`) : "");
     $("srSplit").innerHTML = split(r);
+    graphs.add($("srSplit").querySelector(".srBars"), () => ({title: `${r.symbol} beta: its shares, business and debt`, symbols: [r.symbol], y: "Beta, where the S&P 500 is 1", about: c.asset == null ? [] : [["Debt", big(c.debt)], ["Market value", big(c.equity)]], chart: "bar", source: "Yahoo Finance, and worked out by this app",
+      columns: [["Beta of", "text"], ["Beta", "ratio"]], rows: () => [["Shares (equity beta)", r.equity_beta], ["Business (asset beta)", c.asset], ["Debt (debt beta, estimate)", d.value], ["S&P 500", 1]].filter(row => row[1] != null)}));
 
     $("srMonths").hidden = !m;
     $("srOver").hidden = !p.week;

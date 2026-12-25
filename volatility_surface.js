@@ -39,11 +39,13 @@
       <h3>The surface</h3>
       <div class="row"><label>Show as<select id="vsView"><option value="3d">3D surface</option><option value="heat">Heat map with numbers</option></select></label></div>
       <div id="vsScale"></div>
+      <div>
       <div id="vs3d">
         <canvas id="vsCanvas" tabindex="0" role="img" aria-label="Implied volatility by strike and expiration date in 3D. The heat map has the same numbers as a table."></canvas>
         <div class="read" id="vsRead"></div>
       </div>
       <div id="vsHeat" class="scroll" tabindex="0" role="region" aria-label="Implied volatility by strike and expiration date" hidden></div>
+      </div>
       <h3>Volatility smile</h3>
       <p class="dim">Each dot is a real option: puts below today's price, calls above it.</p>
       <div class="row">
@@ -111,7 +113,8 @@
   // ---------------------------------------------------------------- flat charts
   /* series: [{color, name, points: [[x, y], ...], dots}], band: [[x, low, high], ...], bars: true draws the first series as bars from zero.
      x can be stretched with scale, a function such as Math.sqrt, so that near dates don't pile up. read(x, [y of each series]) gives the text. */
-  function plot(box, series, {label, height = 260, scale = v => v, xTicks, xText, yText = v => `${Math.round(v * 1000) / 10}%`, band = [], bars = false, marks = [], read, idle = ""}) {
+  function plot(box, series, {label, height = 260, scale = v => v, xTicks, xText, yText = v => `${Math.round(v * 1000) / 10}%`, band = [], bars = false, marks = [], read, idle = "", about}) {    // about: what it shows, for graphs.add
+    graphs.add(box, () => ({symbols: [data.symbol], source: "Worked out by this app from the option prices of Yahoo Finance", ...about, about: [["Option prices of", moment(data.at)], ["Stock price", money(data.stock)], ...(about.about || [])]}));
     const reader = box.nextElementSibling, W = Math.max(280, box.clientWidth), LEFT = 52, RIGHT = 16, TOP = 24, BOTTOM = 26;
     const every = series.flatMap(s => s.points), xs = [...every.map(p => p[0]), ...band.map(b => b[0])].map(scale), ys = [...every.map(p => p[1]), ...band.flatMap(b => b.slice(1)), ...(bars ? [0] : [])];
     let low = Math.min(...ys), high = Math.max(...ys), x0 = Math.min(...xs), x1 = Math.max(...xs);
@@ -267,6 +270,13 @@
     rotate(...by);
   };
 
+  // The surface and the heat map show the same numbers, so the one line above them serves both
+  function nameSurface() {
+    const {symbol, stock, places: strikes, surface: levels, smiles: dates} = data;
+    graphs.add($("vs3d").parentElement, () => ({title: `${symbol} implied volatility surface`, symbols: [symbol], y: "Implied volatility, % a year", x: "Strike and expiration date", about: [["Option prices of", moment(data.at)], ["Stock price", money(stock)]], chart: "", source: "Worked out by this app from the option prices of Yahoo Finance",
+      columns: [["Expires on", "date"], ["Days left", "ratio"], ...strikes.map(p => [`${place(p)}, strike ${money(stock * p)}`, "yield"])], rows: () => dates.map((s, i) => [s.expiry, s.days, ...levels[i]])}));
+  }
+
   function drawHeat() {
     const {places, surface, smiles} = data, colors = range(), columns = places.map((_, j) => j).filter(j => j % 2 === 0);
     $("vsHeat").innerHTML = `<table><tr><th scope="col">Expires on</th>${columns.map(j => `<th scope="col"${Math.abs(places[j] - 1) < 1e-6 ? ' class="here"' : ""}>${place(places[j])}<br>${money(data.stock * places[j])}</th>`).join("")}</tr>` +
@@ -284,6 +294,8 @@
     const all = picked.flatMap(s => s.points.map(p => p.at)), dollars = ticks(Math.min(...all) * data.stock, Math.max(...all) * data.stock, 6);
     $("vsSmileKey").innerHTML = picked.map((s, i) => `<span><i class="dot" style="background:${colors[i]}"></i>${day(s.expiry)} (${days(s.days)})</span>`).join("");
     plot($("vsSmile"), picked.map((s, i) => ({color: colors[i], dots: true, points: s.points.map(p => [p.at, p.volatility])})), {
+      about: {title: `${data.symbol} volatility smile, ${picked.map(s => day(s.expiry)).join(" and ")}`, y: "Implied volatility, % a year", x: "Strike, USD", chart: "scatter", plot: [1, 2].slice(0, picked.length), columns: [["Strike", "price"], ...picked.map(s => [`Expires ${day(s.expiry)}`, "yield"]), ["Option", "text"], ["Strike against the stock price", "yield"]],
+        rows: () => picked.flatMap((s, i) => s.points.map(p => [p.strike, ...picked.map((_, n) => n === i ? p.volatility : null), p.kind, p.at - 1]))},
       label: "Implied volatility at each strike", height: 320, xTicks: dollars.map(v => v / data.stock), xText: v => money(v * data.stock).replace(".00", ""), marks: [{x: 1, label: `${data.symbol} today, ${money(data.stock)}`}],
       read: v => picked.map(s => {
         const p = s.points.reduce((a, b) => Math.abs(b.at - v) < Math.abs(a.at - v) ? b : a);
@@ -299,6 +311,7 @@
     // The chart ends on the last day, so earnings after it don't fit
     const until = data.earnings && (new Date(data.earnings) - new Date(data.at)) / 864e5, fits = until > smiles[0].days && until < smiles.at(-1).days;
     plot($("vsTerm"), [{color: FIRST, dots: true, points: smiles.map(s => [s.days, s.level])}], {
+      about: {title: `${data.symbol} implied volatility by expiration date`, y: "Implied volatility, % a year", x: "Expiration date", chart: "line", plot: [1], columns: [["Expires on", "date"], ["Implied volatility", "yield"], ["Days left", "ratio"]], rows: () => smiles.map(s => [s.expiry, s.level, s.days])},
       label: "Implied volatility for each expiration date", scale: Math.sqrt, xTicks: DAYS, xText: span, marks: fits ? [{x: until, label: `Earnings${data.earnings_estimated ? ", estimated" : ""}`}] : [],
       read: v => `${day(when(v).expiry)} (${days(v)}): ${pct(when(v).level)} a year. That is a move of ±${pct(when(v).level * Math.sqrt(v / 365))} by then, about 2 times out of 3.`,
       idle: "Point at the chart for a date."
@@ -307,6 +320,7 @@
     box.hidden = !known.length;
     if (!known.length) { box.nextElementSibling.textContent = "Too few strikes to measure it."; return; }
     plot(box, [{points: known.map((s, i) => [i, s.tilt])}], {
+      about: {title: `${data.symbol} volatility skew by expiration date`, y: "Calls minus puts, percentage points", x: "Expiration date", chart: "column", plot: [1], about: [["Options compared", "Those with a delta of 0.25"]], columns: [["Expires on", "date"], ["Calls minus puts, percentage points", "number"], ["Calls", "yield"], ["Puts", "yield"], ["Days left", "ratio"]], rows: () => known.map(s => [s.expiry, s.tilt * 100, s.call, s.put, s.days])},
       label: "Implied volatility of calls minus that of puts, for each expiration date", bars: true, xTicks: known.map((_, i) => i), xText: i => span(Math.round(known[i].days)), yText: v => `${v < 0 ? "−" : v > 0 ? "+" : ""}${+Math.abs(v * 100).toFixed(1)}`,
       read: i => `${day(known[i].expiry)}: calls ${pct(known[i].call)}, puts ${pct(known[i].put)}, so ${points(known[i].tilt)} points.`,
       idle: "In percentage points, for options with a delta of 0.25. Point at a bar for more."
@@ -321,12 +335,15 @@
     const stamp = d => Date.parse(d + "T00:00"), past = r.past.map(([d, v]) => [stamp(d), v]), ends = [past[0][0], past.at(-1)[0]];
     const months = [...new Set(r.past.map(([d]) => d.slice(0, 7)))].slice(1).map(m => stamp(m + "-01")).filter((_, i) => i % 2 === 0);
     plot($("vsReal"), [{color: FIRST, points: past}, {color: SECOND, points: ends.map(x => [x, data.month])}], {
+      about: {title: `${data.symbol} real volatility over the past year, and implied volatility now`, y: "Volatility, % a year", x: "21 trading days up to", chart: "line", plot: [1, 2], columns: [["21 trading days up to", "date"], ["Real volatility", "yield"], ["Implied now, next 30 days", "yield"]], rows: () => r.past.map(([d, v]) => [d, v, data.month])},
       label: "How much the stock moved over the past year next to implied volatility now", xTicks: months, xText: t => new Date(t).toLocaleDateString("en-US", {month: "short", year: "2-digit"}),
       read: (t, [p]) => `The 21 trading days up to ${new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}: ${pct(p[1])} a year. Options now expect ${pct(data.month)}.`,
       idle: `The real number was below today's implied one on ${pct(r.below, 0)} of days.`
     });
     const w = r.windows, now = data.smiles.filter(s => s.days <= 400);
     plot($("vsCone"), [{color: FIRST, points: w.map(p => [p.days, p.usual])}, {color: THIRD, dots: true, points: w.map(p => [p.days, p.now])}, ...(now.length ? [{color: SECOND, dots: true, points: now.map(s => [s.days, s.level])}] : [])], {
+      about: {title: `${data.symbol} volatility cone`, y: "Volatility, % a year", x: "Length, calendar days", chart: "scatter", plot: [1, 2, 3, 4, 5], columns: [["Days", "ratio"], ["Low end of the usual range", "yield"], ["Middle", "yield"], ["High end of the usual range", "yield"], ["Real, latest", "yield"], ["Implied now", "yield"]],
+        rows: () => [...w.map(p => [p.days, p.low, p.usual, p.high, p.now, null]), ...now.map(s => [s.days, null, null, null, null, s.level])].sort((a, b) => a[0] - b[0])},
       label: "Usual range of real volatility by length, next to implied volatility", scale: Math.sqrt, band: w.map(p => [p.days, p.low, p.high]), xTicks: DAYS, xText: span,
       read: v => { const p = w.find(p => p.days === v); return `Over ${p.length} trading days: usually ${pct(p.low, 0)} to ${pct(p.high, 0)}, middle ${pct(p.usual, 0)}, latest ${pct(p.now, 0)}.${now.length ? ` Options with about that long left: ${pct(now.reduce((a, b) => Math.abs(b.days - v) < Math.abs(a.days - v) ? b : a).level, 0)}.` : ""}`; },
       idle: "Orange above the band means that options are expensive next to the past, and below it that they are cheap."
@@ -350,6 +367,7 @@
     $("vs3d").hidden = flat;
     $("vsHeat").hidden = !flat;
     flat ? drawHeat() : draw3d();
+    nameSurface();
   }
   function drawAll() {
     drawView();

@@ -15,6 +15,7 @@ import bond_positions
 import currencies
 import portfolios
 import positions
+import risk_positions
 from alerts import AlertBook
 from analytics import analytics_router
 from search import USES, Unavailable as SearchUnavailable, find
@@ -22,6 +23,7 @@ from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
 from candles import RANGES, SIZES, candles_of
 from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
+from chart_export import router as chart_export_router
 from company_research import company_research_router
 from company_numbers import router as company_numbers_router
 from commodities import router as commodities_router
@@ -35,7 +37,7 @@ from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
-from exchange import Exchange
+from exchange import Exchange, keep_proceeds, pay_from_held
 from export import export_router
 from extended_hours import extended_hours_router
 from financial_calendar import calendar_router
@@ -52,7 +54,8 @@ from orders import OrderBook
 from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
-from practice import Practice, why_not
+from portfolio_time import portfolio_time_router
+from practice import Practice, check_room, why_not
 from private_investments import private_investments_router
 from metrics import metrics_router
 from model_record import ModelRecord
@@ -67,6 +70,7 @@ from results import results_router
 from risk import biggest_drop, spread
 from screener import Screener
 from seasonality import router as seasonality_router
+from sell_ideas import sell_ideas
 from short_interest import short_interest_router
 from bonds import bonds_router
 from bookmarks import bookmarks_router
@@ -292,10 +296,14 @@ def account(con, closes, splits, paid, trades=None):
             "splits": applied, "dividends": dividends, "changes": changes, "swaps": swaps}
 
 
+risk_positions.setup(connect)    # where past yields for the risk of your bonds are kept
+
+
 class Order(BaseModel):
     symbol: str
     side: str = Field(pattern="^(buy|sell)$")
     qty: int = Field(gt=0, le=1000000)
+    held: bool = False      # pays with money held in the stock's own currency, or keeps what a sale brings in there
 
 
 class Watch(BaseModel):
@@ -423,10 +431,20 @@ def suggestions():
         raise HTTPException(502, "Company data unavailable, try again in 15 minutes")
 
 
+add_script(app, "sell_ideas.js")
+
+
+@app.get("/api/sell-ideas")
+@traced(about_markets.sell_ideas)
+def ideas_to_sell():
+    """The stocks you own that the rules in sell_ideas.py would sell, all or part, and why the others stay."""
+    return sell_ideas(portfolio())
+
+
 @app.post("/api/trade")
 def trade(order: Order):
     symbol = clean(order.symbol)
-    data = load_traded(symbol)[1]
+    data = load_traded(symbol, *([positions.CALENDAR] if order.held else []))[1]
     closes = data[0]
     if not closes[symbol]:
         raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
@@ -437,15 +455,21 @@ def trade(order: Order):
     local = price / currencies.rate(currency, portfolios.current().currency, day)
     with closing(connect()) as con:
         con.execute("BEGIN IMMEDIATE")
-        now = account(con, *data)
+        before = now = account(con, *data)
+        if order.held and order.side == "buy":    # the same as exchanging that money first, at the rate of the stock's price
+            pay_from_held(con, now, currency, order.qty * local, order.qty * price)
+            now = account(con, *data)
         if problem := why_not(now, symbol, order.side, order.qty, price):
             raise HTTPException(400, problem)
         con.execute(
             "INSERT INTO main.trades (portfolio, symbol, side, qty, price, currency, local_price) VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?)",
             (symbol, order.side, order.qty, price, currency, local),
         )
+        if order.held and order.side == "sell":
+            keep_proceeds(con, currency, order.qty * local, order.qty * price)
+            check_room(before, account(con, *data))
         con.execute("COMMIT")
-    return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price, "currency": currency, "local_price": local}
+    return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price, "currency": currency, "local_price": local, "held": order.held}
 
 
 def together(now):
@@ -528,7 +552,7 @@ def account_history():
     """What compare in performance.py needs to follow the account from day to day, or None before the first trade."""
     practice.settle_expired()
     with closing(connect()) as con:
-        trades = saved_trades(con)
+        trades = [(trading_date(ts), *rest, ts) for ts, *rest in con.execute("SELECT ts, symbol, side, qty, price FROM trades ORDER BY id")]
         first_ts = positions.first_moment(con)
     if not first_ts:
         return None
@@ -541,10 +565,13 @@ def account_history():
     with closing(connect()) as con:
         now = account(con, *data, trades=trades)
     book = now["book"]
-    return {"first_trade": trading_date(first_ts), "trades": together(now), "closes": book.all_closes(), "sp500": sp500,
+    timed = [(t[5] if len(t) > 5 else None, t[:5]) for t in now["trades"]]    # a split or a merger has no moment of its own
+    return {"first_trade": trading_date(first_ts), "first_ts": first_ts, "trades": [t[:5] for t in together(now)], "closes": book.all_closes(), "sp500": sp500,
             # Cash added or removed before the first trade is part of the starting money
             "start": portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts),
             "changes": [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
+            # The same with the moment of each, for the hours and minutes of a day
+            "timed": [*timed, *book.timed], "timed_changes": [(c["ts"], c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
             "dividends": now["dividends"], "short_dividends": book.dividends, "interest": book.interest, "missing": [s for s in symbols if not closes[s]]}
 
 
@@ -562,6 +589,9 @@ def performance():
 
 
 app.get("/api/performance")(traced(about_account.performance)(performance))
+
+
+app.include_router(portfolio_time_router(account_history, performance))    # the account by minute, hour and day
 
 
 add_script(app, "risk.js")
@@ -589,15 +619,15 @@ def risk():
 app.get("/api/risk")(traced(about_risk.overview)(risk))
 
 
-app.include_router(metrics_router(shares_only))
+app.include_router(metrics_router(portfolio))
 app.include_router(optimize_router(shares_only, connect))
 app.include_router(xray_router(shares_only, connect))
 app.include_router(results_router(connect, load_traded, account))
 app.include_router(benchmarks_router(connect, performance))    # your return next to indices and funds
 app.include_router(outperformance_router(account_history))    # why it beat or trailed an index
 app.include_router(portfolios.portfolios_router(connect, lambda: DB, portfolio))
-app.include_router(montecarlo_router(shares_only))
-app.include_router(analytics_router(shares_only, performance, connect, clean, load_traded, account, history))    # portfolio analytics
+app.include_router(montecarlo_router(portfolio))
+app.include_router(analytics_router(shares_only, portfolio, performance, connect, clean, load_traded, account, history))    # portfolio analytics
 
 
 @app.get("/api/watchlist")
@@ -651,6 +681,7 @@ app.include_router(your_stocks_router(connect, portfolio, history))    # figures
 app.include_router(calendar_router(connect, portfolio, economy.calendar))    # earnings, dividends and announcements in one calendar
 app.include_router(transactions_router(connect, load_traded, account))    # everything that moved cash or shares
 app.include_router(export_router(connect, load_traded, account, portfolio, finder(app)))    # reports, and Excel and CSV files
+app.include_router(chart_export_router)    # any graph as an Excel file
 app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(sources_router(connect))    # a click on a number shows where it came from

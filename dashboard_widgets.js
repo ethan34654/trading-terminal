@@ -17,11 +17,11 @@
     .dashBody .words :is(th,td){text-align:left}
     .dashPie{container-type:size}
     .dashPie .pie{margin:0;gap:12px 24px;justify-content:center}
-    .dashPie .pie svg{width:clamp(120px,min(100cqw,60cqh),240px)}
+    .dashPie .pie>svg{width:clamp(120px,min(100cqw,60cqh),240px)}
     .dashPie .pie ul{flex:1 1 200px;grid-template-columns:auto 1fr auto auto;gap:0 16px}
     .dashPie .pie li{padding:5px 2px}
     .dashPie .pie li i{margin-right:-4px}
-    @container (min-width:430px){.dashPie .pie svg{width:clamp(120px,min(45cqw,92cqh),260px)}}
+    @container (min-width:430px){.dashPie .pie>svg{width:clamp(120px,min(45cqw,92cqh),260px)}}
     .dashNews{list-style:none;margin:0;padding:0}
     .dashNews li{padding:8px 0;border-bottom:1px solid var(--line)}
     .dashNews li:last-child{border:0}
@@ -77,13 +77,15 @@
         const chart = newChart(place, {label: "Your account and the S&P 500", axis: n => accountMoney(n, 0)});
         const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});
         const lines = {sp500: line("#3987e5"), account: line("#c98500")};
-        box.dashLines = {chart, text, ...lines};
+        box.dashLines = {chart, text, place, ...lines};
       }
-      const {chart, text, account, sp500} = box.dashLines;
+      const {chart, text, place, account, sp500} = box.dashLines;
       const key = (color, name, value) => el("span", {style: "margin-right:18px;display:inline-block"}, el("i", {style: `display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:${color}`}), `${name} `, el("strong", {}, accountMoney(value)));
       text.replaceChildren(key("#c98500", "Your account", now.account), key("#3987e5", "Same money in the S&P 500", now.sp500));
       account.setData(points.map(p => ({time: p.time, value: p.account})));
       sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
+      graphs.add(place, () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
+        [{name: "Your account", points: points.map(p => [p.time, p.account])}, {name: "Same money in the S&P 500", points: points.map(p => [p.time, p.sp500])}]));
       chart.timeScale().fitContent();
       return {source: PRICES, at: r.at};
     }
@@ -165,12 +167,13 @@
         const text = el("p"), place = el("div");
         box.replaceChildren(text, place);
         const chart = newChart(place, {label: "Price of the stock"});
-        box.dashCandles = {chart, text, series: chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"})};
+        box.dashCandles = {chart, text, place, series: chart.addCandlestickSeries({upColor: "#4cc9a0", downColor: "#f0776c", borderVisible: false, wickUpColor: "#4cc9a0", wickDownColor: "#f0776c"})};
       }
-      const {chart, text, series} = box.dashCandles, first = q.candles[0];
+      const {chart, text, place, series} = box.dashCandles, first = q.candles[0];
       text.replaceChildren(el("strong", {}, money(q.price, q.currency)), " ", change(q.price / first.close - 1), ` since ${candleTime(first.time)}${daily ? ", including dividends" : ""}`);
       chart.applyOptions({timeScale: {timeVisible: !daily}});
       series.setData(q.candles);
+      graphs.add(place, () => candleGraph(q, {period, interval}));
       chart.timeScale().fitContent();
       return follow ? `${PRICES}. Shows what you last opened in Trade` : PRICES;
     }

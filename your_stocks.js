@@ -106,6 +106,8 @@
       <p class="dim">If they keep swinging as they did over the past year, a price stays inside its bar about 2 times out of 3. The white line is today, and the bar says nothing about the direction.</p>`
       .replace("white", isLight() ? "dark" : "white") + known.map(r => `<div class="reach"><button type="button" class="link" data-symbol="${r.symbol}" title="Fill in ${r.symbol} above">${r.symbol}</button>
       <div class="bar">${lines}<i style="left:${at(-r.move)}%;right:${at(-r.move)}%"></i><b></b></div><span>${money(r.price * (1 - r.move), r.currency)} to ${money(r.price * (1 + r.move), r.currency)}</span><span>±${part(r.move)}</span></div>`).join("") + `<div class="reach barAxis"><span></span>${scale}</div>`;
+    graphs.add(reach.querySelector(".reach"), () => ({title: `How far your stocks could move in ${days} trading days`, account: true, symbols: known.map(r => r.symbol), y: "Usual move up or down, %", about: [["How often it stays inside", "About 2 times out of 3"]], chart: "bar", plot: [1], source: "Yahoo Finance, swings of the past year",
+      columns: [["Stock", "text"], ["Usual move", "yield"], ["Price now", "price"], ["Low end", "price"], ["High end", "price"], ["Currency", "text"]], rows: () => known.map(r => [r.symbol, r.move, r.price, r.price * (1 - r.move), r.price * (1 + r.move), r.currency])}));
   }
   reach.onclick = e => {
     if (!e.target.dataset.symbol) return;

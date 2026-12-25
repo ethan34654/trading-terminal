@@ -43,6 +43,8 @@
     $("worldBody").hidden = false;
     $("worldBody").innerHTML = r.regions.filter(g => g.indexes.length).map(({name, indexes}) =>
       `<div><h3>${name}<span>${indexes.filter(i => i.day > 0).length} of ${indexes.length} rising</span></h3><table>${head}${indexes.map(cells).join("")}</table></div>`).join("");
+    graphs.add($("worldBody"), () => ({title: "World indexes", y: "Change in the index's own currency, %", chart: "bar", plot: [3], source: "Yahoo Finance",
+      columns: [["Index", "text"], ["Region", "text"], ["Level", "price"], ["1 day", "points"], ["1 month", "change"], ["This year", "change"], ["1 year", "change"], ["Place", "text"], ["Prices of", "date"]], rows: () => r.regions.flatMap(g => g.indexes.map(i => [i.name, g.name, i.price, i.day, i.month, i.ytd, i.year, i.place, i.date]))}));
     $("worldMsg").textContent = [r.missing.length && `Yahoo has no price for ${r.missing.join(", ")} right now.`, r.failed && "Some past prices didn't arrive, so their changes are missing."].filter(Boolean).join(" ");
   }
 

@@ -144,6 +144,8 @@ const alternatives = (() => {
     if (!r.steps) return;
     const grid = barGrid(0, Math.max(...r.steps.map(s => Math.abs(s[1]))), v => big(v));
     table($("reitSteps"), ["Step", "Amount", grid.head], r.steps.map(([name, v], i) => `<tr><td>${i === 3 ? `<b>${name}</b>` : name}</td><td>${v > 0 && i && i < 3 ? "+" : ""}${big(v)}</td><td>${grid.lines}<div style="height:12px;width:${grid.at(Math.abs(v))}%;min-width:${v ? 2 : 0}px;border-radius:0 3px 3px 0;background:${i === 3 ? BLUE : v < 0 ? "var(--down)" : "var(--edge)"}"></div></td></tr>`));
+    graphs.add($("reitSteps").closest(".wide"), () => ({title: `${r.symbol}: from profit to funds from operations`, symbols: [r.symbol], about: [["Period", `Four quarters up to ${day(r.until)}`]], y: "Step", x: `Amount, ${r.currency}`, chart: "bar", source: "Yahoo Finance. FFO is an estimate of this app",
+      columns: [["Step", "text"], ["Amount", "number"]], rows: () => r.steps}));
     const against = [["Price to FFO", "p_ffo", v => times(v)], ["Dividend yield", "yield", v => pct(v)], ["Property yield", "property_yield", v => pct(v)], ["Debt", "debt_part", v => pct(v, 0)], ["FFO growth, latest year", "growth", v => pct(v)]];
     table($("reitPeers"), ["", r.symbol, kind ? `Middle of ${kind.count}` : "Middle"], against.map(([name, key, write]) => `<tr><td>${name}</td><td>${write(r[key])}</td><td>${kind ? write(kind[key]) : "n/a"}</td></tr>`));
     const now = {end: r.until, ffo: r.ffo, paid: r.dividend, now: true}, rows = [...r.years.filter(y => y.ffo != null), now], label = y => y.now ? "Now" : y.end.slice(0, 4);
@@ -157,6 +159,8 @@ const alternatives = (() => {
     };
     years.point = x => { const y = rows[near(rows.map((_, i) => place(i)), x)]; return `${label(y)}: FFO ${own(y.ffo)}${y.paid ? `, dividends ${own(y.paid)}, which is ${y.ffo > 0 ? pct(y.paid / y.ffo, 0) : "n/a"} of it` : ""}`; };
     years.again();
+    graphs.add($("reitYears"), () => ({title: `${r.symbol}: funds from operations and dividends per share`, symbols: [r.symbol], y: `Per share, ${r.currency}`, x: "Fiscal year", chart: "column", source: "Yahoo Finance. FFO is an estimate of this app",
+      columns: [["Year", "text"], ["Estimated FFO per share", "price"], ["Dividends per share", "price"]], rows: () => rows.map(y => [y.now ? "Past four quarters" : y.end.slice(0, 4), y.ffo, y.paid])}));
   }
 
   async function open(symbol, scroll) {
@@ -232,6 +236,7 @@ const alternatives = (() => {
     const r = await api("/api/housing"), s = r.series, month = iso => day(iso, {month: "short", year: "numeric"});
     const points = x => x.before == null ? "" : `${x.now >= x.before ? "+" : "−"}${fixed(Math.abs(x.now - x.before), 2)} points in a year`;
     const line = (key, name, color, scaled) => s[key] ? [{name, color, rows: scaled ? s[key].rows.map(([d, v]) => [d, v / s[key].rows[0][1] * 100]) : s[key].rows}] : [];
+    const from = (...keys) => [...new Set(keys.map(key => s[key]?.source).filter(Boolean))].join(", ");
     $("homeMsg").textContent = r.missing.length ? `FRED didn't send: ${r.missing.join(", ")}. The app asks again in 15 minutes.` : "";
     $("homeFacts").innerHTML = [s.CSUSHPISA && tile("US house prices", change(s.CSUSHPISA.before && s.CSUSHPISA.now / s.CSUSHPISA.before - 1), `In a year, to ${month(s.CSUSHPISA.day)}`),
       s.QCAR628BIS && tile("Canada, after inflation", change(s.QCAR628BIS.before && s.QCAR628BIS.now / s.QCAR628BIS.before - 1), `In a year, to ${month(s.QCAR628BIS.day)}`),
@@ -240,10 +245,10 @@ const alternatives = (() => {
       s.COMREPUSQ159N && tile("Commercial property, US", change(s.COMREPUSQ159N.now / 100), `In a year, to ${month(s.COMREPUSQ159N.day)}`),
       s.DRCRELEXFACBS && tile("Late commercial loans", `${fixed(s.DRCRELEXFACBS.now, 2)}%`, points(s.DRCRELEXFACBS))].filter(Boolean).join("");
     $("homeOut").hidden = false;
-    lines.homePrices([...line("QUSR628BIS", "US", BLUE, true), ...line("QCAR628BIS", "Canada", ORANGE, true)]);
-    lines.homeRates([...line("MORTGAGE30US", "Mortgage", ORANGE), ...line("DGS10", "Bond", BLUE)]);
-    lines.homeShops(line("COMREPUSQ159N", "", BLUE));
-    lines.homeStress([...line("RRVRUSQ156N", "Empty rentals", BLUE), ...line("DRCRELEXFACBS", "Late loans", ORANGE)]);
+    lines.homePrices([...line("QUSR628BIS", "US", BLUE, true), ...line("QCAR628BIS", "Canada", ORANGE, true)], {title: "House prices after inflation", y: "Index, 20 years ago = 100", source: from("QUSR628BIS", "QCAR628BIS")});
+    lines.homeRates([...line("MORTGAGE30US", "Mortgage", ORANGE), ...line("DGS10", "Bond", BLUE)], {title: "US 30-year mortgage rate and 10-year government bond", y: "% a year", kind: "yield", per: 100, source: from("MORTGAGE30US", "DGS10")});
+    lines.homeShops(line("COMREPUSQ159N", "", BLUE), {title: "US commercial property prices", name: "Change in a year", y: "Change in a year, %", kind: "yield", per: 100, source: from("COMREPUSQ159N")});
+    lines.homeStress([...line("RRVRUSQ156N", "Empty rentals", BLUE), ...line("DRCRELEXFACBS", "Late loans", ORANGE)], {title: "Empty rental homes and late commercial property loans in the US", y: "% of homes, % of loans", kind: "yield", per: 100, source: from("RRVRUSQ156N", "DRCRELEXFACBS")});
     $("homeSources").textContent = "Sources: " + Object.values(s).map(x => `${x.name}: ${x.source}, up to ${day(x.day)}`).join(". ") + ".";
   }, 6 * 3600 * 1000);
 })();

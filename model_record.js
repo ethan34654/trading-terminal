@@ -91,6 +91,9 @@
     const real = t.models.filter(m => !m.baseline), better = real.filter(m => m.verdict === "better").map(m => m.name), few = real.every(m => m.verdict === "few");
     $("mrTitle").textContent = !real.length ? "" : few ? "There are too few tests yet to tell skill from luck." : better.length ? `${listed(better)} clearly beat ${against}.` : `No model clearly beat ${against}, which takes no skill at all.`;
     $("mrChartTitle").textContent = `Average error compared with ${against}`;
+    const tested = [...new Set(t.models.flatMap(m => m.stocks.map(s => s.symbol)))];
+    graphs.add($("mrChart"), () => ({title: `How each model's error compares with ${against}`, symbols: tested, about: [["Tests", `${day(t.from)} to ${day(t.to)}`]], y: "Model", x: "Errors smaller (+) or larger (−) than the baseline's, %", chart: "bar", plot: [1], source: "Tests by this app on prices of Yahoo Finance",
+      columns: [["Model", "text"], ["All stocks", "yield"], ...tested.map(s => [s, "yield"])], rows: () => t.models.map(m => [m.name, m.skill, ...tested.map(s => m.stocks.find(x => x.symbol === s)?.skill)])}));
     bars($("mrChart"), $("mrRead"), t.models, `Tested on ${listed(t.stocks)}, from ${day(t.from)} to ${day(t.to)}. Point at a model to see each stock.`);
     table($("mrBoard"), ["Model, best first", "Errors against the baseline", "Stocks where it was better", ...(price ? ["Right direction"] : []), `Landed in range (aim: ${pct(r.range, 0)})`, "Tests", "Verdict"], t.models.map((m, i) =>
       `<tr><td>${i + 1}. ${safe(m.name)}${m.baseline ? "<small>Simple baseline</small>" : ""}</td><td class="${color(m.skill)}">${pct(Math.abs(m.skill))} ${m.skill >= 0 ? "smaller" : "larger"}</td><td>${m.stocks.filter(s => s.skill > 0).length} of ${m.stocks.length}</td>` +

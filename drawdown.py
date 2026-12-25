@@ -5,7 +5,7 @@ from fastapi import HTTPException
 
 from benchmarks import fund_prices
 from metrics import FUND, YEAR
-from portfolio_risk import todays_mix
+from portfolio_risk import about_others, todays_mix
 
 PERIODS = [("30", "30 days", 21), ("90", "90 days", 63), ("365", "1 year", YEAR)]    # calendar days, and about as many trading days
 MOST_SHOWN = 5
@@ -68,17 +68,21 @@ def analyze(growth, market):
     return result
 
 
-def of_mix(holdings, years):
-    returns, weights, left_out, limited_by = todays_mix(holdings)
+def of_mix(holdings, years, total=None):
+    returns, weights, left_out, limited_by = todays_mix(holdings, total)
+    about = about_others(holdings, returns)
     limited_by = limited_by if len(returns) < years * YEAR else None
     # The close before the first return. A weekday before it could be a holiday, on which there is no close
     first = returns.index[-years * YEAR - 1] if len(returns) > years * YEAR else returns.attrs["first_close"]
     returns = returns.tail(years * YEAR)
+    mix = returns[weights.index] @ weights
+    if about and mix.min() <= -1:
+        raise HTTPException(400, "On at least one past day, today's short positions and options would have cost more than your whole account. The Stress test shows how that can happen.")
 
     def grow(daily):
         return pd.concat([pd.Series([1.0], index=[first]), (1 + daily).cumprod()])
 
-    return {**analyze(grow(returns[weights.index] @ weights), grow(returns[FUND])), "left_out": left_out, "limited_by": limited_by}
+    return {**analyze(grow(mix), grow(returns[FUND])), "others": about, "left_out": left_out, "limited_by": limited_by}
 
 
 def of_account(points):
