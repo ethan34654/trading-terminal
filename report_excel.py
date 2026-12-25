@@ -47,6 +47,7 @@ class Chart:
     dates: bool = False
     clock: str = ""                # how to write the first column, if it has moments of the day
     lowest: float | None = None    # where the scale starts
+    skip: int = 0                  # how many rows of the table come before the first one to show
 
 
 def in_parts(columns, rows):
@@ -201,8 +202,8 @@ class Book:
 
     def chart(self, sheet, one, start, r, x=0, width=CHART_WIDTH, column=0):
         """Draws a Chart. start: the first row of its table's rows. r, column, x: where it goes, as a cell and pixels to its right."""
-        name, rows = one.sheet or sheet.get_name(), one.table.rows[:one.first or None]
-        first, last, line, single = start, start + len(rows) - 1, one.kind == "line", len(one.series) == 1
+        name, rows = one.sheet or sheet.get_name(), one.table.rows[one.skip:one.first or None]
+        first, last, line, single = start + one.skip, start + one.skip + len(rows) - 1, one.kind == "line", len(one.series) == 1
         chart = self.book.add_chart({"type": one.kind})
         for label, c, color in one.series:
             drawn = {"name": label, "categories": [name, first, 0, last, 0], "values": [name, first, c, last, c], "gap": 60, "overlap": -5}
@@ -362,8 +363,8 @@ def report_pages(book, report):
     market_pages(report, page)
     economy_pages(report, page)
     page("Behind the numbers", "Method", "How each figure was worked out, and from what", [content.method_table(report), content.input_table(report)])
-    values = [(name, content.value_table(report, key), about) for (key, name), about in zip(VALUES.items(), ("What the account was worth each day, and the same money in each benchmark", "The past 5 trading days", "The latest trading day"))]
-    for name, table, about in (*values, (DAILY, content.daily_table(report), "Growth of 100, and how far below its high each day was"), (HISTORY, content.history_table(report), "Ten years of rates, inflation and jobs"), (VIX, content.vix_table(report), "The past year")):
+    values = [(name, content.value_table(report, key), about) for (key, name), about in zip(VALUES.items(), ("What the account was worth each day, and the same money in each benchmark", content.graph_name(report, "hours"), content.graph_name(report, "minutes")))]
+    for name, table, about in (*values, (DAILY, content.daily_table(report), "Growth of 100, and how far below its high each day was"), (HISTORY, content.history_table(report), "Rates, inflation and jobs, month by month"), (VIX, content.vix_table(report), content.vix_table(report).note.rstrip("."))):
         if table.rows:
             sheet, _ = book.list_sheet(name, (table.columns, table.rows))
             sheet.set_tab_color(PARTS["Behind the numbers"])
@@ -395,18 +396,20 @@ def portfolio_pages(book, report, page, shown):
             lines.append((label, c, COLORS[len(lines) % len(COLORS)]))
         elif kind == "change":
             below.append((label.split(",")[0], c, COLORS[len(below)]))
-    floor = int(min(min(row[c] for _, c, _ in lines) for row in daily.rows) // 10 * 10) if daily.rows else None
+    floor = int(min(min(row[c] for _, c, _ in lines if row[c] is not None) for row in daily.rows if any(row[c] is not None for _, c, _ in lines)) // 10 * 10) if daily.rows else None
+    begins = lambda drawn: next((i for i, row in enumerate(daily.rows) if any(row[c] is not None for _, c, _ in drawn)), 0)    # the two graphs can have other ranges
     page("Portfolio", "Performance", "Your return next to your benchmarks, and the drops on the way",
          [content.benchmark_table(report), content.rolling_table(report), content.falls_table(report), content.month_table(report)],
-         [Chart("Growth of 100", "line", daily, lines, "0", sheet=DAILY, dates=True, lowest=floor), *([Chart("How far below its high", "line", daily, below, sheet=DAILY, dates=True)] if below else [])], keep="growth")
+         [Chart("Growth of 100" + content.span(report, "benchmarks", ", "), "line", daily, lines, "0", sheet=DAILY, dates=True, lowest=floor, skip=begins(lines)), *([Chart("How far below its high" + content.span(report, "falls", ", "), "line", daily, below, sheet=DAILY, dates=True, skip=begins(below))] if below else [])], keep="growth")
 
     days, hours, minutes = (content.value_table(report, key) for key in VALUES)
     same = [(label.removeprefix("Same money in "), c, COLORS[1 + (c - 6) % (len(COLORS) - 1)]) for c, (label, _) in enumerate(days.columns) if c > 5]
+    gone = content.ranges.past(report.get("days").get("period"), ", ")
     page("Portfolio", "Value over time", "What the account was worth by day, hour and minute", [content.compared_table(report), content.range_table(report)],
-         [Chart("Your account and the same money in each index", "line", days, [("Your account", 1, mine), *same], "#,##0", sheet=VALUES["days"], dates=True, lowest=lowest(days, [1, *(c for _, c, _ in same)])),
-          Chart("Gain or loss since your first trade", "line", days, [("Gain or loss", 2, mine)], "#,##0", sheet=VALUES["days"], dates=True),
-          Chart("Past 5 trading days, by hour", "line", hours, [("Value", 1, mine)], "#,##0", sheet=VALUES["hours"], clock="mmm d hh:mm", lowest=lowest(hours, [1])),
-          Chart("Latest trading day, by minute", "line", minutes, [("Value", 1, mine)], "#,##0", sheet=VALUES["minutes"], clock="hh:mm", lowest=lowest(minutes, [1]))])
+         [Chart("Your account and the same money in each index" + gone, "line", days, [("Your account", 1, mine), *same], "#,##0", sheet=VALUES["days"], dates=True, lowest=lowest(days, [1, *(c for _, c, _ in same)])),
+          Chart("Gain or loss" + (gone or " since your first trade"), "line", days, [("Gain or loss", 2, mine)], "#,##0", sheet=VALUES["days"], dates=True),
+          Chart(content.graph_name(report, "hours"), "line", hours, [("Value", 1, mine)], "#,##0", sheet=VALUES["hours"], clock="mmm d hh:mm", lowest=lowest(hours, [1])),
+          Chart(content.graph_name(report, "minutes"), "line", minutes, [("Value", 1, mine)], "#,##0", sheet=VALUES["minutes"], clock="hh:mm", lowest=lowest(minutes, [1]))])
 
     money, pays, moves = content.cash_table(report), content.payment_table(report), content.bond_move_table(report)
     page("Portfolio", "Bonds and cash", "Single bonds, bond funds and money in other currencies", [content.bond_table(report), content.bond_fund_table(report), money, content.bond_scenario_table(report), moves, pays],
@@ -477,7 +480,7 @@ def portfolio_pages(book, report, page, shown):
 def market_pages(report, page):
     sectors, vix = content.market_sector_table(report), content.vix_table(report)
     page("Market", "Market", "The latest prices, and how calm the market is", [content.price_table(report), facts_table("Behind the index", content.breadth_facts(report))],
-         [Chart("VIX, the volatility that investors expect", "line", vix, [("VIX", 1, COLORS[1])], "0", sheet=VIX, dates=True)])
+         [Chart(f"VIX, the volatility that investors expect, {vix.note.rstrip('.').lower()}", "line", vix, [("VIX", 1, COLORS[1])], "0", sheet=VIX, dates=True)])
     breadth = content.breadth_table(report)
     page("Market", "Sectors", "Which parts of the US market lead", [sectors, content.rotation_table(report), breadth],
          [Chart("US sectors, past month", "column", sectors, [("Month", 4, None)], "0.0%"), Chart("Stocks that rose and fell", "column", breadth, [("Rose", 1, UP), ("Fell", 2, DOWN)], "0")], keep="market")
@@ -503,7 +506,7 @@ def economy_pages(report, page):
     page("Economy", "Economy", f"{places}, as picked on the Economy tab", [content.economy_table(report)], [lines("Inflation, past year", history, "inflation"), lines("Unemployment", history, "unemployment")], keep="inflation")
     page("Economy", "Interest rates", "What money costs, and how that changed", [content.rate_table(report)],
          [lines("Central bank rate", history, "central bank rate"), lines("10-year government bond", history, "10-year bond"), lines("2-year government bond", history, "2-year bond"), lines("10-year minus 2-year bond", history, "10-year minus 2-year")])
-    page("Economy", "Jobs and growth", "The past year month by month, and growth by quarter", [months, growth],
+    page("Economy", "Jobs and growth", "Month by month, and growth by quarter", [months, growth],
          [lines("New jobs, thousands", months, "new jobs, thousands", "column", "#,##0"), lines("Economic growth, past year", growth, "past year", "column", "0.0%")])
     commodities, pairs = content.moving_table(report, "commodities"), content.moving_table(report, "currencies")
     page("Economy", "Commodities, currencies", "What raw materials and currencies did", [commodities, pairs],

@@ -74,6 +74,7 @@
         box.classList.add("dashChart");
         const text = el("p"), place = el("div");
         box.replaceChildren(text, place);
+        timeRanges.make("performance", place);    // the same list as in the Portfolio tab, so both show one range
         const chart = newChart(place, {label: "Your account and the S&P 500", axis: n => accountMoney(n, 0)});
         const line = color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});
         const lines = {sp500: line("#3987e5"), account: line("#c98500")};
@@ -84,7 +85,7 @@
       text.replaceChildren(key("#c98500", "Your account", now.account), key("#3987e5", "Same money in the S&P 500", now.sp500));
       account.setData(points.map(p => ({time: p.time, value: p.account})));
       sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
-      graphs.add(place, () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
+      graphs.add(place, () => graphs.lines({title: `Your account and the same money in the S&P 500${r.range === "all" ? "" : `, ${timeRanges.past(r.range)}`}`, account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
         [{name: "Your account", points: points.map(p => [p.time, p.account])}, {name: "Same money in the S&P 500", points: points.map(p => [p.time, p.sp500])}]));
       chart.timeScale().fitContent();
       return {source: PRICES, at: r.at};

@@ -93,14 +93,16 @@ def performance(r):
     if not r["points"]:
         return []
     first, last = r["points"][0], r["points"][-1]
-    since = f"Since {first['time']}, the close before your first trade"
+    part = r.get("range", "all") != "all"
+    since = f"Since {first['time']}, {'where the picked range starts' if part else 'the close before your first trade'}"
+    put_in = ("Worth at the start, and cash changes" if part else "Put in", r["put_in"], "money", CALCULATED if part else CHOICE, YOURS if part else "Starting cash and cash changes", None)
     index = "^SP500TR, the S&P 500 with dividends reinvested, from " + YAHOO
     moves = "Your best and worst day compare the account with the day before, without cash you added or removed."
     return [
-        figure("Your account", "Cash + shares held each day × that day's closing price", [("Put in", r["put_in"], "money", CHOICE, "Starting cash and cash changes", None),
+        figure("Your account", "Cash + shares held each day × that day's closing price", [put_in,
             ("Account value", last["account"], "money", CALCULATED, f"Your trades and {YAHOO}", last["time"])], [since + "."], as_of=last["time"],
             missing="On a day without a price for a stock, its last price before that counts.", **gone(r["missing"])),
-        figure("Same money in the S&P 500", "Your money put into the index on the day you put it in", [("Put in", r["put_in"], "money", CHOICE, "Starting cash and cash changes", None),
+        figure("Same money in the S&P 500", "Your money put into the index on the day you put it in", [put_in,
             ("Worth in the index", last["sp500"], "money", CALCULATED, index, last["time"])], [since + ".", "No fees or taxes are taken off."], as_of=last["time"]),
         figure("Difference", "Your account − same money in the S&P 500", [("Your account", last["account"], "money", CALCULATED, YOURS, last["time"]),
             ("Same money in the S&P 500", last["sp500"], "money", CALCULATED, index, last["time"])], as_of=last["time"]),

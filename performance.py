@@ -6,6 +6,8 @@ dividends reinvested. Cash you add or remove goes in or out on both sides, so it
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from ranges import possible, start_of, usable
+
 SP500 = "^SP500TR"
 MARKET_TIME = ZoneInfo("America/New_York")
 
@@ -102,6 +104,33 @@ def compare(trades, closes, sp500, start_cash, dividends=(), changes=()):
         points.append({"time": day, "account": value,
                        "growth": last["growth"] * (value - late) / base if base > 0.005 else last["growth"],
                        "changed": early + late, "early": early})
-    for point, worth in zip(points, same_money(points, [index for _, index in days])):
-        point["sp500"] = worth
+    for point, worth, (_, index) in zip(points, same_money(points, [index for _, index in days]), days):
+        point.update(sp500=worth, index=index)
     return points
+
+
+def within(points, period):
+    """The points of one range, with growth and the same money in the S&P 500 starting anew on its first day. points: compare's."""
+    first = start_of([p["time"] for p in points], period)
+    if not first:
+        return points
+    base = points[first]["growth"]
+    found = [{**p, "growth": p["growth"] / base if base else 1} for p in points[first:]]
+    found[0].update(changed=0, early=0)    # already in what the account was worth
+    for point, worth in zip(found, same_money(found, [p["index"] for p in found])):
+        point["sp500"] = worth
+    return found
+
+
+def ranged(result, period):
+    """What /api/performance answers for one range. result: app.py's performance, which has all days."""
+    days = [p["time"] for p in result["points"]]
+    period = usable(days, period)
+    about = {"range": period, "ranges": possible(days)}
+    if period == "all":
+        return {**result, **about}
+    points = within(result["points"], period)
+    put_in = [points[0]["account"]]
+    for p in points[1:]:
+        put_in.append(put_in[-1] + p["changed"])
+    return {**result, **about, "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": sum(p["changed"] != 0 for p in points)}

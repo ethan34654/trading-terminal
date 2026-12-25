@@ -79,6 +79,7 @@
       ...rows.slice().reverse().map(r => `<tr><td>${name(r.key)}</td>${cells(r)}</tr>`)]);
   }
 
+  setup.boxes("flowBy");
   $("flowBy").onchange = draw;
   document.addEventListener("portfolio", draw);
   if (latestPortfolio) draw();

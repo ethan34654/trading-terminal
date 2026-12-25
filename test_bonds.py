@@ -190,6 +190,21 @@ class Web(unittest.TestCase):
         self.assertEqual(look(text="apple", least=90)["same"], 1)
         self.assertEqual(look(text="apple", kind="treasury")["others"], [["company", 1]])
 
+    def test_suggestions_only_name_what_finds_bonds(self):
+        look = lambda text, **more: [(s["text"], s["count"]) for s in self.web.get("/api/bonds/suggest", params={"kind": "company", "text": text, **more}).json()]
+        self.assertEqual(look("app"), [("Apple Inc", 1)])
+        for nothing in (look("app", kind="treasury"), look("app", least=90), look("dbrs"), look(" ")):
+            self.assertEqual(nothing, [])
+        self.assertEqual(self.web.get("/api/bonds/suggest", params={"text": "a", "kind": "shares"}).status_code, 400)
+
+    def test_suggestions_by_the_start_of_a_word_first_and_with_what_they_find(self):
+        bond = lambda name, cusip=None: {"issuer": name.upper(), "name": name, "cusip": cusip, "coupon": 4.5, "maturity": "2030-01-01"}
+        some = [bond("Snapple Co"), bond("Snapple Co"), bond("Big Apple Co"), bond("Apple Inc", "037833AA1"), bond("Apple Inc Two", "037833AB2"), {**bond("Province of Ontario"), "issuer": "ONTARIO (PROVINCE OF)"}]
+        self.assertEqual([(s["text"], s["count"]) for s in bonds.suggestions(some, "apple")], [("Apple Inc", 2), ("Apple Inc Two", 1), ("Big Apple Co", 1), ("Snapple Co", 2)])
+        self.assertEqual([s["count"] for s in bonds.suggestions(some, "ontario")], [1])
+        self.assertEqual([s["text"] for s in bonds.cusips(some, "0378")], ["037833AA1", "037833AB2"])
+        self.assertEqual(bonds.cusips(some, "apple"), [])
+
     def test_my_bonds(self):
         self.assertEqual(self.web.post("/api/bonds/mine", json={"id": "NONE", "face": 5}).status_code, 404)
         self.assertEqual(self.web.post("/api/bonds/mine", json={"id": "A1", "face": 0}).status_code, 422)

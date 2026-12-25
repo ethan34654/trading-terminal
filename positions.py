@@ -242,6 +242,7 @@ class Book:
         self.bonds, self.money, self.interest, self.repaid, self.series_of = {}, {}, [], [], {}
         self.shorts, self.options, self.trades, self.dividends, self.split_notes, self.swaps = {}, {}, [], [], [], []
         self.timed = []
+        self.short_trades, self.option_trades, self.bond_trades, self.currency_trades = [], [], [], []
         self.cash = self.realized = 0
         if self.empty:
             return

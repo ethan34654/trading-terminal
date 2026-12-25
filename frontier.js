@@ -100,6 +100,7 @@
     $("efSymbol").value = "";
     drawStocks();
   };
+  setup.boxes("efYears", "efLimit", "efReturns");
   $("efForm").onchange = clear;
 
   // ---------------------------------------------------------------- the chart

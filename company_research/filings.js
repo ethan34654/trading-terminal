@@ -31,6 +31,7 @@
       ${r.canadian ? '<p>This company is Canadian and also files at home. SEDAR+ has no free data feed, so search there by name: <a style="color:var(--text)" target="_blank" rel="noopener noreferrer" href="https://www.sedarplus.ca/">open SEDAR+</a></p>' : ""}
       ${foot(r, `${r.complete_since ? `The SEC's list here goes back to ${day(r.complete_since)}. ` : ""}${r.left_out ? `${r.left_out.toLocaleString("en-US")} filings are left out, ${r.price_sheets === r.left_out ? "which are" : "mostly"} older price sheets of debt and notes it sold. ` : ""}What insiders traded comes from Yahoo, by the day of the trade, so forms about the same day show the same trades. Saved filings are in the News tab, where you can add notes.`)}`;
     let group = groups.some(g => g[0] === "annual") ? "main" : "all", all = false;
+    group = setup.read("filings", group, ["main", "all", ...groups.map(g => g[0])]);
     const MAIN = ["annual", "quarterly", "announcement", "proxy"];
 
     function build(f) {
@@ -63,7 +64,7 @@
       part("filMore").textContent = `Show the other ${found.length - shown.length}`;
     }
     part("filGroup").replaceChildren(...[["main", "Main reports"], ...groups, ["all", "All filings"]].map(([key, name]) => new Option(name, key, false, key === group)));
-    part("filGroup").onchange = () => { group = part("filGroup").value; all = false; draw(); };
+    part("filGroup").onchange = () => { group = part("filGroup").value; setup.keep("filings", group); all = false; draw(); };
     part("filFind").oninput = () => { all = false; draw(); };
     part("filMore").onclick = () => { all = true; draw(); };
     draw();

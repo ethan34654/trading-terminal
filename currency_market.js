@@ -74,7 +74,7 @@
       <div id="fmForwardBody" hidden>
         <p id="fmForwardHead"></p>
         <div class="fmPair">
-          <div><div class="key"><span><i style="background:${ONE}"></i>Past year</span><span><i class="dashed" style="border-color:${OTHER}"></i>Forward rate</span></div><div class="fmSmall" id="fmForward"></div><div class="read"></div></div>
+          <div><div class="key"><span><i style="background:${ONE}"></i>Exchange rate</span><span><i class="dashed" style="border-color:${OTHER}"></i>Forward rate</span></div><div class="fmSmall" id="fmForward"></div><div class="read"></div></div>
           <div><table id="fmForwardTable"></table></div>
         </div>
         <p id="fmForwardNote" class="note"></p>
@@ -258,7 +258,9 @@
   const priceChart = lineChart("fmPrice", "Exchange rate over time", [{color: ONE}], price);
   const volChart = lineChart("fmVol", "Volatility of the exchange rate over time", [{color: ONE}], v => `${fixed(v, 1)}%`);
   const interestChart = lineChart("fmInterest", "Interest rates of both currencies over time", [{color: ONE}, {color: OTHER}], rate);
-  const forwardChart = lineChart("fmForward", "The exchange rate of the past year and forward rates", [{color: ONE}, {color: OTHER, lineStyle: 2}], price);
+  let forward = null;
+  const pastRange = timeRanges.make("forward", $("fmForward"), {all: "1 year", label: "Past prices", draw: () => drawForward(forward)});
+  const forwardChart = lineChart("fmForward", "Past exchange rate and forward rates", [{color: ONE}, {color: OTHER, lineStyle: 2}], price);
 
   function fillSelects() {
     const options = Object.entries(names).map(([code, name]) => [`${name} (${code})`, code]);
@@ -316,16 +318,16 @@
     ]);
     priceChart.show([shown], time => { const p = at(shown, time); return p ? `${title}, ${day(p[0])}: ${price(p[1])}` : ""; },
       {title: `${title} exchange rate, ${$("fmYears").selectedOptions[0].text}`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", source: "Yahoo Finance"}, [`1 ${r.one} in ${r.other}`]);
-    const vol = r.volatility_points.filter(([d]) => d >= longer);
+    const vol = r.volatility_points.filter(([d]) => d >= from);
     volChart.show([vol], time => { const p = at(vol, time); return p ? `${time ? "" : "Latest, "}${day(p[0])}: ${fixed(p[1], 1)}% a year` : ""; },
-      {title: `Volatility of ${title}`, y: "Volatility over 3 months, % a year", kind: "yield", per: 100, source: "Yahoo Finance"}, ["Volatility"]);
+      {title: `Volatility of ${title}, ${$("fmYears").selectedOptions[0].text}`, y: "Volatility over 3 months, % a year", kind: "yield", per: 100, source: "Yahoo Finance"}, ["Volatility"]);
     const sets = [r.one, r.other].map(c => (r.interest[c]?.points || []).filter(([d]) => d >= longer));
     $("fmInterestKey").innerHTML = [r.one, r.other].map((c, i) => `<span><i style="background:${[ONE, OTHER][i]}"></i>${c}${r.interest[c] ? "" : ", none right now"}</span>`).join("");
     interestChart.show(sets, time => [r.one, r.other].map((c, i) => { const p = at(sets[i], time); return p ? `${c} ${rate(p[1])} (${monthOf(p[0], r.interest[c].every)})` : `${c} no figure`; }).join(", "),
       {title: `Interest rates of ${r.one} and ${r.other}`, y: "Interest rate, % a year", kind: "yield", per: 100, source: [...new Set([a, b].filter(Boolean).map(x => x.source).filter(Boolean))].join(", ")}, [r.one, r.other]);
     $("fmPairNote").textContent = `A rising line means that ${the(r.one)} gets stronger against ${the(r.other)}. Volatility is worked out from the daily changes of the past 3 months. ` +
       `Money tends to move to currencies that pay more interest, so a change in the gap often moves the exchange rate, but a high rate alone doesn't make a currency rise. ` +
-      (a && b && a.kind !== b.kind ? `The two interest rates aren't of the same kind (${r.one}: ${a.kind}, ${r.other}: ${b.kind}), so the gap is approximate. ` : "") + "The two lower charts show at least a year.";
+      (a && b && a.kind !== b.kind ? `The two interest rates aren't of the same kind (${r.one}: ${a.kind}, ${r.other}: ${b.kind}), so the gap is approximate. ` : "") + "The chart of interest rates shows at least a year, because many of them come out once a month.";
   }
 
   // ---------------------------------------------------------------- forward rates
@@ -340,6 +342,7 @@
     }
   }
   function drawForward(r) {
+    forward = r;
     if (!r.rows.length) {
       $("fmForwardBody").hidden = true;
       const why = r.missing.map(c => names[c]).join(" or the ");
@@ -356,11 +359,12 @@
       const [start, end] = [ends[i - 1], ends[i]].map(([d]) => Date.parse(d));
       for (let t = start + 864e5; t <= end; t += 864e5) if (t === end || new Date(t).getUTCDay() % 6) line.push([new Date(t).toISOString().slice(0, 10), ends[i - 1][1] * (ends[i][1] / ends[i - 1][1]) ** ((t - start) / (end - start))]);
     }
-    forwardChart.show([r.past, line], time => {
-      if (!time || time <= r.rate_day) { const p = at(r.past, time); return `${r.one}/${r.other}, ${day(p[0])}: ${price(p[1])}`; }
+    const past = pastRange.cut(r.past);
+    forwardChart.show([past, line], time => {
+      if (!time || time <= r.rate_day) { const p = at(past, time) || past[0]; return `${r.one}/${r.other}, ${day(p[0])}: ${price(p[1])}`; }
       const p = at(line, time);
       return `Forward for ${day(p[0])}: ${price(p[1])}`;
-    }, {title: `${r.one}/${r.other}: the past year and forward rates`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", about: [["Forward rates", "Not a forecast. They make up for the gap in interest rates"]], source: "Yahoo Finance and futures of the Chicago Mercantile Exchange"}, ["Exchange rate", "Forward rate"]);
+    }, {title: `${r.one}/${r.other}: ${pastRange.past || "the past year"} and forward rates`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", about: [["Forward rates", "Not a forecast. They make up for the gap in interest rates"]], source: "Yahoo Finance and futures of the Chicago Mercantile Exchange"}, ["Exchange rate", "Forward rate"]);
     table($("fmForwardTable"), ["Exchange in", "Rate", "Against today", "As a yearly rate"], [`<tr><td>Today</td><td>${price(r.rate)}</td><td></td><td></td></tr>`, ...r.rows.map(x =>
       `<tr><td>${x.name}<small>${day(x.day)}</small></td><td>${price(x.rate)}</td><td>${signedPct(x.change, 2)}</td><td>${signedPct(x.yearly, 2)}</td></tr>`)]);
     $("fmForwardNote").textContent = `A forward rate is not a forecast. It makes up for the gap in interest rates: the currency that pays less interest costs more later. The yearly rate is about what hedging adds or costs. ` +

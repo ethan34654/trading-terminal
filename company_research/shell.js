@@ -149,11 +149,11 @@ const companyResearch = (() => {
     const box = Object.assign(document.createElement("div"), {id: `coPart-${key}`, className: "coPart", hidden: true, role: "tabpanel"});
     tab.setAttribute("aria-controls", box.id);
     box.setAttribute("aria-labelledby", tab.id);
-    tab.onclick = () => show(key);
+    tab.onclick = () => { setup.keep("companyPart", key); show(key); };
     $("coTabs").append(tab);
     $("coOut").append(box);
     parts.set(key, {tab, box, draw, address, symbol: null});
-    open ??= key;
+    if (!open || key === setup.read("companyPart", "")) open = key;
   }
 
   $("coTabs").onkeydown = e => {
@@ -199,6 +199,7 @@ const companyResearch = (() => {
   };
   addClear($("coForm").querySelector("button"), $("coOut"), $("coMsg"), clear);
   $("coSymbol").oninput = clear;
+  setup.open("research", $("coForm"), "coSymbol", $("coOut"));
 
   // Opens a company here from anywhere on the page, as companyResearch.open("AAPL", "filings")
   function openCompany(wanted, key = open) {

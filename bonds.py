@@ -6,7 +6,7 @@ and sells bonds with paper money. You can also list bonds that you have elsewher
 they don't use the account's cash.
 """
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date
@@ -31,6 +31,7 @@ from trails import markets as how, traced
 from upcoming import remember
 
 SHOWN = 50
+SUGGESTED = 8            # under the search box
 DOTS = 1200              # in the chart of the finder
 MOST = 100               # bonds in one portfolio's list
 FEWEST = 15              # bonds for the middle spread of an industry
@@ -93,13 +94,40 @@ def by_industry(bonds):
     return sorted(({"name": name, "spread": median(found), "count": len(found)} for name, found in groups.items() if len(found) >= FEWEST), key=lambda r: -r["spread"])
 
 
+def fits_words(b, words):
+    """Whether each word, in capitals, is in the name of who issued the bond, or is its CUSIP. The name on the page can differ from the one in the list."""
+    return all(w in b["issuer"] or w in b["name"].upper() or w == b["cusip"] for w in words)
+
+
 def search(bonds, day, kind="usd", text="", group="", low=0, high=200, least=None, sort="size"):
     """The bonds that fit, in this order. low, high: years to maturity."""
     words = text.upper().split()
     fits = [b for b in bonds if b["kind"] in KINDS[kind] and b["yield"] is not None and (not group or b["group"] == group)
             and low <= years_to(b["maturity"], day) < high and (least is None or b["yield"] >= least)
-            and all(w in b["issuer"] or w == b["cusip"] for w in words)]
+            and fits_words(b, words)]
     return sorted(fits, key=SORTS[sort])
+
+
+def suggestions(bonds, text):
+    """Up to SUGGESTED issuers to search for while someone types, as {text, about, count}. bonds: those that fit the other choices.
+
+    count is how many of them a search for the suggestion finds, so none comes up empty.
+    """
+    typed = text.upper().split()
+    names = Counter(b["name"] for b in bonds if fits_words(b, typed)) if typed else {}
+
+    def order(name):
+        return not all(f" {w}" in f" {name.upper()}" for w in typed), -names[name], name    # Apple before Snapple
+    return [{"text": name, "about": "", "count": sum(fits_words(b, name.upper().split()) for b in bonds)} for name in sorted(names, key=order)[:SUGGESTED]]
+
+
+def cusips(bonds, text):
+    """The bonds whose CUSIP number starts with the text, in the same form."""
+    start = text.strip().upper()
+    if len(start) < 3 or not any(c.isdigit() for c in start):
+        return []
+    fits = sorted((b for b in bonds if (b["cusip"] or "").startswith(start)), key=lambda b: b["cusip"])
+    return [{"text": b["cusip"], "about": f"{b['name']}, {b['coupon']:g}%, matures {b['maturity'][:4]}", "count": 1} for b in fits[:SUGGESTED]]
 
 
 def nothing_found(bonds, day, kind, text):
@@ -396,6 +424,15 @@ def bonds_router(connect, portfolio):
         first, today = max(0, more), date.today()
         return {"count": len(fits), "all": len(bonds), "rows": [{**shown(b), "problem": why_not_bond(b, today)} for b in fits[first:first + SHOWN]], "dots": dots(fits, day) if not first else [],
                 "curve": list(points.items()), "day": day, "failed": failed, "nothing": None if fits else nothing_found(bonds.values(), day, kind, text[:60])}
+
+    @router.get("/api/bonds/suggest")
+    def suggest(text: str, kind: str = "usd", group: str = "", low: float = 0, high: float = 200, least: float | None = None):
+        """What the box of the search lists while someone types. The other choices are the same as in find."""
+        if kind not in KINDS or group and group not in bond_lists.GROUPS:
+            raise HTTPException(400, "Pick from the lists")
+        bonds, day, _ = everything()
+        fits = search(bonds.values(), day, kind, "", group, low, high, least)
+        return cusips(fits, text[:60]) or suggestions(fits, text[:60])
 
     @router.get("/api/bonds/one/{name}")
     def one(name: str):

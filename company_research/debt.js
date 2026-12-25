@@ -72,10 +72,11 @@
     const known = Object.keys(VIEWS).filter(key => r.history.filter(h => h[key] != null).length > 1);
     if (!known.length) return;
     let shown = known[0];
+    const range = timeRanges.make("debt", part("dhChart"), {all: "All years there are", draw: () => draw()});
     part("dhPast").hidden = false;
     const draw = () => {
-      const [name, , write, guides] = VIEWS[shown];
-      linesOverTime(part("dhChart"), part("dhRead"), [{name: r.symbol, look: LINE_LOOKS[0], points: r.history.map(h => ({end: h.end, value: h[shown], group: h.end}))}],
+      const [name, , write, guides] = VIEWS[shown], years = range.cut(r.history.filter(h => h[shown] != null));
+      linesOverTime(part("dhChart"), part("dhRead"), [{name: r.symbol, look: LINE_LOOKS[0], points: years.map(h => ({end: h.end, value: h[shown], group: h.end}))}],
         {write, guides, label: `${name} of ${r.name} by fiscal year`, step: 366, clip: shown === "cover", idle: "By fiscal year. Point at the chart to see one.",
           about: {title: `${r.symbol}: ${name.toLowerCase()} by fiscal year`, symbols: [r.symbol], y: shown === "cover" ? "Operating profit, times the interest" : "Z''-score of Altman", x: "Fiscal year ended", kind: "ratio", source: "Yahoo Finance and its reports to the SEC, worked out by this app"}});
     };

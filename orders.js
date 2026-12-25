@@ -62,7 +62,7 @@
   const notes = o => [o.triggered ? `Reached its stop, waiting for ${money(o.limit_price, o.currency)} or better` : "", o.note]
     .filter(Boolean).map(text => `<div class="note">${text}</div>`).join("");
   let latest = 0;       // so an older, slower reply can't replace a newer one
-  let list = "waiting", last = null;    // the list on screen, and the newest reply
+  let list = setup.read("ordersList", "waiting", Object.keys(TITLES)), last = null;    // the list on screen, and the newest reply
   let filled = null;    // ids of the filled orders already seen, to notice new fills
 
   function draw(r) {
@@ -114,6 +114,7 @@
   $("ordersTabs").onclick = e => {
     if (!e.target.dataset.list || !last) return;
     list = e.target.dataset.list;
+    setup.keep("ordersList", list);
     draw(last);
   };
   document.addEventListener("traded", () => update());    // the Buy and Sell buttons

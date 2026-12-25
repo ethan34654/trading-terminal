@@ -47,10 +47,13 @@
         </div>
       </div>
       <div id="varNotes"></div>`,
-    load: () => api(`/api/value-at-risk?confidence=${$("varHow").value}&days=${$("varDays").value}&years=${$("varYears").value}`),
+    load: () => api(`/api/value-at-risk?confidence=${$("varHow").value}&days=${$("varDays").value}&years=${$("varYears").value}&tested=${range.wanted}`),
     draw
   });
+  setup.boxes("varHow", "varDays", "varYears");
   view.box.querySelector(".anControls").onchange = view.update;
+  // Which of the tested days show. The limits themselves always come from all days before
+  const range = timeRanges.make("limits", $("varChart"), {all: "All tested days", draw: view.update});
 
   function drawBars(r) {
     const {from, width, parts} = r.bars, n = parts.length, slot = (W - LEFT - RIGHT) / n, max = Math.max(...parts) * 1.08;
@@ -83,6 +86,7 @@
     const c = r.check;
     $("varCheck").hidden = !c;
     if (!c) return;
+    range.offer(c.ranges, c.range);
     $("varCheckText").textContent = `For each of the past ${c.days.toLocaleString("en-US")} trading days, a one-day limit was set from only the ${c.window} days before it. A good limit is passed about ${fixed(c.expected, 0)} times. Far more often means it is too calm.`;
     table($("varTested"), ["Method", "Passed", "Should be about", "Result"], c.rows.map(w => {
       const [color, text] = VERDICT[w.verdict];
@@ -101,7 +105,7 @@
       return line;
     })];
     chart.timeScale().fitContent();
-    graphs.add($("varChart"), () => graphs.lines({title: "Each day's result and the loss limits known the day before", account: true, y: "Gain or loss in a day, %", kind: "yield", about: [["Level", pct(r.confidence, r.confidence === 0.975 ? 1 : 0)]], source: "Yahoo Finance, with dividends"},
+    graphs.add($("varChart"), () => graphs.lines({title: `Each day's result and the loss limits known the day before${range.past && `, ${range.past}`}`, account: true, y: "Gain or loss in a day, %", kind: "yield", about: [["Level", pct(r.confidence, r.confidence === 0.975 ? 1 : 0)]], source: "Yahoo Finance, with dividends"},
       [{name: "Result of the day", points: graphs.zip(c.times, c.returns)}, {name: "Limit from the past as it was", points: graphs.zip(c.times, c.limits.past.map(v => -v))}, {name: "Limit at that day's volatility", points: graphs.zip(c.times, c.limits.now.map(v => -v))}]));
     read(-1);
   }

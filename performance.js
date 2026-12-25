@@ -53,6 +53,11 @@ const performanceNow = (() => {
     {month: "short", day: "numeric", ...(year && {year: "numeric"})});
   const percent = n => signedPct(n, 2);
 
+  const range = timeRanges.make("performance", $("perfChart"), {all: "Since your first trade", few: "Shorter ranges appear as your history grows.", draw: () => {
+    $("perfMsg").textContent = "Updating…";
+    update();
+  }});
+
   let chart, account, sp500;
   let points = [];
   let last = null, problem = "";    // the reply on screen, and what went wrong since
@@ -74,6 +79,7 @@ const performanceNow = (() => {
 
   function draw(r) {
     points = r.points;
+    range.offer(r.ranges, r.range);
     const days = points.length - 1;    // the first point is the starting line
     $("perfBody").hidden = days < 1;
     if (!points.length) {
@@ -104,24 +110,24 @@ const performanceNow = (() => {
     account.setData(points.map(p => ({time: p.time, value: p.account})));
     sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
     chart.timeScale().fitContent();
-    graphs.add($("perfChart"), () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
+    graphs.add($("perfChart"), () => graphs.lines({title: `Your account and the same money in the S&P 500${range.past && `, ${range.past}`}`, account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 counts dividends (^SP500TR)"},
       [{name: "Your account", points: points.map(p => [p.time, p.account])}, {name: "Same money in the S&P 500", points: points.map(p => [p.time, p.sp500])}]));
     showDay();
 
-    const early = days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "
+    const early = r.range !== "all" ? "" : days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "
       : days < 20 ? `Only ${days} trading days so far, which is too few to judge your trades by. ` : "";
-    const changes = !r.changes ? "" : ` Cash you added or withdrew goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, the most you have put in at one time.` +
+    const changes = !r.changes ? "" : ` Cash you added or withdrew goes in or out of both lines, so it can make them jump without being a profit or a loss. Percentages are of ${money(r.most_put_in)}, ${r.range === "all" ? "the most you have put in at one time" : "the most that was in at one time, counting what the account was worth at the start"}.` +
       (points.some(p => p.sp500 < 0) ? " The S&P 500 line is below zero where you had taken out more than that side was worth." : "");
     const missing = r.missing.length ? `No prices found for ${r.missing.join(", ")}, so the price you last traded at is used.` : "";
     $("perfEarly").textContent = early + missing;
-    $("perfNote").textContent = `Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, the last one before your first trade. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${shownPortfolio.currency === "USD" ? "" : ` The S&P 500 is counted in ${shownPortfolio.currency} too, at each day's exchange rate.`}${changes}`;
+    $("perfNote").textContent = `Both start at ${dollars(start.account)} at the ${day(start.time, true)} close, ${r.range === "all" ? "the last one before your first trade" : "where this range starts, and every number here counts from there"}. Both count dividends: yours go to your cash, and the S&P 500's are reinvested.${shownPortfolio.currency === "USD" ? "" : ` The S&P 500 is counted in ${shownPortfolio.currency} too, at each day's exchange rate.`}${changes}`;
   }
 
   const again = retry(() => update());
   async function update() {
     const id = ++latest;
     try {
-      const r = await api("/api/performance");
+      const r = await api(`/api/performance?period=${range.wanted}`);
       if (id !== latest) return;
       last = {...r, at: Date.now()};
       problem = "";

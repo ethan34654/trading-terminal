@@ -166,6 +166,23 @@ def rows_in(con, table):
     return con.execute(f'SELECT COUNT(*) FROM main."{table}"').fetchone()[0]
 
 
+def copy_checked(path, target):
+    """Writes a copy of the file at path to target, and checks that it reads back the same. Nothing is left behind if that fails."""
+    partial = target.with_suffix(".partial")
+    try:
+        partial.unlink(missing_ok=True)
+        # A connection of its own, because it sees the file without what others have changed but not finished
+        with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(partial)) as copy:
+            source.backup(copy)
+            if copy.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or any(
+                    rows_in(copy, t) != rows_in(source, t) for t in table_names(source)):
+                raise OSError("the copy differs from the original")
+        partial.replace(target)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+
+
 def back_up(path, con):
     """Writes a checked copy of trades.db next to it and returns its path. con has to keep others from writing meanwhile."""
     stem = f"{path.stem}-backup-{datetime.now():%Y-%m-%d}"
@@ -174,16 +191,8 @@ def back_up(path, con):
     while target.exists():    # never over an older copy
         n += 1
         target = path.with_name(f"{stem}-{n}.db")
-    partial = target.with_suffix(".partial")
     try:
-        partial.unlink(missing_ok=True)
-        # A second connection, because it sees the file without what con has changed but not finished
-        with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(partial)) as copy:
-            source.backup(copy)
-            if copy.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or any(
-                    rows_in(copy, t) != rows_in(source, t) for t in table_names(source)):
-                raise OSError("the copy differs from the original")
-        partial.replace(target)
+        copy_checked(path, target)
     except (OSError, sqlite3.Error) as e:
         log.exception("Copying %s failed", path)
         raise HTTPException(500, f"Your trades couldn't be copied to a backup, so nothing was changed ({e}). Check that the disk isn't full, then reload the page.")

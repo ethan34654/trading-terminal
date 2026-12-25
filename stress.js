@@ -29,6 +29,9 @@
     draw
   });
 
+  setup.later("stWhat");
+  setup.boxes("stFall");
+
   function draw(r) {
     data = r;
     const worst = r.crashes.toSorted((a, b) => a.amount - b.amount)[0];

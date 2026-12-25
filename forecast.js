@@ -268,10 +268,11 @@
   }
 
   // The charts that show one model's range or past forecasts
+  const range = timeRanges.make("forecast", $("fcChart"), {all: "5 years", usual: "3mo", label: "Past shown", draw: () => drawPicked()});    // of the volatility chart below it too
   function drawPicked() {
     const r = result, m = picked, price = r.kind === "price";
     [...$("fcKey").querySelectorAll("button")].forEach(b => b.ariaPressed = String(b.dataset.key === m.key));
-    const before = Math.min(r.history.dates.length, Math.max(60, 2 * r.horizon)), count = before + r.horizon;
+    const before = range.cut(r.history.dates).length, count = before + r.horizon;
     const past = r.history.closes.slice(-before), days = r.history.dates.slice(-before), last = past.at(-1);
     const gap = n => Array(n).fill(null), future = values => [...gap(before - 1), last, ...values];
     const when = i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`;
@@ -392,6 +393,7 @@
     $("fcKind").options[0].textContent = whole() ? "Value" : "Price";
   };
   $("fcWhat").onchange = () => { clear(); showWhat(); };
+  setup.boxes("fcWhat", "fcKind", "fcHorizon", "fcYears");
   showWhat();    // some browsers keep the choice when the page reloads
 
   // ---------------------------------------------------------------- the tools that aren't a forecast of one price

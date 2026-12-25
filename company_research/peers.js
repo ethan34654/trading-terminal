@@ -101,7 +101,7 @@
       <h3>Competitors</h3>
       <p class="dim" data-id="peerAbout"></p>
       <form class="row" data-id="peerForm">
-        <label>Tickers, with commas between them<input data-id="peerList" required maxlength="120" autocomplete="off"></label>
+        <label>Tickers, with commas between them<input data-id="peerList" data-ticker data-many data-example data-for="company" required maxlength="120" autocomplete="off"></label>
         <button>Use these</button>
         <button type="button" class="plain" data-id="peerAuto">Let the app pick</button>
         <button type="button" class="plain" data-id="peerSide">Compare past performance too</button>
@@ -126,7 +126,9 @@
       const out = r.competitors.filter(c => c.problem);
       part("peerIndustry").textContent = aboutIndustry(r);
       part("peerAbout").textContent = aboutCompetitors(r) + (out.length ? ` Left out: ${out.map(c => `${c.symbol} (${c.problem})`).join(", ")}.` : "");
-      part("peerList").value = r.competitors.map(c => c.symbol).join(", ");
+      const list = r.competitors.map(c => c.symbol).join(", ");
+      part("peerList").value = r.chosen ? list : "";    // the app's own pick is only an example
+      part("peerList").placeholder = `e.g. ${list || "AAPL, MSFT"}`;
       part("peerAuto").hidden = !r.chosen;
       part("peerSide").hidden = !shown.length;
       part("peerFoot").innerHTML = foot(r, "A higher or lower number isn't better by itself. Companies end their quarters on different dates, and Yahoo's figures can have gaps or mistakes.");

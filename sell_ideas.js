@@ -1,7 +1,7 @@
 // Which of your own stocks to consider selling. Uses $, api, money, accountMoney, table, clock, openChart and current from
 // index.html, and ideaCard from suggest.js.
 (() => {
-  const {yearLine, nameYears, fact, list, count} = ideaCard;
+  const {cutYears, yearLine, nameYears, fact, list, count} = ideaCard;
   const section = document.createElement("section");
   section.innerHTML = `
     <style>
@@ -56,11 +56,15 @@
     return `Nothing to sell. The rules found no reason to sell ${r.failed.length ? "the stocks that could be checked" : r.owned === 1 ? "the stock you own" : `any of the ${r.owned} stocks you own`}.`;
   }
 
+  let last = null;
+  const range = timeRanges.make("sellIdeas", $("sellList"), {all: "1 year", label: "Small charts show", draw: () => draw(last)});
   function draw(r) {
+    last = r;
+    cutYears(range, r.ideas);
     const place = $("sellList").scrollTop;    // a refresh shouldn't move the list while it's being read
     $("sellHead").textContent = heading(r);
     $("sellList").innerHTML = r.ideas.map(card).join("");
-    nameYears($("sellList"), r.ideas);
+    nameYears($("sellList"), r.ideas, range);
     $("sellList").hidden = !r.ideas.length;
     $("sellList").scrollTop = place;
     $("sellNote").textContent = `Updated at ${clock()}. Prices update every 3 minutes, and company figures every hour. The profit or loss is before tax, and Tax estimate in the Portfolio tab shows what a sale does to your tax.${r.failed.length ? ` Yahoo's data was unavailable for ${r.failed.join(", ")}.` : ""}`;

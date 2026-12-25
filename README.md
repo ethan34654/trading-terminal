@@ -28,7 +28,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
 | **Alternatives** | US real estate funds (REITs), house prices and mortgage rates, listed private equity, the private investments you enter yourself, and how much of your money is in real estate |
 | **News** | News for your stocks and the market, and a financial calendar |
-| **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, and how good the forecasting models have been |
+| **Data & models** | Whether the app's data sources work, what is odd in your stocks' data, how good the forecasting models have been, and backups |
 
 - **Dashboard:** your account, holdings, watchlist, news and more on one page, arranged the way you like.
 - **Global search:** companies, sectors, financial metrics, sections of the app and your own notes, from one box. Press `/` to jump to it.
@@ -41,6 +41,8 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Seasonality:** how a stock usually did in each month of the year, how many years are behind that, and whether it could be luck.
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
 - **Look and layout:** the account value, today's change and the tabs stay in view. Click a section's title to fold it, and the app remembers it. The **i** next to a title explains its numbers. The sun or moon at the top fades between a dark and a light page.
+- **Every tab as you left it:** lists, checkboxes and views keep what you picked, and the last company, fund and option chain open again. Amounts, orders and other things you type into forms start empty.
+- **Backups:** a copy of your trades and settings every day the app runs, and a button to put one back.
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
 - **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. The list under a box only has what that section can open, such as REITs under **One REIT up close**. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
@@ -142,6 +144,13 @@ On Windows, after step 1 you can double-click `start.bat` instead. It installs w
 On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
 Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To try something new, create another portfolio. To erase everything and start over with $100,000, stop the app and delete that file.
+
+A copy of `trades.db` is saved in the folder `backups` every day the app runs. The section **Backups** at the bottom of the **Data & models** tab lists the copies, saves an extra one when you click, and puts one back. It says how many trades each copy has.
+
+- **In a copy:** the trades, notes, orders, alerts and bookmarks of all portfolios, the watchlist and the dashboard. What your browser remembers is in it too, such as chosen countries, trendlines and dark or light.
+- **Putting one back** replaces all of that at once. How everything was just before is saved first, so you can go back.
+- **How long:** the copies of the last 14 days the app ran, the first one of each of the last 12 months, and the last 10 made before putting one back. The ones you save yourself always stay.
+- **Another place:** copy the folder to a USB stick or a cloud drive now and then, because it is lost too if the computer breaks.
 
 The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it. The update that added short selling and options saves a copy in the same way, and then only adds empty lists next to the old ones. The one that added bonds and other currencies does the same. An older version of the app would leave bonds and other currencies out of its numbers.
 
@@ -256,6 +265,14 @@ A graph of what your account was worth, in the Portfolio tab. One point is a min
 - **Minutes and hours** cover US market hours. Yahoo keeps 1-minute prices for about a week. Each trade counts from the minute you made it.
 - **One price a day** is all there is for exchange rates, bonds, options and money in other currencies, so those change at the end of each day.
 - **It updates** every 3 minutes while it is on screen, every 15 at night and on weekends, and after a trade.
+
+### Time ranges of the line graphs
+
+Every line graph that shows change over time has a **Range** list, such as past week, past month, this year or past 5 years. A graph offers only the ranges it has numbers for.
+
+- **What is next to a graph follows it:** its totals, its table and its sentences are about the days on screen. Yearly tables and tables about today don't change.
+- **The Excel button** above the graph saves those same days, and so does the Excel report.
+- **Your choice is remembered** for each graph. The account against the S&P 500 and your benchmarks share one range.
 
 ### Your account against the indexes
 
@@ -734,7 +751,7 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 
 All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs, what it pays and what happens to your free cash.
 
-**Bonds:** click **Buy** next to one under Find a bond in the Bonds tab. The search goes by who issued the bond, and says what to try when it finds nothing. To sell it, use **Bonds and currencies** in the Portfolio tab.
+**Bonds:** click **Buy** next to one under Find a bond in the Bonds tab. The search goes by who issued the bond, suggests issuers that have bonds of the kind you picked while you type, and says what to try when it finds nothing. To sell it, use **Bonds and currencies** in the Portfolio tab.
 
 - **Price:** free prices come out once a day. A bond trades at iShares' price of the last evening, carried on to today at the same yield, plus the interest since the last coupon. That way today's price fits the days since.
 - **Steps:** $1,000 of face value, and $100 for US Treasuries.
@@ -865,7 +882,7 @@ Both are at the bottom of the Portfolio tab, and are about the portfolio that is
 - **Portfolio** covers performance next to your benchmarks, the value by day, hour and minute, bonds and money in other currencies, allocation, funds, risk, stress tests, correlation, attribution, other mixes, the outlook, dividends and dates, your journal, sell ideas, the tax estimate and valuations.
 - **Market** covers prices, sectors, the biggest moves, world indexes and headlines.
 - **Economy** puts the countries that are in "The economy now" next to each other: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
-- **It has what you see on the page when you make it.** That goes for the countries you added or removed, your benchmarks, the limits and views of the suggested mix, and the settings of range of outcomes, value at risk, liquidity, attribution, corporate actions and the market's company size. A setting that can't be used is left as the page starts.
+- **It has what you see on the page when you make it.** That goes for the countries you added or removed, your benchmarks, the range of each graph, the limits and views of the suggested mix, and the settings of range of outcomes, value at risk, liquidity, attribution, corporate actions and the market's company size. A setting that can't be used is left as the page starts.
 - **The tax estimate** is only in the report when you answered its questions on the page.
 - **Behind the numbers** says how each figure is worked out, where it comes from and how old it is, and has the values that the charts use.
 - **Your lists** are your holdings, trades, dividends and the rest. Totals and the holdings' values are formulas.
@@ -975,6 +992,7 @@ This project is for education only and is not investment advice.
 | `compare_chart.py`, `compare_chart.js` | Stocks and indexes as lines from the same start, and their section of the page |
 | `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
+| `ranges.py`, `time_ranges.js` | The time ranges of the line graphs, for the report and for the page |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `portfolio_time.py`, `portfolio_time.js` | The account by minute, hour and day, and its section of the page |
 | `risk.py`, `risk.js` | The parts of the account by stock and sector, for the reports, and its biggest drop, with the Portfolio risk section of the page |
@@ -1045,6 +1063,7 @@ This project is for education only and is not investment advice.
 | `dividend_center.py`, `dividend_center.js` | Dividend center, and its section of the page |
 | `options.py`, `options.js` | Option chain, strategy builder, Greeks calculator and the Options tab |
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
+| `setup.js` | Remembers how you left each tab. A section names the ids of its lists and checkboxes in `setup.boxes` |
 | `fresh.js` | Keeps sections on screen up to date without losing your place |
 | `bonds.py`, `bonds.js`, `my_bonds.js` | The Bonds tab |
 | `exchange.py`, `exchange.js` | Buying and selling bonds and other currencies, and their section of the page |
@@ -1057,6 +1076,7 @@ This project is for education only and is not investment advice.
 | `rotation.py`, `rotation.js` | Sector rotation in the Market tab |
 | `market_network.py`, `market_network.js` | Market correlation network, and its companies and funds |
 | `data_quality.py`, `data_quality.js` | Checks of the data sources and your stocks' data. To add a source, add a line to `SOURCES` |
+| `backups.py`, `backups.js` | The daily copies of `trades.db`, and putting one back |
 | `model_record.py`, `model_record.js` | Model scorecard and saved forecasts |
 | `backtest.py` | Moving average backtest |
 | `forecast.py`, `forecast.js` | Forecasting lab: the walk-forward test, scores, background runs and the Forecast tab |
@@ -1067,12 +1087,13 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_chart_export.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_backups.py`, `test_bonds.py`, `test_calls.py`, `test_chart_export.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_risk_positions.py` | Checks of short positions, options, bonds and other currencies in the risk tools and the tax estimate |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_portfolio_time.py` | Checks of the account by minute, hour and day, and of the same money in a benchmark |
+| `test_time_ranges.py` | Checks of the time ranges, and that numbers and the report follow them |
 | `test_report.py` | Checks of the Excel report |
 | `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

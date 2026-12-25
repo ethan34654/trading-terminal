@@ -129,6 +129,7 @@
     const id = latest, r = await api(`/api/seasonality/${encodeURIComponent(current)}?years=${$("seaCount").value}`);
     return id === latest && (() => draw(r));
   });
+  setup.boxes("seaCount");
   $("seaCount").onchange = load;
   new IntersectionObserver(([e]) => {
     seen = e.isIntersecting;

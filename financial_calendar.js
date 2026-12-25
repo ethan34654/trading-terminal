@@ -55,6 +55,8 @@
     <p id="calNote" class="note">Earnings and dividends are for the stocks you hold or watch. Dates come from Yahoo and the central banks, and can change. A dividend's day is its ex-dividend date: you need to own the stock before then. Most dividends are estimates from what the company paid before. Economic announcements are listed about three weeks ahead, and shown in your computer's time zone.</p>`;
   document.head.append(style);
   $("newsBox").closest("section").after(section);
+  setup.group("calTools");
+  setup.boxes("calCountry");
 
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const at = day => new Date(day + "T00:00");

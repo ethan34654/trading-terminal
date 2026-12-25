@@ -163,7 +163,10 @@ const bonds = (() => {
       <p class="note" id="curveSource"></p>
     </div>`);
   const body = $("curveBody"), message = $("curveMsg");
-  let found = [], chosen = ["us", "ca"], request = 0;
+  let found = [], chosen = setup.read("curves", ["us", "ca"]), request = 0;
+  setup.boxes("curveThen", "curveDate", "curveYears");
+  setup.later("curveCountry");
+  $("curveDate").hidden = $("curveThen").value !== "pick";
   const main = plot($("curvePlot"), "Yield curves. The numbers are in the table below"), moves = plot($("curveMoves"), "Change of each yield");
   const lines = timeline($("curveLines"), "Yields of a few lengths over time", v => rate(v));
   const picked = () => found.filter(c => chosen.includes(c.code));
@@ -258,6 +261,7 @@ const bonds = (() => {
     const code = e.target.dataset.code;
     if (!code) return;
     chosen = chosen.includes(code) ? chosen.filter(c => c !== code) : [...chosen, code];
+    setup.keep("curves", chosen);
     draw();
     $("curvePicks").querySelector(`[data-code=${code}]`).focus();
   };
@@ -300,8 +304,8 @@ const bonds = (() => {
     <p>How much more US-dollar company bonds pay than government bonds, by credit rating. Spreads widen when investors worry about defaults.</p>
     <div id="spreadMsg" role="status">Loading the spreads. The first time takes about 15 seconds…</div>
     <div id="spreadBody" hidden>
-      <div class="bondPair">
-        <div><h3>Now, against the past three years</h3><div class="key">${keyOf([["Now", BLUE, "block"], ["A year earlier", "var(--text)"], ["Range of three years", "var(--edge)", "block"]])}</div>
+      <div class="bondPair" id="spreadPair">
+        <div><h3 id="spreadRangeTitle"></h3><div class="key">${keyOf([["Now", BLUE, "block"], ["A year earlier", "var(--text)"], ["Lowest to highest", "var(--edge)", "block"]])}</div>
           <div class="bondPlot" id="spreadRange" style="height:300px"></div><div class="read"></div></div>
         <div><h3>Over time</h3><select id="spreadLine" aria-label="Which bonds"></select><div class="bondLine" id="spreadChart" style="margin-top:8px"></div><div class="read"></div></div>
       </div>
@@ -316,10 +320,23 @@ const bonds = (() => {
     </div>`);
   const message = $("spreadMsg"), range = plot($("spreadRange"), "Spread of each rating now, a year earlier and its range. The numbers are in the table below"), bars = plot($("industryPlot"), "Spread by industry");
   const line = timeline($("spreadChart"), "Spread over time", v => `${fixed(v, 2)}`);
-  let found = null, industries = null;
+  let found = null, industries = null, ratings = [];
+  // One range for both charts and the table. It offers what the line in the right chart can fill, which for Moody's is decades
+  const years = timeRanges.make("spreads", $("spreadPair"), {all: "All years there are", draw: () => drawSpreads()});
 
+  function drawSpreads() {
+    const own = years.cut(found.lines[$("spreadLine").value]), last = own.at(-1)[0];
+    ratings = found.rows.map(r => {
+      const line = found.lines[r.name], used = years.used === "all" ? line : line.slice(timeRanges.startOf(line, timeRanges.since(last, years.used))), values = used.map(p => p[1]), sorted = values.toSorted((a, b) => a - b);
+      return {...r, low: sorted[0], high: sorted.at(-1), since: used[0][0], wider: values.filter(v => v < r.now).length / values.length, middle: sorted[Math.floor(sorted.length / 2)]};
+    });
+    $("spreadRangeTitle").textContent = `Now, and the range since ${day(ratings[0].since)}`;
+    drawRange();
+    drawLine(own);
+    drawNumbers();
+  }
   function drawRange() {
-    const rows = found.rows.filter(r => !r.group), top = Math.max(...rows.map(r => r.high));
+    const rows = ratings.filter(r => !r.group), top = Math.max(...rows.map(r => r.high));
     let slot = 1;
     range.idle = "In percentage points above government bonds. Point at a rating for its numbers.";
     range.draw = (W, H) => {
@@ -335,12 +352,12 @@ const bonds = (() => {
     };
     range.point = (_, y) => { const r = rows[Math.floor(y / slot)]; return r ? `${r.name}: ${fixed(r.now, 2)} points now, ${r.year == null ? "" : `${fixed(r.year, 2)} a year earlier, `}between ${fixed(r.low, 2)} and ${fixed(r.high, 2)} since ${day(r.since)}` : ""; };
     range.again();
-    graphs.add($("spreadRange"), () => ({title: "Credit spreads by rating, now and over the past three years", y: "Spread over government bonds, percentage points", x: "Credit rating", chart: "column", plot: [1, 2, 3, 4], source: "ICE BofA bond indexes, from FRED",
+    graphs.add($("spreadRange"), () => ({title: `Credit spreads by rating, now and since ${day(rows[0].since)}`, y: "Spread over government bonds, percentage points", x: "Credit rating", chart: "column", plot: [1, 2, 3, 4], source: "ICE BofA bond indexes, from FRED",
       columns: [["Rating", "text"], ["Now", "number"], ["A year earlier", "number"], ["Lowest", "number"], ["Highest", "number"], ["Range since", "date"]], rows: () => rows.map(r => [r.name, r.now, r.year, r.low, r.high, r.since])}));
   }
-  function drawLine() {
-    const name = $("spreadLine").value, rows = found.lines[name], known = found.rows.find(r => r.name === name), values = rows.map(r => r[1]).toSorted((a, b) => a - b);
-    line([{name: "", color: BLUE, rows, average: known ? known.middle : values[Math.floor(values.length / 2)]}], {name: "Spread", title: `Credit spread over time: ${$("spreadLine").selectedOptions[0].textContent}`, y: "Spread over government bonds, percentage points",
+  function drawLine(rows) {
+    const name = $("spreadLine").value, known = ratings.find(r => r.name === name), values = rows.map(r => r[1]).toSorted((a, b) => a - b);
+    line([{name: "", color: BLUE, rows, average: known ? known.middle : values[Math.floor(values.length / 2)]}], {name: "Spread", title: `Credit spread over time: ${$("spreadLine").selectedOptions[0].textContent}${years.past && `, ${years.past}`}`, y: "Spread over government bonds, percentage points",
       source: /^Moody/.test(name) ? "Moody's, from FRED" : "ICE BofA bond indexes, from FRED"});
   }
   function drawIndustries() {
@@ -359,7 +376,9 @@ const bonds = (() => {
     graphs.add($("industryPlot"), () => ({title: `Credit spread by industry, ${$("industryPick").selectedOptions[0].textContent}`, y: "Industry", x: "Spread over government bonds, percentage points", about: [["Prices of", day(industries.day)]], chart: "bar", plot: [1],
       source: "Single bonds in iShares funds", columns: [["Industry", "text"], ["Middle spread, percentage points", "number"], ["Bonds counted", "number"]], rows: () => rows.map(r => [r.name, r.spread, r.count])}));
   }
-  $("spreadLine").onchange = drawLine;
+  setup.later("spreadLine");
+  setup.boxes("industryPick");
+  $("spreadLine").onchange = drawSpreads;
   $("industryPick").onchange = drawIndustries;
 
   whenOpen(message, async () => {
@@ -369,15 +388,16 @@ const bonds = (() => {
     const line = $("spreadLine").value;
     $("spreadLine").replaceChildren(...Object.keys(found.lines).map(n => new Option(/^Moody/.test(n) || /^All/.test(n) ? n : `Rated ${n}`, n)));
     if (found.lines[line]) $("spreadLine").value = line;
-    drawRange();
-    drawLine();
-    const all = found.rows.find(r => r.name === "All high yield");
-    if (all) $("spreadSays").textContent = `High-yield bonds pay ${fixed(all.now, 2)} points over Treasuries, wider than on ${Math.round(all.wider * 100)}% of days since ${day(all.since)}. ` +
-      (all.wider > 0.8 ? "Investors are more worried than usual for these years." : all.wider < 0.2 ? "Investors are calmer than usual for these years." : "That is within the usual range of these years.");
-    const move = (now, then) => then == null ? "<td>n/a</td>" : `<td>${points(now - then)}</td>`;
-    table($("spreadNumbers"), ["Rating", "Yield", "Spread", "In a month", "In a year", "Lowest", "Highest"], found.rows.map(r =>
-      `<tr><td>${r.name}${MEANS[r.name] ? `<small>${MEANS[r.name]}</small>` : ""}</td><td>${rate(r.yield)}</td><td>${fixed(r.now, 2)}</td>${move(r.now, r.month)}${move(r.now, r.year)}<td>${fixed(r.low, 2)}</td><td>${fixed(r.high, 2)}</td></tr>`));
+    drawSpreads();
   });
+  function drawNumbers() {
+    const all = ratings.find(r => r.name === "All high yield");
+    if (all) $("spreadSays").textContent = `High-yield bonds pay ${fixed(all.now, 2)} points over Treasuries, wider than on ${Math.round(all.wider * 100)}% of days since ${day(all.since)}. ` +
+      (all.wider > 0.8 ? "Investors are more worried than usual for that time." : all.wider < 0.2 ? "Investors are calmer than usual for that time." : "That is within the usual range of that time.");
+    const move = (now, then) => then == null ? "<td>n/a</td>" : `<td>${points(now - then)}</td>`;
+    table($("spreadNumbers"), ["Rating", "Yield", "Spread", "In a month", "In a year", `Lowest since ${day(ratings[0].since)}`, `Highest since ${day(ratings[0].since)}`], ratings.map(r =>
+      `<tr><td>${r.name}${MEANS[r.name] ? `<small>${MEANS[r.name]}</small>` : ""}</td><td>${rate(r.yield)}</td><td>${fixed(r.now, 2)}</td>${move(r.now, r.month)}${move(r.now, r.year)}<td>${fixed(r.low, 2)}</td><td>${fixed(r.high, 2)}</td></tr>`));
+  }
   whenOpen($("industryMsg"), async () => {
     industries = await api("/api/bonds/industries");
     $("industryMsg").textContent = "";
@@ -395,7 +415,7 @@ const bonds = (() => {
     <h2>Find a bond</h2>
     <p>Prices and yields of about 15,000 single bonds of governments and companies. Click <b>Buy</b> to buy one with paper money, or its name to see what it pays. Both open it in the calculator below.</p>
     <form id="bondForm" class="row">
-      <label>Who issued it, or CUSIP<input id="bondText" autocomplete="off" placeholder="e.g. Apple"></label>
+      <label>Who issued it, or CUSIP<input id="bondText" data-suggest autocomplete="off" placeholder="e.g. Apple"></label>
       <label>Kind<select id="bondKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
       <label id="bondGroupBox">Rating<select id="bondGroup"><option value="">Any</option>${[...Object.keys(GROUPS), "Investment grade"].map(g => `<option value="${g}">${g === "Investment grade" ? "BBB or better, group unknown" : g}</option>`).join("")}</select></label>
       <label>Matures in<select id="bondLength"><option value="0,200">Any time</option><option value="0,3">Less than 3 years</option><option value="3,7">3 to 7 years</option><option value="7,12">7 to 12 years</option><option value="12,200">12 years or more</option></select></label>
@@ -453,9 +473,18 @@ const bonds = (() => {
       <td>${b.group === "Investment grade" ? "BBB or better" : b.group || ""}${b.likely ? "<small>likely</small>" : ""}</td></tr>`), "No bonds fit.");
     $("bondMore").hidden = rows.length >= count;
   }
+  function choices() {
+    const [low, high] = $("bondLength").value.split(","), rated = ["usd", "company", "high yield"].includes($("bondKind").value);
+    return {kind: $("bondKind").value, group: rated ? $("bondGroup").value : "", low, high, ...($("bondLeast").value && {least: $("bondLeast").value})};
+  }
+  // The list under the box, which search.js shows: only what finds bonds with the other choices as they are
+  $("bondText").suggest = {
+    find: async text => (await api(`/api/bonds/suggest?${new URLSearchParams({...choices(), text})}`)).map(s => ({symbol: s.text, name: s.about, exchange: s.about ? "" : `${s.count.toLocaleString("en-US")} bond${s.count === 1 ? "" : "s"}`})),
+    nothing: text => `No bonds from "${text}" with your other choices. Press Enter to see why`
+  };
   async function find(more = false) {
-    const id = ++asked, [low, high] = $("bondLength").value.split(","), rated = ["usd", "company", "high yield"].includes($("bondKind").value);
-    if (!more) last = new URLSearchParams({kind: $("bondKind").value, text: $("bondText").value, group: rated ? $("bondGroup").value : "", low, high, sort: $("bondSort").value, ...($("bondLeast").value && {least: $("bondLeast").value})});
+    const id = ++asked;
+    if (!more) last = new URLSearchParams({...choices(), text: $("bondText").value, sort: $("bondSort").value});
     const r = await api(`/api/bonds/find?${last}${more ? `&more=${rows.length}` : ""}`);
     if (id !== asked) return;
     rows = more ? [...rows, ...r.rows] : r.rows;
@@ -488,6 +517,8 @@ const bonds = (() => {
   $("bondForm").onsubmit = e => { e.preventDefault(); trying(find()); };
   for (const name of ["bondKind", "bondGroup", "bondLength", "bondSort"]) $(name).addEventListener("change", () => trying(find()));
   $("bondKind").addEventListener("change", () => $("bondGroupBox").hidden = !["usd", "company", "high yield"].includes($("bondKind").value));
+  setup.boxes("bondKind", "bondGroup", "bondLength", "bondLeast", "bondSort");
+  $("bondGroupBox").hidden = !["usd", "company", "high yield"].includes($("bondKind").value);
   $("bondMore").onclick = () => trying(find(true));
   $("bondNone").onclick = e => {
     const {kind, clear, free} = e.target.dataset;

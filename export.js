@@ -29,7 +29,7 @@
     <h2>Reports and export</h2>
     <p>One Excel file about the open portfolio, the market and the economy, with the same figures as this app.</p>
     <div class="files">
-      <div><h3>Excel report</h3><p>A summary first, then a sheet for each subject below with charts and tables. It has the countries, indexes and settings you picked on the page. Your trades and other lists are at the end.</p>
+      <div><h3>Excel report</h3><p>A summary first, then a sheet for each subject below with charts and tables. It has the countries, indexes, time ranges and settings you picked on the page. Your trades and other lists are at the end.</p>
         <div class="parts">${PARTS.map(([name, color, sheets]) => `<div style="--part:${color}"><h4>${name}</h4><ul>${sheets.map(s => `<li>${s}</li>`).join("")}</ul></div>`).join("")}</div>
         <button type="button" data-file="portfolio.xlsx">Make Excel report</button></div>
       <div><h3>Single lists</h3><p>One list as a CSV file, or your watchlist and saved articles together.</p>
@@ -70,6 +70,7 @@
     const kept = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
     const filled = found => Object.fromEntries(Object.entries(found).filter(([, value]) => (value ?? "") !== ""));
     const value = id => $(id)?.value, number = id => value(id) ? Number(value(id)) : undefined;
+    const time = kept("portfolioTime").ranges || {};
     const {country, answers} = kept("taxHome"), places = kept("economyCountries");
     return JSON.stringify({
       ...(Array.isArray(places) && {countries: {codes: places.filter(Boolean).join()}}),
@@ -81,6 +82,10 @@
       why: filled({benchmark: value("whyIndex"), period: value("whyPeriod")}),
       actions: filled({stocks: value("caStocks"), symbol: value("caSymbol")}),
       market: filled({size: value("marketSize")}),
+      // The time ranges of the graphs. A graph without enough days for its range shows all of them, and the report does the same
+      benchmarks: filled({period: timeRanges.wanted("performance")}), falls: filled({period: timeRanges.wanted("ddAccount")}), rolling: filled({period: timeRanges.wanted("rrAccount")}),
+      minutes: filled({period: time["1m"]}), hours: filled({period: time["1h"]}), days: filled({period: time["1d"]}),
+      ranges: filled({vix: timeRanges.wanted("vix"), economy: number("economyYears")}),
     });
   }
   section.addEventListener("click", e => { if (e.target.dataset.file) save(e.target.dataset.file, e.target.dataset.file === "portfolio.xlsx" ? `?picked=${encodeURIComponent(picked())}` : ""); });

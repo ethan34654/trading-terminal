@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 import currencies
 import portfolios
+import ranges
 from metrics import YEAR
 from shared import add_script, num
 from stock import company, over
@@ -67,11 +68,23 @@ def biggest_drop(closes):
     return float((closes / closes.cummax() - 1).min())
 
 
-def figures_of(closes, market):
-    """closes: in US dollars, with dividends. market: the S&P 500's. Beta is from weeks, because the exchanges close at different hours."""
+def by_range(closes, days):
+    """{range: the return and the biggest drop in it, or None if it started trading later}. days: those of the page's graph, so that both start on the same one."""
+    found = {}
+    for period in [*ranges.possible(days), ranges.ALL]:
+        start = pd.Timestamp(days[ranges.start_of(days, period)])
+        first = max(closes.index.searchsorted(start, side="right") - 1, 0)    # its last price up to that day
+        part = closes.iloc[first:]
+        known = (part.index[0] - start).days <= 14    # as in group_lines, which waits 10 trading days for a price
+        found[period] = {"return": float(part.iloc[-1] / part.iloc[0] - 1), "drop": biggest_drop(part)} if known else None
+    return found
+
+
+def figures_of(closes, market, days):
+    """closes: in US dollars, with dividends. market: the S&P 500's. days: those of the graph. Beta is from weeks, because the exchanges close at different hours."""
     past = closes.iloc[-YEAR:].pct_change(fill_method=None).dropna()
     weeks = pd.concat([closes, market], axis=1, sort=True).ffill().resample("W-FRI").last().pct_change(fill_method=None).dropna().iloc[-104:]
-    return {"year": per_year(closes, 1), "three": per_year(closes, 3), "five": per_year(closes, 5), "drop": biggest_drop(closes),
+    return {"year": per_year(closes, 1), "three": per_year(closes, 3), "five": per_year(closes, 5), "ranges": by_range(closes, days),
             "volatility": float(past.std() * YEAR ** 0.5) if len(past) >= FEW_DAYS else None,
             "beta": float(weeks.iloc[:, 0].cov(weeks.iloc[:, 1]) / weeks.iloc[:, 1].var()) if len(weeks) >= 52 else None}
 
@@ -105,16 +118,18 @@ def load_listed():
     closes = currencies.convert_closes({s: without_spikes(c) for s, c in found.items() if c is not None}, "USD")
     if not closes:
         raise ValueError("no prices")
+    lines = group_lines({s: c.dropna() for s, c in closes.items()}, market)
+    days = [d for d, _ in lines[MARKET]["rows"]]
     rows = []
     for symbol, prices in closes.items():
         info, (name, group) = infos[symbol], LISTED[symbol]
         prices = prices.dropna()
         price = (num(info.get("currentPrice")) or 0) / currencies.SMALL_UNITS.get(info.get("currency"), ("", 1))[1]    # dividends of London stocks are in pounds and their prices in pence
         same = currencies.SMALL_UNITS.get(info.get("currency"), (info.get("currency"),))[0] == info.get("financialCurrency")    # or the price and the book value don't match
-        rows.append({"symbol": symbol, "name": name, "group": group, **figures_of(prices, market), "day": prices.index[-1].strftime("%Y-%m-%d"),
+        rows.append({"symbol": symbol, "name": name, "group": group, **figures_of(prices, market, days), "day": prices.index[-1].strftime("%Y-%m-%d"),
                      "yield": over(num(info.get("dividendRate")) or num(info.get("trailingAnnualDividendRate")), price),
                      "book": num(info.get("priceToBook")) if same and group != "firms" else None})
-    return {"rows": rows, "market": figures_of(market, market), "lines": group_lines({s: c.dropna() for s, c in closes.items()}, market), "groups": GROUPS,
+    return {"rows": rows, "market": figures_of(market, market, days), "lines": lines, "groups": GROUPS,
             "missing": [LISTED[s][0] for s in LISTED if s not in closes], "day": market.index[-1].strftime("%Y-%m-%d"),
             "method": "Returns are in US dollars with dividends counted, from Yahoo Finance's daily prices. Beta compares the weekly returns of the past two years with SPY's."}
 

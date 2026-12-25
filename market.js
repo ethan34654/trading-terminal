@@ -195,6 +195,7 @@
     if (tile) $("mapDay").innerHTML = describe(tile.company);
   });
   $("companyMap").onpointerleave = () => { if (map) mapHint(); };
+  setup.boxes("marketSize", "mapSector", "mapPeriod");
   $("mapSector").onchange = loadMap;
   $("mapPeriod").onchange = drawMap;
   let mapWidth = 0;
@@ -231,30 +232,36 @@
       (r.failed.stocks.length ? ` Yahoo's lists for ${r.failed.stocks.join(", ")} couldn't be read, so those stocks are missing.` : "");
   }
 
-  let chart, line, vix = [];
+  let chart, line, vix = [], volatility = null;
+  const range = timeRanges.make("vix", $("vixChart"), {all: "10 years", usual: "1y", draw: () => drawVolatility(volatility)});
   function drawVolatility(v) {
     show("vixBox", v);
+    volatility = v;
     if (!v) return;
+    vix = range.cut(v.history);
+    // For the picked range, as the server does it for the past year: on how many of the days before it was lower
+    const before = vix.slice(0, -1), rank = before.length < 2 ? null : before.reduce((sum, p) => sum + (p.value < v.vix ? 1 : p.value === v.vix ? 0.5 : 0), 0) / before.length;
+    const over = range.past || "the past 10 years", values = vix.map(p => p.value);
     const calm = v.vix_3m === null ? "" : v.vix < v.vix_3m ? "Below that of the next 3 months, which is usual" : "Above that of the next 3 months, a sign of stress";
     $("vixStats").innerHTML =
       stat("VIX, expected over the next month", v.vix.toFixed(1), v.change === null ? "" : `${v.change > 0 ? "+" : ""}${fixed(v.change, 1)} since the day before`) +
-      stat("Compared with the past year", v.rank === null ? "n/a" : `Higher than ${share(v.rank)}`, "of the days") +
+      stat(`Compared with ${over}`, rank === null ? "n/a" : `Higher than ${share(rank)}`, "of the days") +
+      stat(`Lowest and highest, ${over}`, `${Math.min(...values).toFixed(1)} to ${Math.max(...values).toFixed(1)}`, "At the close") +
       (v.vix_3m === null ? "" : stat("Expected over the next 3 months", v.vix_3m.toFixed(1), calm)) +
       (v.actual === null ? "" : stat("S&P 500, past 20 trading days", v.actual.toFixed(1), "How much it really moved")) +
       (v.nasdaq === null ? "" : stat("VXN, the same for the Nasdaq 100", v.nasdaq.toFixed(1), "Expected over the next month"));
-    vix = v.history;
     if (!chart) {
-      chart = newChart($("vixChart"), {label: "The VIX over the past year"});
+      chart = newChart($("vixChart"), {label: "The VIX"});
       line = chart.addLineSeries({color: VIX_LINE, lineWidth: 2, priceLineVisible: false});
       chart.subscribeCrosshairMove(e => showDay(vix.find(p => p.time === e.time)));
     }
     line.setData(vix);
     chart.timeScale().fitContent();
-    graphs.add($("vixChart"), () => graphs.lines({title: "VIX, the expected volatility of the S&P 500, past year", y: "Volatility, % a year", source: "Cboe, from Yahoo Finance"}, [{name: "VIX", points: vix.map(p => [p.time, p.value])}]));
+    graphs.add($("vixChart"), () => graphs.lines({title: `VIX, the expected volatility of the S&P 500, ${over}`, y: "Volatility, % a year", source: "Cboe, from Yahoo Finance"}, [{name: "VIX", points: vix.map(p => [p.time, p.value])}]));
     showDay();
     $("vixNote").textContent = `The VIX comes from the prices of S&P 500 options. All of these are yearly rates in percent. A VIX of ${v.vix.toFixed(1)} means traders expect a typical day to move the S&P 500 by about ${v.daily.toFixed(1)}% up or down.`;
   }
-  const showDay = p => $("vixDay").textContent = p ? `${day(p.time)}: VIX ${p.value.toFixed(2)}` : "The VIX over the past year. Point at the chart to see a day's value.";
+  const showDay = p => $("vixDay").textContent = p ? `${day(p.time)}: VIX ${p.value.toFixed(2)}` : "Point at the chart to see a day's value.";
 
   function draw(r) {
     const s = r.stocks, v = r.volatility, index = r.sectors.find(x => !x.fund);

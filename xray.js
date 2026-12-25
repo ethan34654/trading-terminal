@@ -291,12 +291,12 @@
   }
 
   // ---------------------------------------------------------------- what moved the funds
-  let period = "quarter", latestPairs = 0, latestMoves = 0, seen = false;
+  let period = setup.read("fundMoves", "quarter", Object.keys(PERIODS)), latestPairs = 0, latestMoves = 0, seen = false;
   const points = n => `${n >= 0.00005 ? "+" : ""}${fixed(Math.abs(n) < 0.00005 ? 0 : n * 100, 2)}`;
   const signed = n => `<span class="${tone(Math.round(n * 100))}">${n > 0.005 ? "+" : ""}${money(n)}</span>`;
   function drawPeriods() {
     $("xrayPeriods").replaceChildren(...Object.entries(PERIODS).map(([key, name]) =>
-      Object.assign(document.createElement("button"), {type: "button", textContent: name, ariaPressed: key === period, onclick: () => { period = key; drawPeriods(); loadMoves(); }})));
+      Object.assign(document.createElement("button"), {type: "button", textContent: name, ariaPressed: key === period, onclick: () => { period = key; setup.keep("fundMoves", key); drawPeriods(); loadMoves(); }})));
   }
   function drawMoves(r) {
     const m = r.moves;

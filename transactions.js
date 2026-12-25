@@ -30,6 +30,9 @@
   $("panel-portfolio").append(section);
   section.querySelector("form").onsubmit = e => e.preventDefault();
 
+  setup.later("txKind");
+  setup.boxes("txDays");
+
   const STEP = 200;    // rows at a time, because years of trades would make the page slow
   const when = e => e.day ? day(e.day)
     : new Date(e.time * 1000).toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});

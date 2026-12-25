@@ -126,7 +126,7 @@ const fundPage = (() => {
   function growth(box, title) {
     box.innerHTML = `<h3>${title}</h3><div class="picks" role="group" aria-label="How far back"></div><div class="body"><div class="growth"></div><div class="read"></div><div class="key"></div><p class="dim"></p></div><p class="dim" role="status"></p>`;
     const [body, place, read, key, says, message] = [".body", ".growth", ".read", ".key", ".body p", "[role=status]"].map(x => box.querySelector(x));
-    let chart, lines, drawn, shown = [], period = "5y", latest = 0;
+    let chart, lines, drawn, shown = [], period = setup.read("fundReturns", "5y", Object.keys(TIMES)), latest = 0;
     const idle = "Point at the chart to see a day's returns.";
     const mark = i => `<i class="${"ab"[i]}"></i>`;
     function make() {
@@ -141,7 +141,7 @@ const fundPage = (() => {
     async function load() {
       const id = ++latest, funds = shown;
       box.querySelector(".picks").replaceChildren(...Object.entries(TIMES).map(([value, name]) =>
-        Object.assign(document.createElement("button"), {type: "button", textContent: name, ariaPressed: value === period, onclick: () => { period = value; load(); }})));
+        Object.assign(document.createElement("button"), {type: "button", textContent: name, ariaPressed: value === period, onclick: () => { period = value; setup.keep("fundReturns", value); load(); }})));
       message.textContent = "Loading…";
       try {
         const r = await api(`/api/compare-chart?period=${period}&symbols=${funds.map(f => encodeURIComponent(f.symbol)).join(",")}`);
@@ -360,6 +360,7 @@ const fundPage = (() => {
   };
   addClear($("fundForm").querySelector("button"), $("fundOut"), $("fundMsg"), () => { clear(); $("fundSymbol").value = ""; });
   $("fundSymbol").oninput = clear;
+  setup.open("research", $("fundForm"), "fundSymbol", $("fundOut"));
   $("fundSecond").oninput = clearOther;
   $("fundChart").onclick = () => openChart(fund.symbol);
   section.addEventListener("click", e => {

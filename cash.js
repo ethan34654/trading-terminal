@@ -39,19 +39,22 @@
     <div id="cashMsg" role="status"></div>`);
 
   const perShare = n => accountMoney(n, 6);
-  const total = list => list.reduce((sum, x) => sum + x.amount, 0);
 
   // The cash at the end of every day since the day before it first changed. The chart spaces its points evenly, so days without a change count too
-  let chart, line, days = new Map();
-  function drawChart(p) {
-    $("cashOver").hidden = !p.cash_days.length;
+  let chart, line, days = new Map(), all = [];
+  const range = timeRanges.make("cash", $("cashChart"), {all: "Since your cash first changed", few: "Shorter ranges appear as your history grows.", draw: () => draw()});
+  function everyDay(p) {
+    all = [];
     if (!p.cash_days.length) return;
     const changed = new Map(p.cash_days), today = new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"});
     const at = new Date(p.cash_days[0][0] + "T00:00Z"), last = [today, p.cash_days.at(-1)[0]].sort()[1];
     at.setUTCDate(at.getUTCDate() - 1);
     let cash = p.start;
-    days = new Map();
-    for (let date; (date = at.toISOString().slice(0, 10)) <= last; at.setUTCDate(at.getUTCDate() + 1)) days.set(date, cash = changed.get(date) ?? cash);
+    for (let date; (date = at.toISOString().slice(0, 10)) <= last; at.setUTCDate(at.getUTCDate() + 1)) all.push([date, cash = changed.get(date) ?? cash]);
+  }
+  function drawChart() {
+    $("cashOver").hidden = !all.length;
+    if (!all.length) return;
     if (!chart) {
       chart = newChart($("cashChart"), {label: "Your cash at the end of each day", axis: n => money(n, 0), rightPriceScale: {entireTextOnly: true}});
       line = chart.addLineSeries({color: "#c98500", lineWidth: 2, lineType: 1, priceLineVisible: false, priceFormat: {type: "price", precision: 0, minMove: 1}});    // 1: in steps
@@ -59,18 +62,22 @@
     }
     line.setData([...days].map(([time, value]) => ({time, value})));
     chart.timeScale().fitContent();
-    graphs.add($("cashChart"), () => graphs.lines({title: "Your cash at the end of each day", account: true, y: `Cash, ${shownPortfolio.currency}`, kind: "money"}, [{name: "Cash", points: [...days]}]));
+    graphs.add($("cashChart"), () => graphs.lines({title: `Your cash at the end of each day${range.past && `, ${range.past}`}`, account: true, y: `Cash, ${shownPortfolio.currency}`, kind: "money"}, [{name: "Cash", points: [...days]}]));
     showDay();
   }
   const showDay = date => $("cashDay").textContent = days.has(date) ? `${day(date)}: ${money(days.get(date))} in cash` : "Point at the chart to see a day's cash.";
 
   function draw() {
     const p = latestPortfolio;
-    const added = p.cash_changes.filter(c => c.amount > 0), removed = p.cash_changes.filter(c => c.amount < 0);
-    const rows = [["Starting cash", money(p.start)], ["Added", signed(total(added))], ["Withdrawn", signed(total(removed))],
-      ["Dividends", signed(total(p.dividends))], ["Spent on shares", signed(-p.bought || 0)], ["From selling shares", signed(p.sold)],
-      ...(p.other_trades.length || p.bond_trades.length || p.currency_trades.length ? [["Short sales, minus buying back", signed(p.other_cash.shorts)], ["Options sold, minus bought", signed(p.other_cash.options)], ["Dividends owed on short positions", signed(p.other_cash.owed)],
-        ["Bonds sold or paid back, minus bought", signed(p.other_cash.bonds)], ["Interest from bonds", signed(p.other_cash.interest)], ["From other currencies, minus put into them", signed(p.other_cash.currencies)]].filter((_, i) => Object.values(p.other_cash)[i]) : []),
+    everyDay(p);
+    days = new Map(range.cut(all));
+    // A range starts with the cash at the end of its first day, and the table and the list count what moved it after that
+    const part = range.used !== "all", first = part ? [...days][0] : ["", p.start], inRange = x => x.date > first[0];
+    const moved = what => p.cash_parts.reduce((sum, [date, name, amount]) => name === what && date > first[0] ? sum + amount : sum, 0);
+    const rows = [[part ? `Cash on ${day(first[0])}` : "Starting cash", money(first[1])], ["Added", signed(moved("added"))], ["Withdrawn", signed(moved("withdrawn"))],
+      ["Dividends", signed(moved("dividends"))], ["Spent on shares", signed(moved("bought"))], ["From selling shares", signed(moved("sold"))],
+      ...(p.other_trades.length || p.bond_trades.length || p.currency_trades.length ? [["Short sales, minus buying back", signed(moved("shorts"))], ["Options sold, minus bought", signed(moved("options"))], ["Dividends owed on short positions", signed(moved("owed"))],
+        ["Bonds sold or paid back, minus bought", signed(moved("bonds"))], ["Interest from bonds", signed(moved("interest"))], ["From other currencies, minus put into them", signed(moved("currencies"))]].filter((_, i) => moved(["shorts", "options", "owed", "bonds", "interest", "currencies"][i])) : []),
       ["Cash now", money(p.cash)]];
     $("cashSum").innerHTML = rows.map(([name, value]) => `<tr><td>${name}</td><td>${value}</td></tr>`).join("");
     const list = [
@@ -78,12 +85,12 @@
       ...p.cash_changes.map(c => ({...c, what: c.amount > 0 ? "You added cash" : "You withdrew cash"})),
       ...p.owed.map(d => ({...d, what: `Dividend you owed on ${d.symbol} <span class="dim">short ${d.shares.toLocaleString("en-US")} ${d.shares === 1 ? "share" : "shares"} at ${perShare(d.per_share)}</span>`})),
       ...p.interest.map(x => ({...x, what: `Interest from ${safe(x.name)}`})), ...p.repaid.map(x => ({...x, what: `${safe(x.name)} was paid back`})),
-    ].reverse().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+    ].filter(inRange).reverse().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
     table($("cashList"), ["Date", "What", "Amount"],
       list.map(x => `<tr><td>${day(x.date)}</td><td>${x.what}</td><td>${signed(x.amount)}</td></tr>`),
-      "Nothing yet. Dividends and interest show up here once a stock or bond you own pays them.");
+      part ? `Nothing ${range.used === "ytd" ? "" : "in "}${range.past}.` : "Nothing yet. Dividends and interest show up here once a stock or bond you own pays them.");
     $("cashBody").hidden = false;
-    drawChart(p);    // after the box shows, because the chart fits its lines to it
+    drawChart();    // after the box shows, because the chart fits its lines to it
   }
 
   $("cashForm").onsubmit = async e => {

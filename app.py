@@ -18,11 +18,12 @@ import positions
 import risk_positions
 from alerts import AlertBook
 from analytics import analytics_router
+from backups import Backups
 from search import USES, Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
 from candles import RANGES, SIZES, candles_of
-from cash import cash_changes, cash_days, cash_router, counts_from, pay_dividends
+from cash import cash_changes, cash_days, cash_parts, cash_router, counts_from, pay_dividends
 from chart_export import router as chart_export_router
 from company_research import company_research_router
 from company_numbers import router as company_numbers_router
@@ -53,7 +54,7 @@ from options import options_router
 from orders import OrderBook
 from outperformance import outperformance_router
 from journal import Journal
-from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
+from performance import MARKET_TIME, SP500, compare, fetch_from, ranged, trading_date
 from portfolio_time import portfolio_time_router
 from practice import Practice, check_room, why_not
 from private_investments import private_investments_router
@@ -355,6 +356,8 @@ add_script(app, "lightweight-charts.js")
 add_script(app, "fresh.js")    # updates what is on screen
 add_script(app, "elements.js")
 add_script(app, "search.js")
+add_script(app, "setup.js")    # remembers how you left each tab
+add_script(app, "time_ranges.js")    # the time ranges of the line graphs
 
 
 @app.get("/api/search")
@@ -526,6 +529,8 @@ def portfolio():
             "start": mine.start, "bought": traded("buy"), "sold": traded("sell"),
             "dividends": now["dividends"], "cash_changes": now["changes"],
             "cash_days": cash_days(mine.start, together(now), moved, now["changes"]),
+            "cash_parts": cash_parts(now["trades"], {"shorts": book.short_trades, "options": book.option_trades, "bonds": book.bond_trades, "currencies": book.currency_trades},
+                                     {"dividends": now["dividends"], "owed": book.dividends, "interest": book.interest}, now["changes"], now["swaps"]),
             "realized": now["realized"], "holdings": holdings, "trades": trades,
             "splits": [s for s in now["splits"] if s["symbol"] in held or s["cash"]], "missing": [s for s, rows in closes.items() if not rows and s != positions.CALENDAR]}
 
@@ -588,7 +593,11 @@ def performance():
             "missing": past["missing"]}
 
 
-app.get("/api/performance")(traced(about_account.performance)(performance))
+@app.get("/api/performance")
+@traced(about_account.performance)
+def performance_in(period: str = "all"):
+    """performance() itself, which other files use, always has all days."""
+    return ranged(performance(), period)
 
 
 app.include_router(portfolio_time_router(account_history, performance))    # the account by minute, hour and day
@@ -686,6 +695,7 @@ app.include_router(global_search_router(connect))
 app.include_router(DataQuality(connect, download, portfolio).router)    # whether the data can be trusted
 app.include_router(sources_router(connect))    # a click on a number shows where it came from
 app.include_router(ModelRecord(connect).router)    # how good the forecasting models have been
+app.include_router(Backups(lambda: DB).router)    # a copy of trades.db every day
 
 
 add_script(app, "news.js")

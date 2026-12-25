@@ -33,7 +33,7 @@
     </style>
     <section>
       <div class="row economyHead"><h2>The economy now</h2><div class="row"><select id="economyAdd" aria-label="Add an economy"></select><label for="economyYears" class="dim">Charts show</label>
-        <select id="economyYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select>
+        <select id="economyYears"><option value="1">1 year</option><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select>
         <button type="button" id="economyRefresh" class="plain">Refresh</button></div></div>
       <div id="economyMsg" role="status">Loading. The first time takes a few seconds…</div>
       <table id="economyGlance"></table>
@@ -144,8 +144,8 @@
     const longest = LENGTHS[Math.max(LENGTHS.indexOf(every), ...list.map(c => LENGTHS.indexOf(c.found?.every)))];
     const mixed = list.some(c => c.found && (c.found.every || every) !== longest);
     const start = d => !mixed || longest === "day" ? d : longest === "month" ? `${d.slice(0, 7)}-01` : `${d.slice(0, 5)}${String(Math.floor((d.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
-    const maps = list.map(c => new Map((c.found?.points || []).map(([d, v]) => [start(d), v])));
-    const days = [...new Set(maps.flatMap(m => [...m.keys()]))].sort().reverse().slice(0, 60);
+    const maps = list.map(c => new Map((c.found?.points || []).filter(([d]) => d >= since()).map(([d, v]) => [start(d), v])));
+    const days = [...new Set(maps.flatMap(m => [...m.keys()]))].sort().reverse();
     return days.map(d => `<tr><td>${SPAN[longest](d)}</td>${maps.map((m, i) => `<td>${m.has(d) ? form(m.get(d)) + (list[i].found.every === "year" ? ` in all of ${d.slice(0, 4)}` : "") : ""}</td>`).join("")}</tr>`);
   }
 
@@ -156,6 +156,9 @@
       <div class="economyChart"></div><div class="read"></div><p class="note"></p>
       <details><summary>Show the numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Numbers for ${title.toLowerCase()}"><table></table></div></details>`;
     const chart = timeChart(section.querySelector(".economyChart"), COLORS, "The chosen figure in each country over time");
+    const numbers = section.querySelector("details");    // filled when it is opened, because ten years of days are long
+    let fillNumbers = () => {};
+    numbers.ontoggle = () => { if (numbers.open) fillNumbers(); };
     const draw = () => {
       const [key, name, about, own] = choices.find(c => c[0] === $(`${id}Choice`).value);
       const form = own || show;
@@ -175,7 +178,8 @@
         list.filter(c => c.found).map(c => ({name: c.name + (c.found.area ? ` (${c.found.area})` : ""), points: c.found.points.filter(([d]) => d >= since())}))));
       const sources = [...new Set(list.map(c => c.found?.source).filter(Boolean))];
       section.querySelector("p.note").textContent = `${about} ${sources.length ? `Source: ${sources.join(" and ")}.` : ""}`;
-      table(section.querySelector("details table"), [name, ...list.map(c => escaped(c.name) + (c.found?.area ? ` (${c.found.area})` : ""))], numberRows(list, every, form), "No figures.");
+      fillNumbers = () => table(numbers.querySelector("table"), [name, ...list.map(c => escaped(c.name) + (c.found?.area ? ` (${c.found.area})` : ""))], numberRows(list, every, form), "No figures in this time.");
+      if (numbers.open) fillNumbers();
     };
     section.querySelector("select").onchange = draw;
     return {section, draw};
@@ -257,6 +261,7 @@
       pair.id = "economyFigures";
       pair.append(...parts.slice(0, -1).map(p => p.section));
       body.append(pair, parts.at(-1).section);
+      setup.boxes(...SECTIONS.map(s => `${s.id}Choice`));
     }
     parts.forEach(p => p.draw());
   }
@@ -381,6 +386,7 @@
     return id === request && (() => draw(r));
   });
   $("economyRefresh").onclick = update;
+  setup.boxes("economyYears");
   $("economyYears").onchange = () => parts?.forEach(p => p.draw());
 
   // Reads nothing until the tab is opened. The app keeps each download for some hours, so opening it again is quick.

@@ -327,18 +327,21 @@
     });
   }
 
+  const pastRange = timeRanges.make("realVolatility", $("vsReal"), {all: "1 year", draw: () => drawPast()});
   function drawPast() {
     const r = data.real;
     $("vsPast").hidden = !r;
     $("vsNoPast").hidden = !!r;
     if (!r) return;
-    const stamp = d => Date.parse(d + "T00:00"), past = r.past.map(([d, v]) => [stamp(d), v]), ends = [past[0][0], past.at(-1)[0]];
-    const months = [...new Set(r.past.map(([d]) => d.slice(0, 7)))].slice(1).map(m => stamp(m + "-01")).filter((_, i) => i % 2 === 0);
+    const stamp = d => Date.parse(d + "T00:00"), shown = pastRange.cut(r.past), past = shown.map(([d, v]) => [stamp(d), v]), ends = [past[0][0], past.at(-1)[0]];
+    const every = [...new Set(shown.map(([d]) => d.slice(0, 7)))].slice(1).map(m => stamp(m + "-01")), short = every.length < 3;    // short: too few months for the axis, so it shows weeks
+    const marks = short ? shown.filter((_, i) => i % Math.ceil(shown.length / 6) === 0).map(([d]) => stamp(d)) : every.filter((_, i) => every.length < 7 || i % 2 === 0);
+    const over = pastRange.past || "the past year", below = shown.filter(([, v]) => v < data.month).length / shown.length;
     plot($("vsReal"), [{color: FIRST, points: past}, {color: SECOND, points: ends.map(x => [x, data.month])}], {
-      about: {title: `${data.symbol} real volatility over the past year, and implied volatility now`, y: "Volatility, % a year", x: "21 trading days up to", chart: "line", plot: [1, 2], columns: [["21 trading days up to", "date"], ["Real volatility", "yield"], ["Implied now, next 30 days", "yield"]], rows: () => r.past.map(([d, v]) => [d, v, data.month])},
-      label: "How much the stock moved over the past year next to implied volatility now", xTicks: months, xText: t => new Date(t).toLocaleDateString("en-US", {month: "short", year: "2-digit"}),
+      about: {title: `${data.symbol} real volatility over ${over}, and implied volatility now`, y: "Volatility, % a year", x: "21 trading days up to", chart: "line", plot: [1, 2], columns: [["21 trading days up to", "date"], ["Real volatility", "yield"], ["Implied now, next 30 days", "yield"]], rows: () => shown.map(([d, v]) => [d, v, data.month])},
+      label: `How much the stock moved over ${over} next to implied volatility now`, xTicks: marks, xText: t => new Date(t).toLocaleDateString("en-US", {month: "short", ...(short ? {day: "numeric"} : {year: "2-digit"})}),
       read: (t, [p]) => `The 21 trading days up to ${new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}: ${pct(p[1])} a year. Options now expect ${pct(data.month)}.`,
-      idle: `The real number was below today's implied one on ${pct(r.below, 0)} of days.`
+      idle: `The real number was below today's implied one on ${pct(below, 0)} of ${pastRange.past ? "these" : "the"} days.`
     });
     const w = r.windows, now = data.smiles.filter(s => s.days <= 400);
     plot($("vsCone"), [{color: FIRST, points: w.map(p => [p.days, p.usual])}, {color: THIRD, dots: true, points: w.map(p => [p.days, p.now])}, ...(now.length ? [{color: SECOND, dots: true, points: now.map(s => [s.days, s.level])}] : [])], {
@@ -430,6 +433,7 @@
     hide();
     $("vsMsg").textContent = "";
   });
+  setup.boxes("vsView");
   $("vsView").onchange = drawView;
   $("vsOne").onchange = $("vsTwo").onchange = drawSmile;
 
