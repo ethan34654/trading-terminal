@@ -17,7 +17,7 @@
       #txBox form{margin-bottom:12px}
     </style>
     <h2>Transaction log</h2>
-    <p>Every trade, order, dividend, split and cash change, with your cash after each one. It only shows what happened and can't be edited.</p>
+    <p>Every trade, order, dividend, interest payment, split and cash change, with your cash after each one. It only shows what happened and can't be edited.</p>
     <form class="row">
       <label>Show <select id="txKind"><option value="">Everything</option><option value="trades">Buys and sells</option></select></label>
       <label>From <select id="txDays"><option value="">All time</option><option value="30">Past 30 days</option><option value="90">Past 90 days</option><option value="365">Past year</option></select></label>

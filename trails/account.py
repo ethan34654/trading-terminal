@@ -12,12 +12,17 @@ def portfolio(p):
     others = p["others"]
     added = sum(c["amount"] for c in p["cash_changes"])
     paid = sum(d["amount"] for d in p["dividends"])
-    side = sum(other.values())
     stocks = sum(h["value"] for h in held)
     old = [h["symbol"] for h in held if h["old_price"]]
     newest = max((h["price_date"] for h in held), default=None)
     stale = {"mark": DELAYED, "why": f"The newest price of {', '.join(old)} is over a week old."} if old else {}
-    positions = [("Short positions and options", others, "money", CALCULATED, "What closing them now would bring in", newest)] if others else []
+    bonds, money = p.get("bond_value", 0), p.get("currency_value", 0)
+    interest = sum(x["amount"] for x in p.get("interest", ()))
+    listed = max((b["price_date"] for b in p.get("bonds", ())), default=None)
+    positions = [row for row in (("Short positions and options", others - bonds - money, "money", CALCULATED, "What closing them now would bring in", newest),
+                                 ("Bonds", bonds, "money", ESTIMATE, "Face value × (price + interest since the last coupon), prices from iShares", listed),
+                                 ("Other currencies", money, "money", CALCULATED, f"Amounts × exchange rates from {YAHOO}", None)) if abs(row[1]) >= 0.005]
+    extra = [("Short sales and options", sum(other.get(k, 0) for k in ("shorts", "options", "owed"))), ("Bonds sold or paid back, minus bought", other.get("bonds", 0)), ("Interest from bonds", interest), ("Other currencies sold, minus bought", other.get("currencies", 0))]
     whole = p["total"] or 1
 
     def rows(describe):
@@ -45,7 +50,7 @@ def portfolio(p):
 
     today = p["today"]
     return [
-        figure("Account value", "Cash + stocks" + (" + short positions and options" if others else ""), [
+        figure("Account value", "Cash + stocks" + "".join(f" + {row[0][0].lower()}{row[0][1:]}" for row in positions), [
             ("Cash", p["cash"], "money", CALCULATED, "Your trades, dividends and cash changes", None),
             ("Stocks", stocks, "money", CALCULATED, f"Shares × latest price of {len(held)} stock{'s' * (len(held) != 1)}", newest), *positions], as_of=newest, missing=NO_PRICE, **stale),
         figure("Total return", "Account value − starting cash − cash you added or removed", [
@@ -56,7 +61,8 @@ def portfolio(p):
             ("Starting cash", p["start"], "money", CHOICE, "This portfolio", None), ("Cash added or removed", added, "money", CHOICE, "Cash and dividends", None),
             ("Bought", p["bought"], "money", CALCULATED, YOURS, None), ("Sold", p["sold"], "money", CALCULATED, YOURS, None),
             ("Dividends", paid, "money", CALCULATED, "Shares on the ex-dividend date × dividend a share", None),
-            *([("Short sales and options", side, "money", CALCULATED, YOURS, None)] if side else [])]),
+            *((name, amount, "money", CALCULATED, YOURS, None) for name, amount in extra if amount)]),
+        figure("Interest from bonds", "Sum of face value × coupon a payment", [("Payments", len(p.get("interest", ())), "number", CALCULATED, "Each bond's coupon days", None)]),
         figure("Free cash", "Cash − what backs your short positions and sold options", [("Cash", p["cash"], "money", CALCULATED, YOURS, None),
             ("Backs your positions", p["cash"] - p["free"], "money", CALCULATED, "Short positions and options", newest)]),
         figure("Realized profit", "For each sale: shares sold × (selling price − average cost)", source=YOURS, notes=[AVERAGE]),

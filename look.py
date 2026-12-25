@@ -83,10 +83,13 @@ def day_change(trades, closes, dividends, total, changes=()):
     if not days:
         return None
     day = max(days)
+    # A trade or a payment since the previous close counts today, also one of the weekend, such as a bond's coupon
+    last = {s: next((d for d, _ in reversed(closes.get(s) or ()) if d < day), None) for s in symbols}
+    is_new = lambda when, symbol: when >= day if last.get(symbol) is None else when > last[symbol]
     for when, symbol, side, qty, price, *_ in trades:
         signed = float(qty) if side == "buy" else -float(qty)
         held[symbol] = held.get(symbol, 0) + signed
-        if when < day:
+        if not is_new(when, symbol):
             before[symbol] = before.get(symbol, 0) + signed
         else:
             spent.setdefault(symbol, [0, 0])[side == "sell"] += float(qty) * float(price)
@@ -99,11 +102,11 @@ def day_change(trades, closes, dividends, total, changes=()):
         earlier = [c for d, c in rows if d < day]
         if (now and not rows) or (had and not earlier):
             return None
-        paid = sum(d["amount"] for d in dividends if d["date"] >= day and d["symbol"] == symbol)
+        paid = sum(d["amount"] for d in dividends if d["symbol"] == symbol and is_new(d["date"], symbol))
         base = (had * earlier[-1] if had else 0) + bought
         gain = (now * rows[-1][1] if now else 0) + sold + paid - base
         parts.append({"symbol": symbol, "amount": gain, "percent": gain / base * 100 if base > 0 else None})
     amount = sum(p["amount"] for p in parts)
     start = total - amount - sum(change for when, change in changes if change < 0 and when >= day)
     return {"date": day, "amount": amount, "percent": amount / start * 100 if start > 0 else None,
-            "stocks": sorted(parts, key=lambda p: (-p["amount"], p["symbol"]))}
+            "stocks": sorted(parts, key=lambda p: (-p["amount"], str(p["symbol"])))}

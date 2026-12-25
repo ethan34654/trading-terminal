@@ -1,8 +1,9 @@
 """The Bonds tab: yield curves, credit spreads, a finder for single bonds, a calculator, and what your bonds and bond funds do
 when interest rates move.
 
-bond_lists.py has the prices of single bonds, bond_rates.py the curves and spreads, and bond_math.py the arithmetic. The bonds you
-list here are for looking at their risks. They are no trades, so they don't use the account's cash.
+bond_lists.py has the prices of single bonds, bond_rates.py the curves and spreads, and bond_math.py the arithmetic. exchange.py buys
+and sells bonds with paper money. You can also list bonds that you have elsewhere, to look at their risks. Those are no trades, so
+they don't use the account's cash.
 """
 import json
 from collections import defaultdict
@@ -153,6 +154,24 @@ def own_convexity(b, day):
     except (ValueError, OverflowError, ZeroDivisionError):
         return b["duration"] ** 2
     return plain["convexity"] if plain["modified"] - b["duration"] < 0.5 else b["duration"] ** 2
+
+
+def bought_row(mine, listed, today):
+    """A bond you bought, as a row of your list. mine: from Book.bond_list in positions.py. listed: the bond in today's lists, or None"""
+    b = listed
+    if not b:    # iShares no longer has it, so its yield and duration come from the price that is carried on
+        b = {**mine, "worth": None, "ytm": None, "ytw": None, "real": None, "yield": None, "duration": None, "spread": None, "date": mine["price_date"]}
+        try:
+            paid = bond_math.flows(mine["coupon"], date.fromisoformat(mine["maturity"]), today)
+            rate = bond_math.yield_at(paid, mine["price"])
+            if rate is not None:
+                b.update(ytm=rate, ytw=rate, real=rate, duration=bond_math.measure(paid, rate, mine["coupon"])["modified"], **{"yield": rate})
+        except ValueError:
+            pass
+    length, kind = b["duration"] or 0, risk_kind(b["kind"], b["group"], b["spread"])
+    return {**shown(b), "bought": True, "face": mine["face"], "price": mine["price"], "rate": mine["rate"], "factor": mine["factor"], "value": mine["value"], "pnl": mine["pnl"], "interest": mine["interest"], "old": not listed,
+            "yield": b["ytm"] if b["kind"] == "tips" else b["yield"], "convexity": own_convexity({**b, "duration": length}, b["date"]) if b["yield"] is not None else length ** 2,
+            "duration": length, "years": years_to(b["maturity"], today.isoformat()), "safe": length if kind == "safe" else 0, "risky": length if kind == "risky" else 0}
 
 
 def fund_from_list(rows, curves):
@@ -388,7 +407,18 @@ def bonds_router(connect, portfolio):
                 bonds, day, _ = everything()
             except HTTPException:
                 pass    # the details from the last time stand in
-        rows, over = [], []
+        funds, unknown, silent, problem = [], [], [], ""
+        try:
+            account = portfolio()
+            held, bought = account["holdings"], account["bonds"]
+        except HTTPException as e:
+            held, bought, problem = [], [], e.detail
+        if bought and not bonds:
+            try:
+                bonds, day, _ = everything()
+            except HTTPException:
+                pass
+        rows, over = [bought_row(b, bonds.get(b["id"]), today) for b in bought], []
         for name, face, details in saved:
             b = bonds.get(name) or json.loads(details)
             if b["maturity"] <= today.isoformat():
@@ -399,11 +429,6 @@ def bonds_router(connect, portfolio):
             rows.append({**shown(b), "face": face, "rate": rate, "value": face * b["worth"] / 100 * rate, "old": name not in bonds,
                          "yield": b["ytm"] if b["kind"] == "tips" else b["yield"], "convexity": own_convexity({**b, "duration": length}, b["date"]) if b["yield"] is not None else length ** 2,
                          "duration": length, "years": years_to(b["maturity"], today.isoformat()), "safe": length if kind == "safe" else 0, "risky": length if kind == "risky" else 0})
-        funds, unknown, silent, problem = [], [], [], ""
-        try:
-            held = portfolio()["holdings"]
-        except HTTPException as e:
-            held, problem = [], e.detail
         found, _ = rates.curves(("us", "ca")) if held else ({}, [])
         with ThreadPoolExecutor(4) as pool:
             figures = list(pool.map(lambda h: fund_figures(h["symbol"], found), held))
@@ -415,7 +440,7 @@ def bonds_router(connect, portfolio):
             elif f:
                 funds.append({**f, "symbol": h["symbol"], "value": h["value"]})
         parts = [*({**r, "maturity": r["years"]} for r in rows), *funds]
-        return {"currency": home, "day": day, "bonds": rows, "funds": funds, "over": over, "unknown": unknown, "silent": silent, "problem": problem, "all": summary(parts), "payments": payments(rows, today)}
+        return {"currency": home, "day": day, "bonds": rows, "funds": funds, "over": over, "unknown": unknown, "silent": silent, "problem": problem, "all": summary(parts), "payments": payments([{**r, "rate": r["rate"] * r.get("factor", 1)} for r in rows], today)}
 
     @router.post("/api/bonds/mine")
     def add(new: Mine):

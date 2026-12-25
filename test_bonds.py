@@ -177,7 +177,7 @@ class Web(unittest.TestCase):
         answer_errors(app)
         app.add_middleware(portfolios.ChoosePortfolio, connect=connect)
         app.include_router(portfolios.portfolios_router(connect, lambda: self.path, lambda: {}))
-        app.include_router(bonds.bonds_router(connect, lambda: {"holdings": []}))
+        app.include_router(bonds.bonds_router(connect, lambda: {"holdings": [], "bonds": []}))
         self.web = TestClient(app)
 
     def test_find(self):

@@ -6,10 +6,11 @@ coupon is paid, which is the usual way for US and Canadian bonds.
 """
 import calendar
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 LOWEST, HIGHEST = -20.0, 1000.0    # yields in percent. A bond near default can be far above 100
 MOST_YEARS = 120
+ONE_DAY = timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -93,3 +94,36 @@ def measure(paid, rate, coupon):
 def moved(duration, convexity, points):
     """The part of its value that something with this duration gains or loses when yields rise by so many points."""
     return -duration * points / 100 + convexity * (points / 100) ** 2 / 2
+
+
+# ------------------------------------------------------------------ one day after another, for a bond that you hold
+def coupon_dates(maturity, after, until, often=2):
+    """The days after one day and up to another on which the bond pays, oldest first."""
+    found, n = [], 0
+    while (day := months_before(maturity, 12 // often * n)) > after:
+        if day <= until:
+            found.append(day)
+        n += 1
+    return found[::-1]
+
+
+def running(maturity, day, often=2):
+    """The last coupon day up to a day before the maturity, and the next one."""
+    n = 0
+    while months_before(maturity, 12 // often * (n + 1)) > day:
+        n += 1
+    return months_before(maturity, 12 // often * (n + 1)), months_before(maturity, 12 // often * n)
+
+
+def built_up(coupon, maturity, day, issued=None, often=2):
+    """Interest since the last coupon, for each 100 of face value. A new bond only earns it from the day it was issued."""
+    last, coming = running(maturity, day, often)
+    start = max(last, issued) if issued else last
+    return coupon / often * max((day - start).days, 0) / (coming - last).days
+
+
+def coupon_on(coupon, maturity, day, issued=None, often=2):
+    """What one coupon day pays for each 100 of face value. The first coupon of a new bond is for less than a whole period."""
+    last = running(maturity, day - ONE_DAY, often)[0]
+    start = max(last, issued) if issued else last
+    return coupon / often * max((day - start).days, 0) / (day - last).days

@@ -19,7 +19,7 @@
       #xray h3 small{font-weight:400;color:var(--dim);margin-left:8px}
       #xraySplit{display:flex;gap:2px;height:22px;margin:6px 0;border-radius:4px;overflow:hidden}
       #xraySplit i{min-width:2px}
-      #xray .own{background:var(--own)}#xray .through{background:var(--through)}#xray .safe{background:#8ea3b5}#xray .money{background:var(--edge)}
+      #xray .own{background:var(--own)}#xray .through{background:var(--through)}#xray .safe{background:#8ea3b5}#xray .bonds{background:#3bb0b0}#xray .abroad{background:#9887ef}#xray .money{background:var(--edge)}
       #xray .dark{background:repeating-linear-gradient(135deg,var(--edge) 0 3px,var(--line) 3px 7px)}
       .xrayBar{display:flex;height:10px;min-width:90px;border-radius:0 4px 4px 0;overflow:hidden}
       .xrayBar i{display:block;height:100%}
@@ -161,7 +161,7 @@
       (r.funds.length ? fact("Inside funds", pct(s.in_funds / whole, 0), `${money(s.in_funds, 0)} in ${r.funds.length} fund${r.funds.length > 1 ? "s" : ""}`) : "") +
       (fees.cost === null ? "" : fact("Fees of your funds", `${money(fees.cost)} a year`, `${fixed(fees.part * 100, 2)}% of the money in them${fees.missing.length ? `, without ${safe(list(fees.missing))}` : ""}`));
     $("xraySplitBox").hidden = !r.funds.length;
-    const all = [["own", "Owned directly", s.direct], ["through", "In funds, company known", s.listed], ["dark", "In funds, not named by free lists", s.unlisted], ["safe", "Bonds, cash and other things in funds", s.other], ["money", "Your cash", Math.max(r.cash, 0)]].filter(([, , n]) => n / whole > 0.0005);
+    const all = [["own", "Owned directly", s.direct], ["through", "In funds, company known", s.listed], ["dark", "In funds, not named by free lists", s.unlisted], ["safe", "Bonds, cash and other things in funds", s.other], ...ownMoney(r).map(([name, value, look]) => [look, name, Math.max(value, 0)])].filter(([, , n]) => n / whole > 0.0005);
     $("xraySplit").innerHTML = all.map(([look, , n]) => `<i class="${look}" style="flex:${n}"></i>`).join("");
     $("xraySplit").setAttribute("aria-label", all.map(([, name, n]) => `${name} ${pct(n / whole)}`).join(", "));
     $("xraySplitKey").innerHTML = all.map(([look, name, n]) => `<span><i class="block ${look}"></i>${name} <b style="color:var(--text)">${pct(n / whole)}</b></span>`).join("");
@@ -173,6 +173,9 @@
     $("xrayGaps").hidden = !$("xrayGaps").textContent;
   }
 
+  // What isn't in stocks or funds: [name, value, look]
+  const ownMoney = r => [["Your single bonds", r.bonds, "bonds"], ["Your money in other currencies", r.other_currencies, "abroad"]].filter(([, value]) => value).concat([["Your cash", r.cash, "money"]]);
+
   function drawCompanies(r) {
     const whole = r.total || 1, grid = barGrid(0, Math.max(...r.companies.map(p => p.value), 1e-9) / whole, pctTick);
     const gray = (name, detail, value, look = "safe") => `<tr class="gray"><td>${safe(name)}${detail ? `<small>${detail}</small>` : ""}</td><td>${plainBar(value, whole, grid, look)}</td><td></td><td></td><td>${money(value)}</td><td>${pct(value / whole)}</td></tr>`;
@@ -180,7 +183,7 @@
     table($("xrayCompanies"), ["Company", grid.head, "Directly", "Through funds", "Together", "Of account"], [...r.companies.map((p, i) =>
       `<tr data-company="${i}"><td>${open(p.name)}${p.title && p.title !== p.name ? ` <span class="dim">${safe(p.title)}</span>` : ""}${r.funds.length ? `<small>${safe(sources(p, r))}</small>` : ""}</td><td>${split(p, whole, grid)}</td><td>${p.direct ? money(p.direct) : ""}</td><td>${p.value - p.direct > 0.005 ? money(p.value - p.direct) : ""}</td><td>${money(p.value)}</td><td>${pct(p.value / whole)}</td></tr>`),
       ...(more.count ? [gray(`${more.count.toLocaleString("en-US")} smaller companies`, "each less than the ones above", more.value, "through")] : []),
-      ...r.not_companies.filter(p => p.value > 0.005).map(p => gray(p.name, safe(`from ${list(Object.keys(p.from))}`), p.value, CASH_WORDS[p.name] || "dark")), gray("Your cash", "", r.cash, "money")]);
+      ...r.not_companies.filter(p => p.value > 0.005).map(p => gray(p.name, safe(`from ${list(Object.keys(p.from))}`), p.value, CASH_WORDS[p.name] || "dark")), ...ownMoney(r).map(([name, value, look]) => gray(name, "", value, look))]);
     $("xrayKey").hidden = !r.funds.length;
     const box = $("xrayCompanies");
     box.onmouseover = e => {
@@ -201,7 +204,7 @@
     const crumb = crumbs.reduce((sum, p) => sum + p.value, 0);
     table(section.querySelector(`[data-part=${id}]`), [title, grid.head, "Value", "Of account"], [...rows.map(p => line(p.name, split(p, whole, grid), p.value)),
       ...(crumbs.length > 1 ? [line(`${crumbs.length} ${smaller}`, plain(crumb, "through"), crumb)] : []),
-      ...r[id].filter(p => r.gray.includes(p.name) && p.value / whole > 0.0005).map(p => line(p.name, plain(p.value, CASH_WORDS[p.name] || "dark"), p.value, true)), line("Your cash", plain(Math.max(r.cash, 0), "money"), r.cash, true)]);
+      ...r[id].filter(p => r.gray.includes(p.name) && p.value / whole > 0.0005).map(p => line(p.name, plain(p.value, CASH_WORDS[p.name] || "dark"), p.value, true)), ...ownMoney(r).map(([name, value, look]) => line(name, plain(Math.max(value, 0), look), value, true))]);
   }
 
   function drawFunds(r) {

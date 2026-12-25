@@ -20,8 +20,10 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+import bond_positions
 import currencies
 import portfolios
+from bond_positions import label
 from currencies import money
 from forecast_models.options import option_price
 from options import STRATEGIES, get_chain
@@ -202,17 +204,23 @@ class Practice:
         """What /api/portfolio says about short positions and options."""
         book = now["book"]
         if book.empty:
-            return {"shorts": [], "options": [], "others": 0, "backing": 0, "missing_cash": 0, "forced": [], "other_trades": [], "other_cash": {}, "owed": []}
+            return {"shorts": [], "options": [], "others": 0, "backing": 0, "missing_cash": 0, "forced": [], "other_trades": [], "other_cash": {}, "owed": [],
+                    "bonds": [], "currencies": [], "bond_value": 0, "currency_value": 0, "interest": [], "repaid": [], "bond_trades": [], "currency_trades": []}
         shorts, least = book.short_list(), {r["key"]: r for r in book.ties(owned(now), LEAST)}
         for row in shorts:
             row["bought_back_at"] = self.limit_price(now, least, row["symbol"])
         rows = book.history()
         since = utc(clock() - timedelta(days=SHOW_FORCED_DAYS))
-        return {"shorts": shorts, "options": book.option_list(), "others": book.value(), "backing": now["cash"] - now["free"], "missing_cash": max(-now["free"], 0),
+        side = lambda trades: sum(float(q) * p * (1 if way == "sell" else -1) for _, _, way, q, p in trades)
+        in_lists = lambda payments: [{k: v for k, v in p.items() if k != "key"} for p in payments]
+        # others is everything that isn't shares or cash. The sections that only know those count it as cash
+        return {"bonds": book.bond_list(), "currencies": book.money_list(), "bond_value": book.bond_value(), "currency_value": book.money_value(), "interest": in_lists(book.interest), "repaid": in_lists(book.repaid),
+                "bond_trades": [{**{k: r[k] for k in ("id", "ts", "bond", "side", "face", "price", "accrued", "factor", "value", "currency")}, "name": label(r["details"])} for r in reversed(book.bond_rows)],
+                "currency_trades": book.currency_rows[::-1],
+                "shorts": shorts, "options": book.option_list(), "others": book.value(), "backing": now["cash"] - now["free"], "missing_cash": max(-now["free"], 0),
                 "forced": [r for r in rows if r["note"] == FORCED and r["ts"] >= since], "other_trades": rows, "owed": book.dividends,
-                "other_cash": {"shorts": sum(float(q) * p * (1 if side == "sell" else -1) for _, _, side, q, p in book.short_trades),
-                               "options": sum(float(q) * p * (1 if side == "sell" else -1) for _, _, side, q, p in book.option_trades),
-                               "owed": sum(d["amount"] for d in book.dividends)}}
+                "other_cash": {"shorts": side(book.short_trades), "options": side(book.option_trades), "owed": sum(d["amount"] for d in book.dividends),
+                               "bonds": side(book.bond_trades), "interest": sum(p["amount"] for p in book.interest), "currencies": side(book.currency_trades)}}
 
     @staticmethod
     def limit_price(now, least, symbol):
@@ -393,7 +401,11 @@ class Practice:
                           EXPIRED, stamp, trade_id)
 
     def check_all(self):
-        """Every portfolio with short positions or options. Trouble with one of them doesn't hold up the others."""
+        """The day's prices of bonds, and every portfolio with short positions or options. Trouble with one of them doesn't hold up the others."""
+        try:
+            bond_positions.refresh(self.connect)    # so that a day's price is saved even if nobody looks at the page
+        except Exception:
+            log.exception("Saving the prices of your bonds failed")
         for portfolio in portfolios.every(self.connect):
             with portfolios.use(portfolio):
                 try:

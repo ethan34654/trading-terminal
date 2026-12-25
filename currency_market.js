@@ -221,7 +221,7 @@
       ["In other currencies", money(r.foreign, 0), `${pct(part)} of your account`],
       ...(r.swing === null ? [] : [["Usual swing in a year", `±${money(r.swing, 0)}`, "from exchange rates alone"]]),
       ...(r.gain === null ? [] : [["Exchange rates, past year", signed(r.gain), "on what you own today", tone(r.gain)]]),
-      ...(r.so_far === null ? [] : [["Exchange rates, since you bought", signed(r.so_far), `on stocks priced in other currencies`, tone(r.so_far)]]),
+      ...(r.so_far === null ? [] : [["Exchange rates, since you bought", signed(r.so_far), "on what is priced in other currencies", tone(r.so_far)]]),
     ]);
     $("fmShock").innerHTML = [5, 10, 20].map(n => `<button type="button" data-shock="${n}" aria-pressed="${n === chosen.shock}">${n}%</button>`).join("");
     const grid = gridOf([...r.rows.map(x => x.part), 0.0001], pctTick);
@@ -236,7 +236,7 @@
         (foreign ? `<td>${x.code === "+" ? "" : change(x.month)}</td><td>${x.code === "+" ? "" : change(x.year)}</td><td>±${money(Math.abs(x.value) * size, 0)}</td>` : `<td colspan="3" class="dim">${x.code === own ? "Your portfolio's own currency" : ""}</td>`) + "</tr>";
     }));
     $("fmMineNote").textContent = `A company counts in the currency it reports its results in, so a Japanese company bought in New York counts as yen. A fund counts by what its holdings are priced in, and a fund that hedges its currencies counts in its own. ` +
-      `${unknown ? "“Not known” is the part of funds that no free list says. " : ""}Many companies also earn money in other currencies, which no free source breaks down. 1 month and 1 year are how each currency moved against ${ownName}. The swing uses the past year, and in about two of three years exchange rates move your account by less than that. Short positions and options count as cash.`;
+      `${unknown ? "“Not known” is the part of funds that no free list says. " : ""}Many companies also earn money in other currencies, which no free source breaks down. 1 month and 1 year are how each currency moved against ${ownName}. The swing uses the past year, and in about two of three years exchange rates move your account by less than that. Your own bonds and money in other currencies count in their currency. Short positions and options count as cash.`;
   }
   $("fmShock").onclick = e => {
     if (!e.target.dataset.shock) return;

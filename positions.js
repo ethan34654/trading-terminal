@@ -62,7 +62,8 @@ const paper = (() => {
     return `${l.contracts > 0 ? "Bought" : "Sold"} ${plural(Math.abs(l.contracts), "contract")} of ${l.name} at ${money(l.local_price)} a share.`;
   }
 
-  // Shows what a trade would do, and a button that does it. ask: {path, body, button} for one trade
+  // Shows what a trade would do, and a button that does it. ask: {path, body, button} for one trade. With text and done, two functions
+  // that put the app's answer into words, it is for other trades than those of this file
   function ticket(box) {
     box.classList.add("ticket");
     box.innerHTML = `<ul></ul><div class="row"><button type="button" class="go" hidden></button></div><div role="status"></div>`;
@@ -84,7 +85,7 @@ const paper = (() => {
         const r = await api(wanted.path, {...wanted.body, preview: true});
         if (id !== asked) return;
         ask = wanted;
-        list.replaceChildren(...(r.side ? shortText(r) : optionText(r, wanted.path.endsWith("close"))).filter(Boolean).map(textContent => Object.assign(document.createElement("li"), {textContent})));
+        list.replaceChildren(...(wanted.text ? wanted.text(r) : r.side ? shortText(r) : optionText(r, wanted.path.endsWith("close"))).filter(Boolean).map(textContent => Object.assign(document.createElement("li"), {textContent})));
         go.textContent = wanted.button;
         go.hidden = go.disabled = false;
       } catch (e) {
@@ -94,12 +95,12 @@ const paper = (() => {
     go.onclick = async () => {
       if (!ask || busy) return;
       busy = go.disabled = true;
-      const {path, body, after} = ask, id = asked;
+      const {path, body, after, done: said = done} = ask, id = asked;
       says.textContent = "Working…";
       try {
         const r = await api(path, body);
         if (id === asked) clear();
-        says.textContent = done(r);
+        says.textContent = said(r);
         refresh();
         document.dispatchEvent(new Event("traded"));
         after?.();
@@ -208,9 +209,9 @@ const paper = (() => {
   function draw() {
     const p = latestPortfolio, any = p.shorts.length || p.options.length;
     $("posStats").hidden = !any;
-    const profit = [...p.shorts, ...p.options].reduce((sum, x) => sum + x.pnl, 0);
+    const profit = [...p.shorts, ...p.options].reduce((sum, x) => sum + x.pnl, 0), closing = p.others - p.bond_value - p.currency_value;
     $("posStats").innerHTML = [["Profit or loss so far", `<span class="${tone(profit)}">${signed(profit)}</span>`, "On what is open now"],
-      [p.others < 0 ? "Closing it all costs" : "Closing it all brings in", accountMoney(Math.abs(p.others)), "At the latest prices"],
+      [closing < 0 ? "Closing it all costs" : "Closing it all brings in", accountMoney(Math.abs(closing)), "At the latest prices"],
       ["Cash that backs it", accountMoney(p.backing), "You can't spend this part"], ["Free cash", accountMoney(p.free), `Of ${accountMoney(p.cash)} in cash`]]
       .map(([name, value, text]) => `<div>${name}<b>${value}</b><small class="hint">${text}</small></div>`).join("");
     const shorts = p.shorts.map(s => `<tr>${stockCell(s.symbol)}${cell(count(s.qty))}${cell(accountMoney(s.avg))}${cell(accountMoney(s.price))}${cell(accountMoney(-s.value))}${cell(signed(s.pnl), tone(s.pnl))}
@@ -231,7 +232,7 @@ const paper = (() => {
     more.hidden = !any;
     more.innerHTML = any ? `You also have ${[p.shorts.length ? plural(p.shorts.length, "short position") : "", p.options.length ? plural(p.options.length, "option") : ""].filter(Boolean).join(" and ")}, with a ${profit < 0 ? "loss" : "profit"} of <span class="${tone(profit)}">${accountMoney(Math.abs(profit))}</span> so far. <button type="button" class="link">Show them</button>` : "";
     if (acting && !find(acting)) stopActing();
-    lines(p, any);
+    lines(p);
     notice(p);
     if (!box.hidden) drawShort(true);
   }
@@ -269,19 +270,25 @@ const paper = (() => {
   $("posCancel").onclick = stopActing;
 
   // ---------------------------------------------------------------- sections that only know shares and cash say so
-  const AS_CASH = "Your short positions and options count as cash here, at what closing them now would leave you with. What they could still gain or lose isn't included.";
-  const LINES = {
-    "Portfolio risk": AS_CASH, "Portfolio analytics": AS_CASH, "Portfolio X-ray": AS_CASH, "Monte Carlo simulator": AS_CASH, "Suggested mix": AS_CASH,
-    "Market Forecasting Lab": "In a forecast of your whole portfolio, short positions and options count as cash, at what closing them now would leave you with.",
-    "Rebalance": "This only uses your free cash. Your short positions and options, and the cash that backs them, stay as they are.",
-    "Stock ideas for your cash": "This only uses your free cash, without what backs your short positions and sold options.",
-    "Dividend forecast": "Dividends that you may owe on stocks you are short aren't subtracted here.",
-    "Trading journal": "This is about shares you own. Short sales and options are listed under Short positions and options."
-  };
-  const TAX_LINE = "Profits and losses from short sales and options aren't in this estimate. Most countries tax them too.";
-  const PAST_LINES = {"Tax estimate": TAX_LINE};
-  function lines(p, any) {
-    const wanted = {...(any && LINES), ...(p.other_trades.length && PAST_LINES)};
+  const namesOf = p => [p.shorts.length || p.options.length ? "short positions and options" : "", p.bonds.length ? "single bonds" : "", p.currencies.length ? "money in other currencies" : ""].filter(Boolean);
+  const listed = names => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  // names: such as "short positions and options and single bonds". tied: whether something backs a position
+  const LINES = (names, tied) => ({
+    ...Object.fromEntries(["Portfolio risk", "Portfolio analytics", "Monte Carlo simulator", "Suggested mix"].map(title => [title, `Your ${names} count as cash here, at what closing or selling them now would leave you with. What they could still gain or lose isn't included.`])),
+    "Market Forecasting Lab": `In a forecast of your whole portfolio, your ${names} count as cash, at what closing or selling them now would leave you with.`,
+    "Rebalance": `This only uses your free cash. Your ${names}${tied ? ", and the cash that backs positions," : ""} stay as they are.`,
+    "Stock ideas for your cash": `This only uses your free cash${tied ? ", without what backs your short positions and sold options" : ""}. Your ${names} stay as they are.`,
+    ...(tied && {"Portfolio X-ray": "Your short positions and options count as cash here, at what closing them now would leave you with.", "Dividend forecast": "Dividends that you may owe on stocks you are short aren't subtracted here."})
+  });
+  function pastLines(p) {
+    const other = p.other_trades.length, own = p.bond_trades.length || p.currency_trades.length;
+    if (!other && !own) return {};
+    const what = listed([other ? "short sales and options" : "", p.bond_trades.length ? "single bonds" : "", p.currency_trades.length ? "currencies" : ""].filter(Boolean));
+    return {"Tax estimate": `Profits and losses from ${what}${p.interest.length ? ", and the interest from your bonds," : ""} aren't in this estimate. Most countries tax them too.`,
+      "Trading journal": `This is about shares you own. ${[other && "Short sales and options are listed under Short positions and options.", own && "Bond and currency trades are listed under Bonds and currencies."].filter(Boolean).join(" ")}`};
+  }
+  function lines(p) {
+    const names = namesOf(p), wanted = {...(names.length && LINES(listed(names), p.shorts.length || p.options.length)), ...pastLines(p)};
     for (const title of $("panels").querySelectorAll("section h2")) {
       const text = wanted[title.textContent.trim()], home = title.closest("section"), place = title.closest(".row") || title;
       const now = home.querySelector(".posLine");

@@ -25,6 +25,7 @@ import economy as statistics
 import fund_holdings
 from market import changes
 from performance import MARKET_TIME
+from positions import CURRENCY_NAMES as NAMES
 from shared import add_script, num
 from stock import company
 from trails import markets as how, traced
@@ -32,9 +33,6 @@ from upcoming import remember
 from xray import facts_for
 from yahoo import Together, sound
 
-NAMES = {"USD": "US dollar", "EUR": "Euro", "JPY": "Japanese yen", "GBP": "British pound", "CAD": "Canadian dollar", "AUD": "Australian dollar",
-         "CHF": "Swiss franc", "NZD": "New Zealand dollar", "SEK": "Swedish krona", "NOK": "Norwegian krone", "CNY": "Chinese yuan", "INR": "Indian rupee",
-         "KRW": "South Korean won", "SGD": "Singapore dollar", "HKD": "Hong Kong dollar", "MXN": "Mexican peso", "BRL": "Brazilian real", "ZAR": "South African rand"}
 INSIDE_FUNDS = {"DKK": "Danish krone", "TWD": "Taiwan dollar", "ILS": "Israeli shekel", "PLN": "Polish zloty", "THB": "Thai baht", "MYR": "Malaysian ringgit", "IDR": "Indonesian rupiah",
                 "SAR": "Saudi riyal", "AED": "Emirati dirham", "TRY": "Turkish lira", "PHP": "Philippine peso", "CLP": "Chilean peso", "CZK": "Czech koruna", "HUF": "Hungarian forint",
                 "KWD": "Kuwaiti dinar", "QAR": "Qatari riyal", "RON": "Romanian leu", "PEN": "Peruvian sol", "COP": "Colombian peso"}    # not in the ranking
@@ -382,12 +380,18 @@ def exposure(account, parts, worth):
     parts: {stock: {currency: part}, or None if it could not be read}. worth: {currency: its value in the account's currency by day}, for the foreign ones that have rates
     """
     own, total = account["currency"], account["total"]
-    rows = {own: {"code": own, "value": account["cash"], "from": {"Cash": account["cash"]} if abs(account["cash"]) >= 0.005 else {}}}
+    # Bonds and other currencies are in what shares_only counts as cash, and have their own currencies here
+    cash = account["cash"] - account.get("bond_value", 0) - account.get("currency_value", 0)
+    rows = {own: {"code": own, "value": cash, "from": {"Cash": cash} if abs(cash) >= 0.005 else {}}}
     for h in account["holdings"]:
         for code, part in (parts[h["symbol"]] or {UNKNOWN: 1.0}).items():
             row = rows.setdefault(code, {"code": code, "value": 0, "from": {}})
             row["value"] += h["value"] * part
             row["from"][h["symbol"]] = h["value"] * part
+    for name, code, value in [*((b["name"], b["currency"], b["value"]) for b in account.get("bonds", ())), *((f"{m['name']} cash", m["currency"], m["value"]) for m in account.get("currencies", ()))]:
+        row = rows.setdefault(code, {"code": code, "value": 0, "from": {}})
+        row["value"] += value
+        row["from"][name] = row["from"].get(name, 0) + value
     foreign = [r for code, r in rows.items() if code in worth and code != own]
     for row in foreign:
         past = changes({f"{d:%Y-%m-%d}": float(v) for d, v in worth[row["code"]].dropna().tail(300).items()})
@@ -401,12 +405,13 @@ def exposure(account, parts, worth):
         row["part"] = row["value"] / total if total > 0 else 0
         row["name"] = {**INSIDE_FUNDS, **NAMES}.get(row["code"], row["code"])
         row["from"] = [{"name": s, "value": v} for s, v in sorted(row["from"].items(), key=lambda p: -p[1])]
+    so_far = [*(h["rate_pnl"] for h in [*account["holdings"], *account.get("bonds", ())] if h["currency"] != own), *(m["pnl"] for m in account.get("currencies", ()))]
     known = [r["gain"] for r in foreign if r["gain"] is not None]
     outside = sum(r["value"] for code, r in rows.items() if code not in (own, UNKNOWN))
     return {"currency": own, "total": total, "rows": sorted(rows.values(), key=lambda r: (r["code"] == UNKNOWN, -r["value"])), "foreign": outside,
             "swing": swing, "gain": sum(known) if known else None, "no_rates": [c for c in rows if c not in (own, UNKNOWN) and c not in worth],
             "unread": [h["symbol"] for h in account["holdings"] if parts[h["symbol"]] is None],
-            "so_far": sum(h["rate_pnl"] for h in account["holdings"]) if any(h["currency"] != own for h in account["holdings"]) else None}
+            "so_far": sum(so_far) if so_far else None}
 
 
 def worth_in(own, codes):
@@ -479,7 +484,8 @@ def currency_market_router(economy, portfolio):
         holdings, own = account["holdings"], account["currency"]
         with ThreadPoolExecutor(4) as pool:
             parts = dict(zip([h["symbol"] for h in holdings], pool.map(lambda h: spread_holding(h["symbol"], h["currency"]), holdings)))
-        needed = {code for part in parts.values() for code in part or ()} - {own, UNKNOWN}
+        needed = {code for part in parts.values() for code in part or ()} | {x["currency"] for x in [*account["bonds"], *account["currencies"]]}
+        needed -= {own, UNKNOWN}
         return exposure(account, parts, worth_in(own, needed) if needed else {})
 
     return router

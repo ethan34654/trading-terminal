@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+import bond_positions
 import currencies
 import portfolios
 import positions
@@ -34,6 +35,7 @@ from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
+from exchange import Exchange
 from export import export_router
 from extended_hours import extended_hours_router
 from financial_calendar import calendar_router
@@ -160,7 +162,7 @@ def market_data(symbols, start):
     """Closes, splits and dividends since start for each stock, from the same download so that they agree.
 
     Closes and dividends are in the portfolio's currency. Also has the stocks that came from a merger or spin-off, because no trade names them,
-    and the ones of your short positions and options.
+    and the ones of your short positions and options. With bonds or other currencies, it has positions.CALENDAR for the trading days.
     """
     with closing(connect()) as con:
         more, since = positions.needed(con)
@@ -183,7 +185,9 @@ def market_data(symbols, start):
         closes, dividends = currencies.convert_market_data(symbol, closes, dividends, target, start)
         loaded[symbol] = closes, splits, dividends
     data = tuple({s: found[part] for s, found in loaded.items()} for part in range(3))
-    if more:
+    if positions.CALENDAR in more:
+        bond_positions.refresh(connect)    # the latest prices of your bonds
+    if more - {positions.CALENDAR}:
         with closing(connect()) as con:
             book = positions.Book(con, *data)
         practice.refresh(book)    # the latest prices of your options
@@ -271,7 +275,7 @@ def load_saved(*extra):
 def account(con, closes, splits, paid, trades=None):
     """The whole account after every trade, split, dividend and cash change. trades: the saved ones, if already loaded.
 
-    trades, positions, splits and dividends in the answer are about the shares you own. Short positions and options are in book, and
+    trades, positions, splits and dividends in the answer are about the shares you own. Short positions, options, bonds and other currencies are in book, and
     already counted in cash and realized. free is the cash that doesn't have to back them, so what you can spend.
     """
     if any(s not in closes for s in {*received(con), *positions.needed(con)[0]}):
@@ -300,6 +304,7 @@ class Watch(BaseModel):
 
 practice = Practice(connect, clean, load_saved, account)
 app.include_router(practice.router)    # short selling and options with paper money
+app.include_router(Exchange(connect, load_traded, account).router)    # buying and selling bonds and other currencies with paper money
 journal = Journal(connect, closes_and_splits)
 app.include_router(journal.router)
 app.include_router(OrderBook(connect, clean, market_data, saved_trades, account, why_not).router)    # orders that wait for a price
@@ -444,12 +449,12 @@ def trade(order: Order):
 
 
 def together(now):
-    """The trades of shares, short sales and options in one list, oldest first. now: account's answer."""
+    """The trades of shares, short sales, options, bonds and currencies in one list, oldest first. now: account's answer."""
     return sorted([*now["trades"], *now["book"].trades], key=lambda t: t[0]) if now["book"].trades else now["trades"]
 
 
 def shares_only():
-    """portfolio() for what only knows shares and cash. Short positions and options count as cash, as if they were closed now."""
+    """portfolio() for what only knows shares and cash. Short positions, options, bonds and other currencies count as cash, as if they were closed now."""
     now = portfolio()
     return {**now, "cash": now["cash"] + now["others"]}
 
@@ -488,7 +493,7 @@ def portfolio():
     def traded(side):
         return float(sum(qty * price for _, _, s, qty, price, *_ in now["trades"] if s == side)) - swapped
 
-    moved = [*now["dividends"], *({**d, "symbol": f"short:{d['symbol']}"} for d in book.dividends)]
+    moved = [*now["dividends"], *({**d, "symbol": f"short:{d['symbol']}"} for d in book.dividends), *({**p, "symbol": p["key"]} for p in book.interest)]
     today = day_change(together(now), book.all_closes(), moved, total, [(counts_from(c["ts"]), c["amount"]) for c in now["changes"]])
     if today and not book.empty:
         today["stocks"] = book.moves(today["stocks"])
@@ -498,7 +503,7 @@ def portfolio():
             "dividends": now["dividends"], "cash_changes": now["changes"],
             "cash_days": cash_days(mine.start, together(now), moved, now["changes"]),
             "realized": now["realized"], "holdings": holdings, "trades": trades,
-            "splits": [s for s in now["splits"] if s["symbol"] in held or s["cash"]], "missing": [s for s, rows in closes.items() if not rows]}
+            "splits": [s for s in now["splits"] if s["symbol"] in held or s["cash"]], "missing": [s for s, rows in closes.items() if not rows and s != positions.CALENDAR]}
 
 
 app.get("/api/portfolio")(traced(about_account.portfolio)(portfolio))    # portfolio() itself, which other files use, stays without the trail
@@ -540,7 +545,7 @@ def account_history():
             # Cash added or removed before the first trade is part of the starting money
             "start": portfolios.current().start + sum(c["amount"] for c in now["changes"] if c["ts"] <= first_ts),
             "changes": [(counts_from(c["ts"]), c["amount"]) for c in now["changes"] if c["ts"] > first_ts],
-            "dividends": now["dividends"], "short_dividends": book.dividends, "missing": [s for s in symbols if not closes[s]]}
+            "dividends": now["dividends"], "short_dividends": book.dividends, "interest": book.interest, "missing": [s for s in symbols if not closes[s]]}
 
 
 def performance():
@@ -551,7 +556,7 @@ def performance():
     put_in = [past["start"]]
     for _, amount in past["changes"]:
         put_in.append(put_in[-1] + amount)
-    points = compare(past["trades"], past["closes"], past["sp500"], past["start"], [(d["date"], d["amount"]) for d in [*past["dividends"], *past["short_dividends"]]], past["changes"])
+    points = compare(past["trades"], past["closes"], past["sp500"], past["start"], [(d["date"], d["amount"]) for d in [*past["dividends"], *past["short_dividends"], *past["interest"]]], past["changes"])
     return {"first_trade": past["first_trade"], "points": points, "put_in": put_in[-1], "most_put_in": max(put_in), "changes": len(past["changes"]),
             "missing": past["missing"]}
 

@@ -126,7 +126,7 @@
   const MESSAGES = "[role=status],.note,.loadable";
   const BUSY = /^(Loading|Working|Calculating|Running|Simulating|Trying|Downloading|Getting|Asking|Checking about)\b[^]*…$/;
   const drawn = place => [...place.querySelectorAll("tr:nth-child(2),svg,canvas,article")].some(e => e.getClientRects().length);
-  const DONE = /^(Added|Saved|Withdrew|Removed|Bought|Sold|Placed|Order placed|Started over)\b/;
+  const DONE = /^(Added|Saved|Withdrew|Removed|Bought|Sold|Exchanged|Placed|Order placed|Started over)\b/;
   const EMPTY = /^(You don't (own|have)|Nothing|No\b|None\b|This needs at least)/;
   function mark(message) {
     const text = message.textContent.trim(), failed = /^(Couldn't|Can't)\b/.test(text) || [...failures].some(f => text.includes(f));

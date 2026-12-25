@@ -1,7 +1,8 @@
-"""Short positions and options held with paper money: what they are worth, what they tie up, and what they did to the cash.
+"""Short positions, options, bonds and other currencies held with paper money: what they are worth, what they tie up, and what they did to the cash.
 
 Shares you own stay in the table trades, as they always did. Short sales are in short_trades and options in
-option_trades. A portfolio without either gets exactly the numbers it had before those existed.
+option_trades. Bonds are in bond_trades, which bond_positions.py is about, and exchanged money is in currency_trades. A portfolio
+without any of them gets exactly the numbers it had before those existed.
 
 A short sale is the mirror image of a purchase: splits, mergers and dividends do the same to it, with the cash going the
 other way. So it goes through the same code as a purchase, and the signs are turned around at the end.
@@ -9,13 +10,16 @@ other way. So it goes through the same code as a purchase, and the signs are tur
 Options are kept per share, and one contract is 100 shares. Yahoo has no past option prices. The app saves the prices it
 sees, and works out the days in between with a model, from the volatility the last known price implies.
 
+Money in another currency is held like a stock, whose price is the exchange rate. What an exchange between two other
+currencies was worth in the portfolio's own is saved with it, so it counts as selling one and buying the other.
+
 There are no loans here. The cash itself has to back what you owe:
 - a short position, and a sold call without shares behind it: what buying it back costs now, and BUFFER of the shares' value
 - other sold options: the most they can still cost on their last day, counting bought options with the same date
 - a sold call on shares you own: nothing but those shares
 Below LEAST instead of BUFFER, practice.py buys positions back.
 """
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import namedtuple
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
@@ -23,7 +27,9 @@ from functools import lru_cache
 from math import log
 from time import time
 
+import bond_positions
 import currencies
+from bond_positions import Bond
 from cash import pay_dividends
 from forecast_models.options import CLOSE, implied_volatility, option_price
 from holding_changes import saved_changes
@@ -47,6 +53,14 @@ FORCED = "forced"       # the note of a trade that the app made because too litt
 Series = namedtuple("Series", "symbol kind strike expiry")    # strike in US dollars and in today's shares
 Known = namedtuple("Known", "day quoted price stock at")      # an option price that was seen, in US dollars. quoted: not from a trade, which pays the spread
 
+Money = namedtuple("Money", "currency")    # the key of money in another currency
+CALENDAR = "^GSPC"      # bonds and currencies count on the days that this has prices for, which are the days of US stocks
+
+# The ones that can be bought. currencies.NAMES has fewer, because a portfolio can't count in all of them
+CURRENCY_NAMES = {"USD": "US dollar", "EUR": "Euro", "JPY": "Japanese yen", "GBP": "British pound", "CAD": "Canadian dollar", "AUD": "Australian dollar",
+                  "CHF": "Swiss franc", "NZD": "New Zealand dollar", "SEK": "Swedish krona", "NOK": "Norwegian krone", "CNY": "Chinese yuan", "INR": "Indian rupee",
+                  "KRW": "South Korean won", "SGD": "Singapore dollar", "HKD": "Hong Kong dollar", "MXN": "Mexican peso", "BRL": "Brazilian real", "ZAR": "South African rand"}
+
 fetched = {}    # {Series: when its price was last read from the market, in seconds}
 
 
@@ -66,6 +80,11 @@ def strike_text(strike):
 
 def name(series):
     return f"{series.symbol} {strike_text(series.strike)} {series.kind}, {written(series.expiry)}"
+
+
+def title(key):
+    """What the page calls a bond or money in another currency."""
+    return key.name if isinstance(key, Bond) else f"{CURRENCY_NAMES.get(key.currency, key.currency)} cash"
 
 
 def ends(expiry):
@@ -158,6 +177,8 @@ def flow(trades):
 SHORT_COLUMNS = ("id", "ts", "symbol", "side", "qty", "price", "currency", "local_price", "note")
 OPTION_COLUMNS = ("id", "ts", "symbol", "kind", "strike", "expiry", "side", "qty", "price", "local_price", "stock", "note", "trade_id")
 
+CURRENCY_COLUMNS = ("id", "ts", "sold", "sold_amount", "bought", "bought_amount", "value")
+
 
 def short_rows(con):
     return [dict(zip(SHORT_COLUMNS, row)) for row in con.execute(f"SELECT {', '.join(SHORT_COLUMNS)} FROM short_trades ORDER BY ts, id")]
@@ -168,14 +189,20 @@ def option_rows(con):
 
 
 def needed(con):
-    """The stocks whose prices this portfolio needs for its shorts and options, and the day of the first such trade or None."""
+    """The stocks whose prices this portfolio needs for its shorts and options, CALENDAR for bonds and currencies, and the day of the first such trade or None."""
     rows = con.execute("SELECT symbol, MIN(ts) FROM short_trades GROUP BY symbol UNION ALL SELECT symbol, MIN(ts) FROM option_trades GROUP BY symbol").fetchall()
+    rows += [(CALENDAR, ts) for (ts,) in con.execute("SELECT MIN(ts) FROM bond_trades UNION ALL SELECT MIN(ts) FROM currency_trades") if ts]
     return {s for s, _ in rows}, trading_date(min(ts for _, ts in rows)) if rows else None
 
 
 def first_moment(con):
     """When the first trade of any kind was made, as trades.db writes it, or None."""
-    return min((ts for (ts,) in con.execute("SELECT MIN(ts) FROM trades UNION ALL SELECT MIN(ts) FROM short_trades UNION ALL SELECT MIN(ts) FROM option_trades") if ts), default=None)
+    tables = ("trades", "short_trades", "option_trades", "bond_trades", "currency_trades")
+    return min((ts for (ts,) in con.execute(" UNION ALL ".join(f"SELECT MIN(ts) FROM {t}" for t in tables)) if ts), default=None)
+
+
+def currency_rows(con):
+    return [dict(zip(CURRENCY_COLUMNS, row)) for row in con.execute(f"SELECT {', '.join(CURRENCY_COLUMNS)} FROM currency_trades ORDER BY ts, id")]
 
 
 def insert_short(con, symbol, side, qty, price, currency, local, note="", ts=None):
@@ -198,34 +225,42 @@ def keep_price(con, series, price, stock, at):
 
 # ------------------------------------------------------------------ everything together
 class Book:
-    """The shorts and options of the current portfolio. Amounts are in its currency, unless a name says usd.
+    """The shorts, options, bonds and other currencies of the current portfolio. Amounts are in its currency, unless a name says usd.
 
     trades: all of them as (day, key, side, qty, price), like the trades of shares. The key of a short position is
-    "short:" and the stock, and that of an option is its Series. closes: a price per day for each key. With both, the
+    "short:" and the stock, that of an option is its Series, and the others have a Bond or Money. closes: a price per day for each key. With both, the
     code that follows shares through time follows these too.
     """
     def __init__(self, con, closes, splits, paid, now=None):
         self.now = now or clock()
         self.closes, self.splits = closes, splits
-        shorts, options = short_rows(con), option_rows(con)
-        self.empty = not shorts and not options
+        self.today_there = self.now.astimezone(MARKET_TIME).date()
+        shorts, options, bonds, exchanges = short_rows(con), option_rows(con), bond_positions.rows_of(con), currency_rows(con)
+        self.short_rows, self.option_rows, self.bond_rows, self.currency_rows = shorts, options, bonds, exchanges
+        self.empty = not shorts and not options and not bonds and not exchanges
+        self.bonds, self.money, self.interest, self.repaid, self.series_of = {}, {}, [], [], {}
         self.shorts, self.options, self.trades, self.dividends, self.split_notes, self.swaps = {}, {}, [], [], [], []
         self.cash = self.realized = 0
         if self.empty:
             return
-        self.short_rows, self.option_rows = shorts, options
-        self.usd = currencies.converter("USD", current().currency, min(trading_date(r["ts"]) for r in [*shorts, *options]))
+        self.first = min(trading_date(r["ts"]) for r in [*shorts, *options, *bonds, *exchanges])
+        self.usd = currencies.converter("USD", current().currency, self.first)
         self.read_shorts(con, shorts, paid)
         self.read_options(con, options)
+        self.read_bonds(con, bonds)
+        self.read_exchanges(exchanges)
         self.short_trades = [t for t in self.trades if isinstance(t[1], str)]
-        self.option_trades = [t for t in self.trades if not isinstance(t[1], str)]
+        self.option_trades = [t for t in self.trades if isinstance(t[1], Series)]
+        self.bond_trades = [t for t in self.trades if isinstance(t[1], Bond)]
+        self.currency_trades = [t for t in self.trades if isinstance(t[1], Money)]
+        places = {str: self.shorts, Series: self.options, Bond: self.bonds, Money: self.money}
         self.trades.sort(key=lambda t: t[0])
         for key, (held, avg, realized) in follow(self.trades).items():
             self.realized += realized
             if held:
-                (self.shorts if isinstance(key, str) else self.options)[key] = (held, avg)
+                places[type(key)][key] = (held, avg)
         self.shorts = {key.removeprefix("short:"): (round(-held), avg) for key, (held, avg) in self.shorts.items()}
-        self.cash = flow(self.trades) + sum(d["amount"] for d in self.dividends)
+        self.cash = flow(self.trades) + sum(d["amount"] for d in [*self.dividends, *self.interest])
 
     def read_shorts(self, con, rows, paid):
         if not rows:
@@ -252,6 +287,41 @@ class Book:
                     self.known[series].append(Known(day, True, price / ahead, stock / ahead, datetime.fromtimestamp(at, timezone.utc)))
         for series, points in self.known.items():
             points.sort(key=lambda k: (k.day, k.quoted, k.at))
+
+    def read_bonds(self, con, rows):
+        """Amounts of a bond are in 100 of face value, and a price is what those cost with the interest that has built up."""
+        self.priced, self.own_rates = {}, {}
+        groups = {}
+        for r in rows:
+            groups.setdefault(r["bond"], []).append(r)
+        for mine in groups.values():
+            about = mine[0]["details"]
+            key = Bond(about["id"], bond_positions.label(about), about["currency"])
+            priced = self.priced[key] = bond_positions.priced(con, about)
+            rate = self.rate_of(key.currency)
+            trades = [(trading_date(r["ts"]), r["side"], r["face"] / 100, r["value"] / r["face"] * 100, (r["price"] + r["accrued"]) * r["factor"]) for r in mine]
+            coupons, back = bond_positions.pay(con, key, priced, [t[:3] for t in trades], self.today_there, rate)
+            self.interest += coupons
+            self.trades += [(day, key, side, units, price) for day, side, units, price, _ in trades]
+            self.series_of[key] = [(day, key, side, units, local) for day, side, units, _, local in trades]
+            if back:
+                self.repaid.append(back)
+                self.trades.append((back["date"], key, "sell", back["face"] / 100, back["amount"] / back["face"] * 100))
+        self.interest.sort(key=lambda p: (p["date"], p["name"]))
+
+    def read_exchanges(self, rows):
+        home = current().currency
+        for r in rows:
+            for currency, side, amount in ((r["sold"], "sell", r["sold_amount"]), (r["bought"], "buy", r["bought_amount"])):
+                if currency != home:
+                    self.trades.append((trading_date(r["ts"]), Money(currency), side, amount, r["value"] / amount))
+
+    def rate_of(self, currency):
+        """A function that gives what one unit of a currency was worth in the portfolio's on a day."""
+        cache = self.__dict__.setdefault("rates", {})
+        if currency not in cache:
+            cache[currency] = currencies.converter(currency, current().currency, self.first)
+        return cache[currency]
 
     def today(self, row):
         """The day of a saved option trade, and its series and shares per share in today's terms."""
@@ -313,11 +383,35 @@ class Book:
             found.append((day, price * self.usd(day)))
         return found
 
+    def other_price(self, key):
+        """What 100 of face value of a bond, or one unit of a currency, is worth now."""
+        if isinstance(key, Money):
+            return self.rate_of(key.currency)("9999")
+        return self.priced[key].worth(self.today_there) * self.rate_of(key.currency)("9999")
+
+    def other_closes(self, key):
+        """[(day, price), ...] of a bond or a currency, from the last trading day before its first trade on. The last one is today's."""
+        first = min(t[0] for t in self.trades if t[1] == key)
+        days = [d for d, _ in self.closes.get(CALENDAR) or ()]
+        if not days:    # Yahoo didn't send them
+            start = date.fromisoformat(first) - timedelta(days=4)
+            days = [d.isoformat() for n in range((self.today_there - start).days + 1) if (d := start + timedelta(days=n)).weekday() < 5]
+        days = days[max(bisect_left(days, first) - 1, 0):]
+        if isinstance(key, Money):
+            rate = self.rate_of(key.currency)
+            return [*((d, rate(d)) for d in days[:-1]), (days[-1], self.other_price(key))]
+        priced, rate = self.priced[key], self.rate_of(key.currency)
+        back = next((p["amount"] / p["face"] * 100 for p in self.repaid if p["key"] == key), None)    # what it is worth from its last day on
+        found = [(d, priced.worth(day) * rate(d) if (day := date.fromisoformat(d)) < priced.maturity else back or 0) for d in days]
+        if found and self.today_there < priced.maturity:
+            found[-1] = found[-1][0], self.other_price(key)
+        return found
+
     def all_closes(self):
         """The closes of every key, next to those of the shares."""
         extra = {}
         for key in {t[1] for t in self.trades}:
-            extra[key] = self.closes.get(key.removeprefix("short:"), []) if isinstance(key, str) else self.option_closes(key)
+            extra[key] = self.closes.get(key.removeprefix("short:"), []) if isinstance(key, str) else self.option_closes(key) if isinstance(key, Series) else self.other_closes(key)
         return {**self.closes, **extra}
 
     def moves(self, parts):
@@ -329,10 +423,33 @@ class Book:
                 found[key] = part
             elif isinstance(key, str):
                 found[key] = {**part, "symbol": key.removeprefix("short:"), "name": f"{key.removeprefix('short:')} short"}
+            elif isinstance(key, (Bond, Money)):
+                found[key] = {**part, "symbol": None, "name": title(key)}
             else:
                 row = found.setdefault((key.symbol,), {"symbol": key.symbol, "name": f"{key.symbol} options", "amount": 0, "percent": None})
                 row["amount"] += part["amount"]
-        return sorted(found.values(), key=lambda p: (-p["amount"], p["symbol"]))
+        return sorted(found.values(), key=lambda p: (-p["amount"], p["symbol"] or p["name"]))
+
+    def bond_list(self):
+        rows = []
+        for key, (units, avg) in sorted(self.bonds.items(), key=lambda x: (self.priced[x[0]].maturity, x[0])):
+            priced, rate, worth = self.priced[key], self.rate_of(key.currency)("9999"), self.other_price(key)
+            price, interest, factor = priced.parts(self.today_there)
+            day, coupon = priced.next_coupon(self.today_there)
+            known, _, percent = priced.last_known(self.today_there)
+            paid = follow(self.series_of[key])[key][1]    # in the bond's own currency
+            rows.append({**priced.about, "name": key.name, "issuer": priced.about["name"], "coupon": percent, "face": units * 100, "price": price, "accrued": interest, "factor": factor, "rate": rate,
+                         "avg": avg, "local_avg": paid, "worth": worth, "value": units * worth, "pnl": units * (worth - avg), "rate_pnl": units * (paid * rate - avg), "price_date": known,
+                         "old": (self.today_there - date.fromisoformat(known)).days > bond_positions.OLD_DAYS, "interest": sum(p["amount"] for p in self.interest if p["key"] == key),
+                         "next": day, "next_amount": coupon * units * rate})
+        return rows
+
+    def money_list(self):
+        rows = []
+        for key, (amount, avg) in sorted(self.money.items()):
+            rate = self.other_price(key)
+            rows.append({"currency": key.currency, "name": CURRENCY_NAMES.get(key.currency, key.currency), "amount": amount, "avg": avg, "rate": rate, "value": amount * rate, "pnl": amount * (rate - avg)})
+        return rows
 
     def short_list(self):
         rows = []
@@ -368,7 +485,13 @@ class Book:
         if self.empty:
             return 0
         return sum(-qty * self.price(s) for s, (qty, _) in self.shorts.items()) + sum(
-            shares * self.option_usd(series)[0] * self.rate(series.symbol) for series, (shares, _) in self.options.items())
+            shares * self.option_usd(series)[0] * self.rate(series.symbol) for series, (shares, _) in self.options.items()) + self.bond_value() + self.money_value()
+
+    def bond_value(self):
+        return sum(units * self.other_price(key) for key, (units, _) in self.bonds.items())
+
+    def money_value(self):
+        return sum(amount * self.other_price(key) for key, (amount, _) in self.money.items())
 
     # What it ties up
 

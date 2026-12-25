@@ -16,15 +16,15 @@ A market bar, the portfolio switcher, a search box and your account total are at
 | --- | --- |
 | **Dashboard** | The first page: widgets from the other tabs, which you can add, move and resize |
 | **Trade** | Price chart, technical analysis, Buy and Sell, short selling, stock details and ratios, risk and beta, comparing stocks and indexes, seasonality, orders, smart alerts, watchlist |
-| **Portfolio** | Holdings, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, trading journal, transaction log, reports and export |
+| **Portfolio** | Holdings, single bonds and other currencies, short positions and options, cash and dividends, tax estimate, rebalancing, comparison with the S&P 500 and a library of benchmarks, profit by stock, why you beat or trailed an index, portfolio risk, analytics and X-ray, Monte Carlo simulator, corporate actions, trading journal, transaction log, reports and export |
 | **Ideas** | Stock ideas, the test of their rules, and the stock screener |
 | **Research** | Financial statements, analyst estimates, earnings call transcripts, owners, SEC filings, industry and competitors, debt health, credit risk, company comparison, a chart of any company number over the years, ETFs and funds, DCF valuation, valuation calculators, valuation football field and short interest, earnings analysis and reactions, dividend center and strategy backtest |
 | **Forecast** | Forecasting models tested on past prices, and tools for volatility, market regimes, momentum, pairs, options, risk factors and rare crashes |
 | **Options** | Option chain, buying and selling options with paper money, strategy builder, Greeks calculator and volatility surface |
 | **Market** | Stock indexes around the world, sectors and which of them gain or lose strength, biggest moves, new highs and lows, volatility, and a network of what moves together |
 | **Economy** | Interest rates, inflation, jobs, growth and coming announcements, for the US, Canada and other large economies you add, with a short list of bonds, currencies and commodities |
-| **Bonds** | Yield curves, credit spreads, about 15,000 single bonds, a bond calculator, and what rates would do to your own bonds |
-| **Currencies** | Currency ranking, your portfolio's currencies, exchange rate charts, forward rates, interest rates, volatility and correlations |
+| **Bonds** | Yield curves, credit spreads, about 15,000 single bonds that you can buy with paper money, a bond calculator, and what rates would do to your own bonds |
+| **Currencies** | Currency ranking, your portfolio's currencies, exchanging paper money, exchange rate charts, forward rates, interest rates, volatility and correlations |
 | **Commodities** | Prices of energy (with coal), metals, crops and livestock, futures contracts, returns by year, volatility, and which ones move together |
 | **Alternatives** | US real estate funds (REITs), house prices and mortgage rates, listed private equity, the private investments you enter yourself, and how much of your money is in real estate |
 | **News** | News for your stocks and the market, and a financial calendar |
@@ -91,6 +91,8 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Forecast tools:** the market regime, mean reversion, a momentum ranking, pairs trading, option prices, CAPM, Fama-French factors and the risk of a rare crash.
 - **Financial calendar:** earnings, dividends and US and Canadian economic announcements by month.
 - **Dividend forecast:** what your holdings could pay in dividends over the next 12 months, and when.
+- **Single bonds:** buy and sell government and company bonds with paper money. They pay interest twice a year and the face value back at the end.
+- **Money in other currencies:** exchange paper money between 18 currencies, and see what exchange rates do to it.
 - **Short selling:** bet on a falling stock with paper money: borrow shares, sell them and buy them back later.
 - **Options:** the calls and puts of a stock, what six common strategies can make or lose, and the Greeks of any option. Buy and sell them with paper money, and they settle by themselves on their last day.
 - **Volatility surface:** implied volatility across strikes and dates in 3D or as a heat map, with the smile, skew, term structure and the stock's real past moves.
@@ -138,7 +140,7 @@ On Mac or Linux, type `python3` instead of `python` if `python` isn't found.
 
 Your trades, cash changes and watchlist are saved in `trades.db` in the same folder. To try something new, create another portfolio. To erase everything and start over with $100,000, stop the app and delete that file.
 
-The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it. The update that added short selling and options saves a copy in the same way, and then only adds empty lists next to the old ones.
+The first start after the update that added portfolios saves a copy of your old file as `trades-backup-DATE.db`, then turns your account into the first portfolio with everything in it. The update that added short selling and options saves a copy in the same way, and then only adds empty lists next to the old ones. The one that added bonds and other currencies does the same. An older version of the app would leave bonds and other currencies out of its numbers.
 
 ## A closer look
 
@@ -678,7 +680,7 @@ The Bonds tab reads nothing until you open it. The first time takes about 15 sec
 - **Single bonds:** about 15,000 with their price, coupon, maturity, yield, duration and spread. They come from the lists that iShares publishes daily of what its bond funds hold. The prices are estimates of the last evening and not offers from a broker. Bonds that no such fund holds are missing, most municipal ones for example.
 - **Ratings are groups,** such as BBB, because exact grades are sold by the rating agencies. The group comes from funds that hold only one, or from the same issuer's other bonds. Then it says "likely".
 - **The calculator** is right for bonds with a fixed coupon until the end. When iShares gives a clearly different yield, because a bond can be repaid early or its coupon changes, the page says so.
-- **My bonds** is a list to look at risks with. It isn't trading and doesn't use your cash. Bond funds that you hold count along if iShares or Vanguard's US site publishes their bonds. Yahoo's durations of other funds turned out to be far off, so those funds are left out.
+- **My bonds** shows the risks of the bonds you [bought with paper money](#buying-bonds-and-other-currencies) and of bonds you have somewhere else and add to the list. Adding one isn't trading and doesn't use your cash. Bond funds that you hold count along if iShares or Vanguard's US site publishes their bonds. Yahoo's durations of other funds turned out to be far off, so those funds are left out.
 - **Not there:** past prices of a single bond, because no free source has them.
 
 ### Currencies
@@ -692,6 +694,28 @@ Nothing is downloaded until you open the tab. "Measured in" at the top starts wi
 - **Interest rates** are 3-month rates between banks from the OECD (through FRED) and Eurostat, the overnight rate for the pound, and the central bank's rate for the rupee and the real. The Singapore and Hong Kong dollar have no free source.
 
 `python -m unittest test_currency_market` checks the calculations.
+
+### Buying bonds and other currencies
+
+All of it is paper money, in the portfolio that is open. Before you confirm a trade, the app says what it costs, what it pays and what happens to your free cash.
+
+**Bonds:** click one under Find a bond in the Bonds tab, and buy it in the calculator. To sell it, use **Bonds and currencies** in the Portfolio tab.
+
+- **Price:** free prices come out once a day. A bond trades at iShares' price of the last evening, carried on to today at the same yield, plus the interest since the last coupon. That way today's price fits the days since.
+- **Steps:** $1,000 of face value, and $100 for US Treasuries.
+- **Interest and the face value** come into your cash by themselves on their days, also if the app was off. Payments in another currency are converted at that day's rate.
+- **Inflation-protected Treasuries** grow with US consumer prices from FRED. You type the face value they came out with.
+- **Which bonds:** those with a fixed coupon twice a year, about 98% of the list. The app says so when a bond pays in another way or has stopped paying, and doesn't sell it to you.
+- **Off the list:** iShares stops listing most bonds in their last year. Yours then keeps its last yield, so its price moves towards 100 until it is paid back, and you can still sell it. Your charts do the same for days without a saved price.
+
+**Currencies:** use **Exchange money** in the Currencies tab. Any of the 18 currencies can be exchanged for any other, at Yahoo's latest rate. You can only give money that you have, so there is no betting on a fall with borrowed money. Stocks and bonds are still paid from the cash in your portfolio's currency.
+
+- **Included everywhere it counts:** your account value, today's change, return, the comparison with the S&P 500, profit by stock, why you beat or trailed an index, cash, currencies, X-ray, My bonds, transaction log, export and report.
+- **Counted as cash,** as if you sold them now: portfolio risk, analytics, Monte Carlo, suggested mix and the forecast of your portfolio. These sections say so.
+- **Left out:** the tax estimate and the trading journal.
+- **Not like real life:** there are no fees and no gap between buying and selling prices, no issuer pays late, goes bankrupt or pays back early, and money in other currencies earns no interest.
+
+`python -m unittest test_exchange` checks the prices, payments and sums.
 
 ### Commodities
 
@@ -925,7 +949,7 @@ This project is for education only and is not investment advice.
 | `mixes.py` | The mathematics of the five methods of Suggested mix, and the limits they share |
 | `optimize.py`, `optimize.js` | Suggested mix: its inputs, limits, fair check and its section of the page |
 | `cash.py`, `cash.js` | Dividends, adding and withdrawing cash, and their section of the page |
-| `positions.py` | What short positions and options are worth, how much cash backs them, and how they follow splits and dividends |
+| `positions.py` | What short positions, options, bonds and other currencies are worth, how much cash backs them, and how they follow splits and dividends |
 | `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
@@ -975,6 +999,8 @@ This project is for education only and is not investment advice.
 | `economy.py`, `economy.js` | Economy dashboard: its sources and the Economy tab |
 | `fresh.js` | Keeps sections on screen up to date without losing your place |
 | `bonds.py`, `bonds.js`, `my_bonds.js` | The Bonds tab |
+| `exchange.py`, `exchange.js` | Buying and selling bonds and other currencies, and their section of the page |
+| `bond_positions.py` | What the bonds you bought are worth each day, and what they pay |
 | `bond_lists.py`, `bond_rates.py`, `bond_math.py` | Prices of single bonds, yield curves and credit spreads, and the arithmetic of a bond |
 | `economy_countries.py` | The countries that can be added to the Economy tab |
 | `commodities.py`, `commodities.js` | The Commodities tab. To add a futures price, add a line to `FUTURES` and its code to `ORDER` |
@@ -993,7 +1019,7 @@ This project is for education only and is not investment advice.
 | `test_regimes.py`, `test_relative.py` | Checks of market regimes, and of mean reversion, momentum and pairs |
 | `test_finance_models.py` | Checks of the finance models against known answers |
 | `test_financial_math.py` | Checks of risk numbers, performance, optimization, Monte Carlo, indicators, valuation and taxes against hand-worked answers, a published example and other libraries |
-| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
+| `test_analytics.py`, `test_bonds.py`, `test_calls.py`, `test_commodities.py`, `test_company_numbers.py`, `test_company_research.py`, `test_corporate.py`, `test_credit.py`, `test_currency_market.py`, `test_dashboard.py`, `test_economy.py`, `test_exchange.py`, `test_funds.py`, `test_look_through.py`, `test_market_network.py`, `test_mixes.py`, `test_options.py`, `test_outperformance.py`, `test_portfolios.py`, `test_positions.py`, `test_short_and_field.py`, `test_stock_risk.py`, `test_valuation.py`, `test_volatility_surface.py`, `test_world_rotation.py`, `test_your_stocks.py` | Checks of the features they are named after |
 | `test_price_charts.py` | Checks of short candles, compared lines and seasonality |
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |

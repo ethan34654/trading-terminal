@@ -1,6 +1,6 @@
 """Several separate paper accounts, called portfolios, in one trades.db.
 
-Trades, short sales, options, cash, dividends, orders, alerts, reinvesting, targets and recorded mergers belong to one portfolio. The
+Trades, short sales, options, bonds, other currencies, cash, dividends, orders, alerts, reinvesting, targets and recorded mergers belong to one portfolio. The
 watchlist, saved articles and screens are shared by all of them.
 
 connect() opens trades.db for one portfolio. Reading from trades, orders and so on then gives only what belongs to it,
@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field, field_validator
 import currencies
 from shared import add_script
 
-VERSION = 2                # of the tables below, kept in the file as its user_version
+VERSION = 3                # of the tables below, kept in the file as its user_version
 MOST = 10                  # portfolios. Each one is checked by itself in the background
 NAME_LENGTH = 40
 CHOICE = "trading_portfolio"    # the cookie with the portfolio that the page shows
@@ -57,6 +57,11 @@ PERSONAL = {
     "short_trades": "id, ts, symbol, side, qty, price, currency, local_price, note",
     "short_dividends": "symbol, date, shares, per_share, amount",
     "option_trades": "id, ts, symbol, kind, strike, expiry, side, qty, price, local_price, stock, note, trade_id",
+    # price and accrued are for each 100 of face value, in the bond's currency. value is all of that in the portfolio's
+    "bond_trades": "id, ts, bond, side, face, price, accrued, factor, value, currency, details",
+    "bond_payments": "bond, date, kind, face, per_100, amount",
+    # value is what the exchange was worth in the portfolio's currency
+    "currency_trades": "id, ts, sold, sold_amount, bought, bought_amount, value",
 }
 # As the app made them before it had portfolios. A file from then may lack some of them.
 FIRST_TABLES = """
@@ -91,6 +96,16 @@ CREATE TABLE main.option_trades (id INTEGER PRIMARY KEY, portfolio INTEGER NOT N
     qty REAL, price REAL, local_price REAL, stock REAL, note TEXT DEFAULT '', trade_id INTEGER);
 CREATE UNIQUE INDEX main.expired_once ON option_trades (portfolio, symbol, kind, strike, expiry) WHERE note = 'expired';
 CREATE TABLE main.option_prices (symbol TEXT, kind TEXT, strike REAL, expiry TEXT, day TEXT, price REAL, stock REAL, at REAL, PRIMARY KEY (symbol, kind, strike, expiry, day))
+"""
+
+# Version 3 added bonds and other currencies. bond_positions.py says how the bonds work. Nothing in the older tables changed.
+THIRD_TABLES = """
+CREATE TABLE main.bond_trades (id INTEGER PRIMARY KEY, portfolio INTEGER NOT NULL, ts TEXT NOT NULL, bond TEXT, side TEXT, face REAL, price REAL, accrued REAL, factor REAL,
+    value REAL, currency TEXT, details TEXT);
+CREATE TABLE main.bond_payments (portfolio INTEGER NOT NULL, bond TEXT, date TEXT, kind TEXT, face REAL, per_100 REAL, amount REAL, PRIMARY KEY (portfolio, bond, date, kind));
+CREATE TABLE main.bond_prices (bond TEXT, day TEXT, price REAL, coupon REAL, PRIMARY KEY (bond, day));
+CREATE TABLE main.inflation_index (month TEXT PRIMARY KEY, value REAL);
+CREATE TABLE main.currency_trades (id INTEGER PRIMARY KEY, portfolio INTEGER NOT NULL, ts TEXT NOT NULL, sold TEXT, sold_amount REAL, bought TEXT, bought_amount REAL, value REAL)
 """
 
 log = logging.getLogger("uvicorn.error")
@@ -205,8 +220,9 @@ def upgrade(con, path):
             log.info("Saved a copy of your trades as %s before changing the file", back_up(path, con).name)
         if version < 1:
             add_portfolios(con)
-        for table in SECOND_TABLES.split(";"):
-            con.execute(table)
+        for since, tables in ((2, SECOND_TABLES), (3, THIRD_TABLES)):
+            for table in tables.split(";") if version < since else ():
+                con.execute(table)
         con.execute(f"PRAGMA user_version = {VERSION}")
         con.execute("COMMIT")
     except BaseException:
