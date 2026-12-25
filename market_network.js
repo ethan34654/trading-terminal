@@ -74,7 +74,7 @@
         <div id="netInfo" tabindex="0" role="region" aria-label="Closest links"></div>
       </div>
       <p id="netNote" class="note"></p>
-      <form id="netAdd" class="row"><label>Company or ticker to add<input id="netSymbol" data-ticker required></label><button>Add</button>
+      <form id="netAdd" class="row"><label>Company or ticker to add<input id="netSymbol" data-for="north america" data-ticker required></label><button>Add</button>
         <button type="button" id="netMine" class="plain">Add what I own</button><div id="netAdded"></div></form>
       <h3>Do sectors stick together?</h3>
       <div class="netWide"><table id="netSectors" style="min-width:560px"></table></div>

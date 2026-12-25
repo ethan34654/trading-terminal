@@ -2,7 +2,7 @@
   const box = document.createElement("section");
   box.innerHTML = `<h2>Valuation football field and short interest</h2>
     <p>The value ranges of several methods on one chart next to today's price, and how much of the stock is sold short.</p>
-    <form class="row"><label>Company or ticker<input data-ticker required></label><button>Show</button> <button type="button" class="plain" hidden>Clear</button></form><div style="margin-top:8px"></div>`;
+    <form class="row"><label>Company or ticker<input data-ticker data-for="dollar reports" required></label><button>Show</button> <button type="button" class="plain" hidden>Clear</button></form><div style="margin-top:8px"></div>`;
   $("panel-research").append(box);
   const out = box.querySelector("div");
   const clear = box.querySelector(".plain"), ticker = box.querySelector("input");

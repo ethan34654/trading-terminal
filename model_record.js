@@ -26,7 +26,7 @@
       <select id="mrHorizon" aria-label="How far ahead"><option value="5">5 trading days ahead</option><option value="30" selected>30 trading days ahead</option><option value="90">90 trading days ahead</option></select></div></div>
     <p class="dim">How good the models of the Forecast tab were on past prices, over all the stocks you tested them on. Every run of the forecasting lab on a stock adds to this.</p>
     <form id="mrRun" class="row">
-      <label>Stocks to test<input id="mrStocks" required placeholder="e.g. AAPL, KO, JPM"></label>
+      <label>Stocks to test<input id="mrStocks" data-ticker data-many data-example data-for="usd" required placeholder="e.g. AAPL, KO, JPM"></label>
       <label>Models<select id="mrModels"><option value="all">All of them</option><option value="usual">Only the usual ones, quicker</option></select></label>
       <label>Test on the past<select id="mrYears"><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
       <button>Test models</button><button type="button" id="mrStop" class="plain" hidden>Stop</button>

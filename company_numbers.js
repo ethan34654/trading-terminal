@@ -133,7 +133,7 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
     <h2>Chart company numbers</h2>
     <p>Pick up to ${MOST} companies and any number, such as revenue, margins or P/E, to see how it changed over the years.</p>
     <form id="cnForm" class="row">
-      <label>Company or ticker<input id="cnSymbol" data-ticker required></label>
+      <label>Company or ticker<input id="cnSymbol" data-for="company" data-ticker required></label>
       <button>Add company</button>
     </form>
     <div id="cnPicked"></div>

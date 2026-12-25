@@ -26,7 +26,7 @@
     <h2>Earnings analysis</h2>
     <p>Shows how a company's results compared with what analysts expected, and what its stock did next.</p>
     <form id="eps" class="row">
-      <label>Company or ticker<input id="epsSymbol" required maxlength="10"></label>
+      <label>Company or ticker<input id="epsSymbol" data-for="company" required maxlength="10"></label>
       <button>Show earnings</button>
     </form>
     <div id="epsMsg" role="status"></div>

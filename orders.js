@@ -19,7 +19,7 @@
     <h2>Orders</h2>
     <p id="ordersIntro">Buy or sell by itself at a price you set, with paper money. <strong>This only works while the app is running</strong> and your computer is awake. <span class="note">This page can be closed. Prices come from Yahoo and can be delayed, so a fill can show up here some minutes after it happened. Prices are in the currency the stock trades in.</span></p>
     <form id="orderForm" class="row">
-      <label>Company or ticker<input id="orderSymbol" data-chart required></label>
+      <label>Company or ticker<input id="orderSymbol" data-for="north america" data-chart required></label>
       <label>Order<select id="orderType">
         <option value="buy limit">Buy if it falls to (limit)</option>
         <option value="sell limit">Sell if it rises to (limit)</option>

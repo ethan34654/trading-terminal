@@ -16,7 +16,7 @@ import portfolios
 import positions
 from alerts import AlertBook
 from analytics import analytics_router
-from search import Unavailable as SearchUnavailable, find
+from search import USES, Unavailable as SearchUnavailable, find
 from backtest import MAX_WINDOW, backtest, download_from, min_days, test_start
 from benchmarks import benchmarks_router
 from candles import RANGES, SIZES, candles_of
@@ -345,10 +345,12 @@ add_script(app, "search.js")
 
 
 @app.get("/api/search")
-def search(q: str):
-    """Stocks and ETFs that match a company name or ticker."""
+def search(q: str, use: str = ""):
+    """Stocks and funds that match a company name or ticker. use: what the box needs, one of search.py's USES."""
+    if use not in USES:
+        raise HTTPException(400, "Unknown kind of search")
     try:
-        return find(q)
+        return find(q, use)
     except SearchUnavailable:
         raise HTTPException(502, "Name search is unavailable right now. Type a ticker instead, such as AAPL.")
 

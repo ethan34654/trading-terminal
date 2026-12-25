@@ -42,7 +42,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Technical analysis:** Bollinger Bands, RSI with divergences, MACD with crossovers, Fibonacci levels, support and resistance, and your own trendlines, on the price chart.
 - **Look and layout:** the account value, today's change and the tabs stay in view. Click a section's title to fold it, and the app remembers it. The **i** next to a title explains its numbers. The sun or moon at the top fades between a dark and a light page.
 - **Logos and price lines:** holdings and the watchlist show each stock's logo and its past month. Logos come from the free [ticker-logos](https://github.com/davidepalazzo/ticker-logos) collection on GitHub, which is asked for them by ticker. A stock without one shows its first letters.
-- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. Boxes start empty, with a dimmed example.
+- **Name search:** type a company name or a ticker in any stock box, so "Apple" finds AAPL. The list under a box only has what that section can open, such as REITs under **One REIT up close**. Boxes start empty, with a dimmed example.
 - **Stock details:** each stock's ratios, past year of prices and what the company does, below its chart.
 - **Risk and beta:** how much a stock moves with the market, how much of that comes from its debt (equity, asset and debt beta), and how that changed.
 - **Cash and dividends:** add or withdraw cash whenever you like. Dividends are paid into it by themselves, and a list shows where every change came from.
@@ -176,7 +176,7 @@ Open any stock by name or ticker, or click one in your holdings or watchlist. It
 - **ETFs** show their fee, yield and size instead.
 - **Two bars** show where the price is between its low and high of the past year, and what is left of $100 of sales as profit.
 
-Name search covers US-listed stocks and ETFs. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
+Name search covers US and Canadian stocks and ETFs that still trade. Each section lists only what it can open: funds for the fund pages, stocks with options for the option chain, companies for their statements. Boxes for several tickers search for the one after the last comma. If you press Enter without picking from the list, the closest match opens. An order that waits for a price asks you to check the ticker first.
 
 Company figures are kept for an hour.
 
@@ -1000,5 +1000,6 @@ This project is for education only and is not investment advice.
 | `test_report.py` | Checks of the Excel report |
 | `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |
+| `test_search.py` | Checks of which tickers each search box lists |
 | `news.py` | Collects news from Yahoo Finance, The Wall Street Journal, MarketWatch and the Federal Reserve |
 | `performance.js`, `dcf.js`, `backtest.js`, `news.js` | Their sections of the page |
