@@ -53,7 +53,10 @@ const performanceNow = (() => {
     {month: "short", day: "numeric", ...(year && {year: "numeric"})});
   const percent = n => signedPct(n, 2);
 
-  const range = timeRanges.make("performance", $("perfChart"), {all: "Since your first trade", few: "Shorter ranges appear as your history grows.", draw: () => update()});
+  const range = timeRanges.make("performance", $("perfChart"), {all: "Since your first trade", few: "Shorter ranges appear as your history grows.", draw: () => {
+    $("perfMsg").textContent = "Updating…";
+    update();
+  }});
 
   let chart, account, sp500;
   let points = [];
