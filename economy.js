@@ -170,6 +170,9 @@
       }).join(", ");
       chart.hover(null);
       chart.draw();
+      // New jobs are a count of people, and all others percentages
+      graphs.add(section.querySelector(".economyChart"), () => graphs.lines({title: `${name}: ${list.map(c => c.name).join(", ")}`, y: own ? "People" : "%", kind: own ? "number" : "yield", per: own ? 1 : 100, about: [["What it is", about]], source: [...new Set(list.map(c => c.found?.source).filter(Boolean))].join(" and ")},
+        list.filter(c => c.found).map(c => ({name: c.name + (c.found.area ? ` (${c.found.area})` : ""), points: c.found.points.filter(([d]) => d >= since())}))));
       const sources = [...new Set(list.map(c => c.found?.source).filter(Boolean))];
       section.querySelector("p.note").textContent = `${about} ${sources.length ? `Source: ${sources.join(" and ")}.` : ""}`;
       table(section.querySelector("details table"), [name, ...list.map(c => escaped(c.name) + (c.found?.area ? ` (${c.found.area})` : ""))], numberRows(list, every, form), "No figures.");
@@ -199,6 +202,8 @@
       slope.hover = time => section.querySelector(".economyChart+.read").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
       slope.hover(null);
       slope.draw();
+      graphs.add(section.querySelector(".economyChart"), () => graphs.lines({title: "10-year minus 2-year government bond yield", y: "Percentage points", source: [...new Set(COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.source).filter(Boolean))].join(" and ")},
+        COUNTRIES.map(([, name], i) => ({name, points: slope.sets[i].filter(([d]) => d >= since())}))));
       const back = (rows, days) => { const limit = new Date(rows.at(-1)[0] + "T00:00Z"); limit.setUTCDate(limit.getUTCDate() - days); return rows.findLast(([d]) => d <= limit.toISOString().slice(0, 10)); };
       table($("spreadTable"), ["In percentage points", "Now", "A month earlier", "A year earlier"], SPREADS.filter(([key]) => latest.series[key]).map(([key, name]) => {
         const rows = latest.series[key].points, cell = row => `<td>${row ? minus(row[1].toFixed(2)) : "n/a"}</td>`;

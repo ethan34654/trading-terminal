@@ -90,6 +90,8 @@
     $("benchKey").innerHTML = Object.keys(shown.lines).map(name => `<span>${named(name)}</span>`).join("");
     chart.timeScale().fitContent();
     showDay(-1);
+    graphs.add($("benchChart"), () => graphs.lines({title: "Your account and the benchmarks you picked", account: true, y: "Return since your first trade, %", kind: "yield", source: "Yahoo Finance"},
+      Object.entries(shown.lines).map(([name, line]) => ({name: name === "account" ? "Your account" : name, points: graphs.zip(shown.times, line.map(v => v - 1))}))));
   }
 
   function drawFunds(r) {

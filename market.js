@@ -94,6 +94,12 @@
         return `<tr${s.fund ? "" : ' class="index"'}><td>${name}</td>${Object.entries(PERIODS).map(([key, [, full]]) => heat(s[key], full)).join("")}
           <td>${counted ? `${n.rising} of ${counted}` : ""}</td></tr>`;
       }).join("");
+    const names = Object.values(PERIODS).map(([name]) => name);
+    graphs.add($("sectorTable").closest(".scroll,.wide") || $("sectorTable"), () => !r.sectors.length ? null : {title: "How each sector of the S&P 500 moved", y: "Sector", x: "Change in price, %", about: [["Prices of", day(r.sectors[0].date || r.stocks?.day || r.volatility?.date)], ["Measured by", "The SPDR fund of each sector, without dividends"]], chart: "bar", plot: [1], source: "Yahoo Finance",
+      columns: [["Sector", "text"], ...names.map(name => [name, "yield"]), ["Stocks rising", "number"], ["Stocks counted", "number"]], rows: () => r.sectors.map(s => {
+        const n = s.fund && r.stocks?.sectors[s.name];
+        return [s.name, ...Object.keys(PERIODS).map(key => s[key]), n ? n.rising : null, n ? n.rising + n.falling + n.flat : null];
+      })});
     const missing = r.failed.prices.length;
     $("sectorNote").textContent = (r.sectors.length ? "Each sector is measured by its SPDR fund, which holds the sector's companies in the S&P 500. Price only, without dividends. A stronger color is a bigger move for that length of time. Click a sector to see its companies." : "Sector prices are unavailable right now.") +
       (missing ? ` Yahoo didn't give prices for ${r.failed.prices.join(", ")}.` : "");
@@ -155,6 +161,9 @@
       return b;
     }));
     mapHint();
+    const sector = map.sector, companies = map.companies;
+    graphs.add(box, () => ({title: `${sector} companies by size and ${PERIODS[period][0].toLowerCase()} move`, about: [["Sector", sector], ["In the graph", `The ${shown.length} largest. A box is as large as the company is worth, and colored by its move`]], y: "Company", x: "Worth, billion USD", chart: "bar", plot: [2], source: "Yahoo Finance",
+      columns: [["Ticker", "text"], ["Company", "text"], ["Worth, billion USD", "number"], ["Price", "price"], ...Object.values(PERIODS).map(([name]) => [name, "yield"])], rows: () => companies.map(c => [c.symbol, c.name, c.cap, c.price, ...Object.keys(PERIODS).map(key => c[key])])}));
     $("mapTable").innerHTML = `<tr><th>Company</th><th>Worth</th>${Object.values(PERIODS).map(([name]) => `<th>${name}</th>`).join("")}</tr>` +
       map.companies.map(c => `<tr><td><button class="link" data-show="${escaped(c.symbol)}" title="Show chart">${escaped(c.symbol)}</button> <span class="dim">${escaped(c.name)}</span></td><td>${worth(c.cap)}</td>
         ${Object.keys(PERIODS).map(key => `<td class="${c[key] === null ? "" : tone(c[key])}">${percent(c[key])}</td>`).join("")}</tr>`).join("");
@@ -205,6 +214,7 @@
     const parts = [["rising", "Rising", "var(--up)"], ["flat", "Unchanged", "var(--dim)"], ["falling", "Falling", "var(--down)"]];
     $("breadthBar").innerHTML = parts.map(([key, , color]) => s[key] ? `<i style="flex:${s[key]};background:${color}"></i>` : "").join("");
     $("breadthKey").innerHTML = parts.map(([key, name, color]) => `<span><i class="block" style="background:${color}"></i>${name} ${s[key].toLocaleString()} (${share(s.count ? s[key] / s.count : null)})</span>`).join("");
+    graphs.add($("breadthBar"), () => ({title: `Stocks rising and falling on ${day(s.day)}`, y: "Stocks", chart: "column", plot: [1], source: "Yahoo Finance", columns: [["Direction", "text"], ["Stocks", "number"], ["Part", "yield"]], rows: () => parts.map(([key, name]) => [name, s[key], s.count ? s[key] / s.count : null])}));
     $("breadthStats").innerHTML =
       stat("Above their 50-day average", share(s.over_50), "The trend of the past 2 to 3 months") +
       stat("Above their 200-day average", share(s.over_200), "The trend of most of a year") +
@@ -240,6 +250,7 @@
     }
     line.setData(vix);
     chart.timeScale().fitContent();
+    graphs.add($("vixChart"), () => graphs.lines({title: "VIX, the expected volatility of the S&P 500, past year", y: "Volatility, % a year", source: "Cboe, from Yahoo Finance"}, [{name: "VIX", points: vix.map(p => [p.time, p.value])}]));
     showDay();
     $("vixNote").textContent = `The VIX comes from the prices of S&P 500 options. All of these are yearly rates in percent. A VIX of ${v.vix.toFixed(1)} means traders expect a typical day to move the S&P 500 by about ${v.daily.toFixed(1)}% up or down.`;
   }

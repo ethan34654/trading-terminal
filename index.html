@@ -760,20 +760,21 @@ function drawChart(q) {
   sma.setData(q.candles.slice(19).map((c, i) => ({time: c.time, value: q.candles.slice(i, i + 20).reduce((s, x) => s + x.close, 0) / 20})));
 }
 
-// The line above the chart, and its Excel file. technical.js adds its lines to it
+// What a chart of candles shows, for the line above it and its Excel file. more: the lines on it, [[name, their data], ...]
 const CANDLES = {"1d": "1-day", "1h": "1-hour", "1m": "1-minute"};
-let moreLines = () => [];    // [[name, the data of a line on the chart], ...]
+function candleGraph(q, {interval, period}, more = []) {
+  const daily = interval === "1d", outside = q.candles.some(c => c.outside), length = SIZES[interval].ranges[period] || period, found = more.map(([, data]) => new Map(data.map(p => [p.time, p.value])));
+  return {title: `${q.symbol} price, ${CANDLES[interval]} candles, ${length}`, symbols: [q.symbol], y: `Price of one share, ${q.currency}`, x: daily ? "Trading day" : `Date and time, ${q.zone}`,
+    about: [["Each row", daily ? "1 trading day" : interval === "1h" ? "1 hour, by the time it starts" : "1 minute, by the time it starts"], ["Length of time", length], ["Latest price", money(q.price, q.currency)],
+      ["Dividends", daily ? "Older prices are lowered for dividends paid since, and for splits" : "These prices leave out dividends"], ...(outside ? [["Outside hours", "Includes trading before and after market hours"]] : [])],
+    source: "Yahoo Finance", chart: "candles", plot: [1, 2, 3, 4],
+    columns: [[daily ? "Date" : "Date and time", daily ? "date" : "minute"], ...["Open", "High", "Low", "Close"].map(name => [name, "price"]), ...more.map(([name]) => [name, "price"]), ...(outside ? [["Market hours", "text"]] : [])],
+    rows: () => q.candles.map(c => [c.time, c.open, c.high, c.low, c.close, ...found.map(f => f.get(c.time)), ...(outside ? [c.outside ? "Outside" : "Open"] : [])])};
+}
+let moreLines = () => [];    // technical.js adds its lines on the chart here
 function nameChart(q) {
-  const {interval, period} = shown, daily = interval === "1d", outside = q.candles.some(c => c.outside);
-  graphs.add($("chart"), () => {
-    const more = [...(sma.options().visible ? [["Average of the last 20", sma.data()]] : []), ...moreLines()], found = more.map(([, data]) => new Map(data.map(p => [p.time, p.value])));
-    return {title: `${q.symbol} price, ${CANDLES[interval]} candles, ${SIZES[interval].ranges[period] || period}`, symbols: [q.symbol], y: `Price of one share, ${q.currency}`, x: daily ? "Trading day" : `Date and time, ${q.zone}`,
-      about: [["Each row", daily ? "1 trading day" : interval === "1h" ? "1 hour, by the time it starts" : "1 minute, by the time it starts"], ["Length of time", SIZES[interval].ranges[period] || period], ["Latest price", money(q.price, q.currency)],
-        ["Dividends", daily ? "Older prices are lowered for dividends paid since, and for splits" : "These prices leave out dividends"], ...(outside ? [["Outside hours", "Includes trading before and after market hours"]] : [])],
-      source: "Yahoo Finance", chart: "candles", plot: [1, 2, 3, 4],
-      columns: [[daily ? "Date" : "Date and time", daily ? "date" : "minute"], ...["Open", "High", "Low", "Close"].map(name => [name, "price"]), ...more.map(([name]) => [name, "price"]), ...(outside ? [["Market hours", "text"]] : [])],
-      rows: () => q.candles.map(c => [c.time, c.open, c.high, c.low, c.close, ...found.map(f => f.get(c.time)), ...(outside ? [c.outside ? "Outside" : "Open"] : [])])};
-  });
+  const {interval, period} = shown;
+  graphs.add($("chart"), () => candleGraph(q, {interval, period}, [...(sma.options().visible ? [["Average of the last 20", sma.data()]] : []), ...moreLines()]));
 }
 
 // How the latest trading day went, from its candles. The change needs a day before it, which a range of 1 day doesn't have

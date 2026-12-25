@@ -79,6 +79,9 @@
     }
     $("rePlot").innerHTML = `<svg viewBox="0 0 ${width} ${height}" tabindex="0" role="img" aria-label="Average path of the stock minus the S&amp;P 500, from ${shown.before} trading days before a report to ${shown.after} after. The arrow keys move through the days.">${svg}<line id="reCross" y1="${top}" y2="${height - bottom}" stroke="var(--text)" visibility="hidden"/></svg>`;
     $("reKey").innerHTML = lines.map(([name, p]) => `<span><svg width="26" height="10" viewBox="0 0 26 10"><line x1="0" x2="26" y1="5" y2="5" stroke="${LINES[name][1]}" stroke-width="2" stroke-dasharray="${LINES[name][2]}"/></svg>${LINES[name][0]}, ${p.count} reports</span>`).join("");
+    const {symbol, before} = shown;
+    graphs.add($("rePlot"), () => ({title: `${symbol} around its earnings reports, against the S&P 500`, symbols: [symbol], y: "Average move minus that of the S&P 500, %", x: "Trading days from the last close before the report", source: "Yahoo Finance", plot: lines.map((_, i) => i + 1),
+      columns: [["Trading days from the report", "number"], ...lines.map(([name, p]) => [`${LINES[name][0]} (${p.count} reports)`, "yield"])], rows: () => Array.from({length: points}, (_, i) => [i - before, ...lines.map(([, p]) => p.line[i])])}));
     const el = $("rePlot").firstChild;
     let at = shown.before;
     const show = i => {

@@ -139,7 +139,8 @@ const graphs = (() => {
   // A table with bars or colored cells. spec: as for add, without columns and rows, or a function that gives it
   function table(el, spec, options) {
     if (!el) return;
-    const place = el.closest(".scroll,.wide,.dqWide") || el;    // a line inside a box that scrolls would scroll away
+    let place = el;
+    for (const box of [el.parentElement, el.parentElement?.parentElement]) if (box && /auto|scroll/.test(getComputedStyle(box).overflowX)) { place = box; break; }    // inside it the line would scroll away
     add(place, () => {
       const now = typeof spec === "function" ? spec() : spec;
       return now && el.rows.length > 1 ? {chart: "", ...now, ...read(el)} : null;

@@ -76,6 +76,9 @@
       box.onpointerleave = () => { ring.setAttribute("visibility", "hidden"); read.textContent = idle; };
     };
     draw();
+    graphs.add(box, () => ({title: `What the bonds of ${r.name} pay`, symbols: [r.symbol], y: "Yield, % a year", x: "Years until it is due", about: [["Prices of", day(r.bond_day)]], chart: "scatter", plot: [1, 2], source: "iShares' bond funds, and the US Treasury",
+      columns: [["Years until due", "ratio"], ["Its bonds", "yield"], ["US government bonds", "yield"], ["Bond", "text"], ["Due", "date"], ["Spread", "yield"], ["Coupon, %", "rate"], ["Price", "price"]],
+      rows: () => [...bonds.map(b => [b.years, b.yield, null, b.name, b.maturity, b.spread, b.coupon, b.price]), ...r.curve.map(([years, v]) => [years, null, v, "US government"])].sort((a, b) => a[0] - b[0])}));
     let last_ = box.clientWidth;
     new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== last_) { last_ = box.clientWidth; draw(); } }).observe(box);
   }
@@ -89,7 +92,7 @@
       `Merton's model, from its market value, its debt and price swings of ${fixed(r.model.swings * 100, 0)}% a year. It assumes that the swings stay like that for all five years.`]);
     const grid = barGrid(0, Math.max(...rows.map(w => w[2]), 0.01), pctTick);
     return `<h3>How likely is a default?</h3><p>Nobody knows, so here are the answers of different methods. Where they disagree, the truth is uncertain.</p>
-      ${rows.length ? `<p class="dim">Chance of a default within five years</p>${rows.map(w => row(w[0], w[2], grid, chance, false, `Within one year: ${chance(w[1])}. ${w[3]}`)).join("")}${axis(grid)}` : ""}
+      ${rows.length ? `<p class="dim">Chance of a default within five years</p><div data-id="crChances">${rows.map(w => row(w[0], w[2], grid, chance, false, `Within one year: ${chance(w[1])}. ${w[3]}`)).join("")}${axis(grid)}</div>` : ""}
       ${r.model.missing ? `<p class="dim">No answer from the share price model. ${sentence(safe(r.model.missing))}</p>` : ""}`;
   }
 
@@ -111,7 +114,7 @@
         <div class="crChart" data-id="crYields"></div><div class="read" data-id="crRead"></div>
         <details><summary>All ${r.bonds.length} bonds</summary><div class="scroll" tabindex="0" role="region" aria-label="Its bonds" style="margin-top:10px"><table data-id="crBonds"></table></div></details>` : ""}
       ${compared ? `<h3>Its spread next to other bonds</h3><p class="dim">Percentage points a year above US government bonds, for bonds that run equally long</p>
-        ${[...r.groups.filter(g => s.usual[g] != null).map(g => [safe(g), s.usual[g], false]), [safe(r.symbol), s.spread, true]].sort((a, b) => a[1] - b[1]).map(w => row(w[0], w[1], spreads, points, w[2])).join("")}${axis(spreads)}` : ""}
+        <div data-id="crSpreads">${[...r.groups.filter(g => s.usual[g] != null).map(g => [safe(g), s.usual[g], false]), [safe(r.symbol), s.spread, true]].sort((a, b) => a[1] - b[1]).map(w => row(w[0], w[1], spreads, points, w[2])).join("")}${axis(spreads)}</div>` : ""}
       ${chancesPart(r)}
       <h3>When its debt is due</h3>
       ${d ? `<div data-id="crDue"></div>
@@ -140,7 +143,13 @@
       part("crBonds").innerHTML = `<tr><th>Bond</th><th>Due</th><th>Coupon</th><th>Price</th><th>Yield</th><th>Spread</th></tr>` +
         r.bonds.map(b => `<tr><td>${safe(b.name)}</td><td>${day(b.maturity)}</td><td>${fixed(b.coupon, 2)}%</td><td>${fixed(b.price, 2)}</td><td>${rate(b.yield)}</td><td>${points(b.spread)}</td></tr>`).join("");
     }
-    if (d) bars(part("crDue"), [...d.years.map(y => [`To ${month(y.end)}`, y.amount]), ...(d.later == null ? [] : [["Later", d.later]])], amount, `Debt of ${r.name} by when it is due`, OWN);
+    if (d) bars(part("crDue"), [...d.years.map(y => [`To ${month(y.end)}`, y.amount]), ...(d.later == null ? [] : [["Later", d.later]])], amount, `Debt of ${r.name} by when it is due`, OWN,
+      {symbols: [r.symbol], y: `Amount due, ${r.currency || "USD"}`, name: "Amount due", kind: "money", at: [["Fiscal year", "text"]], about: [["From its annual report for the year to", day(d.end)]], source: "Its annual report to the SEC"});
+    const chances = [["Past defaults of its rating group", r.past && r.past.rates], ["Implied by its bond prices", r.implied && [r.implied[1], r.implied[5]]], ["Model with its share price", r.model.chances && [r.model.chances[1], r.model.chances[5]]]].filter(w => w[1]);
+    graphs.add(part("crChances"), () => ({title: `How likely a default of ${r.name} is`, symbols: [r.symbol], y: "Chance, %", chart: "bar", plot: [2], source: "S&P Global Ratings, iShares and Yahoo Finance, worked out by this app",
+      columns: [["Method", "text"], ["Within one year", "yield"], ["Within five years", "yield"]], rows: () => chances.map(([name, [one, five]]) => [name, one, five])}));
+    if (compared) graphs.add(part("crSpreads"), () => ({title: `Credit spread of ${r.name} next to other bonds`, symbols: [r.symbol], y: "Percentage points a year above US government bonds", chart: "bar", about: [["Prices of", day(r.bond_day)]], source: "iShares' bond funds, and the US Treasury",
+      columns: [["Bonds", "text"], ["Spread, percentage points", "ratio"]], rows: () => [...r.groups.filter(g => s.usual[g] != null).map(g => [g, s.usual[g] * 100]), [r.symbol, s.spread * 100]].sort((a, b) => a[1] - b[1])}));
     const table = part("crWhat");
     if (!table) return;
     const cover = !r.no_cover && t.cover != null, model = !!r.model.chances, signed = (n, unit) => `${n > 0 ? "+" : ""}${fixed(n, Number.isInteger(n) ? 0 : 1)}${unit}`;

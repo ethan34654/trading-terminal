@@ -36,6 +36,8 @@
     table($("stTable"), ["Crash", "S&amp;P 500", "Your account", "Change", "S&amp;P 500 back at its high"], r.crashes.map((c, i) =>
       `<tr><td><button class="link" data-crash="${i}" aria-expanded="false">${c.name}</button><div class="anDim">${day(c.from)} to ${day(c.to)}${c.estimated ? `. ${pct(c.estimated, 0)} of your stocks estimated` : ""}</div></td>
         <td>${change(c.market)}</td><td>${change(c.account)}</td><td class="${tone(c.amount)}">${whole(c.amount)}</td><td>${c.back ? day(c.back) : "Not yet"}</td></tr>`));
+    graphs.add($("stTable").closest(".scroll,.wide") || $("stTable"), () => ({title: "Your stocks in past crashes", account: true, y: "Change of your account and of the S&P 500, %", chart: "bar", plot: [1, 2], source: `Yahoo Finance, up to ${day(r.to)}`,
+      columns: [["Crash", "text"], ["S&P 500", "change"], ["Your account", "change"], [`Change, ${r.currency}`, "money"], ["From", "date"], ["To", "date"], ["S&P 500 back at its high", "date"], ["Part of your stocks estimated", "percent"]], rows: () => r.crashes.map(c => [c.name, c.market, c.account, c.amount, c.from, c.to, c.back, c.estimated])}));
     const picked = $("stWhat").value, sectors = [...new Set(r.holdings.map(h => h.sector))].sort();
     const group = (label, options) => {
       const g = Object.assign(document.createElement("optgroup"), {label});

@@ -73,6 +73,12 @@
        <line id="mcCross" y1="${TOP}" y2="${H - BOTTOM}" stroke="var(--text)" visibility="hidden"/>`);
     const idle = "The line is the middle result. Half of the runs are in the darker band, and 90% are in the lighter one. The bottom axis is years. Point at the chart for a year's values.";
     $("mcFanRead").textContent = idle;
+    const named = title => ({title, account: true, about: [["Returns", NAMES[$("mcPick").value]], ["You put in", `${whole(r.start)} now${r.monthly ? ` and ${whole(r.monthly)} a month` : ""}`], ["Your goal", whole(r.target)]], source: "Simulated by this app from prices of Yahoo Finance. Not a forecast"});
+    graphs.add($("mcFan"), () => ({...named(`What your account could be worth over ${r.years} ${r.years === 1 ? "year" : "years"}`), y: `Value, ${shownPortfolio.currency}`, x: "Years from now", chart: "line", plot: [2, 3, 4, 5, 6],
+      columns: [["Months from now", "number"], ["Years from now", "ratio"], ["Bad: 5% end lower", "money"], ["25% end lower", "money"], ["Middle", "money"], ["25% end higher", "money"], ["Good: 5% end higher", "money"]],
+      rows: () => c.bands[50].map((_, m) => [m, m / 12, ...[5, 25, 50, 75, 95].map(q => c.bands[q][m])])}));
+    graphs.add($("mcBars"), () => ({...named(`Where the simulated runs ended after ${r.years} ${r.years === 1 ? "year" : "years"}`), y: "Part of the runs, %", x: `Value at the end from, ${shownPortfolio.currency}`, chart: "column", plot: [2],
+      columns: [["Ended from", "money"], ["Up to", "money"], ["Part of the runs", "yield"]], rows: () => c.bars.parts.map((p, i) => [c.bars.from + i * c.bars.width, i === c.bars.parts.length - 1 ? null : c.bars.from + (i + 1) * c.bars.width, p])}));
     const picture = $("mcFan").firstChild, cross = $("mcCross");
     picture.onpointermove = e => {
       const box = picture.getBoundingClientRect();

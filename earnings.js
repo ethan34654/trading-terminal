@@ -57,7 +57,8 @@
     : r.actual > r.expected ? `<path d="M${x} ${y - 6}l6.5 11h-13z" fill="var(--up)"/>` : `<path d="M${x} ${y + 6}l6.5 -11h-13z" fill="var(--down)"/>`;
   const expectedMark = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="var(--dim)" stroke-width="2"/>`;
 
-  function drawPlot(rows) {
+  function drawPlot(report) {
+    const rows = report.reports;
     const list = rows.slice(0, 12).reverse();
     const values = list.flatMap(r => [r.actual, r.expected]).filter(v => v != null);
     const width = Math.max($("epsPlot").clientWidth, 300), height = 220, left = 52, bottom = 24, top = 12;
@@ -82,6 +83,9 @@
         return `<g data-at="${i}" tabindex="0" aria-label="${day(r.date)}: actual ${r.actual}, expected ${r.expected ?? "not known"}"><rect class="hit" x="${left + slot * i}" y="0" width="${slot}" height="${height - bottom}"/>` +
           (r.expected == null ? "" : expectedMark(x, y(r.expected))) + mark(x, y(r.actual), r) + label + "</g>";
       }).join("") + '</svg>';
+    const {symbol, currency} = report;
+    graphs.add($("epsPlot"), () => ({title: `${symbol} profit per share, actual and expected`, symbols: [symbol], y: `Profit per share${currency ? `, ${currency}` : ""}`, x: "Day of the report", plot: [1, 2], chart: "column", source: "Yahoo Finance",
+      columns: [["Report on", "date"], ["Actual", "price"], ["Expected", "price"], ["Surprise", "yield"]], rows: () => list.map(r => [r.date, r.actual, r.expected, r.surprise])}));
     const show = e => {
       const g = e.target.closest("[data-at]");
       if (!g) return hideBubble();
@@ -122,7 +126,7 @@
       const icon = shape => `<svg width="12" height="12" viewBox="-7 -7 14 14">${shape}</svg>`;
       $("epsKey").innerHTML = `<span>${icon(expectedMark(0, 0))}Expected</span><span>${icon(mark(0, 0, {surprise: 1, actual: 1, expected: 0}))}Actual, above expected</span>
         <span>${icon(mark(0, 0, {surprise: -1, actual: 0, expected: 1}))}Actual, below expected</span><span>${icon(mark(0, 0, {surprise: null}))}Actual, the same or nothing to compare</span>`;
-      drawPlot(rows);
+      drawPlot(r);
       $("epsReports").innerHTML = "<tr><th>Reported</th><th>Profit per share</th><th>Surprise</th><th>On a year earlier</th><th>Sales</th><th>Sales surprise</th><th>On a year earlier</th><th>Stock, first day</th><th>S&amp;P 500, same day</th><th>Stock, 5 days</th></tr>" +
         rows.map(e => `<tr><td>${day(e.date)}${small(TIMING[e.timing])}</td>
           <td>${e.actual.toFixed(2)}${small(`expected ${e.expected == null ? "n/a" : e.expected.toFixed(2)}`)}</td><td>${change(e.surprise)}</td><td>${change(e.eps_growth)}</td>
@@ -173,7 +177,7 @@
   new ResizeObserver(() => {
     if (!shown?.reports.length || $("epsPlot").clientWidth === width) return;
     width = $("epsPlot").clientWidth;
-    drawPlot(shown.reports);
+    drawPlot(shown);
   }).observe($("epsPlot"));
 
   $("epsCalls").onclick = () => companyResearch.open(shown.symbol, "calls");

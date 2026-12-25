@@ -76,7 +76,12 @@ const companyResearch = (() => {
 
   // One series of bars, oldest first, each with its value above it. points: [[label, value or null], ...]
   // color: for amounts that are neither good nor bad. Without it, bars are green above zero and red below
-  function bars(box, points, write, title, color) {
+  // about: what it shows, for graphs.add, with kind: that of the values, and at: [the name and kind of the places, the places if they aren't the labels]
+  function bars(box, points, write, title, color, about) {
+    if (about) {
+      const {kind = "number", at: [place, places] = [["Period", "text"]], ...rest} = about;
+      graphs.add(box, () => points.some(p => p[1] != null) ? {title, chart: "column", x: place[0], ...rest, columns: [place, [rest.name || rest.y, kind]], rows: () => points.map(([label, v], i) => [places ? places[i] : label, v])} : null);
+    }
     box.className = "coBars";
     const draw = () => {
       const width = Math.max(box.clientWidth, 280), height = 200, top = 22, bottom = 24;

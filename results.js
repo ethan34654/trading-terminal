@@ -51,6 +51,7 @@
       `<tr><td>${s.symbol.includes(" ") ? s.symbol : `<button type="button" class="link" data-show="${s.symbol}" title="Open this stock">${s.symbol}</button>`}${s.held ? "" : ` <span class="dim">${s.stock ? "closed" : "sold"}</span>`}${bar(s.profit)}</td><td class="${tone(cents(s.profit))}">${signed(s.profit)}</td>` +
       (s.bought || s.stock ? `<td class="${tone(cents(s.profit - s.dividends))}">${signed(s.profit - s.dividends)}</td><td>${money(s.dividends)}</td>` : "<td></td><td></td>") +
       `<td>${colored(s.profit)}</td><td>${s.bought && !s.stock ? change(s.profit / s.bought, 2) : ""}</td></tr>`));
+    graphs.table($("gainTable"), {title: "Where your profit came from", account: true, y: "Profit or loss, USD", source: "Your trades, at the prices of Yahoo Finance", chart: "bar", plot: [1]});
     $("gainNote").textContent = `Counts everything since your first trade, including stocks you have sold. "Added to your return" is each profit as part of ${money(r.most_put_in)}, the most you have put in at one time, so the column adds up to your total return of ${part(r.total)}.`;
   }
 

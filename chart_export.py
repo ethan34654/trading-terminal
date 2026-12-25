@@ -31,7 +31,7 @@ Cell = float | str | None
 
 class Column(BaseModel):
     name: str = Field(max_length=200)
-    kind: Literal["date", "minute", "price", "rate", "money", "number", "ratio", "percent", "yield", "change", "text"] = "number"
+    kind: Literal["date", "minute", "price", "rate", "money", "number", "ratio", "percent", "yield", "change", "points", "text"] = "number"
 
 
 class Graph(BaseModel):

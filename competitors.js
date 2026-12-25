@@ -150,6 +150,7 @@
       return line;
     });
     chart.timeScale().fitContent();
+    graphs.add($("rivalChart"), () => graphs.lines({title: `What $100 in each became: ${lines.map(([s]) => s).join(", ")}`, symbols: lines.map(([s]) => s), y: "Worth, with dividends, USD", kind: "price", source: "Yahoo Finance"}, lines.map(([name, points]) => ({name, points: points.map(p => [p.time, p.value])}))));
     $("rivalKey").innerHTML = lines.map(([s]) => `<span><i style="background:${colors[s]}"></i>${s}</span>`).join("");
     showDay();
   }

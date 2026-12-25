@@ -40,7 +40,9 @@
       part("fsTable").innerHTML = `<tr><th>${span === "years" ? "Fiscal year ended" : "Quarter ended"}</th>${ends.map(e => `<th scope="col">${month(e)}</th>`).join("")}</tr>` +
         useful.map(x => `<tr${x.total ? ' style="font-weight:600"' : ""}><td><button type="button" class="link" data-row="${safe(x.name)}" style="text-align:left;font-weight:inherit${x === chosen ? ";color:var(--act)" : ""}" title="Show it in the chart">${safe(x.name)}</button>${x.about ? `<small>${safe(x.about)}</small>` : ""}</td>${cells(x).map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
       part("fsTitle").textContent = `${chosen.name} by ${span === "years" ? "fiscal year" : "quarter"}`;
-      bars(part("fsBars"), ends.map((e, i) => [month(e), chosen.values[i]]).reverse(), n => plain(write[chosen.kind](n)), part("fsTitle").textContent);
+      bars(part("fsBars"), ends.map((e, i) => [month(e), chosen.values[i]]).reverse(), n => plain(write[chosen.kind](n)), part("fsTitle").textContent, undefined, {title: `${r.symbol} ${part("fsTitle").textContent.toLowerCase()}`, symbols: [r.symbol], name: chosen.name,
+        y: `${chosen.name}, ${{money: r.currency || "its currency", count: "number", "per share": `${r.currency || "its currency"} per share`, percent: "%", times: "times"}[chosen.kind]}`, kind: {money: "money", count: "number", "per share": "price", percent: "yield", times: "ratio"}[chosen.kind],
+        about: [["Report", ratios ? "Ratios" : statement.name]], source: "Yahoo Finance", at: [[span === "years" ? "Fiscal year ended" : "Quarter ended", "date"], ends.toReversed()]});
       part("fsOthers").onclick = () => chartNumbers(r.symbol, chosen.key === "start_profit" ? "profit" : chosen.key || chosen.name);
       part("fsNote").textContent = "Click a row to see it in the chart. " + (
         shown === "part" ? (which === "balance" ? "Each line is shown as part of total assets." : "Each line is shown as part of revenue in the same period.")
@@ -73,7 +75,8 @@
         const figure = r.long[by].find(l => l.name === name) || r.long[by][0];
         name = figure.name;
         const label = end => by === "years" ? end.slice(0, 4) : day(end, {month: "short", year: "2-digit"}).replace(" ", " ’");
-        bars(part("fsLongBars"), figure.points.map(([end, value, change]) => [label(end), growing ? change : value]), n => plain(growing ? pct(n, 0) : compact(n)), name);
+        bars(part("fsLongBars"), figure.points.map(([end, value, change]) => [label(end), growing ? change : value]), n => plain(growing ? pct(n, 0) : compact(n)), name, undefined, {title: `${r.symbol} ${name.toLowerCase()}${growing ? ", change on a year earlier," : ""} by ${by === "years" ? "year" : "quarter"}, longer history`, symbols: [r.symbol], name,
+          y: `${name}, ${growing ? "% change on a year earlier" : "USD"}`, kind: growing ? "change" : "money", source: "The company's own reports to the SEC", at: [["Period ended", "date"], figure.points.map(([end]) => end)]});
       };
       const drawFigures = () => pick(part("fsLongPick"), "Figure", r.long[by].map(l => [l.name, l.name]), r.long[by].some(l => l.name === name) ? name : r.long[by][0].name, key => { name = key; drawLong(); });
       part("fsLong").hidden = false;

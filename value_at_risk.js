@@ -66,6 +66,9 @@
       parts.map((_, i) => `<rect data-i="${i}" x="${LEFT + i * slot}" y="${TOP}" width="${slot}" height="${H - TOP - BOTTOM}" fill="transparent"/>`).join("") + "</svg>";
     const idle = `Red is past the limit: ${pct(1 - r.confidence, r.confidence === 0.975 ? 1 : 0)} of the ${r.period}s. The outer bars hold everything beyond them. Point at a bar for its numbers.`;
     $("varBarsRead").textContent = idle;
+    graphs.add($("varBars"), () => ({title: `What today's account would have done in a ${r.period}`, account: true, y: `Part of the ${r.period}s, %`, x: `Gain or loss in a ${r.period}, from`, chart: "column", plot: [2], source: "Yahoo Finance, with dividends",
+      about: [["Prices", `${day(r.from)} to ${day(r.to)}`], [`Value at risk, ${pct(r.confidence, r.confidence === 0.975 ? 1 : 0)}`, `${pct(r.var, 2)} of the account, ${accountMoney(r.var_money)}`], ["First and last row", "They hold everything beyond them"]],
+      columns: [["From", "yield"], ["To", "yield"], [`Part of the ${r.period}s`, "yield"]], rows: () => parts.map((p, i) => [from + i * width, from + (i + 1) * width, p])}));
     const picture = $("varBars").firstChild;
     picture.onpointermove = e => {
       const i = Number(e.target.dataset?.i ?? -1), low = from + i * width;
@@ -98,6 +101,8 @@
       return line;
     })];
     chart.timeScale().fitContent();
+    graphs.add($("varChart"), () => graphs.lines({title: "Each day's result and the loss limits known the day before", account: true, y: "Gain or loss in a day, %", kind: "yield", about: [["Level", pct(r.confidence, r.confidence === 0.975 ? 1 : 0)]], source: "Yahoo Finance, with dividends"},
+      [{name: "Result of the day", points: graphs.zip(c.times, c.returns)}, {name: "Limit from the past as it was", points: graphs.zip(c.times, c.limits.past.map(v => -v))}, {name: "Limit at that day's volatility", points: graphs.zip(c.times, c.limits.now.map(v => -v))}]));
     read(-1);
   }
   function read(i) {

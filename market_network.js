@@ -287,6 +287,13 @@
       `<tr><td><button type="button" class="link" data-pick="group:${s.sector}" title="Highlight on the graph">${s.sector}</button></td><td>${two(s.inside)}</td><td>${two(s.outside)}</td><td>${s.nearest ? `${s.nearest}, ${two(s.nearest_value)}` : ""}</td></tr>`), "No sector has enough companies with prices.");
   }
 
+  // The graph and the lists next to it are drawn from every pair of this table
+  function nameNetwork() {
+    const time = data.periods.find(p => p.id === data.period);
+    graphs.add($("netMain"), () => ({title: `Correlation network${time ? `, ${time.name.toLowerCase()}` : ""}`, y: "Correlation of daily moves, from -1 to 1", about: [["Period", `${day(data.from)} to ${day(data.to)}, ${data.days} trading days`], ["Moves of the whole market", data.market ? "Counted" : "Taken out"], ["Links shown from", String(from())]],
+      chart: "", source: "Yahoo Finance", columns: [["Name", "text"], ["Ticker", "text"], ["Group", "text"], ...nodes.map(p => [p.label, "ratio"])], rows: () => nodes.map((p, i) => [p.name || p.label, p.symbol, p.group, ...matrix[i]])}));
+  }
+
   function drawStress(r) {
     const known = Object.fromEntries(data.periods.map(p => [p.id, p])), columns = r.columns.map(c => known[c]);
     if (columns.some(c => !c)) return;    // a new day began between the two answers
@@ -298,6 +305,7 @@
       group = row.group;
       return `${head}<tr><td>${safe(row.name)}</td>${row.values.map(v => `<td style="background:${color(v)}">${two(v)}</td>`).join("")}</tr>`;
     }).join("");
+    graphs.table($("netStress"), {title: "Correlations in calm and stressed markets", y: "Correlation, from -1 to 1", source: "Yahoo Finance"});
     const calm = r.columns.indexOf("calm"), stress = r.columns.indexOf("stress"), all = r.rows[0]?.values;
     $("netStressSays").textContent = calm < 0 || !all ? "Yahoo didn't give the VIX, so calm and stress days are missing for now."
       : `The average correlation between two companies goes from ${two(all[calm])} on calm days to ${two(all[stress])} on stress days. ${all[stress] > all[calm] + 0.1 ? "So spreading money over many stocks helps least when it is needed most." : ""}`;
@@ -378,6 +386,7 @@
     draw();
     drawInfo();
     drawSectors();
+    nameNetwork();
     drawNote();
   }
 

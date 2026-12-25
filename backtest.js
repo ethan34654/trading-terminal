@@ -104,6 +104,8 @@
     strategy.setData(r.curve.map(p => ({time: p.time, value: p.strategy})));
     hold.setData(r.curve.map(p => ({time: p.time, value: p.hold})));
     chart.timeScale().fitContent();
+    graphs.add($("btChart"), () => graphs.lines({title: `${r.symbol}: a rule of averages against just holding`, symbols: [r.symbol], y: "Worth, USD", kind: "money", about: [["The rule", `Buy and sell when ${crossing(r.fast, r.slow)}`], ["Averages", `${average(r.fast)} and ${average(r.slow)}`]], source: "Yahoo Finance"},
+      [{name: "The rule", points: r.curve.map(p => [p.time, p.strategy])}, {name: "Just holding", points: r.curve.map(p => [p.time, p.hold])}]));
     showDay();
 
     $("btStartNote").textContent = (r.late ? `There aren't enough earlier prices, so the test starts once the ${average(r.slow)} is ready. ` : "") +

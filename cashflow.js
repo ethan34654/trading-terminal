@@ -65,6 +65,8 @@
     $("flowPlot").innerHTML = ticks.map(v => `<hr style="bottom:${v / high * 100}%"><em aria-hidden="true" style="top:${100 - v / high * 100}%">${tickMoney(v)}</em>`).join("") + bars.map(r => `<div tabindex="0" role="img" data-tip="${name(r.key)}: ${money(r.dividends)} in dividends and interest" aria-label="${name(r.key)}: ${money(r.dividends)} in dividends and interest">
       ${r.dividends === most ? `<b>${money(most)}</b>` : ""}<i style="height:${r.dividends / high * 100}%"></i></div>`).join("");
     $("flowAxis").innerHTML = bars.map((r, i) => `<span>${name(r.key, true)}${size === 7 && (i === 0 || r.key.endsWith("-01")) ? `<br>${r.key.slice(0, 4)}` : ""}</span>`).join("");
+    graphs.add($("flowPlot").parentElement, () => !most ? null : {title: `Dividends and interest by ${size === 4 ? "year" : "month"}`, account: true, y: `Received, ${shownPortfolio.currency}`, x: size === 4 ? "Year" : "Month", chart: "column", plot: [1],
+      columns: [[size === 4 ? "Year" : "Month", "text"], ["Dividends and interest", "money"], ["Cash added", "money"], ["Cash withdrawn", "money"]], rows: () => bars.map(r => [name(r.key), r.dividends, r.added, r.removed])});
     $("flowPlot").onpointerover = $("flowPlot").onfocusin = e => {
       const bar = e.target.closest("[data-tip]");
       if (bar) $("flowTip").textContent = bar.dataset.tip;

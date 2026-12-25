@@ -81,6 +81,8 @@ const performanceNow = (() => {
     account.setData(points.map(p => ({time: p.time, value: p.account})));
     sp500.setData(points.map(p => ({time: p.time, value: p.sp500})));
     chart.timeScale().fitContent();
+    graphs.add($("perfChart"), () => graphs.lines({title: "Your account and the same money in the S&P 500", account: true, y: `Value, ${shownPortfolio.currency}`, kind: "money", source: "Yahoo Finance. The S&P 500 is the fund SPY"},
+      [{name: "Your account", points: points.map(p => [p.time, p.account])}, {name: "Same money in the S&P 500", points: points.map(p => [p.time, p.sp500])}]));
     showDay();
 
     const early = days === 1 ? "There is only one trading day so far, so each line is just a start and an end. The chart adds a point every trading day. "

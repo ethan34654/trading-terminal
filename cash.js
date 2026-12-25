@@ -59,6 +59,7 @@
     }
     line.setData([...days].map(([time, value]) => ({time, value})));
     chart.timeScale().fitContent();
+    graphs.add($("cashChart"), () => graphs.lines({title: "Your cash at the end of each day", account: true, y: `Cash, ${shownPortfolio.currency}`, kind: "money"}, [{name: "Cash", points: [...days]}]));
     showDay();
   }
   const showDay = date => $("cashDay").textContent = days.has(date) ? `${day(date)}: ${money(days.get(date))} in cash` : "Point at the chart to see a day's cash.";

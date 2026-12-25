@@ -37,6 +37,8 @@
       table($("rcTable"), ["Stock", grid.head, "Money", "Risk", "Risk for its size", "Loss on the worst days", "Own volatility", "Volatility of all if you sold it"], r.stocks.map(s =>
         `<tr><td>${s.symbol}</td>${bars(s)}${size(s)}<td>${pct(s.worst_days)}</td><td>${pct(s.volatility)}</td><td>${r.stocks.length > 1 ? `${pct(s.without)} <span class="anDim">(${signedPoints(s.without - r.volatility)})</span>` : "none left"}</td></tr>`));
       table($("rcSectors"), ["Sector", grid.head, "Money", "Risk", "Risk for its size", "Stocks"], r.sectors.map(s => `<tr><td>${safe(s.name)}</td>${bars(s)}${size(s)}<td>${s.symbols.join(", ")}</td></tr>`));
+      graphs.table($("rcTable"), {title: "What your risk comes from, by stock", account: true, y: "Part of the money and part of the risk, %", source: "Yahoo Finance, past year", chart: "bar", plot: [1, 2]});
+      graphs.table($("rcSectors"), {title: "What your risk comes from, by sector", account: true, y: "Part of the money and part of the risk, %", source: "Yahoo Finance, past year", chart: "bar", plot: [1, 2]});
       $("rcNotes").innerHTML = notes([
         "The parts add up to 100%. A stock adds more when it swings a lot, or when it moves together with the rest of your stocks.",
         r.stocks.some(s => s.risk < 0) && "A negative part means the stock usually moved against the others and made the whole steadier.",
@@ -111,6 +113,10 @@
       table($("fxEconomy"), ["Change", react.head, "Your stocks", "Likely range"], r.economy.map(e =>
         `<tr><td>${e.name}<small>${e.what}</small></td>${react.draw(e, e.effect)}<td class="${e.clear ? "" : "anDim"}"><b>${signed(e.effect)}</b></td><td>${signed(e.low)} to ${signed(e.high)}</td></tr>`),
         "Yahoo didn't send enough prices for this. Try again in 15 minutes.");
+      graphs.add($("fxRows").closest(".scroll,.wide") || $("fxRows"), () => ({title: "The factors your stocks move with", account: true, y: "Exposure, and part of the risk in %", chart: "bar", plot: [1], source: "Kenneth French's data library and Yahoo Finance",
+        columns: [["Factor", "text"], ["Exposure", "ratio"], ["Likely from", "ratio"], ["Likely to", "ratio"], ["Part of the risk", "percent"], ["Return from it, a year", "change"]], rows: () => [...factors.map(f => [f.name, f.value, f.low, f.high, f.risk, f.earned]), ["Your own picks", null, null, null, 1 - explained, alpha]]}));
+      graphs.add($("fxEconomy").closest(".scroll,.wide") || $("fxEconomy"), () => r.economy.length ? {title: "How your stocks react to the economy", account: true, y: "Change of your stocks, %", about: [["Up to", day(r.economy_to)]], chart: "bar", plot: [1], source: "Yahoo Finance",
+        columns: [["Change", "text"], ["Your stocks", "points"], ["Likely from", "points"], ["Likely to", "points"], ["What it is", "text"]], rows: () => r.economy.map(e => [e.name, e.effect, e.low, e.high, e.what])} : null);
       table($("fxTable"), ["Stock", "Part of your stocks", ...factors.map(f => label(f.name)), "Moves explained"], r.stocks.map(s =>
         `<tr><td>${s.symbol}</td><td>${pct(s.money)}</td>${s.factors.map(f => `<td class="${f.clear ? "" : "anDim"}">${two(f.value)}</td>`).join("")}<td>${pct(s.explained, 0)}</td></tr>`));
       $("fxNotes").innerHTML = notes([

@@ -64,6 +64,9 @@
           (narrow ? `<text x="${x}" y="${names + 34}" text-anchor="middle" ${weak ? 'class="few"' : ""}>${m.years}</text>` : "");
       }).join("")}
       <text x="0" y="${names + 18}">Up</text>${narrow ? `<text x="0" y="${names + 34}">Years</text>` : ""}</svg>`;
+    graphs.add(box, () => ({title: `${drawn.symbol} by month of the year`, symbols: [drawn.symbol], y: "Middle result of the month, %", x: "Month", about: [["What a bar is", "The median change of the price in that month, over the years counted"]], chart: "column", plot: [1], source: "Yahoo Finance",
+      columns: [["Month", "text"], ["Middle result", "change"], ["Average", "change"], ["Low end of the middle half", "change"], ["High end of the middle half", "change"], ["Years counted", "number"], ["Years it ended higher", "number"], ["Best", "change"], ["Best year", "text"], ["Worst", "change"], ["Worst year", "text"]],
+      rows: () => drawn.months.map((m, i) => !m.years ? [MONTHS[i], null, null, null, null, 0] : [MONTHS[i], m.median, m.average, m.years >= 4 ? m.low : null, m.years >= 4 ? m.high : null, m.years, m.up, m.best.move, String(m.best.year), m.worst.move, String(m.worst.year)])}));
     const svg = box.firstChild, idle = "Point at a month for its numbers.";
     $("seaRead").textContent = idle;
     svg.onpointermove = svg.onpointerdown = e => {

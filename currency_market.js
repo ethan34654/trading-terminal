@@ -133,7 +133,8 @@
     const lines = looks.map(look => chart.addLineSeries({lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: {type: "custom", minMove: 0.000001, formatter: axis}, ...look}));
     let says = () => "";
     chart.subscribeCrosshairMove(e => read.textContent = says(typeof e.time === "string" ? e.time : null));
-    return {show(sets, words) {
+    return {show(sets, words, about, names) {    // about and names: what it shows and its lines, see graphs.lines
+      graphs.add($(id), () => graphs.lines(about, names.map((name, i) => ({name, points: sets[i] || []}))));
       lines.forEach((line, i) => line.setData((sets[i] || []).map(([time, value]) => ({time, value}))));
       says = words;
       read.textContent = words(null);
@@ -171,6 +172,8 @@
     const grid = gridOf(rows.map(x => x[key]), signedTick), average = r.base === AVERAGE;
     table($("fmRank"), ["Currency", grid.head, ...(average ? [] : [`Price in ${r.base}`]), ...PERIODS.map(p => p[1])], rows.map(x =>
       `<tr><td>${average ? safe(x.name) : `<button class="link" data-pair="${x.code}" title="Show its chart">${safe(x.name)}</button>`}<small>${x.code}</small></td><td>${bar(x[key], grid)}</td>${average ? "" : `<td>${price(x.rate)}</td>`}${PERIODS.map(([k]) => `<td class="${k === key ? "on" : ""}">${change(x[k])}</td>`).join("")}</tr>`));
+    graphs.add($("fmRank"), () => ({title: `Currencies against ${average ? "their average" : r.base}, ${period}`, y: "Currency", x: `Change, ${period}, %`, chart: "bar", plot: [2 + !average], source: "Yahoo Finance", columns: [["Currency", "text"], ["Code", "text"], ...(average ? [] : [[`Price in ${r.base}`, "rate"]]), [period, "yield"], ...PERIODS.filter(p => p[0] !== key).map(p => [p[1], "yield"])],
+      rows: () => rows.map(x => [x.name, x.code, ...(average ? [] : [x.rate]), x[key], ...PERIODS.filter(p => p[0] !== key).map(([k]) => x[k])])}));
     $("fmRankNote").textContent = (average ? `The average counts all ${r.rows.length} currencies here equally. ` : "The price is what one unit of a currency costs. Click a name for its chart. ") +
       `Exchange rates from Yahoo, latest ${day(rows.map(x => x.date).sort().at(-1))}, and may be delayed. Days on which one rate was far from the days around it are left out as mistakes in the data. The Hong Kong dollar is tied to the US dollar, and China steers the yuan, so these two move little against it.`;
   }
@@ -189,6 +192,8 @@
     ready("fmTogether");
     const grid = gridOf(rows.flatMap(x => [x.volatility_month, x.volatility_year]), pctTick);
     table($("fmSwings"), ["Currency", grid.head, "Past month", "Past year"], rows.map(x => `<tr><td>${safe(x.name)}</td><td>${bar(x.volatility_year, grid, "plainBar", x.volatility_month)}</td><td>${pct(x.volatility_month)}</td><td>${pct(x.volatility_year)}</td></tr>`));
+    graphs.add($("fmSwings"), () => ({title: `How far each currency swings against ${the(r.base)}`, y: "Currency", x: "Volatility, % a year", chart: "bar", source: "Yahoo Finance", columns: [["Currency", "text"], ["Past month", "yield"], ["Past year", "yield"]], rows: () => rows.map(x => [x.name, x.volatility_month, x.volatility_year])}));
+    graphs.add($("fmMatrixBox"), () => ({title: "Currencies that move together", y: "Correlation, from −1 to 1", about: [["Measured against", the(r.base)], ["Daily changes", `${day(c.from)} to ${day(c.to)}`]], chart: "", source: "Yahoo Finance", columns: [["Currency", "text"], ...c.codes.map(s => [s, "number"])], rows: () => c.matrix.map((row, i) => [c.codes[i], ...row])}));
     const two = v => fixed(Math.abs(v) < 0.005 ? 0 : v, 2), color = v => `color-mix(in oklab, ${v < 0 ? "#2370cd" : "#b8383a"} ${Math.round(Math.abs(v) * 100)}%, #383838)`;
     const [near] = c.closest, [far] = c.furthest;
     $("fmMatrixHead").textContent = near ? `Closest: ${names[near.a]} and ${names[near.b]}, at ${two(near.value)}. Least alike: ${names[far.a]} and ${names[far.b]}, at ${two(far.value)}. Both measured against ${the(r.base)}.` : "";
@@ -235,6 +240,8 @@
       return `<tr><td>${x.code === "?" ? "Not known" : safe(x.name)}<small>${sources(x.from)}</small></td><td>${bar(Math.max(x.part, 0), {...grid, at: v => Math.max(0, grid.at(v))}, foreign ? "plainBar" : "grey")}</td><td>${money(x.value, 0)}</td><td>${pct(x.part)}</td>` +
         (foreign ? `<td>${x.code === "+" ? "" : change(x.month)}</td><td>${x.code === "+" ? "" : change(x.year)}</td><td>±${money(Math.abs(x.value) * size, 0)}</td>` : `<td colspan="3" class="dim">${x.code === own ? "Your portfolio's own currency" : ""}</td>`) + "</tr>";
     }));
+    graphs.add($("fmMine"), () => ({title: "Currencies your account depends on", account: true, y: "Currency", x: "Part of the account, %", chart: "bar", plot: [2], source: "Yahoo Finance and the lists of the funds", columns: [["Currency", "text"], ["Value", "money"], ["Part of your account", "yield"], ["Change in 1 month", "yield"], ["Change in 1 year", "yield"]],
+      rows: () => r.rows.map(x => [x.code === "?" ? "Not known" : x.name, x.value, x.part, x.month, x.year])}));
     $("fmMineNote").textContent = `A company counts in the currency it reports its results in, so a Japanese company bought in New York counts as yen. A fund counts by what its holdings are priced in, and a fund that hedges its currencies counts in its own. ` +
       `${unknown ? "“Not known” is the part of funds that no free list says. " : ""}Many companies also earn money in other currencies, which no free source breaks down. 1 month and 1 year are how each currency moved against ${ownName}. The swing uses the past year, and in about two of three years exchange rates move your account by less than that. Your own bonds and money in other currencies count in their currency. Short positions and options count as cash.`;
   }
@@ -307,12 +314,15 @@
       ["Volatility, 3 months", pct(r.volatility), `higher than on ${pct(r.calmer, 0)} of days since ${r.volatility_since.slice(0, 4)}`],
       ["Interest rate gap", a && b ? `${a.now >= b.now ? "+" : ""}${fixed(a.now - b.now, 2)} points` : "n/a", a && b ? `${r.one} ${rate(a.now)}, ${r.other} ${rate(b.now)}` : `no rate for ${[r.one, r.other].filter(c => !r.interest[c]).join(" and ")} right now`],
     ]);
-    priceChart.show([shown], time => { const p = at(shown, time); return p ? `${title}, ${day(p[0])}: ${price(p[1])}` : ""; });
+    priceChart.show([shown], time => { const p = at(shown, time); return p ? `${title}, ${day(p[0])}: ${price(p[1])}` : ""; },
+      {title: `${title} exchange rate, ${$("fmYears").selectedOptions[0].text}`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", source: "Yahoo Finance"}, [`1 ${r.one} in ${r.other}`]);
     const vol = r.volatility_points.filter(([d]) => d >= longer);
-    volChart.show([vol], time => { const p = at(vol, time); return p ? `${time ? "" : "Latest, "}${day(p[0])}: ${fixed(p[1], 1)}% a year` : ""; });
+    volChart.show([vol], time => { const p = at(vol, time); return p ? `${time ? "" : "Latest, "}${day(p[0])}: ${fixed(p[1], 1)}% a year` : ""; },
+      {title: `Volatility of ${title}`, y: "Volatility over 3 months, % a year", kind: "yield", per: 100, source: "Yahoo Finance"}, ["Volatility"]);
     const sets = [r.one, r.other].map(c => (r.interest[c]?.points || []).filter(([d]) => d >= longer));
     $("fmInterestKey").innerHTML = [r.one, r.other].map((c, i) => `<span><i style="background:${[ONE, OTHER][i]}"></i>${c}${r.interest[c] ? "" : ", none right now"}</span>`).join("");
-    interestChart.show(sets, time => [r.one, r.other].map((c, i) => { const p = at(sets[i], time); return p ? `${c} ${rate(p[1])} (${monthOf(p[0], r.interest[c].every)})` : `${c} no figure`; }).join(", "));
+    interestChart.show(sets, time => [r.one, r.other].map((c, i) => { const p = at(sets[i], time); return p ? `${c} ${rate(p[1])} (${monthOf(p[0], r.interest[c].every)})` : `${c} no figure`; }).join(", "),
+      {title: `Interest rates of ${r.one} and ${r.other}`, y: "Interest rate, % a year", kind: "yield", per: 100, source: [...new Set([a, b].filter(Boolean).map(x => x.source).filter(Boolean))].join(", ")}, [r.one, r.other]);
     $("fmPairNote").textContent = `A rising line means that ${the(r.one)} gets stronger against ${the(r.other)}. Volatility is worked out from the daily changes of the past 3 months. ` +
       `Money tends to move to currencies that pay more interest, so a change in the gap often moves the exchange rate, but a high rate alone doesn't make a currency rise. ` +
       (a && b && a.kind !== b.kind ? `The two interest rates aren't of the same kind (${r.one}: ${a.kind}, ${r.other}: ${b.kind}), so the gap is approximate. ` : "") + "The two lower charts show at least a year.";
@@ -350,7 +360,7 @@
       if (!time || time <= r.rate_day) { const p = at(r.past, time); return `${r.one}/${r.other}, ${day(p[0])}: ${price(p[1])}`; }
       const p = at(line, time);
       return `Forward for ${day(p[0])}: ${price(p[1])}`;
-    });
+    }, {title: `${r.one}/${r.other}: the past year and forward rates`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", about: [["Forward rates", "Not a forecast. They make up for the gap in interest rates"]], source: "Yahoo Finance and futures of the Chicago Mercantile Exchange"}, ["Exchange rate", "Forward rate"]);
     table($("fmForwardTable"), ["Exchange in", "Rate", "Against today", "As a yearly rate"], [`<tr><td>Today</td><td>${price(r.rate)}</td><td></td><td></td></tr>`, ...r.rows.map(x =>
       `<tr><td>${x.name}<small>${day(x.day)}</small></td><td>${price(x.rate)}</td><td>${signedPct(x.change, 2)}</td><td>${signedPct(x.yearly, 2)}</td></tr>`)]);
     $("fmForwardNote").textContent = `A forward rate is not a forecast. It makes up for the gap in interest rates: the currency that pays less interest costs more later. The yearly rate is about what hedging adds or costs. ` +
@@ -378,6 +388,8 @@
     $("fmRatesHead").textContent = `Highest: ${the(rows[0][0])} at ${rate(rows[0][1].now)}. Lowest: ${the(rows.at(-1)[0])} at ${rate(rows.at(-1)[1].now)}.`;
     table($("fmRates"), ["Currency", grid.head, "Interest rate", ...(base ? [`Against ${ranked.base}`] : [])], rows.map(([code, r]) => `<tr><td>${safe(names[code])}<small>${upper(r.kind)}, ${monthOf(r.day, r.every)}</small></td><td>${bar(r.now, grid, "plainBar")}</td><td>${rate(r.now)}</td>` +
       (base ? `<td>${code === ranked.base ? "" : `${r.now > base.now ? "+" : ""}${fixed(r.now - base.now, 2)} points`}</td>` : "") + "</tr>"));
+    graphs.add($("fmRates"), () => ({title: "Interest rate of each currency", y: "Currency", x: "Interest rate, % a year", chart: "bar", plot: [2], source: [...new Set(rows.map(r => r[1].source))].join("; "),
+      columns: [["Currency", "text"], ["Code", "text"], ["Interest rate", "yield"], ["Kind of rate", "text"], ["Date", "date"]], rows: () => rows.map(([code, r]) => [names[code], code, r.now / 100, upper(r.kind), r.day])}));
     const missing = Object.keys(names).filter(c => !interest.rates[c]);
     $("fmRatesNote").textContent = `Most are what banks charge each other for 3 months, as the average of a month. For the pound it is the overnight rate, and for the rupee and the real the central bank's rate, because nothing better is free, so compare those with care. ` +
       `${missing.length ? `Missing: ${missing.map(c => names[c]).join(", ")}. ` : ""}Sources: ${[...new Set(rows.map(r => r[1].source))].join("; ")}.`;

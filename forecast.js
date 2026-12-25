@@ -95,7 +95,8 @@
 
   /* Lines over shared positions 0 to count - 1. Empty values leave a gap.
      series: [{name, color, style, values}], band: {low, high, color, name}, ends: ranges after the last position, [{color, low, high, center}],
-     at: [[position, text]] for the bottom axis, when(i): the position in words, idle: the text while nothing is pointed at */
+     at: [[position, text]] for the bottom axis, when(i): the position in words, idle: the text while nothing is pointed at,
+     about: what it shows, see graphs.add, with places: the first columns of its table as [[name, kind, i => value], ...] and kind: that of the values */
   function lines(box, read, c) {
     const draw = () => {
       const W = Math.max(box.clientWidth, 280), H = W < 600 ? 240 : 320, LEFT = 62, TOP = 10, BOTTOM = 26;
@@ -149,6 +150,9 @@
         read.textContent = c.idle;
       };
     };
+    const {places, kind, ...about} = c.about;
+    graphs.add(box, () => ({...about, chart: "line", plot: c.series.map((_, n) => places.length + n), columns: [...places.map(([name, kind]) => [name, kind]), ...c.series.map(s => [s.name, kind]), ...(c.band ? [[`Low end of ${c.band.name}`, kind], [`High end of ${c.band.name}`, kind]] : [])],
+      rows: () => Array.from({length: c.count}, (_, i) => [...places.map(([, , find]) => find(i)), ...c.series.map(s => s.values[i]), ...(c.band ? [c.band.low[i], c.band.high[i]] : [])])}));
     box.redraw = draw;
     if (!box.watched) {
       box.watched = new ResizeObserver(() => { if (box.clientWidth && box.clientWidth !== box.drawn) { box.drawn = box.clientWidth; box.redraw(); } });
@@ -272,7 +276,11 @@
     const gap = n => Array(n).fill(null), future = values => [...gap(before - 1), last, ...values];
     const when = i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`;
     const at = [[0, day(days[0])], [Math.round(before / 2), day(days[Math.round(before / 2)])], ...(r.horizon / count > 0.2 ? [[before - 1, day(days.at(-1))]] : []), [count - 1, `+${r.horizon} days`]];
+    // For their Excel files
+    const what = r.portfolio ? "Today's mix of your stocks" : r.symbol, coming = {symbols: r.portfolio ? [] : [r.symbol], account: !!r.portfolio, x: "Trading days from the latest price", source: "Prices from Yahoo Finance. The forecasts are worked out by this app, and are not advice",
+      about: [["Forecast for", `${r.horizon} trading days after ${day(days.at(-1))}`], ["Range shown", `${m.name}, ${pct(r.range, 0)} likely`]], places: [["Trading days from the latest price", "number", i => i - before + 1], ["Date", "date", i => i < before ? days[i] : null]]};
     lines($("fcChart"), $("fcChartRead"), {
+      about: {...coming, title: `${what}: past ${r.portfolio ? "value" : "price"} and forecasts`, y: r.portfolio ? `Value, ${shownPortfolio.currency}` : "Price, USD", kind: r.portfolio ? "money" : "price"},
       count, when, at, split: before - 1, format: worth(r.portfolio), axis: v => (r.portfolio ? currencySign(shownPortfolio.currency) : "$") + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: `Past ${r.portfolio ? "value" : "price"} and the forecasts`,
       series: [...(price ? r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: future(o.path.center)})) : []), {name: r.portfolio ? "Value of today's mix" : "Actual price", color: ACTUAL, values: [...past, ...gap(r.horizon)]}],
       band: {low: future(m.path.low), high: future(m.path.high), color: m.color, name: m.name},
@@ -280,6 +288,7 @@
       idle: `The shaded area is the likely range of ${m.name}: the ${r.portfolio ? "value" : "price"} should land in it 8 times out of 10. The bars on the right compare every model's range on the last day. Pick another model above.`
     });
     if (!price) lines($("fcVol"), $("fcVolRead"), {
+      about: {...coming, about: coming.about.slice(0, 1), title: `${what}: past volatility and forecasts`, y: "Volatility, % a year", kind: "yield"},
       count, when, at, split: before - 1, format: n => pct(n), axis: v => pct(v, 0), label: "Past volatility and the forecasts",
       series: [...r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: [...gap(before), ...o.volatility]})), {name: "Measured over 21 days", color: ACTUAL, values: [...r.history.volatility.slice(-before), ...gap(r.horizon)]}],
       idle: "The white line is the volatility of the past 21 days. The other lines are what each model expects for each coming day."
@@ -287,6 +296,7 @@
     const {tests} = r, t = m.test;
     $("fcPastTitle").textContent = price ? `${m.name}: predicted and actual returns` : `${m.name}: predicted and actual volatility`;
     lines($("fcPast"), $("fcPastRead"), {
+      about: {...coming, title: `${what}: ${m.name}, predicted and actual ${price ? "returns" : "volatility"}`, x: "Day the test ended", y: price ? `Return over ${r.horizon} trading days, %` : "Volatility, % a year", kind: "yield", about: [["Each row", `One test over ${r.horizon} trading days`]], places: [["Test ended on", "date", i => tests.days[i]]]},
       count: tests.count, when: i => `${r.horizon} trading days to ${day(tests.days[i])}`, at: dates(tests.days), format: price ? n => signedPct(n) : n => pct(n), axis: v => pct(v, 0), label: "Predicted and actual in each test",
       series: [{name: "Actual", color: ACTUAL, values: t.actual}, {name: `Predicted by ${m.name}`, color: m.color, style: m.style, values: t.predicted}],
       band: price ? {low: t.low, high: t.high, color: m.color, name: m.name} : null,
@@ -430,6 +440,9 @@
       out.hidden = false;
       const plots = out.querySelectorAll(".plot");
       (r.charts || []).forEach((c, i) => lines(plots[i], plots[i].nextElementSibling, {
+        about: {title: `${chosen().name}: ${c.title}`, symbols: [...inputs.querySelectorAll("[data-ticker]")].flatMap(b => b.value.toUpperCase().split(/[\s,]+/)).filter(Boolean), x: "Date", y: c.format === "percent" ? "%" : c.format === "money" ? "USD" : "Value",
+          about: [...inputs.querySelectorAll("label")].map(l => [l.firstChild.textContent, l.querySelector("select")?.selectedOptions[0].textContent || l.querySelector("input")?.value || l.querySelector("input")?.placeholder || ""]), source: "Worked out by this app",
+          kind: c.format === "percent" ? "yield" : c.format === "money" ? "price" : "number", places: [["Date", "date", i => c.dates[i]]]},
         count: c.dates.length, when: n => day(c.dates[n]), at: dates(c.dates), format: FORMATS[c.format], axis: c.format === "percent" ? v => +(v * 100).toFixed(2) + "%" : FORMATS[c.format], label: c.title,
         series: c.series.map((s, n) => ({...s, color: COLORS[s.color ?? n]})), idle: "Point at the chart for a day's values."
       }));

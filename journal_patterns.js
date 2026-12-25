@@ -92,6 +92,7 @@
       for (const n of named) out += `<text x="${place(n)}" y="${tall - 20}" text-anchor="middle">${edge(n)}</text>`;
       return `${out}<line x1="${left}" x2="${wide - 20}" y1="${base}" y2="${base}" stroke="var(--edge)"/><text x="${(wide + left) / 2}" y="${tall - 3}" text-anchor="middle">Gain or loss of each sale</text>`;
     });
+    graphs.add($("jpSpread"), () => ({title: "How your sales ended", account: true, y: "Sales", x: "Gain or loss of each sale", chart: "column", plot: [1], columns: [["Gain or loss", "text"], ["Sales", "number"]], rows: () => bars.map(b => [says(b), b.n])}));
     svg.onmousemove = e => {
       const b = bars[e.target.dataset.i];
       if (b) showBubble(`<b>${count(b.n, "sale")}</b><span>${says(b)}</span>`, e.clientX, e.clientY); else hideBubble();
@@ -122,6 +123,8 @@
     const f = shown.facts;
     $("jpHeld").insertAdjacentHTML("beforeend", `<div class="key"><span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="var(--up)"/></svg>Gain${f.days_won === null ? "" : `, usually after ${count(Math.round(f.days_won), "day")}`}</span>
       <span><svg width="12" height="12"><path d="M6 1l5 5l-5 5l-5 -5z" fill="none" stroke="var(--down)" stroke-width="2"/></svg>Loss${f.days_lost === null ? "" : `, usually after ${count(Math.round(f.days_lost), "day")}`}</span></div>`);
+    graphs.add($("jpHeld"), () => ({title: "How long you held each stock you sold", account: true, y: "Gain or loss, %", x: "Days held", chart: "scatter", plot: [1], columns: [["Days held", "number"], ["Gain or loss, %", "yield"], [`Gain or loss, ${shownPortfolio.currency}`, "money"], ["Stock", "text"], ["Sold on", "date"]],
+      rows: () => dots.map(s => [Math.round(s.days), s.part, s.profit, s.symbol, s.date])}));
     svg.onmousemove = e => {
       const at = svg.getBoundingClientRect(), far = p => Math.hypot(p.x - (e.clientX - at.left), p.y - (e.clientY - at.top));
       const near = spots.reduce((a, b) => far(b) < far(a) ? b : a);

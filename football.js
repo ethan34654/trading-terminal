@@ -109,6 +109,8 @@
     const price = `<line x1="${at(r.price)}" x2="${at(r.price)}" y1="0" y2="${H}" stroke="var(--act)" stroke-width="4" stroke-dasharray="14 9"/>`;
     field.querySelector("[data-names]").innerHTML = shown.map(([name]) => `<div style="height:${ROW}px;line-height:${ROW}px">${name}</div>`).join("");
     plot.innerHTML = `<svg width="${W}" height="${H + 30}" style="display:block" role="img" aria-label="${shown.map(([n, l, h]) => `${n}: ${usd(l)} to ${usd(h)}`).join(", ")}">${grid}${bars}${price}</svg>`;
+    graphs.add(plot.parentElement, () => ({title: `What ${r.symbol} could be worth, by method`, symbols: [r.symbol], y: "Method", x: "Value of one share, USD", about: [["Price now", usd(r.price)]], chart: "bar", source: "Worked out by this app from the figures of Yahoo Finance",
+      columns: [["Method", "text"], ["Low", "price"], ["High", "price"], ["Price now", "price"]], plot: [1, 2], rows: () => shown.map(([name, low, high]) => [name, low, high, r.price])}));
     field.querySelector("[data-more]").hidden = W <= view + 1;
     plot.scrollLeft = at(r.price) - view / 2;
     if (notes.length) {

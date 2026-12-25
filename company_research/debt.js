@@ -76,7 +76,8 @@
     const draw = () => {
       const [name, , write, guides] = VIEWS[shown];
       linesOverTime(part("dhChart"), part("dhRead"), [{name: r.symbol, look: LINE_LOOKS[0], points: r.history.map(h => ({end: h.end, value: h[shown], group: h.end}))}],
-        {write, guides, label: `${name} of ${r.name} by fiscal year`, step: 366, clip: shown === "cover", idle: "By fiscal year. Point at the chart to see one."});
+        {write, guides, label: `${name} of ${r.name} by fiscal year`, step: 366, clip: shown === "cover", idle: "By fiscal year. Point at the chart to see one.",
+          about: {title: `${r.symbol}: ${name.toLowerCase()} by fiscal year`, symbols: [r.symbol], y: shown === "cover" ? "Operating profit, times the interest" : "Z''-score of Altman", x: "Fiscal year ended", kind: "ratio", source: "Yahoo Finance and its reports to the SEC, worked out by this app"}});
     };
     pick(part("dhWhich"), "What to show", known.map(key => [key, VIEWS[key][0]]), shown, key => { shown = key; draw(); });
     part("dhOthers").onclick = () => chartNumbers(r.symbol, VIEWS[shown][1]);

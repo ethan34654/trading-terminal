@@ -93,6 +93,8 @@
     if (!chart) makeChart();
     LINES.forEach(([key]) => series[key].setData(r.curve.map(p => ({time: p.time, value: p[key]}))));
     chart.timeScale().fitContent();
+    graphs.add($("itChart"), () => graphs.lines({title: "The trend rules, the listed stocks and the S&P 500", y: "Worth, USD", kind: "money", about: [["Starts with", dollars(r.start)], ["Stocks on the list", String(r.stocks)]], source: "Yahoo Finance, with dividends"},
+      LINES.map(([key, , name]) => ({name, points: r.curve.map(p => [p.time, p[key]])}))));
     showDay();
 
     const row = (name, v) => `<tr><td>${name}</td><td>${dollars(v.final)}</td><td class="${tone(v.yearly)}">${pct(v.yearly)}</td><td>${pct(v.worst_drop)}</td></tr>`;
