@@ -101,6 +101,30 @@ def cash_days(start, trades, dividends, changes):
     return found
 
 
+def cash_parts(trades, others, paid, changes, swaps=()):
+    """[(date, what, amount), ...]: what moved the cash on each day, in the rows of the page's table, so that it can add up any range of days.
+
+    trades, changes, swaps: account's in app.py. others: {what: trades} and paid: {what: payments} for everything else.
+    """
+    moves = {}
+    def add(day, what, amount):
+        moves[day, what] = moves.get((day, what), 0) + float(amount)
+    for day, _, side, qty, price, *_ in trades:
+        add(day, "sold" if side == "sell" else "bought", qty * price * (1 if side == "sell" else -1))
+    for s in swaps:    # the cost that went from one stock to another counts as a sale and a purchase, but no cash moved
+        add(s["date"], "sold", -s["moved"])
+        add(s["date"], "bought", s["moved"])
+    for what, rows in others.items():
+        for day, _, side, qty, price, *_ in rows:
+            add(day, what, qty * price * (1 if side == "sell" else -1))
+    for what, rows in paid.items():
+        for x in rows:
+            add(x["date"], what, x["amount"])
+    for c in changes:
+        add(c["date"], "added" if c["amount"] > 0 else "withdrawn", c["amount"])
+    return [(day, what, round(amount, 6)) for (day, what), amount in sorted(moves.items())]
+
+
 def cash_router(connect, load, account):
     """load and account: app.py's, passed in because app.py imports this file."""
     router = APIRouter()

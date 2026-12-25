@@ -49,9 +49,10 @@ def analytics_router(portfolio, whole, performance, connect, clean, load_traded,
 
     @router.get("/api/value-at-risk")
     @traced(how.value_at_risk)
-    def loss_limits(confidence: float = 0.95, days: int = 1, years: int = 5):
+    def loss_limits(confidence: float = 0.95, days: int = 1, years: int = 5, tested: str = "all"):
+        """tested: the range of days on which the limits are checked."""
         now = held()
-        return value_at_risk.measure(now["holdings"], now["total"], confidence, days, years)
+        return value_at_risk.measure(now["holdings"], now["total"], confidence, days, years, tested)
 
     @router.get("/api/risk-by-holding")
     @traced(how.by_holding)
@@ -79,9 +80,9 @@ def analytics_router(portfolio, whole, performance, connect, clean, load_traded,
 
     @router.get("/api/drawdown")
     @traced(how.drawdown)
-    def drawdowns(of: str = "mix", years: int = 5):
+    def drawdowns(of: str = "mix", years: int = 5, period: str = "all"):
         if of == "account":
-            return drawdown.of_account(performance()["points"])
+            return drawdown.of_account(performance()["points"], period)
         if of != "mix" or years not in (1, 3, 5, 10):
             raise HTTPException(400, "Invalid choice")
         now = held()

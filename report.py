@@ -12,11 +12,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from urllib.parse import quote, urlencode
 
+import pandas as pd
 from fastapi import HTTPException
 
 import currencies
 import economy_countries
 import portfolios
+import ranges
 from currencies import money
 from shared import written
 
@@ -47,7 +49,9 @@ ASKED = {
     "sell": ("/api/sell-ideas", {}, "Stocks to consider selling"),
     "journal": ("/api/journal", {}, "Investment theses"),
     "outcomes": ("/api/journal/results", {}, "Result of each buy"),
-    "falls": ("/api/drawdown", {"of": "account"}, "Drops and rolling returns"),
+    "falls": ("/api/drawdown", {"of": "account"}, "Biggest drops"),
+    "rolling": ("/api/drawdown", {"of": "account"}, "Rolling returns"),
+    "same": ("/api/benchmarks", {}, "The same money in each benchmark, by day"),    # over the range of "days"
     "together": ("/api/correlation", {}, "Correlation"),
     "overlap": ("/api/xray/overlap", {}, "Overlap of your funds"),
     "moves": ("/api/xray/moves", {}, "Why your funds moved"),
@@ -68,7 +72,8 @@ ASKED = {
     "news": ("/api/news", {}, "Headlines"),
 }
 # What the page can ask in another way, because of something you picked there. The benchmarks and limits you picked are saved in the app itself
-PICKED = ("loss", "selling", "why", "mixes", "outlook", "actions", "market", "countries", "tax")
+PICKED = ("loss", "selling", "why", "mixes", "outlook", "actions", "market", "countries", "tax",
+          "benchmarks", "falls", "rolling", "minutes", "hours", "days", "ranges")    # the time ranges of the graphs. ranges: of those that ask for all days, {vix, economy: years}
 TAXED = {"tax": ("/api/tax", "Tax estimate"), "harvest": ("/api/harvest", "Losses that could lower your tax")}    # these need your answers
 EFFECTS = {"sectors": "Sectors", "picks": "Stock picks", "cash": "Cash", "currency": "Currencies", "funds": "Funds", "other": "Shorts, options, bonds, currencies",
            "timing": "Time of your trades", "rest": "Small differences"}    # as outperformance.js writes them
@@ -106,6 +111,8 @@ class Report:
     valued: dict = field(default_factory=dict)     # symbol -> valuation.py's answer, or why there is none
     places: dict = field(default_factory=lambda: dict(PLACES))    # the countries of the economy sheets, by code
     picked: dict = field(default_factory=dict)     # name in PICKED -> the options that were picked on the page
+
+    ranges: dict = field(default_factory=dict)     # {vix: a range of ranges.py, economy: years}, if they were picked
 
     def get(self, name):
         return self.found.get(name) or {}
@@ -161,7 +168,9 @@ def collect(ask, picked=None):
     mine = portfolios.current()
     if not any(account.get(kind) for kind in ("trades", "other_trades", "bond_trades", "currency_trades")):
         raise HTTPException(400, "This portfolio has no trades yet, so there is nothing to report. Buy something first.")
-    report = Report(mine.name, mine.currency, datetime.now(timezone.utc), account, {}, places=chosen_places(picked.pop("countries", {}).get("codes")), picked=picked)
+    report = Report(mine.name, mine.currency, datetime.now(timezone.utc), account, {}, places=chosen_places(picked.pop("countries", {}).get("codes")), ranges=picked.pop("ranges", {}), picked=picked)
+    if picked.get("days"):
+        picked["same"] = picked["days"]
 
     def attempt(path, options, more):
         """more: what you picked. If the address refuses that, it is asked again without."""
@@ -232,6 +241,11 @@ def benchmark(report):
 
 
 # ------------------------------------------------------------------ sentences
+def span(report, name, before=""):
+    """The time range that this answer covers, in words, or nothing if it covers all days since the first trade."""
+    return ranges.past(report.get(name).get("range"), before)
+
+
 def headline(report):
     """The whole report in one sentence."""
     yours = report.get("benchmarks").get("rows", {}).get("account")
@@ -242,7 +256,7 @@ def headline(report):
     if other:
         ahead = yours["return"] - other["return"]
         text += f", {points(ahead)} {'ahead of' if ahead >= 0 else 'behind'} {name}" if abs(ahead) >= 0.0005 else f", the same as {name}"
-    return text
+    return text + span(report, "benchmarks", " over the ")
 
 
 def highlights(report):
@@ -361,7 +375,7 @@ def facts(report):
     """The account in single numbers: (name, value, kind)."""
     account, rows = report.account, report.get("benchmarks").get("rows", {})
     yours, (name, other) = rows.get("account") or {}, benchmark(report)
-    found = [("Account value", account["total"], "money"), ("Total profit", account["return"], "gain"), ("Return", yours.get("return"), "change")]
+    found = [("Account value", account["total"], "money"), ("Total profit", account["return"], "gain"), ("Return" + span(report, "benchmarks", ", "), yours.get("return"), "change")]
     if other:
         found += [(f"{name} over the same days", other["return"], "change"), (f"Difference from {name}, percentage points", (yours["return"] - other["return"]) * 100, "gain")]
     found += [("Money you put in", account["start"] + sum(c["amount"] for c in account["cash_changes"]), "money"), ("Cash", account["cash"], "money"), ("Realized profit", account["realized"], "gain"),
@@ -410,8 +424,10 @@ def daily_table(report):
     for key, label in (("yours", "Your account, below its high"), ("market", "SPY, below its high")):
         if key in falls.get("below", {}):
             below[label] = dict(zip(falls["times"], falls["below"][key]))
+    grown = [dict(zip(found.get("times", []), line)) for line in lines.values()]
+    days = sorted({*found.get("times", []), *(t for line in below.values() for t in line)})    # the two graphs can have other ranges
     return Table("Growth of 100", [("Date", "date"), *(("Your account" if n == "account" else n, "ratio") for n in lines), *((label, "change") for label in below)],
-                 [[day(t), *(line[i] * 100 for line in lines.values()), *(line.get(t) for line in below.values())] for i, t in enumerate(found.get("times", []))])
+                 [[day(t), *(line[t] * 100 if t in line else None for line in grown), *(line.get(t) for line in below.values())] for t in days])
 
 
 def moment(t):
@@ -428,7 +444,8 @@ def steps(found):
 def value_table(report, key):
     """key: days, hours or minutes. By day it also has the same money in each benchmark."""
     found, daily = report.get(key), key == "days"
-    others = {f"Same money in {n}": dict(zip(report.get("benchmarks").get("times", []), line)) for n, line in report.get("benchmarks").get("worth", {}).items() if n != "account"} if daily else {}
+    same = report.get("same") or report.get("benchmarks")
+    others = {f"Same money in {n}": dict(zip(same.get("times", []), line)) for n, line in same.get("worth", {}).items() if n != "account"} if daily else {}
     unit = key[:-1]
     rows = [[moment(p["time"]), p["value"], p["gain"], p["growth"] - 1, gain, part, *(line.get(p["time"]) for line in others.values())] for p, (gain, part) in zip(found.get("points", []), steps(found))]
     return Table(f"Your portfolio by {unit}", [("Date", "date") if daily else ("New York time", "minute"), ("Value", "money"), ("Gain or loss", "gain"), ("Gain or loss, %", "points"), (f"Change from the {unit} before", "gain"), (f"Change from the {unit} before, %", "points"),
@@ -445,10 +462,17 @@ def compared_table(report):
     return Table("Up or down compared with before", [("Compared with", "text"), ("Worth then", "money"), ("Gain or loss", "gain"), ("Gain or loss, %", "points")], rows, note)
 
 
+def graph_name(report, key):
+    """What the graph of minutes, hours or days shows: the range that was picked for it on the page."""
+    period = report.get(key).get("period") or {"minutes": "1d", "hours": "5d", "days": "all"}[key]
+    words = "Latest trading day" if period == "1d" else f"Past {period[:-1]} trading days" if period.endswith("d") else ranges.past(period).capitalize() or "Since your first trade"
+    return f"{words}, by {key[:-1]}"
+
+
 def range_table(report):
     """What stands out in the graph of each length, as the page shows it below the graph."""
     rows = []
-    for key, name in (("minutes", "Latest day, by minute"), ("hours", "Past 5 days, by hour"), ("days", "Since your first trade, by day")):
+    for key in ("minutes", "hours", "days"):
         found = report.get(key)
         if points := found.get("points"):
             changes, top, drop = steps(found)[1 if key == "days" else 0:], 1, 0
@@ -457,23 +481,24 @@ def range_table(report):
                 drop = min(drop, p["growth"] / top - 1)
             gains = [gain for gain, _ in changes] or [0]
             values = [p["value"] for p in points]
-            rows.append([name, found["base"], values[-1], points[-1]["gain"], points[-1]["growth"] - 1, max(values), min(values), max(gains), min(gains), drop])
+            rows.append([graph_name(report, key), found["base"], values[-1], points[-1]["gain"], points[-1]["growth"] - 1, max(values), min(values), max(gains), min(gains), drop])
     return Table("Each graph in numbers", [("Graph", "wide"), ("At the start", "money"), ("Worth now", "money"), ("Gain or loss", "gain"), ("Gain or loss, %", "points"), ("Highest", "money"), ("Lowest", "money"), ("Best step", "gain"), ("Worst step", "gain"), ("Biggest drop", "points")], rows,
                  "A step is one minute, hour or day of the graph.")
 
 
 def falls_table(report):
     rows = [[day(f["from"]), day(f["low"]), day(f["back"]), f["depth"], f["days_down"], f["days_up"], "Yes" if f["back"] else "Not yet"] for f in report.get("falls").get("falls", [])]
-    return Table("Biggest drops of your account", [("High before", "date"), ("Lowest point", "date"), ("Back at the high", "date"), ("Drop", "change"), ("Trading days down", "number"), ("Trading days back up", "number"), ("Recovered", "text")], rows)
+    return Table("Biggest drops of your account", [("High before", "date"), ("Lowest point", "date"), ("Back at the high", "date"), ("Drop", "change"), ("Trading days down", "number"), ("Trading days back up", "number"), ("Recovered", "text")], rows,
+                 f"Measured{words}, with highs counted from its start." if (words := span(report, "falls", " over the ")) else "")
 
 
 def rolling_table(report):
     rows = []
-    for span in report.get("falls").get("rolling", []):
-        if stats := span.get("stats", {}).get("yours"):
-            rows.append([span["name"], stats["latest"], stats["middle"], stats["best"], day(stats["best_day"]), stats["worst"], day(stats["worst_day"]), stats["positive"], span.get("beat")])
+    for length in (report.get("rolling") or report.get("falls")).get("rolling", []):
+        if stats := length.get("stats", {}).get("yours"):
+            rows.append([length["name"], stats["latest"], stats["middle"], stats["best"], day(stats["best_day"]), stats["worst"], day(stats["worst_day"]), stats["positive"], length.get("beat")])
     return Table("Returns over every stretch of time", [("Length", "text"), ("Latest", "change"), ("Typical", "change"), ("Best", "change"), ("Best ended", "date"), ("Worst", "change"), ("Worst ended", "date"), ("Made money", "percent"), ("Beat SPY", "percent")], rows,
-                 "Every possible stretch of that length, one starting each day. The last two columns are parts of all stretches.")
+                 f"Every possible stretch of that length{span(report, 'rolling', ' in the ')}, one starting each day. The last two columns are parts of all stretches.")
 
 
 def allocation_tables(report):
@@ -942,8 +967,17 @@ def world_table(report):
     return Table("World indexes", [("Index", "text"), ("Region", "text"), ("Place", "text"), ("Latest", "value"), *((n, "change") for n, _ in SPANS), ("Date", "date")], rows, "In each index's own currency. Most leave out dividends.")
 
 
+def vix_range(report):
+    """The points of the VIX over the range picked on the Market tab, and that range."""
+    points = (report.get("market").get("volatility") or {}).get("history", [])
+    days = [p["time"] for p in points]
+    period = ranges.usable(days, report.ranges.get("vix") or "1y")    # as the page starts
+    return points[ranges.start_of(days, period):], period
+
+
 def vix_table(report):
-    return Table("VIX", [("Date", "date"), ("VIX", "ratio")], [[day(p["time"]), p["value"]] for p in (report.get("market").get("volatility") or {}).get("history", [])])
+    points, period = vix_range(report)
+    return Table("VIX", [("Date", "date"), ("VIX", "ratio")], [[day(p["time"]), p["value"]] for p in points], (ranges.past(period).capitalize() or "All days there are") + ".")
 
 
 def at(line, when):
@@ -1002,25 +1036,34 @@ def published(report, keys, *paces):
     return [(f"{code}_{key}", f"{place} {called}") for key, called in keys for code, place in report.places.items() if economy_line(report, code, key) and (not paces or every(report, code, key) in paces)]
 
 
+def economy_start(report, otherwise=date.min):
+    """The first day of the Economy tab's charts, or otherwise if nothing was picked."""
+    try:
+        years = int(report.ranges["economy"])
+        return (pd.Timestamp(report.made.date()) - pd.DateOffset(years=years)).date() if 0 < years <= 50 else otherwise
+    except (KeyError, TypeError, ValueError):
+        return otherwise
+
+
 def month_figures(report):
-    """The past year of the monthly figures."""
+    """The monthly figures over the time that the Economy tab shows, or else the past year."""
     names, jobs = published(report, (("cpi", "inflation"), ("core", "core inflation"), ("unemployment", "unemployment")), "month"), published(report, (("new_jobs", "new jobs, thousands"),), "month")
-    rows = [[f"{month:%b %Y}", *(None if (v := values.get(n)) is None else v / 100 for n, _ in names), *(values.get(n) for n, _ in jobs)] for month, values in month_grid(report)]
-    rows = [row for row in rows if any(c is not None for c in row[1:])][-12:]
+    rows = [[f"{month:%b %Y}", *(None if (v := values.get(n)) is None else v / 100 for n, _ in names), *(values.get(n) for n, _ in jobs)] for month, values in month_grid(report) if month >= economy_start(report)]
+    rows = [row for row in rows if any(c is not None for c in row[1:])][-12 if "economy" not in report.ranges else 0:]
     return Table("Month by month", [("Month", "text"), *((label, "yield") for _, label in names), *((label, "jobs") for _, label in jobs)], rows, "Core inflation leaves out food and energy. An empty cell isn't published yet.")
 
 
 def growth_table(report):
     names = published(report, (("gdp_year", "past year"), ("gdp", "quarter at a yearly rate")), "quarter")
     lines = {n: dict(economy_line(report, *n.split("_", 1))) for n, _ in names}
-    rows = [[quarter(d), *(None if (v := lines[n].get(d)) is None else v / 100 for n, _ in names)] for d in sorted({d for line in lines.values() for d in line})[-12:]]
+    rows = [[quarter(d), *(None if (v := lines[n].get(d)) is None else v / 100 for n, _ in names)] for d in sorted({d for line in lines.values() for d in line if day(d) >= economy_start(report)})[-12 if "economy" not in report.ranges else 0:]]
     return Table("Economic growth by quarter", [("Quarter", "text"), *((label, "change") for _, label in names)], rows, "After inflation.")
 
 
 def history_table(report):
-    """Ten years by month, for the charts. They start in a January, so that the years on the axis are where they belong."""
+    """By month, for the charts: the time that the Economy tab shows, or else ten years. Those start in a January, so that the years on the axis are where they belong."""
     names = published(report, HISTORY)
-    rows = [[month, *(None if (v := values.get(n)) is None else v / 100 for n, _ in names)] for month, values in month_grid(report) if month.year > report.made.year - 10]
+    rows = [[month, *(None if (v := values.get(n)) is None else v / 100 for n, _ in names)] for month, values in month_grid(report) if month >= economy_start(report, date(report.made.year - 9, 1, 1))]
     return Table("Economy by month", [("Month", "date"), *((label, "yield") for _, label in names)], [row for row in rows if any(c is not None for c in row[1:])])
 
 

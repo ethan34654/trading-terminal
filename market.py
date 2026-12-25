@@ -85,9 +85,9 @@ def read_stock(q, sector):
 
 
 def fetch_prices(symbol):
-    """Two years of daily closes as {date: close}, and the same with dividends added back."""
+    """Two years of daily closes, or ten of the VIX, as {date: close}, and the same with dividends added back."""
     ticker = yf.Ticker(symbol)
-    data = with_todays_close(ticker, ticker.history(period="2y", auto_adjust=False))
+    data = with_todays_close(ticker, ticker.history(period="10y" if symbol == VIX else "2y", auto_adjust=False))
     data = data if data.empty else sound(data, ["Close"], symbol)
     if data.empty:
         raise ValueError(f"No prices for {symbol}")
@@ -201,11 +201,12 @@ def volatility(prices):
     """How much the market moves and is expected to move, or None without the VIX."""
     if VIX not in prices:
         return None
-    vix = list(prices[VIX]["close"].items())[-YEAR_DAYS:]
+    every = list(prices[VIX]["close"].items())
+    vix = every[-YEAR_DAYS:]
     levels = [v for _, v in vix]
     result = {"date": vix[-1][0], "vix": levels[-1], "change": levels[-1] - levels[-2] if len(levels) > 1 else None,
               "rank": rank(levels) if len(levels) > 100 else None, "daily": levels[-1] / sqrt(YEAR_DAYS),
-              "history": [{"time": d, "value": v} for d, v in vix], "vix_3m": None, "nasdaq": None, "actual": None}
+              "history": [{"time": d, "value": v} for d, v in every], "vix_3m": None, "nasdaq": None, "actual": None}
     for name, symbol in (("vix_3m", VIX_3M), ("nasdaq", NASDAQ_VIX)):
         if symbol in prices:
             result[name] = list(prices[symbol]["close"].values())[-1]

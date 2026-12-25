@@ -19,7 +19,8 @@ import currencies
 import portfolios
 import short_rate
 from metrics import FUND, YEAR, beta, sharpe, sortino, volatility
-from performance import MARKET_TIME, same_money
+from performance import MARKET_TIME, same_money, within
+from ranges import possible, usable
 from trails import account as how, traced
 from yahoo import OLD_PRICE_DAYS, plain_days, sound, with_todays_close
 from shared import add_script
@@ -179,11 +180,15 @@ def benchmarks_router(connect, performance):
 
     @router.get("/api/benchmarks")
     @traced(how.benchmarks)
-    def compare():
+    def compare(period: str = "all"):
         with closing(connect()) as con:
             picked = chosen(con)
         about = {"picked": picked, "library": LIBRARY, "most": MOST, "about": {n: ABOUT.get(n, "Picked by you") for n in picked}}
         points = performance()["points"]
+        days = [p["time"] for p in points]
+        period = usable(days, period)
+        about |= {"range": period, "ranges": possible(days)}
+        points = within(points, period)
         return {**about, **(against_funds(points, picked) if len(points) > 1 else {"days": 0, "rows": {}})}
 
     @router.put("/api/benchmarks")

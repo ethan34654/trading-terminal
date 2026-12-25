@@ -58,10 +58,11 @@
   const looks = new Map();    // {name: its place in LOOKS}, so a benchmark keeps its color when you add or drop another
   let inMoney = false;    // whether the graph shows what each is worth instead of its return
   try { inMoney = localStorage.getItem("benchUnit") === "money"; } catch { /* starts with percent */ }
+  const range = timeRanges.make("performance", $("benchChart"), {all: "Since your first trade", few: "Shorter ranges appear as your history grows.", draw: () => updateFunds()});    // the same range as the graph with the S&P 500, which is the other view of this section
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   function makeChart() {
-    chart = newChart($("benchChart"), {label: "Your account and the benchmarks you picked, since your first trade", axis: n => inMoney ? accountMoney(n, 0) : `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
+    chart = newChart($("benchChart"), {label: "Your account and the benchmarks you picked", axis: n => inMoney ? accountMoney(n, 0) : `${n > 0 ? "+" : ""}${fixed(n, 1)}%`});
     const line = (color, lineWidth, dashed) => chart.addLineSeries({color, lineWidth, lineStyle: dashed ? 2 : 0, priceLineVisible: false});
     fundLines = LOOKS.map(({color, dashed}) => line(color, 2, dashed));
     accountLine = line(ACCOUNT, 3);    // last, so it is on top
@@ -94,8 +95,8 @@
     $("benchKey").innerHTML = Object.keys(shown.lines).map(name => `<span>${named(name)}</span>`).join("");
     chart.timeScale().fitContent();
     showDay(-1);
-    graphs.add($("benchChart"), () => graphs.lines({title: inMoney ? "Your account and the same money in each benchmark" : "Your account and the benchmarks you picked", account: true, source: "Yahoo Finance",
-      y: inMoney ? `Value, ${shownPortfolio.currency}` : "Return since your first trade, %", kind: inMoney ? "money" : "yield"},
+    graphs.add($("benchChart"), () => graphs.lines({title: (inMoney ? "Your account and the same money in each benchmark" : "Your account and the benchmarks you picked") + (range.past && `, ${range.past}`), account: true, source: "Yahoo Finance",
+      y: inMoney ? `Value, ${shownPortfolio.currency}` : `Return since ${range.used === "all" ? "your first trade" : day(shown.times[0])}, %`, kind: inMoney ? "money" : "yield"},
       Object.entries(shown.lines).map(([name, line]) => ({name: name === "account" ? "Your account" : name, points: graphs.zip(shown.times, inMoney ? shown.worth[name] : line.map(v => v - 1))}))));
   }
   $("benchUnit").onclick = e => {
@@ -107,6 +108,7 @@
 
   function drawFunds(r) {
     drawPicks(r);
+    range.offer(r.ranges, r.range);
     $("benchBody").hidden = !r.days;
     if (!r.days) {
       $("benchNote").textContent = "Nothing to compare yet. This starts the trading day after your first trade.";
@@ -115,8 +117,8 @@
     shown = r;
     const funds = Object.keys(r.rows).filter(name => name !== "account"), own = r.rows.account.return;
     const beaten = funds.filter(name => own > r.rows[name].return);
-    $("benchHead").textContent = !funds.length ? `Your account returned ${percent(own)}.`
-      : `Your account returned ${percent(own)}, ` + (beaten.length === funds.length ? `more than ${list(funds, "and")}.`
+    $("benchHead").textContent = !funds.length ? `Your account returned ${percent(own)}${range.over}.`
+      : `Your account returned ${percent(own)}${range.over}, ` + (beaten.length === funds.length ? `more than ${list(funds, "and")}.`
         : beaten.length ? `more than ${list(beaten, "and")} but not ${list(funds.filter(f => !beaten.includes(f)), "or")}.` : `less than ${list(funds, "and")}.`);
     const enough = r.days >= r.min_days;
     const row = (name, title, about) => {
@@ -130,11 +132,12 @@
       [row("account", "Your account", "Cash included"), ...funds.map(name => row(name, safe(name), safe(r.about[name])))]);
     chooseLooks(funds);
     drawChart();
-    $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, the last close before your first trade. ` +
+    $("benchNote").textContent = `${r.days} trading ${r.days === 1 ? "day" : "days"} since ${day(r.times[0])}, ${r.range === "all" ? "the last close before your first trade" : "where this range starts. The table counts from there too"}. ` +
       (enough ? `The ratios use a safe rate of ${(r.risk_free * 100).toFixed(2)}%, ${r.risk_free_day ? `the average ${r.risk_free_name} over that time` : "a stand-in because the interest rates weren't available"}. Under a few years chance can move them a lot. Beta is against SPY. `
-        : `Volatility, Sharpe, Sortino and beta of your own results appear after ${r.min_days} trading days, because fewer say almost nothing. Until then, Portfolio risk shows them for the stocks you hold today. `) +
+        : `Volatility, Sharpe, Sortino and beta of your own results need ${r.range === "all" ? "" : "a range of "}at least ${r.min_days} trading days, because fewer say almost nothing. ${r.range === "all" ? "Until then" : "Meanwhile"}, Portfolio risk shows them for the stocks you hold today. `) +
       `Each benchmark's amounts are what your money would have become there, put in and taken out on the same days as yours. ` +
-      "Dividends count on every side, unless a line says otherwise. Cash you add or withdraw doesn't count as a return, so this can differ a little from the percentage above, which is your profit as part of the money you put in." +
+      "Dividends count on every side, unless a line says otherwise. Cash you add or withdraw doesn't count as a return, so this can differ a little from the percentage above, " +
+      `which is your profit ${r.range === "all" ? "" : "since your first trade "}as part of the money you put in.` +
       (shownPortfolio.currency === "USD" ? "" : ` Everything is counted in ${shownPortfolio.currency}, at each day's exchange rate.`) +
       (r.missing.length ? ` Yahoo had no usable prices for ${r.missing.join(", ")}.` : "");
   }
@@ -213,7 +216,7 @@
   async function updateFunds() {
     const id = ++latest;
     try {
-      const r = await api("/api/benchmarks");
+      const r = await api(`/api/benchmarks?period=${range.wanted}`);
       if (id !== latest) return;
       drawFunds(r);
       $("benchMsg").textContent = "";

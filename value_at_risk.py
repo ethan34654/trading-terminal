@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from metrics import FUND, YEAR
 from portfolio_risk import YAHOO, about_others, todays_mix
+from ranges import possible, start_of, usable
 from risk_positions import OPTION, option_gain, shares
 from shared import method
 
@@ -87,11 +88,17 @@ def chance_of(passed, days, expected):
     return float(chdtrc(1, max(2 * (best - fit), 0)))
 
 
-def check(daily, confidence):
-    """One-day limits set each day from the days before it only, and how often the next day passed them. None with too few days."""
+def check(daily, confidence, period="all"):
+    """One-day limits set each day from the days before it only, and how often the next day passed them. None with too few days.
+
+    period: how much of the tested days to look at. The limits themselves always come from all days before.
+    """
     tested = min(len(daily) - TEST_WINDOW, TEST_DAYS)
     if tested < FEWEST_TEST_DAYS:
         return None
+    days = [d.strftime("%Y-%m-%d") for d in daily.index[-tested:]]
+    period = usable(days, period, FEWEST_TEST_DAYS)
+    tested -= start_of(days, period)
     sd = pd.Series(running_sd(daily)[:-1], index=daily.index)
     lowest = lambda series: series.rolling(TEST_WINDOW).quantile(1 - confidence, interpolation="lower").shift(1)
     before = daily.rolling(TEST_WINDOW)
@@ -104,7 +111,7 @@ def check(daily, confidence):
         chance = chance_of(passed, tested, 1 - confidence)
         rows.append({"key": key, "name": METHODS[key], "passed": passed, "chance": chance,
                      "verdict": "fits" if chance >= UNLIKELY else "too calm" if passed > due else "too careful"})
-    return {"days": tested, "expected": due, "window": TEST_WINDOW, "rows": rows, "times": [d.strftime("%Y-%m-%d") for d in real.index],
+    return {"days": tested, "expected": due, "window": TEST_WINDOW, "range": period, "ranges": possible(days, FEWEST_TEST_DAYS), "rows": rows, "times": [d.strftime("%Y-%m-%d") for d in real.index],
             "returns": real.round(5).tolist(), "limits": {k: limits[k].tail(tested).round(5).tolist() for k in ("past", "now")}}
 
 
@@ -182,7 +189,7 @@ def risk_limits(holdings, total, years=5):
             "from": daily.index[0].strftime("%Y-%m-%d"), "to": daily.index[-1].strftime("%Y-%m-%d")}
 
 
-def measure(holdings, total, confidence=0.95, days=1, years=5):
+def measure(holdings, total, confidence=0.95, days=1, years=5, tested="all"):
     """The account's value at risk and expected shortfall, as parts of the account ("var", "shortfall") and as money.
 
     holdings, total: app.py's portfolio. The figures at the top level are those of the method "past".
@@ -207,7 +214,7 @@ def measure(holdings, total, confidence=0.95, days=1, years=5):
         "market": dict(zip(("var", "shortfall"), (max(x, 0.0) for x in beyond(market, confidence)))),
         "volatility_now": now, "volatility_usual": usual, "few": separate < FEWEST_PERIODS, "separate": separate,
         "bars": bars(results, var), "worst": worst_periods(results, days, returns[mix.weights.index].tail(len(daily)) * mix.weights, market, mix.of_options(days, last=len(daily))),
-        "check": check(every, confidence), "from": daily.index[0].strftime("%Y-%m-%d"), "to": last, "left_out": left_out,
+        "check": check(every, confidence, tested), "from": daily.index[0].strftime("%Y-%m-%d"), "to": last, "left_out": left_out,
         "limited_by": limited_by if len(returns) < years * YEAR else None,
         "method": method("Value at risk and expected shortfall",
                          "VaR = the smallest of the worst (1 − confidence) results. Expected shortfall = the average of those results. "

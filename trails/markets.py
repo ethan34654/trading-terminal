@@ -43,7 +43,8 @@ def market(r):
         day, points = v["date"], ("VIX", v["vix"], "number", PRICE, f"Cboe, through {YAHOO}", v["date"])
         index = {"kind": PRICE, "source": f"Cboe, through {YAHOO}", "as_of": day}
         out += [
-            figure("VIX", "The yearly swing of the S&P 500 that option prices expect over the next 30 days", notes=["About 1 day's move = VIX ÷ √252."], **index), figure("Compared with the past year", "Days of the past year with a lower VIX ÷ all days", [points], as_of=day),
+            figure("VIX", "The yearly swing of the S&P 500 that option prices expect over the next 30 days", notes=["About 1 day's move = VIX ÷ √252."], **index), figure("Compared with", "Days with a lower VIX ÷ all days before today, over the range of the graph", [points], as_of=day),
+            figure("Lowest and highest", "Of the closes in the range of the graph", **index),
             figure("Expected over the next 3 months", "Like the VIX, from options of the next 3 months (VIX3M)", **index), figure("VXN", "Like the VIX, for the Nasdaq 100", **index),
             figure("S&P 500, past 20 trading days", "Standard deviation of the daily changes × √252 × 100", source=YAHOO, as_of=day),
         ]
@@ -147,7 +148,7 @@ def curves(r):
 def spreads(r):
     rows = {x["name"]: detail(as_of=x["day"], notes=[f"Data since {x['since']}."]) for x in r["rows"]}
     base = {"source": "ICE BofA's bond indexes, through FRED", "rows": rows}
-    three = "Free data goes back three years only, so the highest and lowest are from those years."
+    three = "Of the time range picked above the graphs. Free data goes back three years only."
     return [figure("Yield", "Average yearly return of the group's bonds at today's prices", kind=PUBLISHED, **base), figure("Spread", "Average yield − yield of US Treasury bonds with the same length, without the value of early repayment", kind=PUBLISHED, **base),
             figure("In a month", "Spread now − a month earlier", **base), figure("In a year", "Spread now − a year earlier", **base), figure("Lowest", three, **base), figure("Highest", three, **base)]
 
@@ -249,7 +250,7 @@ def housing(r):
 def private_listed(r):
     base = {"source": CLOSES, "as_of": r["day"], **lacking(r["missing"])}
     group = "Average return of its members with dividends, each with the same money at the start"
-    return [*[figure(n, group, **base) for n in r["groups"].values()], figure("S&P 500", "Growth of SPY with dividends", **base), figure("1 year", "Growth over the past year, with dividends", **base), figure("3 years, per year", "Growth^(1 ÷ 3) − 1", **base), figure("5 years, per year", "Growth^(1 ÷ 5) − 1", **base),
+    return [*[figure(n, group, **base) for n in r["groups"].values()], figure("S&P 500", "Growth of SPY with dividends", **base), *[figure(n, "Growth over the range of the graph, with dividends", **base) for n in ("The past", "This year")], figure("1 year", "Growth over the past year, with dividends", **base), figure("3 years, per year", "Growth^(1 ÷ 3) − 1", **base), figure("5 years, per year", "Growth^(1 ÷ 5) − 1", **base),
             figure("Biggest drop", "Low ÷ the high before it − 1", **base), figure("Volatility", SWINGS, **base), figure("Beta", "Covariance with SPY's returns ÷ variance of SPY's returns", **base), figure("Dividend yield", "A year of dividends ÷ price", source=YAHOO), figure("Price to book", "Price ÷ (assets − debts) per share", source=YAHOO)]
 
 

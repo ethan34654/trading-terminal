@@ -3,11 +3,14 @@
   const {add, day, pct, signed, notes, leftOut, others, stat, lineChart, YOURS, MARKET} = analytics;
 
   const controls = id => `<div class="row anControls">
-    <label>Show<select id="${id}Of"><option value="mix">Today's mix on past prices</option><option value="account">My account since its first trade</option></select></label>
+    <label>Show<select id="${id}Of"><option value="mix">Today's mix on past prices</option><option value="account">My account's own history</option></select></label>
     <label id="${id}YearsBox">Past prices<select id="${id}Years"><option value="1">1 year</option><option value="3">3 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label>
   </div>`;
   const key = `<div class="key"><span><i style="background:${YOURS}"></i><span class="who"></span></span><span class="market"><i style="background:${MARKET}"></i>S&amp;P 500 (SPY)</span></div>`;
-  const load = id => () => api(`/api/drawdown?of=${$(`${id}Of`).value}&years=${$(`${id}Years`).value}`);
+  const load = id => () => api(`/api/drawdown?of=${$(`${id}Of`).value}&years=${$(`${id}Years`).value}&period=${ranges[id].wanted}`);
+  // Today's mix has its own list of years. The account's own history gets a list above the graph
+  const ranges = {};
+  const rangeOf = (id, view, box) => ranges[id] = timeRanges.make(`${id}Account`, box, {all: "Since your first trade", few: "Shorter ranges appear as your history grows.", draw: view.update});
   const who = id => $(`${id}Of`).value === "mix" ? "Today's mix" : "Your account";
   const lines = (id, r) => [...(r.market ? [{name: "S&P 500 (SPY)", values: r.market, color: MARKET}] : []), {name: who(id), values: r.yours, color: YOURS}];
   const sources = (id, r) => [
@@ -24,6 +27,7 @@
     };
   }
   function label(view, id, r) {
+    ranges[id].offer(r.ranges, r.range);
     view.box.querySelector(".who").textContent = who(id);
     view.box.querySelector(".market").hidden = !r.below.market;
   }
@@ -46,14 +50,15 @@
       chart ??= lineChart($("ddChart"), "How far below its last high the value was", i => {
         $("ddRead").textContent = i < 0 ? "Point at the chart to see a day." : `${day(down.times[i])}: ${who("dd").toLowerCase()} ${pct(-down.below.yours[i])} below its high${down.below.market ? `, S&P 500 ${pct(-down.below.market[i])}` : ""}`;
       });
-      chart(r.times, lines("dd", r.below), {title: `${name}: how far below its last high`, account: true, y: "Below the last high, %", source: "Yahoo Finance, with dividends"});
+      chart(r.times, lines("dd", r.below), {title: `${name}: how far below its last high${ranges.dd.past && `, ${ranges.dd.past}`}`, account: true, y: "Below the last high, %", source: "Yahoo Finance, with dividends"});
       const days = n => `${n} trading ${n === 1 ? "day" : "days"}`;
       table($("ddTable"), ["High", "Low", "Fall", "Way down", "Back at the high", "Way back"], r.falls.map(f =>
         `<tr><td>${day(f.from)}</td><td>${day(f.low)}</td><td class="down">${pct(f.depth)}</td><td>${days(f.days_down)}</td><td>${f.back ? day(f.back) : "Not yet"}</td><td>${f.back ? days(f.days_up) : ""}</td></tr>`),
         "No falls of 1% or more.");
-      $("ddNotes").innerHTML = notes(["Measured at each day's close. A fall of 50% needs a rise of 100% to get back.", ...sources("dd", r)]);
+      $("ddNotes").innerHTML = notes([`Measured at each day's close${ranges.dd.used === "all" ? "" : ", with highs counted from the start of the range"}. A fall of 50% needs a rise of 100% to get back.`, ...sources("dd", r)]);
     }
   });
+  rangeOf("dd", falls, $("ddChart"));
   listen("dd", falls);
 
   // ---------------------------------------------------------------- rolling returns
@@ -89,9 +94,11 @@
       const p = picked();
       $("rrRead").textContent = i < 0 ? "Point at the chart to see a day." : `${p.name} to ${day(p.times[i])}: ${who("rr").toLowerCase()} ${signed(p.lines.yours[i])}${p.lines.market ? `, S&P 500 ${signed(p.lines.market[i])}` : ""}`;
     });
-    moving(p.times, lines("rr", p.lines), {title: `${who("rr")}: returns over ${p.name}`, account: true, y: `Return over ${p.name}, %`, x: "Day the period ended", source: "Yahoo Finance, with dividends"});
+    moving(p.times, lines("rr", p.lines), {title: `${who("rr")}: returns over ${p.name}${ranges.rr.past && `, ${ranges.rr.past}`}`, account: true, y: `Return over ${p.name}, %`, x: "Day the period ended", source: "Yahoo Finance, with dividends"});
   }
   setup.boxes("rrPeriod");
   $("rrPeriod").onchange = drawPeriod;
+  rangeOf("rr", roll, $("rrPeriod").closest(".row"));    // not at the graph, which hides when a range is too short for it
+  $("rrPeriod").closest(".row").append(ranges.rr.row);
   listen("rr", roll);
 })();

@@ -37,6 +37,7 @@ TEST_YEARS = (2, 5, 10)
 MOST_MODELS = 5          # as many as the chart has colors for
 MIN_TESTS = 20           # with fewer, a difference between two models says more about luck
 CLEAR_T = 2.0            # t statistic from which a difference counts as clear, about 95% certain
+SHOWN_DAYS = 5 * YEAR    # of past prices next to the forecasts
 MARKET = "SPY"           # its days are the trading days of a portfolio
 PORTFOLIO = "Your portfolio"
 KEEP_RUNS = 10
@@ -284,7 +285,7 @@ def compare(symbol, kind, horizon, years, keys, prices, extra, safe, progress=la
     base_errors = np.abs(np.subtract(base["test"]["predicted"], base["test"]["actual"]))
     for r in results:
         r["against"] = None if r is base else against(np.abs(np.subtract(r["test"]["predicted"], r["test"]["actual"])), base_errors)
-    shown = prices.iloc[-max(120, 2 * horizon):]
+    shown = prices.iloc[-SHOWN_DAYS:]    # the page shows the part you pick
     returns = np.log(prices.Close).diff()
     stamp = lambda index: [d.strftime("%Y-%m-%d") for d in index]
     rows = np.concatenate([np.arange(d + 1, d + 1 + horizon) for d in days])

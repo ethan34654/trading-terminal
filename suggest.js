@@ -52,24 +52,28 @@ const ideaCard = (() => {
   let latest = 0;    // so an older, slower reply can't replace a newer one
 
   // The past year as a line, in the space that a short list of weaknesses leaves
-  function yearLine({symbol, year, currency = "USD"}) {
+  // range: the list's time range. cutYears has cut the lines to it before
+  function cutYears(range, items) {
+    range.cuts(items.map(i => graphs.zip(i.year_days || [], i.year || []))).forEach((points, i) => Object.assign(items[i], {line: points.map(p => p[1]), line_days: points.map(p => p[0])}));
+  }
+  function yearLine({symbol, line: year, line_days: days, currency = "USD"}) {
     const money = n => inCurrency(n, currency);
     if (!year || year.length < 2) return "";
     const low = Math.min(...year), high = Math.max(...year), grid = roundTicks(low, high, 3), y = v => (grid.high - v) / (grid.high - grid.low) * 100, rose = year.at(-1) >= year[0];
     const points = year.map((c, i) => `${(i / (year.length - 1) * 400).toFixed(1)},${y(c).toFixed(1)}`);
     return `<div class="ideaYear"><div class="ideaPlot" data-year="${symbol}"><div class="ideaAxis" aria-hidden="true">${grid.ticks.map(v => `<span>${money(v)}</span><b style="top:${y(v)}%">${money(v)}</b>`).join("")}</div><svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="${symbol} went from ${money(year[0])} to ${money(year.at(-1))}, between ${money(low)} and ${money(high)}">
         ${plotBox(0, 0, 400, 100, [100, 200, 300], grid.ticks.map(y))}<path d="M0,100L${points.join("L")}L400,100Z" fill="var(--${rose ? "up" : "down"})" opacity=".12"/><polyline points="${points.join(" ")}" fill="none" stroke="var(--${rose ? "up" : "down"})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg></div>
-      <div><span>A year ago ${money(year[0])}</span><span>Low ${money(low)}, high ${money(high)}</span><span>Now ${money(year.at(-1))}</span></div></div>`;
+      <div><span>${day(days[0])} ${money(year[0])}</span><span>Low ${money(low)}, high ${money(high)}</span><span>Now ${money(year.at(-1))}</span></div></div>`;
   }
 
   const fact = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
   const list = (title, items, none, more = "") => `<div><h4>${title}</h4><ul>${(items.length ? items : [none]).map(x => `<li>${safe(x)}</li>`).join("")}</ul>${more}</div>`;
 
   // The line above each of these graphs, with its button for an Excel file. items: what the cards in the list were drawn from
-  function nameYears(box, items) {
+  function nameYears(box, items, range) {
     for (const plot of box.querySelectorAll("[data-year]")) {
-      const {symbol, year, year_days: days, currency = "USD"} = items.find(i => i.symbol === plot.dataset.year);
-      graphs.add(plot, () => graphs.lines({title: `${symbol} price, past year`, symbols: [symbol], y: `Closing price, ${currency}`, kind: "price", source: "Yahoo Finance"}, [{name: "Closing price", points: graphs.zip(days, year)}]));
+      const {symbol, line: year, line_days: days, currency = "USD"} = items.find(i => i.symbol === plot.dataset.year);
+      graphs.add(plot, () => graphs.lines({title: `${symbol} price, ${range.past || "the past year"}`, symbols: [symbol], y: `Closing price, ${currency}`, kind: "price", source: "Yahoo Finance"}, [{name: "Closing price", points: graphs.zip(days, year)}]));
     }
   }
 
@@ -103,12 +107,16 @@ const ideaCard = (() => {
     return `${count(r.passed, "stock")} passed the rules, but none fits your ${cashOf(r.cash)} and the ${pct(r.rules.max_weight)} limit per stock.`;
   }
 
+  let last = null;
+  const range = timeRanges.make("ideas", $("ideasList"), {all: "1 year", label: "Small charts show", draw: () => draw(last)});
   function draw(r) {
+    last = r;
+    cutYears(range, r.ideas);
     const open = [...$("ideasList").querySelectorAll("details[open]")].map(d => d.dataset.about);
     const place = $("ideasList").scrollTop;    // a refresh shouldn't move the list while it's being read
     $("ideasHead").textContent = heading(r);
     $("ideasList").innerHTML = r.ideas.map(card).join("");
-    nameYears($("ideasList"), r.ideas);
+    nameYears($("ideasList"), r.ideas, range);
     $("ideasList").querySelectorAll("details").forEach(d => d.open = open.includes(d.dataset.about));
     $("ideasList").hidden = !r.ideas.length;
     $("ideasList").scrollTop = place;
@@ -152,5 +160,5 @@ const ideaCard = (() => {
   document.addEventListener("traded", update);
   document.addEventListener("cashchanged", update);
   update();
-  return {yearLine, nameYears, fact, list, count};
+  return {cutYears, yearLine, nameYears, fact, list, count};
 })();

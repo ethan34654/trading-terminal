@@ -4,6 +4,7 @@
 (() => {
   const {whenOpen, section, tile, times} = alternatives;
   const {BLUE, ORANGE, TEAL, GRAY, keyOf, timeline} = bonds;
+  const upper = text => text[0].toUpperCase() + text.slice(1);
   const LOOKS = {firms: BLUE, funds: ORANGE, lenders: TEAL, SPY: GRAY};
   section(`
     <h2>Listed private equity</h2>
@@ -11,27 +12,32 @@
     <div id="listedMsg" role="status">Loading five years of prices…</div>
     <div id="listedOut" hidden>
       <div class="facts" id="listedFacts"></div>
-      <h3>$100 split evenly over each group, five years ago</h3><div class="key" id="listedKey"></div><div class="altLine" id="listedLines"></div><div class="read"></div>
+      <h3 id="listedTitle"></h3><div class="key" id="listedKey"></div><div class="altLine" id="listedLines"></div><div class="read"></div>
       <div class="wide"><table id="listedTable" style="min-width:820px"></table></div>
       <p class="note" id="listedHow"></p>
       <p class="note">The names were picked by hand: large ones that trade every day. Firms earn fees from the funds they run, so their shares can move quite differently from what is inside those funds. Price to book compares a fund's price with what it says its investments are worth: 0.8× means that you pay 80 cents for each dollar. It is left out where Yahoo's price and book value are in different currencies.</p>
     </div>`);
   const lines = timeline($("listedLines"), "Growth of 100 dollars in each group and the S&P 500", v => `$${fixed(v, 0)}`);
-  whenOpen($("listedMsg"), async () => {
-    const r = await api("/api/private/listed"), here = Object.keys(r.lines);
+  let found = null;
+  const range = timeRanges.make("listed", $("listedLines"), {all: "5 years", draw: () => draw()});
+  whenOpen($("listedMsg"), async () => { found = await api("/api/private/listed"); draw(); }, 6 * 3600 * 1000);
+  function draw() {
+    const r = found, here = Object.keys(r.lines), cut = range.cuts(here.map(key => r.lines[key].rows));
+    const rowsOf = Object.fromEntries(here.map((key, i) => [key, cut[i].map(([d, v]) => [d, v / cut[i][0][1] * 100])])), over = range.past || "the past 5 years";    // each starts at $100
+    $("listedTitle").textContent = `What $100 split evenly over each group on ${day(cut[0][0][0])} became`;
     const name = key => r.groups[key] || "S&P 500";
     $("listedMsg").textContent = r.missing.length ? `Yahoo didn't send ${r.missing.join(", ")}.` : "";
     $("listedOut").hidden = false;
-    $("listedFacts").innerHTML = here.map(key => { const rows = r.lines[key].rows, grown = rows.at(-1)[1] / rows[0][1]; return tile(safe(name(key)), change(grown - 1, 0), `In five years${key === "SPY" ? "" : `, ${r.lines[key].members.length} of them`}`); }).join("");
+    $("listedFacts").innerHTML = here.map(key => { const grown = rowsOf[key].at(-1)[1] / 100; return tile(safe(name(key)), change(grown - 1, range.used === "all" ? 0 : 1), `${upper(over)}${key === "SPY" ? "" : `, ${r.lines[key].members.length} of them`}`); }).join("");
     $("listedKey").innerHTML = keyOf(here.map(key => [safe(name(key)), LOOKS[key]]));
-    lines(here.map(key => ({name: name(key), color: LOOKS[key], rows: r.lines[key].rows})), {title: "Growth of $100 in listed private equity", y: "Worth, USD", kind: "price", source: "Yahoo Finance"});
-    const row = (x, title, book) => `<tr><td>${title}</td><td>${change(x.year)}</td><td>${change(x.three)}</td><td>${change(x.five)}</td><td>${change(x.drop, 0)}</td><td>${pct(x.volatility, 0)}</td><td>${x.beta == null ? "n/a" : fixed(x.beta, 2)}</td><td>${x.yield ? pct(x.yield) : "–"}</td><td>${book ? times(book, 2) : "–"}</td></tr>`;
-    table($("listedTable"), ["Name", "1 year", "3 years, per year", "5 years, per year", "Biggest drop", "Volatility", "Beta", "Dividend yield", "Price to book"], [
-      ...Object.keys(r.groups).flatMap(group => [`<tr><td colspan="9" style="color:var(--act);font-size:12px;font-weight:600;padding-top:14px">${safe(r.groups[group])}</td></tr>`,
+    lines(here.map(key => ({name: name(key), color: LOOKS[key], rows: rowsOf[key]})), {title: `Growth of $100 in listed private equity, ${over}`, y: "Worth, USD", kind: "price", source: "Yahoo Finance"});
+    const row = (x, title, book) => `<tr><td>${title}</td><td>${change(x.ranges[range.used]?.return)}</td><td>${change(x.year)}</td><td>${change(x.three)}</td><td>${change(x.five)}</td><td>${change(x.ranges[range.used]?.drop, 0)}</td><td>${pct(x.volatility, 0)}</td><td>${x.beta == null ? "n/a" : fixed(x.beta, 2)}</td><td>${x.yield ? pct(x.yield) : "–"}</td><td>${book ? times(book, 2) : "–"}</td></tr>`;
+    table($("listedTable"), ["Name", upper(over), "1 year", "3 years, per year", "5 years, per year", `Biggest drop, ${over}`, "Volatility", "Beta", "Dividend yield", "Price to book"], [
+      ...Object.keys(r.groups).flatMap(group => [`<tr><td colspan="10" style="color:var(--act);font-size:12px;font-weight:600;padding-top:14px">${safe(r.groups[group])}</td></tr>`,
         ...r.rows.filter(x => x.group === group).map(x => row(x, `<button type="button" class="link" data-show="${x.symbol}" title="Open this stock">${safe(x.name)}</button><small>${x.symbol}</small>`, x.book))]),
       row(r.market, "<b>S&amp;P 500</b><small>SPY, for comparison</small>")]);
     $("listedHow").textContent = `${r.method} Up to ${day(r.day)}.`;
-  }, 6 * 3600 * 1000);
+  }
   $("listedTable").onclick = e => { if (e.target.dataset.show) openChart(e.target.dataset.show); };
 })();
 

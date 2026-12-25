@@ -304,8 +304,8 @@ const bonds = (() => {
     <p>How much more US-dollar company bonds pay than government bonds, by credit rating. Spreads widen when investors worry about defaults.</p>
     <div id="spreadMsg" role="status">Loading the spreads. The first time takes about 15 seconds…</div>
     <div id="spreadBody" hidden>
-      <div class="bondPair">
-        <div><h3>Now, against the past three years</h3><div class="key">${keyOf([["Now", BLUE, "block"], ["A year earlier", "var(--text)"], ["Range of three years", "var(--edge)", "block"]])}</div>
+      <div class="bondPair" id="spreadPair">
+        <div><h3 id="spreadRangeTitle"></h3><div class="key">${keyOf([["Now", BLUE, "block"], ["A year earlier", "var(--text)"], ["Lowest to highest", "var(--edge)", "block"]])}</div>
           <div class="bondPlot" id="spreadRange" style="height:300px"></div><div class="read"></div></div>
         <div><h3>Over time</h3><select id="spreadLine" aria-label="Which bonds"></select><div class="bondLine" id="spreadChart" style="margin-top:8px"></div><div class="read"></div></div>
       </div>
@@ -320,10 +320,23 @@ const bonds = (() => {
     </div>`);
   const message = $("spreadMsg"), range = plot($("spreadRange"), "Spread of each rating now, a year earlier and its range. The numbers are in the table below"), bars = plot($("industryPlot"), "Spread by industry");
   const line = timeline($("spreadChart"), "Spread over time", v => `${fixed(v, 2)}`);
-  let found = null, industries = null;
+  let found = null, industries = null, ratings = [];
+  // One range for both charts and the table. It offers what the line in the right chart can fill, which for Moody's is decades
+  const years = timeRanges.make("spreads", $("spreadPair"), {all: "All years there are", draw: () => drawSpreads()});
 
+  function drawSpreads() {
+    const own = years.cut(found.lines[$("spreadLine").value]), last = own.at(-1)[0];
+    ratings = found.rows.map(r => {
+      const line = found.lines[r.name], used = years.used === "all" ? line : line.slice(timeRanges.startOf(line, timeRanges.since(last, years.used))), values = used.map(p => p[1]), sorted = values.toSorted((a, b) => a - b);
+      return {...r, low: sorted[0], high: sorted.at(-1), since: used[0][0], wider: values.filter(v => v < r.now).length / values.length, middle: sorted[Math.floor(sorted.length / 2)]};
+    });
+    $("spreadRangeTitle").textContent = `Now, and the range since ${day(ratings[0].since)}`;
+    drawRange();
+    drawLine(own);
+    drawNumbers();
+  }
   function drawRange() {
-    const rows = found.rows.filter(r => !r.group), top = Math.max(...rows.map(r => r.high));
+    const rows = ratings.filter(r => !r.group), top = Math.max(...rows.map(r => r.high));
     let slot = 1;
     range.idle = "In percentage points above government bonds. Point at a rating for its numbers.";
     range.draw = (W, H) => {
@@ -339,12 +352,12 @@ const bonds = (() => {
     };
     range.point = (_, y) => { const r = rows[Math.floor(y / slot)]; return r ? `${r.name}: ${fixed(r.now, 2)} points now, ${r.year == null ? "" : `${fixed(r.year, 2)} a year earlier, `}between ${fixed(r.low, 2)} and ${fixed(r.high, 2)} since ${day(r.since)}` : ""; };
     range.again();
-    graphs.add($("spreadRange"), () => ({title: "Credit spreads by rating, now and over the past three years", y: "Spread over government bonds, percentage points", x: "Credit rating", chart: "column", plot: [1, 2, 3, 4], source: "ICE BofA bond indexes, from FRED",
+    graphs.add($("spreadRange"), () => ({title: `Credit spreads by rating, now and since ${day(rows[0].since)}`, y: "Spread over government bonds, percentage points", x: "Credit rating", chart: "column", plot: [1, 2, 3, 4], source: "ICE BofA bond indexes, from FRED",
       columns: [["Rating", "text"], ["Now", "number"], ["A year earlier", "number"], ["Lowest", "number"], ["Highest", "number"], ["Range since", "date"]], rows: () => rows.map(r => [r.name, r.now, r.year, r.low, r.high, r.since])}));
   }
-  function drawLine() {
-    const name = $("spreadLine").value, rows = found.lines[name], known = found.rows.find(r => r.name === name), values = rows.map(r => r[1]).toSorted((a, b) => a - b);
-    line([{name: "", color: BLUE, rows, average: known ? known.middle : values[Math.floor(values.length / 2)]}], {name: "Spread", title: `Credit spread over time: ${$("spreadLine").selectedOptions[0].textContent}`, y: "Spread over government bonds, percentage points",
+  function drawLine(rows) {
+    const name = $("spreadLine").value, known = ratings.find(r => r.name === name), values = rows.map(r => r[1]).toSorted((a, b) => a - b);
+    line([{name: "", color: BLUE, rows, average: known ? known.middle : values[Math.floor(values.length / 2)]}], {name: "Spread", title: `Credit spread over time: ${$("spreadLine").selectedOptions[0].textContent}${years.past && `, ${years.past}`}`, y: "Spread over government bonds, percentage points",
       source: /^Moody/.test(name) ? "Moody's, from FRED" : "ICE BofA bond indexes, from FRED"});
   }
   function drawIndustries() {
@@ -365,7 +378,7 @@ const bonds = (() => {
   }
   setup.later("spreadLine");
   setup.boxes("industryPick");
-  $("spreadLine").onchange = drawLine;
+  $("spreadLine").onchange = drawSpreads;
   $("industryPick").onchange = drawIndustries;
 
   whenOpen(message, async () => {
@@ -375,15 +388,16 @@ const bonds = (() => {
     const line = $("spreadLine").value;
     $("spreadLine").replaceChildren(...Object.keys(found.lines).map(n => new Option(/^Moody/.test(n) || /^All/.test(n) ? n : `Rated ${n}`, n)));
     if (found.lines[line]) $("spreadLine").value = line;
-    drawRange();
-    drawLine();
-    const all = found.rows.find(r => r.name === "All high yield");
-    if (all) $("spreadSays").textContent = `High-yield bonds pay ${fixed(all.now, 2)} points over Treasuries, wider than on ${Math.round(all.wider * 100)}% of days since ${day(all.since)}. ` +
-      (all.wider > 0.8 ? "Investors are more worried than usual for these years." : all.wider < 0.2 ? "Investors are calmer than usual for these years." : "That is within the usual range of these years.");
-    const move = (now, then) => then == null ? "<td>n/a</td>" : `<td>${points(now - then)}</td>`;
-    table($("spreadNumbers"), ["Rating", "Yield", "Spread", "In a month", "In a year", "Lowest", "Highest"], found.rows.map(r =>
-      `<tr><td>${r.name}${MEANS[r.name] ? `<small>${MEANS[r.name]}</small>` : ""}</td><td>${rate(r.yield)}</td><td>${fixed(r.now, 2)}</td>${move(r.now, r.month)}${move(r.now, r.year)}<td>${fixed(r.low, 2)}</td><td>${fixed(r.high, 2)}</td></tr>`));
+    drawSpreads();
   });
+  function drawNumbers() {
+    const all = ratings.find(r => r.name === "All high yield");
+    if (all) $("spreadSays").textContent = `High-yield bonds pay ${fixed(all.now, 2)} points over Treasuries, wider than on ${Math.round(all.wider * 100)}% of days since ${day(all.since)}. ` +
+      (all.wider > 0.8 ? "Investors are more worried than usual for that time." : all.wider < 0.2 ? "Investors are calmer than usual for that time." : "That is within the usual range of that time.");
+    const move = (now, then) => then == null ? "<td>n/a</td>" : `<td>${points(now - then)}</td>`;
+    table($("spreadNumbers"), ["Rating", "Yield", "Spread", "In a month", "In a year", `Lowest since ${day(ratings[0].since)}`, `Highest since ${day(ratings[0].since)}`], ratings.map(r =>
+      `<tr><td>${r.name}${MEANS[r.name] ? `<small>${MEANS[r.name]}</small>` : ""}</td><td>${rate(r.yield)}</td><td>${fixed(r.now, 2)}</td>${move(r.now, r.month)}${move(r.now, r.year)}<td>${fixed(r.low, 2)}</td><td>${fixed(r.high, 2)}</td></tr>`));
+  }
   whenOpen($("industryMsg"), async () => {
     industries = await api("/api/bonds/industries");
     $("industryMsg").textContent = "";

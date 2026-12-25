@@ -266,6 +266,14 @@ A graph of what your account was worth, in the Portfolio tab. One point is a min
 - **One price a day** is all there is for exchange rates, bonds, options and money in other currencies, so those change at the end of each day.
 - **It updates** every 3 minutes while it is on screen, every 15 at night and on weekends, and after a trade.
 
+### Time ranges of the line graphs
+
+Every line graph that shows change over time has a **Range** list, such as past week, past month, this year or past 5 years. A graph offers only the ranges it has numbers for.
+
+- **What is next to a graph follows it:** its totals, its table and its sentences are about the days on screen. Yearly tables and tables about today don't change.
+- **The Excel button** above the graph saves those same days, and so does the Excel report.
+- **Your choice is remembered** for each graph. The account against the S&P 500 and your benchmarks share one range.
+
 ### Your account against the indexes
 
 One section with two graphs. **S&P 500** and **All indexes** at the top switch between them.
@@ -874,7 +882,7 @@ Both are at the bottom of the Portfolio tab, and are about the portfolio that is
 - **Portfolio** covers performance next to your benchmarks, the value by day, hour and minute, bonds and money in other currencies, allocation, funds, risk, stress tests, correlation, attribution, other mixes, the outlook, dividends and dates, your journal, sell ideas, the tax estimate and valuations.
 - **Market** covers prices, sectors, the biggest moves, world indexes and headlines.
 - **Economy** puts the countries that are in "The economy now" next to each other: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
-- **It has what you see on the page when you make it.** That goes for the countries you added or removed, your benchmarks, the limits and views of the suggested mix, and the settings of range of outcomes, value at risk, liquidity, attribution, corporate actions and the market's company size. A setting that can't be used is left as the page starts.
+- **It has what you see on the page when you make it.** That goes for the countries you added or removed, your benchmarks, the range of each graph, the limits and views of the suggested mix, and the settings of range of outcomes, value at risk, liquidity, attribution, corporate actions and the market's company size. A setting that can't be used is left as the page starts.
 - **The tax estimate** is only in the report when you answered its questions on the page.
 - **Behind the numbers** says how each figure is worked out, where it comes from and how old it is, and has the values that the charts use.
 - **Your lists** are your holdings, trades, dividends and the rest. Totals and the holdings' values are formulas.
@@ -984,6 +992,7 @@ This project is for education only and is not investment advice.
 | `compare_chart.py`, `compare_chart.js` | Stocks and indexes as lines from the same start, and their section of the page |
 | `seasonality.py`, `seasonality.js` | How a stock did in each month, and its section of the page |
 | `technical.py`, `technical.js` | Technical analysis: the indicators, levels and trendlines on the price chart |
+| `ranges.py`, `time_ranges.js` | The time ranges of the line graphs, for the report and for the page |
 | `performance.py` | Daily account value and the S&P 500 comparison |
 | `portfolio_time.py`, `portfolio_time.js` | The account by minute, hour and day, and its section of the page |
 | `risk.py`, `risk.js` | The parts of the account by stock and sector, for the reports, and its biggest drop, with the Portfolio risk section of the page |
@@ -1084,6 +1093,7 @@ This project is for education only and is not investment advice.
 | `test_data_handling.py` | Checks of missing, impossible, old and jumping prices, failed downloads, and error messages |
 | `test_quality.py` | Checks of the data checks and the model record |
 | `test_portfolio_time.py` | Checks of the account by minute, hour and day, and of the same money in a benchmark |
+| `test_time_ranges.py` | Checks of the time ranges, and that numbers and the report follow them |
 | `test_report.py` | Checks of the Excel report |
 | `test_watch_alerts.py` | Checks of the alerts about estimated value, risk and announcements |
 | `test_platform_tools.py` | Checks of the newer alerts, calendar, transaction log, export and global search |

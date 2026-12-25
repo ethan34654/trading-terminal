@@ -42,6 +42,7 @@
       <div id="rivalKey" class="key"></div>
       <div id="rivalChart"></div>
       <div id="rivalDay" class="read"></div>
+      <div class="scroll" style="max-height:none" tabindex="0" role="region" aria-labelledby="rivalChartTitle"><table id="rivalRange" data-name="What $100 in each became"></table></div>
       <p class="note dim" id="rivalNote"></p>
     </div>`;
   $("panel-research").append(section);
@@ -129,9 +130,13 @@
   }
 
   // Performance over time
+  const range = timeRanges.make("rivals", $("rivalChart"), {draw: () => drawChart()});
+  let lines = [];    // [symbol, points] of the range, where every company starts at $100
 
   function drawChart() {
-    const lines = Object.entries(result.lines);
+    const cut = range.cuts(Object.values(result.lines));
+    lines = Object.keys(result.lines).map((symbol, i) => [symbol, cut[i].map(p => ({time: p.time, value: p.value / cut[i][0].value * 100}))]);
+    $("rivalRange").hidden = !lines.length;
     $("rivalChart").hidden = $("rivalKey").hidden = $("rivalDay").hidden = !lines.length;
     if (!lines.length) {
       $("rivalChartTitle").textContent = "There are no days with prices for all of these companies, so there is no chart.";
@@ -150,14 +155,19 @@
       return line;
     });
     chart.timeScale().fitContent();
-    graphs.add($("rivalChart"), () => graphs.lines({title: `What $100 in each became: ${lines.map(([s]) => s).join(", ")}`, symbols: lines.map(([s]) => s), y: "Worth, with dividends, USD", kind: "price", source: "Yahoo Finance"}, lines.map(([name, points]) => ({name, points: points.map(p => [p.time, p.value])}))));
+    graphs.add($("rivalChart"), () => graphs.lines({title: `What $100 in each became${range.over}: ${lines.map(([s]) => s).join(", ")}`, symbols: lines.map(([s]) => s), y: "Worth, with dividends, USD", kind: "price", source: "Yahoo Finance"}, lines.map(([name, points]) => ({name, points: points.map(p => [p.time, p.value])}))));
     $("rivalKey").innerHTML = lines.map(([s]) => `<span><i style="background:${colors[s]}"></i>${s}</span>`).join("");
+    table($("rivalRange"), ["Company", "$100 became", "Return", "Biggest drop"], lines.map(([s, points]) => {
+      let high = 0, drop = 0;
+      for (const {value} of points) { high = Math.max(high, value); drop = Math.min(drop, value / high - 1); }
+      return `<tr><td>${s}</td><td>${money(points.at(-1).value)}</td><td>${change(points.at(-1).value / 100 - 1)}</td><td>${pct(drop)}</td></tr>`;
+    }));
     showDay();
   }
 
   // Each company's value on the day under the pointer
   function showDay(time) {
-    const lines = Object.entries(result.lines), at = time ? lines[0][1].findIndex(p => p.time === time) : -1;
+    const at = time ? lines[0][1].findIndex(p => p.time === time) : -1;
     $("rivalDay").textContent = at < 0 ? "Point at the chart to see a day." : `${day(time)}: ${lines.map(([s, points]) => `${s} ${money(points[at].value)}`).join(", ")}`;
   }
 

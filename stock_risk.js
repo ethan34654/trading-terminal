@@ -127,8 +127,11 @@
   }).observe($("srDots"));
 
   // ---------------------------------------------------------------- beta over time
-  let moving = null, line = null;
-  function overTime(w, symbol) {
+  let moving = null, line = null, weeks = null;
+  const range = timeRanges.make("beta", $("srMoving"), {draw: () => overTime(...weeks)});
+  function overTime(found, symbol) {
+    weeks = [found, symbol];
+    const points = range.cut(graphs.zip(found.dates, found.values)), w = {dates: points.map(p => p[0]), values: points.map(p => p[1]), beta: found.beta};
     if (!moving) {
       moving = newChart($("srMoving"), {label: "Beta over the 2 years before each week", axis: n => fixed(n, 2)});
       line = moving.addLineSeries({color: "#e8b84a", lineWidth: 2, priceLineVisible: false});
@@ -145,7 +148,7 @@
     }
     line.setData(w.dates.map((time, i) => ({time, value: w.values[i]})));
     moving.timeScale().fitContent();
-    graphs.add($("srMoving"), () => graphs.lines({title: `${symbol} beta over time`, symbols: [symbol], y: "Beta, where the S&P 500 is 1", x: "2 years up to", at: ["2 years up to", "date"], kind: "ratio", source: "Yahoo Finance, by week"}, [{name: "Beta", points: graphs.zip(w.dates, w.values)}]));
+    graphs.add($("srMoving"), () => graphs.lines({title: `${symbol} beta over time${range.past && `, ${range.past}`}`, symbols: [symbol], y: "Beta, where the S&P 500 is 1", x: "2 years up to", at: ["2 years up to", "date"], kind: "ratio", source: "Yahoo Finance, by week"}, [{name: "Beta", points: graphs.zip(w.dates, w.values)}]));
     $("srMovingRead").textContent = "Point at the chart to see a week.";
     const first = w.values[0], now = w.beta;
     $("srOverSays").textContent = `Measured over the 2 years before each week. The thin line at 1 is the S&P 500. ${symbol} was at ${two(first)} in ${month(w.dates[0])} and is at ${two(now)} now` +

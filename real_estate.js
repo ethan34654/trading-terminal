@@ -225,20 +225,24 @@ const alternatives = (() => {
   const chart = (id, title, key) => `<div><h3>${title}</h3><div class="key">${keyOf(key)}</div><div class="altLine" id="${id}"></div><div class="read"></div></div>`;
   section(`
     <h2>Homes and commercial property</h2>
-    <p>House prices, mortgage rates and the state of rental and commercial property, over the past 20 years.</p>
+    <p>House prices, mortgage rates and the state of rental and commercial property, over up to 20 years.</p>
     <div id="homeMsg" role="status">Loading the figures from FRED…</div>
-    <div id="homeOut" hidden><div class="facts" id="homeFacts"></div><div class="altPair">
-      ${chart("homePrices", "House prices after inflation, 20 years ago = 100", [["US", BLUE], ["Canada", ORANGE]])}
+    <div id="homeOut" hidden><div class="facts" id="homeFacts"></div><div class="altPair" id="homeCharts">
+      ${chart("homePrices", "House prices after inflation", [["US", BLUE], ["Canada", ORANGE]])}
       ${chart("homeRates", "What borrowing costs in the US", [["30-year mortgage", ORANGE], ["10-year government bond", BLUE]])}
       ${chart("homeShops", "US commercial property prices, change in a year", [["Offices, shops, warehouses and apartments", BLUE]])}
       ${chart("homeStress", "Signs of trouble in the US", [["Empty rental homes", BLUE], ["Late commercial property loans", ORANGE]])}
     </div><p class="note" id="homeSources"></p><p class="note">The monthly payment is worked out for the middle new house at today's 30-year rate, with 20% paid up front, without taxes and insurance. House prices after inflation come out a few months late, and the latest quarters can still be corrected.</p></div>`);
   const per = v => `${fixed(v, 1)}%`, lines = {homePrices: timeline($("homePrices"), "House prices after inflation", v => fixed(v, 0)), homeRates: timeline($("homeRates"), "Mortgage rate and government bond yield", v => `${fixed(v, 2)}%`),
     homeShops: timeline($("homeShops"), "Commercial property prices", per), homeStress: timeline($("homeStress"), "Empty rental homes and late loans", per)};
-  whenOpen($("homeMsg"), async () => {
-    const r = await api("/api/housing"), s = r.series, month = iso => day(iso, {month: "short", year: "numeric"});
+  let found = null;
+  const range = timeRanges.make("housing", $("homeCharts"), {all: "20 years", draw: () => draw()});    // of all four graphs. Most come out every three months, so it starts at a year
+  whenOpen($("homeMsg"), async () => { found = await api("/api/housing"); draw(); }, 6 * 3600 * 1000);
+  function draw() {
+    const r = found, s = r.series, keys = Object.keys(s), rowsOf = Object.fromEntries(range.cuts(keys.map(k => s[k].rows), {every: true}).map((rows, i) => [keys[i], rows])), month = iso => day(iso, {month: "short", year: "numeric"});
     const points = x => x.before == null ? "" : `${x.now >= x.before ? "+" : "−"}${fixed(Math.abs(x.now - x.before), 2)} points in a year`;
-    const line = (key, name, color, scaled) => s[key] ? [{name, color, rows: scaled ? s[key].rows.map(([d, v]) => [d, v / s[key].rows[0][1] * 100]) : s[key].rows}] : [];
+    const line = (key, name, color, scaled) => rowsOf[key]?.length ? [{name, color, rows: scaled ? rowsOf[key].map(([d, v]) => [d, v / rowsOf[key][0][1] * 100]) : rowsOf[key]}] : [];
+    const over = range.past && `, ${range.past}`, start = (rowsOf.QUSR628BIS || rowsOf.QCAR628BIS)?.[0]?.[0], hundred = start ? `${month(start)} = 100` : "Index";
     const from = (...keys) => [...new Set(keys.map(key => s[key]?.source).filter(Boolean))].join(", ");
     $("homeMsg").textContent = r.missing.length ? `FRED didn't send: ${r.missing.join(", ")}. The app asks again in 15 minutes.` : "";
     $("homeFacts").innerHTML = [s.CSUSHPISA && tile("US house prices", change(s.CSUSHPISA.before && s.CSUSHPISA.now / s.CSUSHPISA.before - 1), `In a year, to ${month(s.CSUSHPISA.day)}`),
@@ -248,10 +252,11 @@ const alternatives = (() => {
       s.COMREPUSQ159N && tile("Commercial property, US", change(s.COMREPUSQ159N.now / 100), `In a year, to ${month(s.COMREPUSQ159N.day)}`),
       s.DRCRELEXFACBS && tile("Late commercial loans", `${fixed(s.DRCRELEXFACBS.now, 2)}%`, points(s.DRCRELEXFACBS))].filter(Boolean).join("");
     $("homeOut").hidden = false;
-    lines.homePrices([...line("QUSR628BIS", "US", BLUE, true), ...line("QCAR628BIS", "Canada", ORANGE, true)], {title: "House prices after inflation", y: "Index, 20 years ago = 100", source: from("QUSR628BIS", "QCAR628BIS")});
-    lines.homeRates([...line("MORTGAGE30US", "Mortgage", ORANGE), ...line("DGS10", "Bond", BLUE)], {title: "US 30-year mortgage rate and 10-year government bond", y: "% a year", kind: "yield", per: 100, source: from("MORTGAGE30US", "DGS10")});
-    lines.homeShops(line("COMREPUSQ159N", "", BLUE), {title: "US commercial property prices", name: "Change in a year", y: "Change in a year, %", kind: "yield", per: 100, source: from("COMREPUSQ159N")});
-    lines.homeStress([...line("RRVRUSQ156N", "Empty rentals", BLUE), ...line("DRCRELEXFACBS", "Late loans", ORANGE)], {title: "Empty rental homes and late commercial property loans in the US", y: "% of homes, % of loans", kind: "yield", per: 100, source: from("RRVRUSQ156N", "DRCRELEXFACBS")});
+    $("homePrices").parentElement.querySelector("h3").textContent = `House prices after inflation, ${hundred}`;
+    lines.homePrices([...line("QUSR628BIS", "US", BLUE, true), ...line("QCAR628BIS", "Canada", ORANGE, true)], {title: `House prices after inflation${over}`, y: `Index, ${hundred}`, source: from("QUSR628BIS", "QCAR628BIS")});
+    lines.homeRates([...line("MORTGAGE30US", "Mortgage", ORANGE), ...line("DGS10", "Bond", BLUE)], {title: `US 30-year mortgage rate and 10-year government bond${over}`, y: "% a year", kind: "yield", per: 100, source: from("MORTGAGE30US", "DGS10")});
+    lines.homeShops(line("COMREPUSQ159N", "", BLUE), {title: `US commercial property prices${over}`, name: "Change in a year", y: "Change in a year, %", kind: "yield", per: 100, source: from("COMREPUSQ159N")});
+    lines.homeStress([...line("RRVRUSQ156N", "Empty rentals", BLUE), ...line("DRCRELEXFACBS", "Late loans", ORANGE)], {title: `Empty rental homes and late commercial property loans in the US${over}`, y: "% of homes, % of loans", kind: "yield", per: 100, source: from("RRVRUSQ156N", "DRCRELEXFACBS")});
     $("homeSources").textContent = "Sources: " + Object.values(s).map(x => `${x.name}: ${x.source}, up to ${day(x.day)}`).join(". ") + ".";
-  }, 6 * 3600 * 1000);
+  }
 })();

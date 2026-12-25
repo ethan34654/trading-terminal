@@ -10,6 +10,7 @@ const analytics = (() => {
       #analytics h3{font-size:14px;margin:20px 0 6px}
       #analytics form,.anControls{align-items:end;margin-bottom:8px}
       #analytics .row label{display:grid;gap:4px;color:var(--dim)}
+      #analytics .row label[hidden]{display:none}
       #analytics .row label input,#analytics .row label select{color:var(--text)}
       #analytics input[type=range]{padding:0;accent-color:var(--act);width:min(360px,70vw)}
       .anHead{font-size:18px}

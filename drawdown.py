@@ -5,7 +5,9 @@ from fastapi import HTTPException
 
 from benchmarks import fund_prices
 from metrics import FUND, YEAR
+from performance import within
 from portfolio_risk import about_others, todays_mix
+from ranges import possible, usable
 
 PERIODS = [("30", "30 days", 21), ("90", "90 days", 63), ("365", "1 year", YEAR)]    # calendar days, and about as many trading days
 MOST_SHOWN = 5
@@ -85,12 +87,15 @@ def of_mix(holdings, years, total=None):
     return {**analyze(grow(mix), grow(returns[FUND])), "others": about, "left_out": left_out, "limited_by": limited_by}
 
 
-def of_account(points):
+def of_account(points, period="all"):
     """points: performance.compare's."""
     if len(points) < 2:
         raise HTTPException(400, "Your account's own history starts the trading day after your first trade. Until then, look at today's mix.")
+    days = [p["time"] for p in points]
+    period = usable(days, period)
+    points = within(points, period)
     growth = pd.Series([p["growth"] for p in points], index=pd.DatetimeIndex([p["time"] for p in points]), dtype=float)
     if growth.min() <= 0:
         raise HTTPException(400, "Your account reached zero, so its percentage results can't be measured")
     market = fund_prices(growth.index, [FUND]).get(FUND)
-    return {**analyze(growth, None if market is None else market / market.iloc[0]), "left_out": {}, "limited_by": None}
+    return {**analyze(growth, None if market is None else market / market.iloc[0]), "left_out": {}, "limited_by": None, "range": period, "ranges": possible(days)}
