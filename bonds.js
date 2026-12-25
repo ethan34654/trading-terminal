@@ -25,7 +25,8 @@ const bonds = (() => {
     #panel-bonds .wide{overflow-x:auto}
     #panel-bonds td small{display:block;color:var(--dim)}
     #panel-bonds .plain[data-more]{margin-top:10px}
-    #bondFound{min-width:820px}#bondFound td:first-child{max-width:260px}#bondFound .link,#mineBonds .link{text-align:left}
+    #bondOut [hidden]{display:none!important}#bondNone{margin:12px 0}#bondFound .buyBond{padding:4px 12px}
+    #bondFound{min-width:880px}#bondFound td:first-child{max-width:260px}#bondFound .link,#mineBonds .link{text-align:left}
     #bondFind .dot{cursor:pointer}
     #bondTheory{min-width:460px}
   </style>`);
@@ -392,9 +393,9 @@ const bonds = (() => {
     "canada government": "Canadian dollar, governments", "canada company": "Canadian dollar, companies"};
   section(`
     <h2>Find a bond</h2>
-    <p>Prices and yields of about 15,000 single bonds of governments and companies. Click one to see what it pays, or to buy it with paper money, in the calculator below.</p>
+    <p>Prices and yields of about 15,000 single bonds of governments and companies. Click <b>Buy</b> to buy one with paper money, or its name to see what it pays. Both open it in the calculator below.</p>
     <form id="bondForm" class="row">
-      <label>Issuer or CUSIP<input id="bondText" autocomplete="off" placeholder="e.g. Apple"></label>
+      <label>Who issued it, or CUSIP<input id="bondText" autocomplete="off" placeholder="e.g. Apple"></label>
       <label>Kind<select id="bondKind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
       <label id="bondGroupBox">Rating<select id="bondGroup"><option value="">Any</option>${[...Object.keys(GROUPS), "Investment grade"].map(g => `<option value="${g}">${g === "Investment grade" ? "BBB or better, group unknown" : g}</option>`).join("")}</select></label>
       <label>Matures in<select id="bondLength"><option value="0,200">Any time</option><option value="0,3">Less than 3 years</option><option value="3,7">3 to 7 years</option><option value="7,12">7 to 12 years</option><option value="12,200">12 years or more</option></select></label>
@@ -406,6 +407,7 @@ const bonds = (() => {
     <div id="bondOut" hidden>
       <div class="key" id="bondKey"></div>
       <div class="bondPlot" id="bondFind" style="height:340px"></div><div class="read"></div>
+      <div id="bondNone" hidden></div>
       <div class="wide"><table id="bondFound"></table></div>
       <button type="button" class="plain" id="bondMore" data-more>Show more</button>
       <p class="note">The prices are what iShares reckons each bond in its funds was worth on the last evening. They aren't offers: a broker's price differs, often by half a point or more for a small amount. Bonds that no iShares fund holds, most municipal ones for example, aren't here.</p>
@@ -446,9 +448,9 @@ const bonds = (() => {
     chart.again();
   }
   function drawRows(count) {
-    table($("bondFound"), ["Bond", "Coupon", "Matures", "Price", "Yield", "Current yield", "Spread", "Duration", "Rating"], rows.map(b => `<tr><td><button type="button" class="link" data-id="${b.id}">${safe(b.name)}</button><small>${safe(kindOf(b))}</small></td>
-      <td>${rate(b.coupon)}</td><td>${day(b.maturity)}</td><td>${fixed(b.price, 2)}</td><td>${rate(b.yield)}</td><td>${rate(b.current)}</td><td>${b.spread == null ? "n/a" : points(b.spread)}</td><td>${b.duration == null ? "n/a" : `${fixed(b.duration, 1)} years`}</td>
-      <td>${b.group === "Investment grade" ? "BBB or better" : b.group || ""}${b.likely ? "<small>likely</small>" : ""}</td></tr>`), "No bonds fit. Try fewer conditions.");
+    table($("bondFound"), ["Bond", "", "Coupon", "Matures", "Price", "Yield", "Current yield", "Spread", "Duration", "Rating"], rows.map(b => `<tr><td><button type="button" class="link" data-id="${b.id}">${safe(b.name)}</button><small>${safe(kindOf(b))}</small></td>
+      <td>${b.problem ? `<small title="${safe(b.problem)}">Can't be bought</small>` : `<button type="button" class="buyBond" data-buy="${b.id}" aria-label="Buy ${safe(b.name)}, ${rate(b.coupon)}, ${day(b.maturity)}">Buy</button>`}</td><td>${rate(b.coupon)}</td><td>${day(b.maturity)}</td><td>${fixed(b.price, 2)}</td><td>${rate(b.yield)}</td><td>${rate(b.current)}</td><td>${b.spread == null ? "n/a" : points(b.spread)}</td><td>${b.duration == null ? "n/a" : `${fixed(b.duration, 1)} years`}</td>
+      <td>${b.group === "Investment grade" ? "BBB or better" : b.group || ""}${b.likely ? "<small>likely</small>" : ""}</td></tr>`), "No bonds fit.");
     $("bondMore").hidden = rows.length >= count;
   }
   async function find(more = false) {
@@ -460,7 +462,22 @@ const bonds = (() => {
     said(r);
     $("bondOut").hidden = false;
     drawRows(r.count);
+    drawNone(r.nothing);
     if (!more) draw(r);
+  }
+  // What to try when nothing was found
+  function drawNone(why) {
+    const text = $("bondText").value.trim(), count = n => `${n.toLocaleString("en-US")} bond${n === 1 ? "" : "s"}`;
+    $("bondNone").hidden = !why;
+    for (const el of [$("bondFind"), $("bondKey"), $("bondFind").nextElementSibling]) el.hidden = !!why;
+    $("bondFound").closest(".wide").hidden = !!why;
+    if (!why) return;
+    const other = why.others.map(([kind, n]) => `<button type="button" class="plain" data-kind="${kind}">${KINDS[kind]}: ${count(n)}</button>`).join("");
+    $("bondNone").innerHTML = why.same ? `<p>${count(why.same)} from “${safe(text)}” ${why.same === 1 ? "is" : "are"} here, but not with your other conditions.</p><div class="row"><button type="button" class="plain" data-free>Show ${why.same === 1 ? "it" : "them"}</button></div>`
+      : other ? `<p>No bond from “${safe(text)}” is of this kind. There are some of another kind:</p><div class="row">${other}</div>`
+      : why.rater ? `<p>“${safe(text)}” is a company that rates bonds. This box looks for who issued a bond, such as a bank or a government. Type an issuer, for example Royal Bank, or clear the box and pick a group under Rating.</p><div class="row"><button type="button" class="plain" data-clear>Clear the box</button></div>`
+      : text ? `<p>No issuer or CUSIP here fits “${safe(text)}”. Check the spelling, or type only the first word of the name. Bonds that no iShares fund holds aren't in the lists.</p><div class="row"><button type="button" class="plain" data-clear>Clear the box</button></div>`
+      : `<p>No bond fits all of these conditions. Try a lower yield, or any rating and time.</p><div class="row"><button type="button" class="plain" data-free>Clear the conditions</button></div>`;
   }
   let listed = null;    // the day of the prices on screen
   function said(r) {
@@ -472,11 +489,23 @@ const bonds = (() => {
   for (const name of ["bondKind", "bondGroup", "bondLength", "bondSort"]) $(name).addEventListener("change", () => trying(find()));
   $("bondKind").addEventListener("change", () => $("bondGroupBox").hidden = !["usd", "company", "high yield"].includes($("bondKind").value));
   $("bondMore").onclick = () => trying(find(true));
-  $("bondFound").onclick = e => { if (e.target.dataset.id) open(e.target.dataset.id); };
-  async function open(id) {
+  $("bondNone").onclick = e => {
+    const {kind, clear, free} = e.target.dataset;
+    if (!e.target.closest("button")) return;
+    if (kind) $("bondKind").value = kind;
+    if (clear !== undefined) $("bondText").value = "";
+    if (kind || free !== undefined) $("bondGroup").value = $("bondLeast").value = "", $("bondLength").value = "0,200";
+    $("bondGroupBox").hidden = !["usd", "company", "high yield"].includes($("bondKind").value);
+    trying(find());
+  };
+  $("bondFound").onclick = e => {
+    const {id, buy} = e.target.dataset;
+    if (id || buy) open(id || buy, !!buy);
+  };
+  async function open(id, buy) {
     try {
       const b = rows.find(b => b.id === id) || await api(`/api/bonds/one/${encodeURIComponent(id)}`);
-      bonds.open(b);
+      bonds.open(b, buy === true);
     } catch (e) {
       message.textContent = `Couldn't open it: ${e.message}`;
     }
@@ -489,7 +518,7 @@ const bonds = (() => {
     if (id !== asked || r.day === listed) return;
     rows = r.rows;
     said(r);
-    steady($("bondOut"), () => { drawRows(r.count); draw(r); });
+    steady($("bondOut"), () => { drawRows(r.count); drawNone(r.nothing); draw(r); });
   });
 })();
 
@@ -610,7 +639,8 @@ const bonds = (() => {
     $("calcValue").value = $("calcKnown").value === "price" ? 97 : 5;
   };
   addClear($("calcForm").querySelector("button"), out, message, () => { asked++; bond = null; out.hidden = true; message.textContent = "Click a bond above, or type one here."; });
-  bonds.open = b => {
+  // buy: goes to the box that buys it, and not to the top of the calculator
+  bonds.open = async (b, buy = false) => {
     bond = b;
     $("calcCoupon").value = b.coupon;
     $("calcMaturity").value = b.maturity;
@@ -618,7 +648,10 @@ const bonds = (() => {
     $("calcKnown").value = "price";
     nameValue();
     $("calcValue").value = b.price;
-    bringUp($("calcForm").closest("section"), {behavior: "smooth"});
-    work();
+    if (!buy) bringUp($("calcForm").closest("section"), {behavior: "smooth"});
+    await work();
+    if (!buy || bond !== b || !$("calcBuy")) return;
+    bringUp($("calcBond"), {behavior: "smooth", block: "center"});
+    $("calcBuy").querySelector("input")?.focus({preventScroll: true});
   };
 })();

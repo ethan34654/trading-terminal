@@ -52,6 +52,29 @@ def amount_text(amount, currency):
     return f"{amount:,.{0 if currency in NO_CENTS else 2}f} {currency}"
 
 
+def insert_exchange(con, sold, sold_amount, bought, bought_amount, value):
+    """Saves an exchange. value: what it was worth in the portfolio's currency"""
+    con.execute("INSERT INTO main.currency_trades (portfolio, ts, sold, sold_amount, bought, bought_amount, value) VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?)",
+                (utc(positions.clock()), sold, sold_amount, bought, bought_amount, value))
+
+
+def pay_from_held(con, now, currency, local, value):
+    """Turns money held in a stock's currency into the cash that buys it. local: the cost in that currency. value: in the portfolio's"""
+    if currency not in CURRENCY_NAMES or currency == current().currency:
+        raise HTTPException(400, "This stock can only be paid for with your main cash")
+    need, have = cents(local, currency), now["book"].money.get(Money(currency), (0, 0))[0] if not now["book"].empty else 0
+    if need > have + (1 if currency in NO_CENTS else 0.01):
+        raise HTTPException(400, f"This costs {currencies.money(need, currency)}, and you hold {currencies.money(have, currency)}. Buy fewer shares, exchange more money first, or pay with your main cash.")
+    insert_exchange(con, currency, min(need, have), current().currency, value, value)
+
+
+def keep_proceeds(con, currency, local, value):
+    """Turns what a sale brought in into money in the stock's own currency."""
+    if currency not in CURRENCY_NAMES or currency == current().currency:
+        raise HTTPException(400, "What this stock brings in can only go to your main cash")
+    insert_exchange(con, current().currency, value, currency, cents(local, currency), value)
+
+
 def why_not_bond(b, today):
     """Why a bond from the lists can't be bought here, or None."""
     maturity = date.fromisoformat(b["maturity"])
@@ -151,8 +174,7 @@ class Exchange:
             if not sold or not bought:
                 raise HTTPException(400, "This amount is too small to exchange")
             value = sold if sell == home else bought if buy == home else sold * currencies.rate(sell, home)
-            con.execute("INSERT INTO main.currency_trades (portfolio, ts, sold, sold_amount, bought, bought_amount, value) VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?)",
-                        (utc(positions.clock()), sell, sold, buy, bought, value))
+            insert_exchange(con, sell, sold, buy, bought, value)
             after = self.account(con, *data)
             check_room(before, after)
             if not order.preview:

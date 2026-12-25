@@ -102,6 +102,7 @@ button{background:var(--fill);color:var(--on);border:0;cursor:pointer;font-weigh
 /* The stock on the chart, as a line of its own */
 #ticker{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:10px 0 8px}
 #ticker[hidden]{display:none}
+#walletBox:not([hidden]){display:flex;align-items:center;gap:8px}
 #quote{font-size:20px;font-weight:600}#quoteMove{font-size:14px}
 #quoteDay,#updated,#cost{color:var(--dim)}#quoteDay{white-space:pre-wrap}
 #updated{margin-left:auto}
@@ -422,6 +423,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
   <div class="row">
     <label for="qty">Shares</label>
     <input id="qty" type="number" min="1" step="1" value="1">
+    <label id="walletBox" hidden>Money to use<select id="wallet"></select></label>
     <button data-side="buy" disabled>Buy</button>
     <button data-side="sell" disabled>Sell</button>
     <span id="cost"></span>
@@ -742,6 +744,7 @@ function drawChart(q) {
   $("ticker").hidden = false;
   $("quote").textContent = `${q.symbol} ${money(q.price, q.currency)}`;
   drawDay(q);
+  drawWallet();
   drawCost(q.price);
   $("updated").textContent = `Updated at ${clock()}`;
   chart.applyOptions({timeScale: {timeVisible: shown.interval !== "1d"}});
@@ -790,16 +793,29 @@ function drawDay(q) {
   $("quoteDay").textContent = today.length ? `Open ${show(today[0].open)}   High ${show(Math.max(...today.map(c => c.high)))}   Low ${show(Math.min(...today.map(c => c.low)))}` : "";
 }
 
+// A stock in another currency can be paid for with money you hold in that currency, and a sale can bring in such money
+const heldMoney = () => latestPortfolio?.currencies.find(c => c.currency === currentCurrency)?.amount || 0;
+const payHeld = () => !$("walletBox").hidden && $("wallet").value === "held";
+function drawWallet() {
+  const p = latestPortfolio, have = heldMoney();
+  $("walletBox").hidden = !p || !current || currentCurrency === p.currency || !have && !p.holdings.some(h => h.symbol === current);
+  const before = $("wallet").value;
+  $("wallet").replaceChildren(new Option(`Main cash, ${p?.currency}`, "main"), new Option(`Your ${currentCurrency}, ${money(have, currentCurrency)}`, "held"));
+  $("wallet").value = $("walletBox").hidden ? "main" : before || "main";
+}
+
 // What the shares in the box cost, before you click
 let costPrice = null;
 function drawCost(price = costPrice) {
   costPrice = price;
   const qty = Number($("qty").value), p = latestPortfolio;
   if (!price || !(qty > 0)) return $("cost").textContent = "";
+  if (payHeld()) return $("cost").textContent = `About ${money(qty * price, currentCurrency)} of the ${money(heldMoney(), currentCurrency)} you hold`;
   const total = qty * price, held = p?.holdings.find(h => h.symbol === current)?.qty;
   $("cost").textContent = `About ${money(total, currentCurrency)}` + (p && currentCurrency === p.currency ? ` of your ${accountMoney(p.free)} in cash` : "") + (held ? `. You own ${held.toLocaleString("en-US")}` : "");
 }
 $("qty").addEventListener("input", () => drawCost());
+$("wallet").onchange = () => drawCost();
 
 // Before the first stock is opened: what to do, and your own stocks as shortcuts
 function drawChartEmpty(message = "") {
@@ -1082,6 +1098,7 @@ async function refresh() {
       .map(text => `<p>${text}</p>`).join("");
     recentTrades = p.trades;
     latestPortfolio = p;
+    drawWallet();
     drawCost();
     drawChartEmpty();
     document.dispatchEvent(new Event("portfolio"));   // cash.js listens for this
@@ -1202,9 +1219,9 @@ $("holdingsRefresh").onclick = async () => {
 document.querySelectorAll("[data-side]").forEach(b => b.onclick = async () => {
   if (!current) return;
   try {
-    const t = await api("/api/trade", {symbol: current, side: b.dataset.side, qty: Number($("qty").value)});
+    const t = await api("/api/trade", {symbol: current, side: b.dataset.side, qty: Number($("qty").value), held: payHeld()});
     $("msg").textContent = `${t.side === "buy" ? "Bought" : "Sold"} ${t.qty} ${t.symbol} at ${money(t.local_price, t.currency)}` +
-      (t.currency === shownPortfolio.currency ? "" : `, which is ${accountMoney(t.price * t.qty)} in all`);
+      (t.currency === shownPortfolio.currency ? "" : t.held ? `, ${t.side === "buy" ? "paid with" : "and kept"} ${money(t.local_price * t.qty, t.currency)}` : `, which is ${accountMoney(t.price * t.qty)} in all`);
     refresh();
     document.dispatchEvent(new Event("traded"));   // performance.js and suggest.js listen for this
   } catch (e) {

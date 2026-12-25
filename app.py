@@ -36,7 +36,7 @@ from dcf import router as dcf_router
 from dividend_center import dividend_center_router
 from earnings import Earnings
 from economy import Economy
-from exchange import Exchange
+from exchange import Exchange, keep_proceeds, pay_from_held
 from export import export_router
 from extended_hours import extended_hours_router
 from financial_calendar import calendar_router
@@ -53,7 +53,7 @@ from orders import OrderBook
 from outperformance import outperformance_router
 from journal import Journal
 from performance import MARKET_TIME, SP500, compare, fetch_from, trading_date
-from practice import Practice, why_not
+from practice import Practice, check_room, why_not
 from private_investments import private_investments_router
 from metrics import metrics_router
 from model_record import ModelRecord
@@ -298,6 +298,7 @@ class Order(BaseModel):
     symbol: str
     side: str = Field(pattern="^(buy|sell)$")
     qty: int = Field(gt=0, le=1000000)
+    held: bool = False      # pays with money held in the stock's own currency, or keeps what a sale brings in there
 
 
 class Watch(BaseModel):
@@ -438,7 +439,7 @@ def ideas_to_sell():
 @app.post("/api/trade")
 def trade(order: Order):
     symbol = clean(order.symbol)
-    data = load_traded(symbol)[1]
+    data = load_traded(symbol, *([positions.CALENDAR] if order.held else []))[1]
     closes = data[0]
     if not closes[symbol]:
         raise HTTPException(404, f"Yahoo has no prices for {symbol} right now. Check the ticker, or try again in a few minutes")
@@ -449,15 +450,21 @@ def trade(order: Order):
     local = price / currencies.rate(currency, portfolios.current().currency, day)
     with closing(connect()) as con:
         con.execute("BEGIN IMMEDIATE")
-        now = account(con, *data)
+        before = now = account(con, *data)
+        if order.held and order.side == "buy":    # the same as exchanging that money first, at the rate of the stock's price
+            pay_from_held(con, now, currency, order.qty * local, order.qty * price)
+            now = account(con, *data)
         if problem := why_not(now, symbol, order.side, order.qty, price):
             raise HTTPException(400, problem)
         con.execute(
             "INSERT INTO main.trades (portfolio, symbol, side, qty, price, currency, local_price) VALUES (this_portfolio(), ?, ?, ?, ?, ?, ?)",
             (symbol, order.side, order.qty, price, currency, local),
         )
+        if order.held and order.side == "sell":
+            keep_proceeds(con, currency, order.qty * local, order.qty * price)
+            check_room(before, account(con, *data))
         con.execute("COMMIT")
-    return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price, "currency": currency, "local_price": local}
+    return {"symbol": symbol, "side": order.side, "qty": order.qty, "price": price, "currency": currency, "local_price": local, "held": order.held}
 
 
 def together(now):
