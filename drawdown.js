@@ -1,6 +1,6 @@
 // Drawdowns and rolling returns, of today's mix or of the account itself. Uses analytics.js, and $, api, table and tone from index.html.
 (() => {
-  const {add, day, pct, signed, notes, leftOut, stat, lineChart, YOURS, MARKET} = analytics;
+  const {add, day, pct, signed, notes, leftOut, others, stat, lineChart, YOURS, MARKET} = analytics;
 
   const controls = id => `<div class="row anControls">
     <label>Show<select id="${id}Of"><option value="mix">Today's mix on past prices</option><option value="account">My account since its first trade</option></select></label>
@@ -11,9 +11,9 @@
   const who = id => $(`${id}Of`).value === "mix" ? "Today's mix" : "Your account";
   const lines = r => [...(r.market ? [{values: r.market, color: MARKET}] : []), {values: r.yours, color: YOURS}];
   const sources = (id, r) => [
-    who(id) === "Today's mix" && "These are not your account's results. They show today's stocks at today's percentages on every past day, without cash. You know now which stocks did well, so the past looks better than it would have been.",
+    who(id) === "Today's mix" && `These are not your account's results. They show ${r.others ? "today's positions, as parts of your whole account with its cash," : "today's stocks at today's percentages"} on every past day${r.others ? "" : ", without cash"}. You know now which stocks did well, so the past looks better than it would have been.`,
     who(id) !== "Today's mix" && "Cash you added or withdrew doesn't count as a rise or a fall.",
-    `Prices: Yahoo Finance, ${day(r.times[0])} to ${day(r.times.at(-1))}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`, leftOut(r)];
+    `Prices: Yahoo Finance, ${day(r.times[0])} to ${day(r.times.at(-1))}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`, ...others(r), leftOut(r)];
 
   function listen(id, view) {
     view.box.querySelector(".anControls").onchange = () => {

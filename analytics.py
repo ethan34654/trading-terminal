@@ -9,6 +9,7 @@ import frontier
 import harvest
 import liquidity
 import portfolio_risk
+import risk_positions
 import stress
 import value_at_risk
 from performance import fetch_from, trading_date
@@ -20,8 +21,8 @@ from trails import risk as how, traced
 SCRIPTS = ("analytics", "frontier", "value_at_risk", "portfolio_risk", "liquidity", "stress", "drawdown", "harvest")
 
 
-def analytics_router(portfolio, performance, connect, clean, load_traded, account, history):
-    """All from app.py, passed in because app.py imports this file."""
+def analytics_router(portfolio, whole, performance, connect, clean, load_traded, account, history):
+    """All from app.py, passed in because app.py imports this file. portfolio counts everything but shares as cash, and whole doesn't."""
     router = APIRouter()
 
     for name in SCRIPTS:
@@ -33,6 +34,13 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
             raise HTTPException(400, "You don't own any stocks yet, so there is nothing to analyze. Buy one first.")
         return now
 
+    def held():
+        """All positions, for the tools that know more than shares."""
+        now = risk_positions.everything(whole())
+        if not now["holdings"]:
+            raise HTTPException(400, "You don't own anything but cash yet, so there is nothing to analyze. Buy a stock first.")
+        return now
+
     @router.post("/api/frontier")
     @traced(how.frontier)
     def explore(ask: frontier.Ask):
@@ -42,18 +50,20 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
     @router.get("/api/value-at-risk")
     @traced(how.value_at_risk)
     def loss_limits(confidence: float = 0.95, days: int = 1, years: int = 5):
-        now = owned()
+        now = held()
         return value_at_risk.measure(now["holdings"], now["total"], confidence, days, years)
 
     @router.get("/api/risk-by-holding")
     @traced(how.by_holding)
     def risk_by_holding():
-        return portfolio_risk.by_holding(owned()["holdings"])
+        now = held()
+        return portfolio_risk.by_holding(now["holdings"], now["total"])
 
     @router.get("/api/factor-exposure")
     @traced(how.factors)
     def factor_exposure():
-        return portfolio_risk.by_factor(owned()["holdings"])
+        now = held()
+        return portfolio_risk.by_factor(now["holdings"], now["total"])
 
     @router.get("/api/liquidity")
     @traced(how.liquidity)
@@ -64,7 +74,7 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
     @router.get("/api/stress")
     @traced(how.stress)
     def stress_test():
-        now = owned()
+        now = held()
         return stress.stress(now["holdings"], now["total"])
 
     @router.get("/api/drawdown")
@@ -74,7 +84,8 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
             return drawdown.of_account(performance()["points"])
         if of != "mix" or years not in (1, 3, 5, 10):
             raise HTTPException(400, "Invalid choice")
-        return drawdown.of_mix(owned()["holdings"], years)
+        now = held()
+        return drawdown.of_mix(now["holdings"], years, now["total"])
 
     @router.get("/api/harvest")
     @traced(how.harvest)
@@ -91,7 +102,7 @@ def analytics_router(portfolio, performance, connect, clean, load_traded, accoun
             if not data[0][symbol]:
                 raise HTTPException(404, f"No data for {symbol}")
             prices[symbol] = data[0][symbol][-1][1]
-        rates = exchange_rates(c.currency, fetch_from(trades[0][0] if trades else today), current().currency)
+        rates = exchange_rates(c.currency, fetch_from(min([today, *(t[0] for t in trades[:1]), *([] if now["book"].empty else [now["book"].first])])), current().currency)
         return {**harvest.losers(c, person, now, prices, now["dividends"], rates, today, None if picked is None else picked.split(",")),
                 "own": current().currency, "watch": c.watch, "country": c.name}
 

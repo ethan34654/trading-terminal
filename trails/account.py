@@ -217,12 +217,15 @@ def tax(r):
         return name, now[key], cur, CALCULATED, source, None
 
     return [
-        figure("Estimated tax", "Tax on gains + tax on dividends", [line("Tax on gains", "gains_tax", rules), line("Tax on dividends", "dividend_tax", rules)], rate, **guess),
+        figure("Estimated tax", " + ".join(["Tax on gains", "tax on dividends", *(["tax on interest and other income"] if r["others"] else [])]), [line("Tax on gains", "gains_tax", rules), line("Tax on dividends", "dividend_tax", rules), *([line("Tax on interest and other income", "income_tax", rules)] if r["others"] else [])], rate, **guess),
         figure("Net capital gain", "For each sale: sold for − cost, added up", [line("Gains", "gains", YOURS), line("Losses", "losses", YOURS)], rate, also=["Net capital loss"]),
         figure("Dividends", "Dividends paid in the tax year", [line("Dividends", "dividends", f"Your shares × dividends from {YAHOO}")], rate),
         figure("Tax on gains", "Taxable gains × the rates for your income", [line("Taxable gains", "taxable", YOURS)], [rules + "."], **guess),
         figure("Tax on dividends", "Dividends × the rates for your income", [line("Dividends", "dividends", YOURS)], [rules + "."], **guess),
-        figure("Total tax", "Tax on gains + tax on dividends", **guess),
+        figure("Total tax", "Tax on gains + tax on dividends" + " + tax on interest and other income" * r["others"], **guess),
+        *([figure("Interest", "Coupons + built-up interest from buyers − built-up interest you paid to sellers", [line("Interest", "interest", f"Your bond trades and the bonds' terms")], rate),
+           figure("Taxed like income", "Gains − losses on bonds and other currencies that your country adds to your income", [line("Gains less losses", "as_income", YOURS)], rate, also=["Like income"]),
+           figure("Tax on interest and other income", "(Interest + what is taxed like income) × the rates for your income", [line("Interest", "interest", YOURS), line("Taxed like income", "as_income", YOURS)], [rules + "."], **guess, also=["Tax on both"])] if r["others"] else []),
         figure("Taxable gains", "Gains − losses, after the parts that your country leaves untaxed", [line("Gains", "gains", YOURS), line("Losses", "losses", YOURS)]),
         figure("Gains", "Sales above their cost, added up", source=YOURS), figure("Losses", "Sales below their cost, added up", source=YOURS),
         figure("Losses to use in later years", "Losses that this year's gains didn't use up", source=rules),

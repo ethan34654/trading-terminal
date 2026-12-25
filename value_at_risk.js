@@ -1,6 +1,6 @@
 // Value at risk and expected shortfall. Uses analytics.js, and $, api, table, change and newChart from index.html.
 (() => {
-  const {add, day, pct, signed, notes, leftOut, stat, method, YOURS, MARKET} = analytics;
+  const {add, day, pct, signed, notes, leftOut, others, stat, method, YOURS, MARKET} = analytics;
   const whole = n => accountMoney(n, 0);    // cents would look more exact than this is
   const W = 620, H = 250, LEFT = 40, RIGHT = 8, TOP = 24, BOTTOM = 24;
   const PASSED = "#f0776c", CALM = "#46607a";
@@ -126,13 +126,13 @@
       `<tr><td>${w.name}</td><td><b>${whole(w.var_money)}</b></td><td class="anDim">${pct(w.var)}</td><td><b>${whole(w.shortfall_money)}</b></td><td class="anDim">${pct(w.shortfall)}</td></tr>`));
     $("varWorstTitle").textContent = `The worst ${p}s for what you hold today`;
     table($("varWorst"), [r.days === 1 ? "Day" : "Up to", "Your account", "", "S&amp;P 500", "Cost you most"], r.worst.map(w =>
-      `<tr><td>${day(w.to)}</td><td>${change(w.change)}</td><td class="down">${whole(w.change * r.total)}</td><td>${change(w.market)}</td><td>${w.most} <span class="anDim">${signed(w.most_change)}</span></td></tr>`), "No losses in this period.");
+      `<tr><td>${day(w.to)}</td><td>${change(w.change)}</td><td class="down">${whole(w.change * r.total)}</td><td>${change(w.market)}</td><td>${safe(w.most)} <span class="anDim">${signed(w.most_change)}</span></td></tr>`), "No losses in this period.");
     drawCheck(r);
     $("varNotes").innerHTML = notes([
       "VaR isn't the most you can lose. It says where the bad cases start, and the worst one can be several times larger. The stress test shows what whole crashes would do.",
       "“The past at today's volatility” makes past moves larger when the market is wild now and smaller when it is calm. “Normal distribution” is the textbook formula, which makes very bad days look rarer than they are.",
-      `These are not your account's results. They show today's mix on every past ${p}, with the ${pct(1 - r.in_stocks, 0)} in cash not moving.${r.days > 1 ? ` The ${p}s overlap, so there are fewer separate ones than it seems.` : ""}`,
+      `These are not your account's results. They show today's mix on every past ${p}, with ${r.others ? "your cash" : `the ${pct(1 - r.in_stocks, 0)} in cash`} not moving.${r.days > 1 ? ` The ${p}s overlap, so there are fewer separate ones than it seems.` : ""}`,
       `Prices: Yahoo Finance, ${day(r.from)} to ${day(r.to)}, with dividends.${r.limited_by ? ` They can't go back further, because ${r.limited_by} has no earlier prices.` : ""}`,
-      !r.check && "The check of the limits needs about three years of prices for every stock.", leftOut(r)]) + method(r.method);
+      !r.check && "The check of the limits needs about three years of prices for every stock.", ...others(r), leftOut(r)]) + method(r.method);
   }
 })();

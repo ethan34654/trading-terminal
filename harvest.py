@@ -3,6 +3,7 @@
 It uses the tax estimate's rules for the country the person lives in, and never places a trade.
 """
 from tax import outcome, rate_on
+from tax_others import Others
 
 
 def losers(country, person, now, prices, dividends, rates, today, picked=None):
@@ -10,11 +11,11 @@ def losers(country, person, now, prices, dividends, rates, today, picked=None):
 
     prices: {symbol: latest price} of what is held, in the portfolio's currency.
     """
-    trades = now["trades"]
+    trades, others = now["trades"], Others(now["book"]) if "book" in now else None
 
     def after(symbols):
         sales = [(today, s, "sell", now["positions"][s][0], prices[s]) for s in symbols]
-        return outcome(country, person, [*trades, *sales], dividends, rates, today)
+        return outcome(country, person, [*trades, *sales], dividends, rates, today, others)
 
     year = country.trade_year(today)
 

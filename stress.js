@@ -1,12 +1,12 @@
 // Stress test: past crashes on today's holdings, and a fall you make up. Uses analytics.js, and $, api, table and tone from index.html.
 (() => {
-  const {add, day, pct, signed, notes} = analytics;
+  const {add, day, pct, signed, notes, others} = analytics;
   const whole = n => accountMoney(n, 0);    // cents would look more exact than this is
   let data = null;
 
   const {box} = add({
     key: "stress", name: "Stress test",
-    about: "What past crashes would do to the stocks you hold today, and how your account could react to a fall you make up.",
+    about: "What past crashes would do to what you hold today, and how your account could react to a fall you make up.",
     html: `
       <style>
         #stTable td:first-child{width:38%;min-width:170px}
@@ -32,26 +32,27 @@
   function draw(r) {
     data = r;
     const worst = r.crashes.toSorted((a, b) => a.amount - b.amount)[0];
-    $("stHead").textContent = worst.amount < 0 ? `Of these, “${worst.name}” would hit your stocks hardest: your account would lose about ${whole(-worst.amount)}, or ${pct(-worst.account)}.` : "None of these crashes would have cost today's holdings money.";
+    $("stHead").textContent = worst.amount < 0 ? `Of these, “${worst.name}” would hit what you hold hardest: your account would lose about ${whole(-worst.amount)}, or ${pct(-worst.account)}.` : "None of these crashes would have cost today's holdings money.";
     table($("stTable"), ["Crash", "S&amp;P 500", "Your account", "Change", "S&amp;P 500 back at its high"], r.crashes.map((c, i) =>
-      `<tr><td><button class="link" data-crash="${i}" aria-expanded="false">${c.name}</button><div class="anDim">${day(c.from)} to ${day(c.to)}${c.estimated ? `. ${pct(c.estimated, 0)} of your stocks estimated` : ""}</div></td>
+      `<tr><td><button class="link" data-crash="${i}" aria-expanded="false">${c.name}</button><div class="anDim">${day(c.from)} to ${day(c.to)}${c.estimated ? `. ${pct(c.estimated, 0)} of ${r.others ? "your positions" : "your stocks"} estimated` : ""}</div></td>
         <td>${change(c.market)}</td><td>${change(c.account)}</td><td class="${tone(c.amount)}">${whole(c.amount)}</td><td>${c.back ? day(c.back) : "Not yet"}</td></tr>`));
-    const picked = $("stWhat").value, sectors = [...new Set(r.holdings.map(h => h.sector))].sort();
+    const picked = $("stWhat").value, sectors = [...new Set(r.holdings.map(h => h.sector).filter(Boolean))].sort(), stocks = [...new Set(r.holdings.map(h => h.stock).filter(Boolean))];
     const group = (label, options) => {
       const g = Object.assign(document.createElement("optgroup"), {label});
       g.append(...options.map(([text, value]) => new Option(text, value)));
       return g;
     };
-    $("stWhat").replaceChildren(new Option("The whole stock market", "market"), group("One sector", sectors.map(s => [s, `sector:${s}`])), group("One stock", r.holdings.map(h => [h.symbol, `stock:${h.symbol}`])));
+    $("stWhat").replaceChildren(new Option("The whole stock market", "market"), ...(stocks.length ? [group("One sector", sectors.map(s => [s, `sector:${s}`])), group("One stock", stocks.map(s => [s, `stock:${s}`]))] : []));
     if ([...$("stWhat").options].some(o => o.value === picked)) $("stWhat").value = picked;
-    const guessed = r.holdings.filter(h => !h.measured).map(h => h.symbol);
+    const guessed = [...new Set(r.holdings.filter(h => !h.measured).map(h => h.stock))];
     $("stNotes").innerHTML = notes([
       "Past crashes use each stock's real change between the S&P 500's high and low, with dividends. Click a crash to see every stock. Your own low could have come earlier or later.",
       ...(r.currency === "USD" && !r.converted ? [] : [`Everything is counted in ${r.currency} at the exchange rates of those days, ${r.currency === "USD" ? "also stocks from other countries" : "also the S&P 500. The day it was back at its high goes by the index itself, in US dollars"}.`]),
       "A stock that wasn't trading yet gets the market's fall times its beta, which is marked as estimated.",
       "Companies change. A stock that held up in 2008 can be the one that falls next time, and the next crash won't copy an old one.",
       `A made-up market fall moves each stock by its beta over the past two years. In real crashes stocks often fall together more than that.${guessed.length ? ` ${guessed.join(", ")} had too few prices for a beta, so it counts as 1.` : ""}`,
-      `A made-up fall of one sector or stock moves nothing else. Your cash stays the same. Prices: Yahoo Finance, up to ${day(r.to)}.`]);
+      `A made-up fall of one sector or stock moves nothing else. Your cash stays the same. Prices: Yahoo Finance, up to ${day(r.to)}.`,
+      r.others && "Past crashes count bonds and options as if the whole crash came at once, so without the interest or the time in between. For these and short positions, the change is a part of what the position is worth now.", ...others(r)]);
     shock();
   }
 
@@ -62,13 +63,20 @@
     button.ariaExpanded = !open;
     if (open) return row.nextElementSibling.remove();
     row.insertAdjacentHTML("afterend", `<tr class="inside"><td colspan="5"><table>${data.crashes[button.dataset.crash].stocks.map(s =>
-      `<tr><td>${s.symbol}</td><td class="${tone(s.change)}">${signed(s.change)}</td><td>${whole(s.amount)}</td><td class="anDim">${s.estimated ? "Estimated" : ""}</td></tr>`).join("")}</table></td></tr>`);
+      `<tr><td>${safe(s.symbol)}</td><td class="${tone(s.amount)}">${s.change === null ? "" : signed(s.change)}</td><td>${whole(s.amount)}</td><td class="anDim">${s.estimated ? "Estimated" : ""}</td></tr>`).join("")}</table></td></tr>`);
   };
 
   function shock() {
     const fall = $("stFall").value / 100, [kind, name] = $("stWhat").value.split(/:(.*)/);
     $("stSize").textContent = pct(fall, 0);
-    const hit = data.holdings.map(h => ({...h, lost: h.value * (kind === "market" ? Math.max(-1, Math.min(1, h.beta * fall)) : (kind === "sector" ? h.sector : h.symbol) === name ? fall : 0)}))
+    // An option doesn't follow its stock in a straight line. Its curve has what it gains at each of the moves in data.curve
+    const gain = (h, move) => {
+      if (!h.curve) return h.value * move;
+      const i = Math.max(1, data.curve.findIndex(x => x >= move)), [a, b] = [data.curve[i - 1], data.curve[i]];
+      return h.curve[i - 1] + (h.curve[i] - h.curve[i - 1]) * (move - a) / (b - a);
+    };
+    const falls = h => kind === "market" ? Math.max(-1, Math.min(1, h.beta * fall)) : (kind === "sector" ? h.sector : h.stock) === name ? fall : 0;
+    const hit = data.holdings.map(h => ({...h, lost: falls(h) ? -gain(h, -falls(h)) : 0}))
       .filter(h => Math.abs(h.lost) > 0.005).sort((a, b) => b.lost - a.lost);
     const lost = hit.reduce((n, h) => n + h.lost, 0);
     $("stOut").textContent = `Your account would ${lost < 0 ? "gain" : "lose"} about ${whole(Math.abs(lost))}, or ${pct(Math.abs(lost) / data.total)}, and be worth ${whole(data.total - lost)}. ` +

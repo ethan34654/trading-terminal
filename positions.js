@@ -274,7 +274,8 @@ const paper = (() => {
   const listed = names => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   // names: such as "short positions and options and single bonds". tied: whether something backs a position
   const LINES = (names, tied) => ({
-    ...Object.fromEntries(["Portfolio risk", "Portfolio analytics", "Monte Carlo simulator", "Suggested mix"].map(title => [title, `Your ${names} count as cash here, at what closing or selling them now would leave you with. What they could still gain or lose isn't included.`])),
+    "Portfolio analytics": `Your ${names} count here with how they move, except in Efficient frontier and Liquidity, which are only about shares.`,
+    "Suggested mix": `Your ${names} count as cash here, at what closing or selling them now would leave you with. What they could still gain or lose isn't included.`,
     "Market Forecasting Lab": `In a forecast of your whole portfolio, your ${names} count as cash, at what closing or selling them now would leave you with.`,
     "Rebalance": `This only uses your free cash. Your ${names}${tied ? ", and the cash that backs positions," : ""} stay as they are.`,
     "Stock ideas for your cash": `This only uses your free cash${tied ? ", without what backs your short positions and sold options" : ""}. Your ${names} stay as they are.`,
@@ -283,8 +284,7 @@ const paper = (() => {
   function pastLines(p) {
     const other = p.other_trades.length, own = p.bond_trades.length || p.currency_trades.length;
     if (!other && !own) return {};
-    const what = listed([other ? "short sales and options" : "", p.bond_trades.length ? "single bonds" : "", p.currency_trades.length ? "currencies" : ""].filter(Boolean));
-    return {"Tax estimate": `Profits and losses from ${what}${p.interest.length ? ", and the interest from your bonds," : ""} aren't in this estimate. Most countries tax them too.`,
+    return {...(other && {"Tax estimate": "Profits and losses from short sales and options aren't in this estimate. Most countries tax them too."}),
       "Trading journal": `This is about shares you own. ${[other && "Short sales and options are listed under Short positions and options.", own && "Bond and currency trades are listed under Bonds and currencies."].filter(Boolean).join(" ")}`};
   }
   function lines(p) {
@@ -293,7 +293,8 @@ const paper = (() => {
       const text = wanted[title.textContent.trim()], home = title.closest("section"), place = title.closest(".row") || title;
       const now = home.querySelector(".posLine");
       if (!text) now?.remove();
-      else if (!now) place.after(Object.assign(document.createElement("p"), {className: "posLine", textContent: text}));
+      else if (now) now.textContent = text;
+      else place.after(Object.assign(document.createElement("p"), {className: "posLine", textContent: text}));
     }
   }
 

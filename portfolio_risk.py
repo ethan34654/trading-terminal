@@ -17,6 +17,7 @@ from forecast_models.factors import CLEAR_T, COLUMNS, KEEP_SECONDS, SITE, load_f
 from metrics import FUND, MOST_LEFT_OUT, YEAR
 from montecarlo import load, past_returns
 from risk import UNKNOWN, sector_of
+from risk_positions import add_returns, described, others, shares, underlying
 from shared import method
 
 MOMENTUM_FILE = "F-F_Momentum_Factor_daily_CSV.zip"
@@ -41,17 +42,33 @@ kept = {}                   # "momentum" -> (time, table)
 loading = Lock()
 
 
-def todays_mix(holdings):
+def todays_mix(holdings, total=None):
     """Daily returns of the stocks held today, their parts of the money in stocks, why some are left out, and the stock that limits the days.
 
-    The money in stocks left out counts as if it were spread over the others.
+    The money in stocks left out counts as if it were spread over the others. With other positions from risk_positions.py in holdings, the
+    parts are of the whole account instead, whose value is total. Those of short positions are below zero.
     """
-    returns, left_out, limited_by = past_returns([h["symbol"] for h in holdings])
-    values = pd.Series({h["symbol"]: h["value"] for h in holdings if h["symbol"] not in left_out}, dtype=float)
-    if values.sum() < sum(h["value"] for h in holdings) * (1 - MOST_LEFT_OUT) or values.sum() <= 0:
+    stocks, more = shares(holdings), others(holdings)
+    returns, missing, limited_by = past_returns(list(dict.fromkeys([*(h["symbol"] for h in stocks), *underlying(more)])))
+    left_out = {h["symbol"]: missing[h["symbol"]] for h in stocks if h["symbol"] in missing}
+    values = pd.Series({h["symbol"]: h["value"] for h in stocks if h["symbol"] not in left_out}, dtype=float)
+    invested = sum(h["value"] for h in stocks)
+    if values.sum() < invested * (1 - MOST_LEFT_OUT) or values.sum() <= 0 and (invested > 0 or not more):
         raise HTTPException(400, "Too much of your money is in stocks without enough past prices: " +
                             "; ".join(f"{s}, because {why}" for s, why in left_out.items()))
-    return returns, (values / values.sum()).sort_values(ascending=False), left_out, limited_by
+    if not more:
+        return returns, (values / values.sum()).sort_values(ascending=False), left_out, limited_by
+    if total is None or total <= 0:
+        raise HTTPException(400, "Your account has no money left, so its risk can't be measured")
+    values *= invested / values.sum() if invested > 0 else 1
+    weights = pd.concat([values, pd.Series({h["symbol"]: h["value"] for h in more}, dtype=float)]) / total
+    returns = add_returns(returns, more, missing, FUND)
+    returns.attrs["missing"] = missing    # also stocks that are only behind a short position or an option
+    return returns, weights.sort_values(key=abs, ascending=False), left_out, limited_by
+
+
+def about_others(holdings, returns, full=False):
+    return described(holdings, returns.attrs.get("missing"), full)
 
 
 # ------------------------------------------------------------------ risk by holding
@@ -66,7 +83,7 @@ def contributions(returns, weights):
     if variance <= 1e-12:
         raise HTTPException(400, "These stocks haven't moved, so there is no risk to split up")
     alone = np.sqrt(np.diag(cov))
-    return {"volatility": variance ** 0.5, "separately": float(w @ alone), "parts": w * (cov @ w) / variance, "alone": alone}
+    return {"volatility": variance ** 0.5, "separately": float(np.abs(w) @ alone), "parts": w * (cov @ w) / variance, "alone": alone}
 
 
 def worst_days(returns, weights, part=TAIL):
@@ -89,13 +106,16 @@ def sold(returns, weights):
     return np.array([np.std(mix - x[:, i] * w[i], ddof=1) for i in range(len(w))]) * YEAR ** 0.5
 
 
-def by_holding(holdings):
-    returns, weights, left_out, _ = todays_mix(holdings)
+def by_holding(holdings, total=None):
+    """total: the value of the account, which is only needed with other positions than shares."""
+    returns, weights, left_out, _ = todays_mix(holdings, total)
+    about, kinds = about_others(holdings, returns), {h["symbol"]: h["kind"] for h in others(holdings)}
+    whole = "your account" if about else "the mix"
     returns = returns[weights.index]
     past, longer = returns.tail(YEAR), returns.tail(TAIL_YEARS * YEAR)
     found, worst, without = contributions(past, weights), worst_days(longer, weights), sold(past, weights)
     with ThreadPoolExecutor(4) as pool:
-        sectors = dict(zip(weights.index, pool.map(sector_of, weights.index)))
+        sectors = dict(zip(weights.index, pool.map(lambda s: kinds.get(s) or sector_of(s), weights.index)))
     rows = [{"symbol": s, "sector": sectors[s] or UNKNOWN, "money": float(w), "risk": float(p), "volatility": float(v),
              "worst_days": None if worst is None else float(worst["parts"][i]), "without": float(without[i])}
             for i, (s, w, p, v) in enumerate(zip(weights.index, weights, found["parts"], found["alone"]))]
@@ -106,18 +126,18 @@ def by_holding(holdings):
         part["risk"] += row["risk"]
         part["symbols"].append(row["symbol"])
     last = past.index[-1].strftime("%Y-%m-%d")
-    return {"stocks": sorted(rows, key=lambda r: -r["risk"]), "sectors": sorted(by_sector.values(), key=lambda r: -r["risk"]),
+    return {"others": about, "stocks": sorted(rows, key=lambda r: -r["risk"]), "sectors": sorted(by_sector.values(), key=lambda r: -r["risk"]),
             "volatility": found["volatility"], "separately": found["separately"],
             "no_sector": [s for s in weights.index if sectors[s] is None], "worst": worst and {"days": worst["days"], "loss": worst["loss"], "from": longer.index[0].strftime("%Y-%m-%d")},
             "from": past.index[0].strftime("%Y-%m-%d"), "to": last, "left_out": left_out,
             "method": method("Risk contribution", "Part of the risk = weight × covariance with the mix ÷ variance of the mix. "
                              "Part of the worst days = weight × the stock's average return on those days ÷ the mix's average return on them.", [
-                ("Weights", "Today's value of each holding ÷ all holdings", "text", "calculated", "Your trades and the latest prices", None),
+                ("Weights", "Today's value of each position ÷ account value" if about else "Today's value of each holding ÷ all holdings", "text", "calculated", "Your trades and the latest prices", None),
                 ("Daily returns", len(past), "number", "market price", f"{YAHOO}, closes adjusted for splits and dividends", last),
                 ("Days for the worst days", len(longer), "number", "market price", YAHOO, last),
                 ("Part of days that count as the worst", TAIL, "percent", "calculated", "Fixed in the app", None),
                 ("Trading days in a year", YEAR, "number", "calculated", "Fixed in the app", None),
-                ("Volatility of the mix", found["volatility"], "percent", "calculated", "From the returns above", last),
+                (f"Volatility of {whole}", found["volatility"], "percent", "calculated", "From the returns above", last),
             ], ["Both kinds of parts add up to 100%."])}
 
 
@@ -208,15 +228,15 @@ def economy_prices():
     return {key: [loaded[t] for t in some] for key, _, some, _, _ in ECONOMY}
 
 
-def by_factor(holdings):
-    returns, weights, left_out, limited_by = todays_mix(holdings)
+def by_factor(holdings, total=None):
+    returns, weights, left_out, limited_by = todays_mix(holdings, total)
     try:
         factors = load_factors("5")[[*COLUMNS["5"], "Safe"]].join(load_momentum(), how="inner")
     except ValueError as e:
         raise HTTPException(502, str(e))
     found = exposure(returns, weights, factors)
     last = returns.index[-1].strftime("%Y-%m-%d")
-    return {**found, "economy": reactions(returns[weights.index] @ weights, returns[FUND], economy_prices()), "economy_to": last,
+    return {**found, "others": about_others(holdings, returns), "economy": reactions(returns[weights.index] @ weights, returns[FUND], economy_prices()), "economy_to": last,
             "left_out": left_out, "limited_by": limited_by if len(returns) < FACTOR_YEARS * YEAR else None,
             "method": method("Factor exposure", "Return above the safe rate = constant + sum of (exposure × factor return) + the rest. Least squares on daily returns. "
                              "A factor's part of the risk = exposure × covariance of the factor with your stocks ÷ variance of your stocks.", [

@@ -17,6 +17,7 @@ import currencies
 import portfolios
 from dcf import EQUITY_PREMIUM, treasury_yield
 from metrics import FUND, MOST_LEFT_OUT, YEAR, beta, today, volatility, why_left_out
+from risk_positions import BOND, MONEY, OPTION, add_returns, described, everything, others, shares, underlying
 from shared import add_script
 from trails import risk as how, traced
 from yahoo import finished_closes
@@ -112,26 +113,36 @@ def describe(values, drops, put_in, target):
 
 
 def forecast(holdings, total, target, years, monthly):
-    returns, left_out, limited_by = past_returns([h["symbol"] for h in holdings])
+    more, holdings = others(holdings), shares(holdings)
+    returns, missing, limited_by = past_returns(list(dict.fromkeys([*(h["symbol"] for h in holdings), *underlying(more)])))
+    left_out = {h["symbol"]: missing[h["symbol"]] for h in holdings if h["symbol"] in missing}
     invested = sum(h["value"] for h in holdings)
     measured = {h["symbol"]: h["value"] for h in holdings if h["symbol"] not in left_out}
     if sum(measured.values()) < invested * (1 - MOST_LEFT_OUT):
         raise HTTPException(400, "Too much of your money is in stocks that can't be simulated: " +
                             "; ".join(f"{s}, because {why}" for s, why in left_out.items()))
     # Today's percentages throughout. Money in stocks left out counts as if it were spread over the others.
-    weights = pd.Series(measured) / sum(measured.values())
+    weights = pd.Series(measured, dtype=float) / (sum(measured.values()) or 1)
     in_stocks = min(invested / total, 1)
     stocks = (returns[weights.index] @ weights).to_numpy()
     account = stocks * in_stocks    # cash earns nothing in this app
     risk_free, risk_free_day = treasury_yield()
-    stock_beta = beta(stocks, returns[FUND].to_numpy())
-    averages = {"past": float(account.mean() * YEAR), "ordinary": float((risk_free + stock_beta * EQUITY_PREMIUM) * in_stocks)}
+    market = returns[FUND].to_numpy()
+    stock_beta = beta(stocks, market)
+    ordinary = (risk_free + stock_beta * EQUITY_PREMIUM) * in_stocks
+    moves = add_returns(returns, more, missing, FUND)
+    for h in more:
+        part, daily = h["value"] / total, moves[h["symbol"]].to_numpy()
+        account = account + part * daily
+        # A bond earns its yield, and money in another currency nothing. An option is like its delta in shares that are partly paid with a loan
+        ordinary += part * h["yield"] / 100 if h["kind"] == BOND else 0 if h["kind"] == MONEY else part * beta(daily, market) * EQUITY_PREMIUM + (h["worth"] if h["kind"] == OPTION else h["value"]) / total * risk_free
+    averages = {"past": float(account.mean() * YEAR), "ordinary": float(ordinary)}
     months = years * 12
     put_in = total + monthly * months
     result = {
         "from": returns.index[0].strftime("%Y-%m-%d"), "to": returns.index[-1].strftime("%Y-%m-%d"), "limited_by": limited_by,
         "left_out": left_out, "runs": RUNS, "years": years, "monthly": monthly, "start": total, "put_in": put_in, "target": target,
-        "in_stocks": in_stocks, "volatility": volatility(account), "beta": stock_beta, "risk_free": risk_free, "risk_free_day": risk_free_day, "premium": EQUITY_PREMIUM,
+        "in_stocks": in_stocks, "others": described(more, missing), "volatility": volatility(account), "beta": stock_beta, "risk_free": risk_free, "risk_free_day": risk_free_day, "premium": EQUITY_PREMIUM,
         "cases": {},
     }
     for name, average in averages.items():
@@ -156,9 +167,11 @@ def montecarlo_router(portfolio):
     @router.post("/api/montecarlo")
     @traced(how.montecarlo)
     def montecarlo(plan: Plan):
-        account = portfolio()
+        account = everything(portfolio())
         if not account["holdings"]:
-            raise HTTPException(400, "You don't own any stocks, so there is nothing to simulate yet. Buy one first.")
+            raise HTTPException(400, "You don't own anything but cash, so there is nothing to simulate yet. Buy a stock first.")
+        if account["total"] <= 0:
+            raise HTTPException(400, "Your account has no money left, so its future can't be simulated")
         return forecast(account["holdings"], account["total"], plan.target, plan.years, plan.monthly)
 
     return router

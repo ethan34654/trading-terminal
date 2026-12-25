@@ -1,4 +1,4 @@
-// Tax estimate for the country you live in: gains and dividends by year, and what selling a stock now would add. Uses $, api, table and latestPortfolio from index.html.
+// Tax estimate for the country you live in: gains, dividends and interest by year, and what selling a stock now would add. Uses $, api, table and latestPortfolio from index.html.
 (() => {
   const section = document.createElement("section");
   section.innerHTML = `
@@ -104,6 +104,8 @@
     $("taxSaleMsg").textContent = "";
   }
 
+  const amount = s => `${(s.what === "bond" ? s.qty * 100 : s.qty).toLocaleString("en-US", {maximumFractionDigits: s.what === "stock" ? 4 : 2})}${s.what === "bond" ? " face value" : ""}`;
+
   // How long the shares in a sale were held, for the countries where that changes the tax
   const held = s => Math.abs(s.short) > 0.005 && Math.abs(s.long) > 0.005 ? `${cash(s.long)} long-term, ${cash(s.short)} short-term`
     : Math.abs(s.long) > 0.005 ? "Long-term" : Math.abs(s.short) > 0.005 ? "Short-term" : "";
@@ -113,17 +115,19 @@
     const y = r.years.find(y => y.year === r.this_year);
     const net = y.gains + y.losses;
     $("taxStats").innerHTML = [
-      [`Estimated tax for ${y.label}`, cash(y.tax), "on your gains and dividends"],
+      [`Estimated tax for ${y.label}`, cash(y.tax), r.others ? "on your gains, dividends and interest" : "on your gains and dividends"],
       [net < 0 ? "Net capital loss" : "Net capital gain", cash(Math.abs(net)), `${y.sales} ${y.sales === 1 ? "sale" : "sales"}, tax ${cash(y.gains_tax)}`],
       ["Dividends", cash(y.dividends), `tax ${cash(y.dividend_tax)}${y.withheld > 0.005 ? `, of which the US keeps ${cash(y.withheld)}` : ""}`],
+      ...(r.others ? [["Interest", cash(y.interest), "from your bonds"], ...(Math.abs(y.as_income) > 0.005 ? [["Taxed like income", cash(y.as_income), "gains less losses on bonds or other currencies"]] : []),
+        ["Tax on interest and other income", cash(y.income_tax), "at the rates for your income"]] : []),
       ...(y.losses_left > 0.005 ? [["Losses to use in later years", cash(y.losses_left), "they lower future capital gains"]] : []),
     ].map(([name, value, more]) => `<div><span>${name}</span><b>${value}</b><span>${more}</span></div>`).join("");
-    table($("taxYears"), ["Tax year", "Gains", "Losses", "Taxable gains", "Dividends", "Tax on gains", "Tax on dividends", "Total tax"], r.years.map(y =>
-      `<tr><td>${y.label}</td><td>${cash(y.gains)}</td><td>${cash(y.losses)}</td><td>${cash(y.taxable)}</td><td>${cash(y.dividends)}</td><td>${cash(y.gains_tax)}</td><td>${cash(y.dividend_tax)}</td><td><b>${cash(y.tax)}</b></td></tr>`));
-    table($("taxSales"), ["Date", "Stock", "Shares", "Sold for", "Cost", "Gain or loss"], r.sales.map(s =>
-      `<tr><td>${day(s.date)}${r.years.length > 1 ? ` <span class="denied">counts in ${r.years.find(y => y.year === s.year).label}</span>` : ""}</td><td>${s.symbol}</td><td>${s.qty.toLocaleString("en-US", {maximumFractionDigits: 4})}</td><td>${cash(s.proceeds)}</td><td>${cash(s.cost)}</td>
-        <td>${cash(s.gain)}${r.terms ? `<div class="denied">${held(s)}</div>` : ""}${s.denied > 0.005 ? `<div class="denied">${cash(s.denied)} of loss doesn't count yet</div>` : ""}${s.watch_until ? `<div class="denied">${r.watch.replace("{symbol}", s.symbol).replace("{date}", day(s.watch_until))}</div>` : ""}</td></tr>`),
-      "No sales yet. Only shares you have sold can have a taxable gain.");
+    table($("taxYears"), ["Tax year", "Gains", "Losses", "Taxable gains", "Dividends", "Tax on gains", "Tax on dividends", ...(r.others ? ["Interest", "Like income", "Tax on both"] : []), "Total tax"], r.years.map(y =>
+      `<tr><td>${y.label}</td><td>${cash(y.gains)}</td><td>${cash(y.losses)}</td><td>${cash(y.taxable)}</td><td>${cash(y.dividends)}</td><td>${cash(y.gains_tax)}</td><td>${cash(y.dividend_tax)}</td>${r.others ? `<td>${cash(y.interest)}</td><td>${cash(y.as_income)}</td><td>${cash(y.income_tax)}</td>` : ""}<td><b>${cash(y.tax)}</b></td></tr>`));
+    table($("taxSales"), ["Date", r.others ? "What" : "Stock", r.others ? "Amount" : "Shares", "Sold for", "Cost", "Gain or loss"], r.sales.map(s =>
+      `<tr><td>${day(s.date)}${r.years.length > 1 ? ` <span class="denied">counts in ${r.years.find(y => y.year === s.year).label}</span>` : ""}</td><td>${safe(s.symbol)}</td><td>${amount(s)}</td><td>${cash(s.proceeds)}</td><td>${cash(s.cost)}</td>
+        <td>${cash(s.gain)}${r.terms && s.treated === "gain" ? `<div class="denied">${held(s)}</div>` : ""}${s.treated === "income" ? `<div class="denied">Taxed like income</div>` : s.treated ? "" : `<div class="denied">Not in this estimate</div>`}${s.denied > 0.005 ? `<div class="denied">${cash(s.denied)} of loss doesn't count yet</div>` : ""}${s.watch_until ? `<div class="denied">${r.watch.replace("{symbol}", safe(s.symbol)).replace("{date}", day(s.watch_until))}</div>` : ""}</td></tr>`),
+      r.others ? "No sales yet. Only what you have sold can have a taxable gain." : "No sales yet. Only shares you have sold can have a taxable gain.");
     $("taxNote").innerHTML = [
       ...(r.other_years ? [`Every year shown uses the ${r.rates_label} rates, so other years are less exact.`] : []),
       ...r.notes.slice(0, -1),
