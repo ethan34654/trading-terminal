@@ -268,39 +268,46 @@
   }
 
   // The charts that show one model's range or past forecasts
-  const range = timeRanges.make("forecast", $("fcChart"), {all: "5 years", usual: "3mo", label: "Past shown", draw: () => drawPicked()});    // of the volatility chart below it too
+  const range = timeRanges.make("forecast", $("fcChart"), {all: "5 years", usual: "3mo", label: "Past shown", draw: () => drawPicked()});
+  const volRange = timeRanges.make("forecast-volatility", $("fcVol"), {all: "5 years", usual: "3mo", label: "Past shown", draw: () => drawPicked()});
+  const pastRange = timeRanges.make("forecast-tests", $("fcPast"), {all: "All tests", draw: () => drawPicked()});    // only what the chart shows. The leaderboard counts every test
   function drawPicked() {
     const r = result, m = picked, price = r.kind === "price";
     [...$("fcKey").querySelectorAll("button")].forEach(b => b.ariaPressed = String(b.dataset.key === m.key));
-    const before = range.cut(r.history.dates).length, count = before + r.horizon;
-    const past = r.history.closes.slice(-before), days = r.history.dates.slice(-before), last = past.at(-1);
+    // What a chart of the past and the coming days needs, for the past days that its range has
+    function frame({length: before}) {
+      const count = before + r.horizon, days = r.history.dates.slice(-before);
+      return {before, days, places: [["Trading days from the latest price", "number", i => i - before + 1], ["Date", "date", i => i < before ? days[i] : null]], has: {
+        count, split: before - 1, when: i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`,
+        at: [[0, day(days[0])], [Math.round(before / 2), day(days[Math.round(before / 2)])], ...(r.horizon / count > 0.2 ? [[before - 1, day(days.at(-1))]] : []), [count - 1, `+${r.horizon} days`]]}};
+    }
+    const {before, days, places, has} = frame(range.cut(r.history.dates)), past = r.history.closes.slice(-before), last = past.at(-1);
     const gap = n => Array(n).fill(null), future = values => [...gap(before - 1), last, ...values];
-    const when = i => i < before ? day(days[i]) : `In ${i - before + 1} trading ${i === before ? "day" : "days"}`;
-    const at = [[0, day(days[0])], [Math.round(before / 2), day(days[Math.round(before / 2)])], ...(r.horizon / count > 0.2 ? [[before - 1, day(days.at(-1))]] : []), [count - 1, `+${r.horizon} days`]];
     // For their Excel files
     const what = r.portfolio ? "Today's mix of your stocks" : r.symbol, coming = {symbols: r.portfolio ? [] : [r.symbol], account: !!r.portfolio, x: "Trading days from the latest price", source: "Prices from Yahoo Finance. The forecasts are worked out by this app, and are not advice",
-      about: [["Forecast for", `${r.horizon} trading days after ${day(days.at(-1))}`], ["Range shown", `${m.name}, ${pct(r.range, 0)} likely`]], places: [["Trading days from the latest price", "number", i => i - before + 1], ["Date", "date", i => i < before ? days[i] : null]]};
+      about: [["Forecast for", `${r.horizon} trading days after ${day(days.at(-1))}`], ["Range shown", `${m.name}, ${pct(r.range, 0)} likely`]], places};
     lines($("fcChart"), $("fcChartRead"), {
       about: {...coming, title: `${what}: past ${r.portfolio ? "value" : "price"} and forecasts`, y: r.portfolio ? `Value, ${shownPortfolio.currency}` : "Price, USD", kind: r.portfolio ? "money" : "price"},
-      count, when, at, split: before - 1, format: worth(r.portfolio), axis: v => (r.portfolio ? currencySign(shownPortfolio.currency) : "$") + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: `Past ${r.portfolio ? "value" : "price"} and the forecasts`,
+      ...has, format: worth(r.portfolio), axis: v => (r.portfolio ? currencySign(shownPortfolio.currency) : "$") + v.toLocaleString("en-US", {maximumFractionDigits: 2}), label: `Past ${r.portfolio ? "value" : "price"} and the forecasts`,
       series: [...(price ? r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: future(o.path.center)})) : []), {name: r.portfolio ? "Value of today's mix" : "Actual price", color: ACTUAL, values: [...past, ...gap(r.horizon)]}],
       band: {low: future(m.path.low), high: future(m.path.high), color: m.color, name: m.name},
       ends: r.ordered.map(o => ({color: o.color, low: o.path.low.at(-1), high: o.path.high.at(-1), center: o.path.center.at(-1)})),
       idle: `The shaded area is the likely range of ${m.name}: the ${r.portfolio ? "value" : "price"} should land in it 8 times out of 10. The bars on the right compare every model's range on the last day. Pick another model above.`
     });
-    if (!price) lines($("fcVol"), $("fcVolRead"), {
-      about: {...coming, about: coming.about.slice(0, 1), title: `${what}: past volatility and forecasts`, y: "Volatility, % a year", kind: "yield"},
-      count, when, at, split: before - 1, format: n => pct(n), axis: v => pct(v, 0), label: "Past volatility and the forecasts",
-      series: [...r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: [...gap(before), ...o.volatility]})), {name: "Measured over 21 days", color: ACTUAL, values: [...r.history.volatility.slice(-before), ...gap(r.horizon)]}],
+    const vol = price ? null : frame(volRange.cut(r.history.dates));
+    if (vol) lines($("fcVol"), $("fcVolRead"), {
+      about: {...coming, places: vol.places, about: coming.about.slice(0, 1), title: `${what}: past volatility and forecasts`, y: "Volatility, % a year", kind: "yield"},
+      ...vol.has, format: n => pct(n), axis: v => pct(v, 0), label: "Past volatility and the forecasts",
+      series: [...r.ordered.map(o => ({name: o.name, color: o.color, style: o.style, values: [...gap(vol.before), ...o.volatility]})), {name: "Measured over 21 days", color: ACTUAL, values: [...r.history.volatility.slice(-vol.before), ...gap(r.horizon)]}],
       idle: "The white line is the volatility of the past 21 days. The other lines are what each model expects for each coming day."
     });
-    const {tests} = r, t = m.test;
+    const tested = pastRange.cut(r.tests.days), recent = values => values.slice(-tested.length), t = m.test;
     $("fcPastTitle").textContent = price ? `${m.name}: predicted and actual returns` : `${m.name}: predicted and actual volatility`;
     lines($("fcPast"), $("fcPastRead"), {
-      about: {...coming, title: `${what}: ${m.name}, predicted and actual ${price ? "returns" : "volatility"}`, x: "Day the test ended", y: price ? `Return over ${r.horizon} trading days, %` : "Volatility, % a year", kind: "yield", about: [["Each row", `One test over ${r.horizon} trading days`]], places: [["Test ended on", "date", i => tests.days[i]]]},
-      count: tests.count, when: i => `${r.horizon} trading days to ${day(tests.days[i])}`, at: dates(tests.days), format: price ? n => signedPct(n) : n => pct(n), axis: v => pct(v, 0), label: "Predicted and actual in each test",
-      series: [{name: "Actual", color: ACTUAL, values: t.actual}, {name: `Predicted by ${m.name}`, color: m.color, style: m.style, values: t.predicted}],
-      band: price ? {low: t.low, high: t.high, color: m.color, name: m.name} : null,
+      about: {...coming, title: `${what}: ${m.name}, predicted and actual ${price ? "returns" : "volatility"}${pastRange.past && `, ${pastRange.past}`}`, x: "Day the test ended", y: price ? `Return over ${r.horizon} trading days, %` : "Volatility, % a year", kind: "yield", about: [["Each row", `One test over ${r.horizon} trading days`]], places: [["Test ended on", "date", i => tested[i]]]},
+      count: tested.length, when: i => `${r.horizon} trading days to ${day(tested[i])}`, at: dates(tested), format: price ? n => signedPct(n) : n => pct(n), axis: v => pct(v, 0), label: "Predicted and actual in each test",
+      series: [{name: "Actual", color: ACTUAL, values: recent(t.actual)}, {name: `Predicted by ${m.name}`, color: m.color, style: m.style, values: recent(t.predicted)}],
+      band: price ? {low: recent(t.low), high: recent(t.high), color: m.color, name: m.name} : null,
       idle: `White is what happened in each test, ${m.style || "colored"} is what the model said beforehand.${price ? " The shaded area is its likely range. A flat line means it hardly dared to predict a move." : ""}`
     });
   }
@@ -441,13 +448,25 @@
         (r.notes?.length ? `<h3>What to know</h3><ul>${r.notes.map(n => `<li>${safe(n)}</li>`).join("")}</ul>` : "");
       out.hidden = false;
       const plots = out.querySelectorAll(".plot");
-      (r.charts || []).forEach((c, i) => lines(plots[i], plots[i].nextElementSibling, {
+      (r.charts || []).forEach((whole, i) => {
+        const range = timeRanges.make(`report-${pick.value}-${i}`, plots[i], {all: "All days there are", draw: () => plot()});
+        const plot = () => {
+          const from = whole.dates.length - range.cut(whole.dates).length;
+          // What money became starts over at the first day shown: at 0% for a return, or at $100
+          const again = values => !from || !whole.grows ? values.slice(from) : values.slice(from).map(v => whole.format === "percent" ? (1 + v) / (1 + values[from]) - 1 : v / values[from] * 100);
+          drawChart({...whole, title: range.past ? `${whole.title.replace(/, past 12 months$/, "")}, ${range.past}` : whole.title, dates: whole.dates.slice(from), series: whole.series.map(s => ({...s, values: again(s.values)}))}, i);
+        };
+        plot();
+      });
+      function drawChart(c, i) {
+        lines(plots[i], plots[i].nextElementSibling, {
         about: {title: `${chosen().name}: ${c.title}`, symbols: [...inputs.querySelectorAll("[data-ticker]")].flatMap(b => b.value.toUpperCase().split(/[\s,]+/)).filter(Boolean), x: "Date", y: c.format === "percent" ? "%" : c.format === "money" ? "USD" : "Value",
           about: [...inputs.querySelectorAll("label")].map(l => [l.firstChild.textContent, l.querySelector("select")?.selectedOptions[0].textContent || l.querySelector("input")?.value || l.querySelector("input")?.placeholder || ""]), source: "Worked out by this app",
           kind: c.format === "percent" ? "yield" : c.format === "money" ? "price" : "number", places: [["Date", "date", i => c.dates[i]]]},
         count: c.dates.length, when: n => day(c.dates[n]), at: dates(c.dates), format: FORMATS[c.format], axis: c.format === "percent" ? v => +(v * 100).toFixed(2) + "%" : FORMATS[c.format], label: c.title,
         series: c.series.map((s, n) => ({...s, color: COLORS[s.color ?? n]})), idle: "Point at the chart for a day's values."
-      }));
+        });
+      }
     }
 
     form.onsubmit = async e => {

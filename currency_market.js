@@ -55,7 +55,7 @@
         <label>1 unit of<select id="fmOne"></select></label>
         <button type="button" class="plain" id="fmSwap">Swap</button>
         <label>costs in<select id="fmOther"></select></label>
-        <label>Chart shows<select id="fmYears"><option value="1">1 month</option><option value="6">6 months</option><option value="12" selected>1 year</option><option value="60">5 years</option><option value="180">15 years</option></select></label>
+        <label>All charts show<select id="fmYears"></select></label>
       </form>
       <div id="fmPairMsg" role="status">Loading…</div>
       <div id="fmPairBody" hidden>
@@ -260,6 +260,10 @@
   const interestChart = lineChart("fmInterest", "Interest rates of both currencies over time", [{color: ONE}, {color: OTHER}], rate);
   let forward = null;
   const pastRange = timeRanges.make("forward", $("fmForward"), {all: "1 year", label: "Past prices", draw: () => drawForward(forward)});
+  // Each graph of a pair has its own range, and the list at the top sets all three
+  const WHOLE = "All years there are", redraw = () => { if (pair) drawPair(); };
+  timeRanges.together($("fmYears"), ["pair-price", "pair-volatility", "pair-interest"], {all: WHOLE, usual: "1y"});
+  const [priceRange, volRange, interestRange] = [["pair-price", "fmPrice"], ["pair-volatility", "fmVol"], ["pair-interest", "fmInterest"]].map(([key, id]) => timeRanges.make(key, $(id), {all: WHOLE, draw: redraw}));
   const forwardChart = lineChart("fmForward", "Past exchange rate and forward rates", [{color: ONE}, {color: OTHER, lineStyle: 2}], price);
 
   function fillSelects() {
@@ -291,7 +295,6 @@
   $("fmOne").onchange = e => showPair(e.target.value, e.target.value === chosen.other ? chosen.one : chosen.other);    // picking the same one twice swaps them
   $("fmOther").onchange = e => showPair(e.target.value === chosen.one ? chosen.other : chosen.one, e.target.value);
   $("fmSwap").onclick = () => showPair(chosen.other, chosen.one);
-  $("fmYears").onchange = () => { if (pair) drawPair(); };
 
   async function loadPair() {
     const id = ++pairId;
@@ -303,31 +306,30 @@
       if (id === pairId) failed("fmPair", e);
     }
   }
-  const back = months => { const d = new Date(); d.setMonth(d.getMonth() - months); return d.toISOString().slice(0, 10); };
   function drawPair() {
-    const r = pair, months = Number($("fmYears").value), from = back(months), longer = back(Math.max(months, 12)), title = `${r.one}/${r.other}`;
+    const r = pair, title = `${r.one}/${r.other}`;
     ready("fmPair");
-    const shown = r.points.filter(([d]) => d >= from), moved = shown.length > 1 ? shown.at(-1)[1] / shown[0][1] - 1 : null;
+    const shown = priceRange.cut(r.points), over = range => range.past && `, ${range.past}`, moved = shown.length > 1 ? shown.at(-1)[1] / shown[0][1] - 1 : null;
     const [a, b] = [r.interest[r.one], r.interest[r.other]];
     $("fmPairFacts").innerHTML = facts([
       [`1 ${r.one} costs`, `${price(r.rate)} ${r.other}`, day(r.date)],
-      [$("fmYears").selectedOptions[0].text, signedPct(moved), "change over the chart", tone(moved)],
+      [upper(priceRange.past || `since ${day(shown[0]?.[0] ?? r.date)}`), signedPct(moved), "change over the chart", tone(moved)],
       ["Past year's range", `${price(r.low)} to ${price(r.high)}`, r.place === null ? "" : `now ${pct(r.place, 0)} of the way up`],
       ["Volatility, 3 months", pct(r.volatility), `higher than on ${pct(r.calmer, 0)} of days since ${r.volatility_since.slice(0, 4)}`],
       ["Interest rate gap", a && b ? `${a.now >= b.now ? "+" : ""}${fixed(a.now - b.now, 2)} points` : "n/a", a && b ? `${r.one} ${rate(a.now)}, ${r.other} ${rate(b.now)}` : `no rate for ${[r.one, r.other].filter(c => !r.interest[c]).join(" and ")} right now`],
     ]);
     priceChart.show([shown], time => { const p = at(shown, time); return p ? `${title}, ${day(p[0])}: ${price(p[1])}` : ""; },
-      {title: `${title} exchange rate, ${$("fmYears").selectedOptions[0].text}`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", source: "Yahoo Finance"}, [`1 ${r.one} in ${r.other}`]);
-    const vol = r.volatility_points.filter(([d]) => d >= from);
+      {title: `${title} exchange rate${over(priceRange)}`, y: `Price of 1 ${r.one} in ${r.other}`, kind: "rate", source: "Yahoo Finance"}, [`1 ${r.one} in ${r.other}`]);
+    const vol = volRange.cut(r.volatility_points);
     volChart.show([vol], time => { const p = at(vol, time); return p ? `${time ? "" : "Latest, "}${day(p[0])}: ${fixed(p[1], 1)}% a year` : ""; },
-      {title: `Volatility of ${title}, ${$("fmYears").selectedOptions[0].text}`, y: "Volatility over 3 months, % a year", kind: "yield", per: 100, source: "Yahoo Finance"}, ["Volatility"]);
-    const sets = [r.one, r.other].map(c => (r.interest[c]?.points || []).filter(([d]) => d >= longer));
+      {title: `Volatility of ${title}${over(volRange)}`, y: "Volatility over 3 months, % a year", kind: "yield", per: 100, source: "Yahoo Finance"}, ["Volatility"]);
+    const sets = interestRange.cuts([r.one, r.other].map(c => r.interest[c]?.points || []), {inside: true});
     $("fmInterestKey").innerHTML = [r.one, r.other].map((c, i) => `<span><i style="background:${[ONE, OTHER][i]}"></i>${c}${r.interest[c] ? "" : ", none right now"}</span>`).join("");
     interestChart.show(sets, time => [r.one, r.other].map((c, i) => { const p = at(sets[i], time); return p ? `${c} ${rate(p[1])} (${monthOf(p[0], r.interest[c].every)})` : `${c} no figure`; }).join(", "),
-      {title: `Interest rates of ${r.one} and ${r.other}`, y: "Interest rate, % a year", kind: "yield", per: 100, source: [...new Set([a, b].filter(Boolean).map(x => x.source).filter(Boolean))].join(", ")}, [r.one, r.other]);
+      {title: `Interest rates of ${r.one} and ${r.other}${over(interestRange)}`, y: "Interest rate, % a year", kind: "yield", per: 100, source: [...new Set([a, b].filter(Boolean).map(x => x.source).filter(Boolean))].join(", ")}, [r.one, r.other]);
     $("fmPairNote").textContent = `A rising line means that ${the(r.one)} gets stronger against ${the(r.other)}. Volatility is worked out from the daily changes of the past 3 months. ` +
       `Money tends to move to currencies that pay more interest, so a change in the gap often moves the exchange rate, but a high rate alone doesn't make a currency rise. ` +
-      (a && b && a.kind !== b.kind ? `The two interest rates aren't of the same kind (${r.one}: ${a.kind}, ${r.other}: ${b.kind}), so the gap is approximate. ` : "") + "The chart of interest rates shows at least a year, because many of them come out once a month.";
+      (a && b && a.kind !== b.kind ? `The two interest rates aren't of the same kind (${r.one}: ${a.kind}, ${r.other}: ${b.kind}), so the gap is approximate. ` : "");
   }
 
   // ---------------------------------------------------------------- forward rates

@@ -120,7 +120,7 @@ class MomentumReport(Report):
         top = f"Top {count} of the ranking" if count > 1 else "First of the ranking"
         result["headline"] = f"{first} has the strongest momentum of these stocks and {last} the weakest. Buying the strongest every month {verdict} in the past."
         result["facts"].append(["Strongest beat the whole list in", f"{(gap > 0).mean():.0%} of months", f"{(gap > 0).sum()} of {len(gap)} months. The average gap was {gap.mean() * 100:+.2f} percentage points a month."])
-        result["charts"] = [{"title": "Total return if you had followed the ranking", "dates": stamp(grown.index), "format": "percent",
+        result["charts"] = [{"title": "Total return if you had followed the ranking", "dates": stamp(grown.index), "format": "percent", "grows": True,
                              "series": [{"name": top, "values": grown.top.tolist()}, {"name": "The whole list, equal amounts", "values": grown["all"].tolist()}, {"name": benchmark, "values": grown.market.tolist()}]}]
         result["notes"] += [
             f"The test ranks the stocks every {MONTH} trading days with only the prices known then, buys the strongest third at the next day's close, and holds them until the next ranking. Trading costs and taxes are left out.",

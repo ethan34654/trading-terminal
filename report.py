@@ -73,7 +73,7 @@ ASKED = {
 }
 # What the page can ask in another way, because of something you picked there. The benchmarks and limits you picked are saved in the app itself
 PICKED = ("loss", "selling", "why", "mixes", "outlook", "actions", "market", "countries", "tax",
-          "benchmarks", "falls", "rolling", "minutes", "hours", "days", "ranges")    # the time ranges of the graphs. ranges: of those that ask for all days, {vix, economy: years}
+          "benchmarks", "falls", "rolling", "minutes", "hours", "days", "ranges")    # the time ranges of the graphs. ranges: of those that ask for all days, see GRAPHS
 TAXED = {"tax": ("/api/tax", "Tax estimate"), "harvest": ("/api/harvest", "Losses that could lower your tax")}    # these need your answers
 EFFECTS = {"sectors": "Sectors", "picks": "Stock picks", "cash": "Cash", "currency": "Currencies", "funds": "Funds", "other": "Shorts, options, bonds, currencies",
            "timing": "Time of your trades", "rest": "Small differences"}    # as outperformance.js writes them
@@ -82,6 +82,8 @@ METHODS = {"dcf": "DCF", "dividends": "Dividends", "residual": "Residual income"
 RATES = [("policy", "Central bank rate"), ("2y", "2-year government bond"), ("10y", "10-year government bond"), ("slope", "10-year minus 2-year bond"), ("company", "Extra yield of solid US companies"), ("risky", "Extra yield of risky US companies")]
 FIGURES = [("cpi", "Inflation, past year"), ("core", "Inflation without food and energy"), ("ppi", "Producer prices, past year"), ("unemployment", "Unemployment"), ("new_jobs", "New jobs in the month, thousands"),
            ("jobs", "Employment growth, past year"), ("gdp", "Economic growth, quarter at a yearly rate"), ("gdp_year", "Economic growth, past year")]
+# The graphs of the Economy tab, and what each can show. Each has its own range
+GRAPHS = {"policy": ("policy", "2y", "10y"), "inflation": ("cpi", "core", "ppi"), "jobs": ("unemployment", "jobs", "new_jobs"), "growth": ("gdp_year", "gdp"), "slope": ("slope",)}
 HISTORY = [("policy", "central bank rate"), ("10y", "10-year bond"), ("2y", "2-year bond"), ("slope", "10-year minus 2-year"), ("cpi", "inflation"), ("core", "core inflation"), ("unemployment", "unemployment")]
 PLACES = {"us": "US", "ca": "Canada"}    # as the Economy tab starts
 MOST_PLACES = 4                          # that it can show
@@ -112,7 +114,7 @@ class Report:
     places: dict = field(default_factory=lambda: dict(PLACES))    # the countries of the economy sheets, by code
     picked: dict = field(default_factory=dict)     # name in PICKED -> the options that were picked on the page
 
-    ranges: dict = field(default_factory=dict)     # {vix: a range of ranges.py, economy: years}, if they were picked
+    ranges: dict = field(default_factory=dict)     # {vix or a name in GRAPHS: a range of ranges.py}, if they were picked
 
     def get(self, name):
         return self.found.get(name) or {}
@@ -1021,13 +1023,19 @@ def rate_table(report):
                  "A 10-year bond that pays less than a 2-year one often came before a recession." + (" The extra yields are what companies pay above the government." if "us" in report.places else ""))
 
 
-def month_grid(report):
-    """The last value of every figure in each month: [(first day of the month, {country_key: value})], oldest first."""
+def economy_shown(report, code, key, otherwise=""):
+    """The points of a figure that its graph in the Economy tab shows: those of the picked range, or else those since a day."""
+    graph = next(name for name, keys in GRAPHS.items() if key in keys)
+    since = ranges.first_day([[d for d, _ in economy_line(report, place, key)] for place in report.places], report.ranges[graph]) if graph in report.ranges else otherwise
+    return [(d, value) for d, value in economy_line(report, code, key) if d >= since]
+
+
+def month_grid(report, names, otherwise=""):
+    """The last value of each figure in each month: [(first day of the month, {country_key: value})], oldest first. names: see published"""
     found = {}
-    for name in ("economy", "countries"):
-        for key, line in report.get(name).get("series", {}).items():
-            for d, value in line.get("points", []):
-                found.setdefault(d[:7], {})[key] = value
+    for name, _ in names:
+        for d, value in economy_shown(report, *name.split("_", 1), otherwise):
+            found.setdefault(d[:7], {})[name] = value
     return [(day(m + "-01"), found[m]) for m in sorted(found)]
 
 
@@ -1036,34 +1044,25 @@ def published(report, keys, *paces):
     return [(f"{code}_{key}", f"{place} {called}") for key, called in keys for code, place in report.places.items() if economy_line(report, code, key) and (not paces or every(report, code, key) in paces)]
 
 
-def economy_start(report, otherwise=date.min):
-    """The first day of the Economy tab's charts, or otherwise if nothing was picked."""
-    try:
-        years = int(report.ranges["economy"])
-        return (pd.Timestamp(report.made.date()) - pd.DateOffset(years=years)).date() if 0 < years <= 50 else otherwise
-    except (KeyError, TypeError, ValueError):
-        return otherwise
-
-
 def month_figures(report):
-    """The monthly figures over the time that the Economy tab shows, or else the past year."""
+    """The monthly figures over the time that their graphs in the Economy tab show, or else the past year."""
     names, jobs = published(report, (("cpi", "inflation"), ("core", "core inflation"), ("unemployment", "unemployment")), "month"), published(report, (("new_jobs", "new jobs, thousands"),), "month")
-    rows = [[f"{month:%b %Y}", *(None if (v := values.get(n)) is None else v / 100 for n, _ in names), *(values.get(n) for n, _ in jobs)] for month, values in month_grid(report) if month >= economy_start(report)]
-    rows = [row for row in rows if any(c is not None for c in row[1:])][-12 if "economy" not in report.ranges else 0:]
-    return Table("Month by month", [("Month", "text"), *((label, "yield") for _, label in names), *((label, "jobs") for _, label in jobs)], rows, "Core inflation leaves out food and energy. An empty cell isn't published yet.")
+    rows = [[f"{month:%b %Y}", *(None if (v := values.get(n)) is None else v / 100 for n, _ in names), *(values.get(n) for n, _ in jobs)] for month, values in month_grid(report, names + jobs)]
+    rows = [row for row in rows if any(c is not None for c in row[1:])][-12 if "inflation" not in report.ranges else 0:]
+    return Table("Month by month", [("Month", "text"), *((label, "yield") for _, label in names), *((label, "jobs") for _, label in jobs)], rows, "Core inflation leaves out food and energy. An empty cell isn't published yet, or is outside the time that its graph shows.")
 
 
 def growth_table(report):
     names = published(report, (("gdp_year", "past year"), ("gdp", "quarter at a yearly rate")), "quarter")
-    lines = {n: dict(economy_line(report, *n.split("_", 1))) for n, _ in names}
-    rows = [[quarter(d), *(None if (v := lines[n].get(d)) is None else v / 100 for n, _ in names)] for d in sorted({d for line in lines.values() for d in line if day(d) >= economy_start(report)})[-12 if "economy" not in report.ranges else 0:]]
+    lines = {n: dict(economy_shown(report, *n.split("_", 1))) for n, _ in names}
+    rows = [[quarter(d), *(None if (v := lines[n].get(d)) is None else v / 100 for n, _ in names)] for d in sorted({d for line in lines.values() for d in line})[-12 if "growth" not in report.ranges else 0:]]
     return Table("Economic growth by quarter", [("Quarter", "text"), *((label, "change") for _, label in names)], rows, "After inflation.")
 
 
 def history_table(report):
-    """By month, for the charts: the time that the Economy tab shows, or else ten years. Those start in a January, so that the years on the axis are where they belong."""
+    """By month, for the charts: the time that each graph in the Economy tab shows, or else ten years. Those start in a January, so that the years on the axis are where they belong."""
     names = published(report, HISTORY)
-    rows = [[month, *(None if (v := values.get(n)) is None else v / 100 for n, _ in names)] for month, values in month_grid(report) if month >= economy_start(report, date(report.made.year - 9, 1, 1))]
+    rows = [[month, *(None if (v := values.get(n)) is None else v / 100 for n, _ in names)] for month, values in month_grid(report, names, f"{report.made.year - 9}-01-01")]
     return Table("Economy by month", [("Month", "date"), *((label, "yield") for _, label in names)], [row for row in rows if any(c is not None for c in row[1:])])
 
 

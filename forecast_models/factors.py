@@ -148,7 +148,7 @@ class FamaFrench(Report):
                 like = [LIKE[n][0 if loads[n] > 0 else 1] for n, c in zip(names[1:], clear[2:]) if c and abs(loads[n]) >= WORTH_SAYING]
                 headline = f"{symbol} moves like " + (", ".join(like[:-1]) + (" and " if len(like) > 1 else "") + like[-1] if like else "the market as a whole") + f". The {count} factors explain {explained:.0%} of its daily moves."
                 expected = factors.Safe + factors[names] @ loads
-                chart = {"title": f"$100 in {symbol}, and what the factors alone would have made of it", "dates": stamp(returns.index), "format": "money",
+                chart = {"title": f"$100 in {symbol}, and what the factors alone would have made of it", "dates": stamp(returns.index), "format": "money", "grows": True,
                          "series": [{"name": symbol, "values": (100 * (1 + returns[symbol]).cumprod()).tolist()}, {"name": "Explained by the factors", "values": (100 * (1 + expected).cumprod()).tolist()}]}
         return {
             "headline": headline,
