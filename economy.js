@@ -32,8 +32,8 @@
       #economyEvents{min-width:640px}#economyEvents td:first-child{white-space:nowrap}:is(#economyEvents,#economyResults) .day td{color:var(--dim);padding-top:14px}
     </style>
     <section>
-      <div class="row economyHead"><h2>The economy now</h2><div class="row"><select id="economyAdd" aria-label="Add an economy"></select><label for="economyYears" class="dim">Charts show</label>
-        <select id="economyYears"><option value="1">1 year</option><option value="2">2 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select>
+      <div class="row economyHead"><h2>The economy now</h2><div class="row"><select id="economyAdd" aria-label="Add an economy"></select><label for="economyYears" class="dim">All charts show</label>
+        <select id="economyYears"></select>
         <button type="button" id="economyRefresh" class="plain">Refresh</button></div></div>
       <div id="economyMsg" role="status">Loading. The first time takes a few seconds…</div>
       <table id="economyGlance"></table>
@@ -56,21 +56,19 @@
   const people = v => `${v > 0 ? "+" : ""}${minus(Math.round(v * 1000).toLocaleString("en-US"))}`;
   const exact = v => pct(v, 2);
   const SPAN = {day, month, quarter, year: iso => iso.slice(0, 4)};    // how to write the date of a figure that comes out this often
-  const since = () => { const d = new Date(); d.setFullYear(d.getFullYear() - $("economyYears").value); return d.toISOString().slice(0, 10); };
   const escaped = text => { const el = document.createElement("i"); el.textContent = text; return el.innerHTML; };
 
-  // ---- line charts. Each remembers its data, so that the length of time can change without a new download
-  const charts = [];
-  function timeChart(box, colors, label) {
+  // ---- line charts. Each has its own range, and the list at the top sets them all. id: its name in the range's key
+  const WHOLE = "All years there are";
+  function timeChart(id, box, colors, label, draw) {
     const chart = newChart(box, {label});
     const lines = colors.map(color => chart.addLineSeries({color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false}));
-    const made = {chart, lines, sets: [], hover: () => {}, draw() {
-      const from = since();
-      this.sets.forEach((rows, i) => lines[i].setData(rows.filter(([d]) => d >= from).map(([time, value]) => ({time, value}))));
+    const range = timeRanges.make(`economy-${id}`, box, {all: WHOLE, draw});
+    const made = {chart, lines, range, sets: [], hover: () => {}, draw() {
+      this.sets.forEach((rows, i) => lines[i].setData(rows.map(([time, value]) => ({time, value}))));
       chart.timeScale().fitContent();
     }};
     chart.subscribeCrosshairMove(e => made.hover(typeof e.time === "string" ? e.time : e.time ? `${e.time.year}-${String(e.time.month).padStart(2, "0")}-${String(e.time.day).padStart(2, "0")}` : null));
-    charts.push(made);
     return made;
   }
 
@@ -144,7 +142,7 @@
     const longest = LENGTHS[Math.max(LENGTHS.indexOf(every), ...list.map(c => LENGTHS.indexOf(c.found?.every)))];
     const mixed = list.some(c => c.found && (c.found.every || every) !== longest);
     const start = d => !mixed || longest === "day" ? d : longest === "month" ? `${d.slice(0, 7)}-01` : `${d.slice(0, 5)}${String(Math.floor((d.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
-    const maps = list.map(c => new Map((c.found?.points || []).filter(([d]) => d >= since()).map(([d, v]) => [start(d), v])));
+    const maps = list.map(c => new Map(c.points.map(([d, v]) => [start(d), v])));
     const days = [...new Set(maps.flatMap(m => [...m.keys()]))].sort().reverse();
     return days.map(d => `<tr><td>${SPAN[longest](d)}</td>${maps.map((m, i) => `<td>${m.has(d) ? form(m.get(d)) + (list[i].found.every === "year" ? ` in all of ${d.slice(0, 4)}` : "") : ""}</td>`).join("")}</tr>`);
   }
@@ -155,7 +153,7 @@
       <div class="key"></div>
       <div class="economyChart"></div><div class="read"></div><p class="note"></p>
       <details><summary>Show the numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Numbers for ${title.toLowerCase()}"><table></table></div></details>`;
-    const chart = timeChart(section.querySelector(".economyChart"), COLORS, "The chosen figure in each country over time");
+    const chart = timeChart(id, section.querySelector(".economyChart"), COLORS, "The chosen figure in each country over time", () => draw());
     const numbers = section.querySelector("details");    // filled when it is opened, because ten years of days are long
     let fillNumbers = () => {};
     numbers.ontoggle = () => { if (numbers.open) fillNumbers(); };
@@ -163,8 +161,10 @@
       const [key, name, about, own] = choices.find(c => c[0] === $(`${id}Choice`).value);
       const form = own || show;
       const list = shown().map(c => ({...c, found: figure(c.code, key)}));
+      chart.range.cuts(list.map(c => c.found?.points || []), {inside: true}).forEach((points, i) => list[i].points = points);    // what the chart shows
+      const {past} = chart.range;
       section.querySelector(".key").innerHTML = keyOf(list);
-      chart.sets = COLORS.map((_, place) => list.find(c => c.place === place)?.found?.points || []);
+      chart.sets = COLORS.map((_, place) => list.find(c => c.place === place)?.points || []);
       for (const line of chart.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: form}});
       const line = section.querySelector(".read");
       chart.hover = time => line.textContent = (time ? "" : "Latest: ") + list.map(({code, name, found}) => {
@@ -174,8 +174,8 @@
       chart.hover(null);
       chart.draw();
       // New jobs are a count of people, and all others percentages
-      graphs.add(section.querySelector(".economyChart"), () => graphs.lines({title: `${name}: ${list.map(c => c.name).join(", ")}`, y: own ? "People" : "%", kind: own ? "number" : "yield", per: own ? 1 : 100, about: [["What it is", about]], source: [...new Set(list.map(c => c.found?.source).filter(Boolean))].join(" and ")},
-        list.filter(c => c.found).map(c => ({name: c.name + (c.found.area ? ` (${c.found.area})` : ""), points: c.found.points.filter(([d]) => d >= since())}))));
+      graphs.add(section.querySelector(".economyChart"), () => graphs.lines({title: `${name}: ${list.map(c => c.name).join(", ")}${past && `, ${past}`}`, y: own ? "People" : "%", kind: own ? "number" : "yield", per: own ? 1 : 100, about: [["What it is", about]], source: [...new Set(list.map(c => c.found?.source).filter(Boolean))].join(" and ")},
+        list.filter(c => c.found).map(c => ({name: c.name + (c.found.area ? ` (${c.found.area})` : ""), points: c.points}))));
       const sources = [...new Set(list.map(c => c.found?.source).filter(Boolean))];
       section.querySelector("p.note").textContent = `${about} ${sources.length ? `Source: ${sources.join(" and ")}.` : ""}`;
       fillNumbers = () => table(numbers.querySelector("table"), [name, ...list.map(c => escaped(c.name) + (c.found?.area ? ` (${c.found.area})` : ""))], numberRows(list, every, form), "No figures in this time.");
@@ -197,17 +197,18 @@
       <div><h3>Now and earlier</h3><table id="spreadTable"></table></div></div>
       <p class="note">10-year bonds usually pay more than 2-year ones. When they pay less, so below zero in the chart, investors expect rates to fall, and recessions have often followed, though not every time and with long delays.</p>
       <p class="note">Company bonds pay more than government bonds because companies can fail. That extra widens when investors get worried.</p><p class="note" id="bondSource"></p>`;
-    const slope = timeChart(section.querySelector(".economyChart"), [US, CA], "10-year minus 2-year yield over time");
+    const slope = timeChart("slope", section.querySelector(".economyChart"), [US, CA], "10-year minus 2-year yield over time", () => draw());
     for (const line of slope.lines) line.applyOptions({priceFormat: {type: "custom", minMove: 0.01, formatter: v => minus(v.toFixed(2))}});
     slope.lines[0].createPriceLine({price: 0, color: ink("#8ea3b5"), lineWidth: 1, lineStyle: 0, axisLabelVisible: false});
     const draw = () => {
       $("bondOnly").hidden = !places.some(code => others.names[code]);
-      slope.sets = COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.points || []);
-      slope.hover = time => section.querySelector(".economyChart+.read").textContent = `${time ? "" : "Latest: "}${readout(slope.sets, day, points, time)}`;
+      const whole = COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.points || []);
+      slope.sets = slope.range.cuts(whole, {inside: true});
+      slope.hover = time => section.querySelector(".economyChart+.read").textContent = `${time ? "" : "Latest: "}${readout(whole, day, points, time)}`;
       slope.hover(null);
       slope.draw();
-      graphs.add(section.querySelector(".economyChart"), () => graphs.lines({title: "10-year minus 2-year government bond yield", y: "Percentage points", source: [...new Set(COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.source).filter(Boolean))].join(" and ")},
-        COUNTRIES.map(([, name], i) => ({name, points: slope.sets[i].filter(([d]) => d >= since())}))));
+      graphs.add(section.querySelector(".economyChart"), () => graphs.lines({title: `10-year minus 2-year government bond yield${slope.range.past && `, ${slope.range.past}`}`, y: "Percentage points", source: [...new Set(COUNTRIES.map(([code]) => latest.series[`${code}_slope`]?.source).filter(Boolean))].join(" and ")},
+        COUNTRIES.map(([, name], i) => ({name, points: slope.sets[i]}))));
       const back = (rows, days) => { const limit = new Date(rows.at(-1)[0] + "T00:00Z"); limit.setUTCDate(limit.getUTCDate() - days); return rows.findLast(([d]) => d <= limit.toISOString().slice(0, 10)); };
       table($("spreadTable"), ["In percentage points", "Now", "A month earlier", "A year earlier"], SPREADS.filter(([key]) => latest.series[key]).map(([key, name]) => {
         const rows = latest.series[key].points, cell = row => `<td>${row ? minus(row[1].toFixed(2)) : "n/a"}</td>`;
@@ -386,8 +387,7 @@
     return id === request && (() => draw(r));
   });
   $("economyRefresh").onclick = update;
-  setup.boxes("economyYears");
-  $("economyYears").onchange = () => parts?.forEach(p => p.draw());
+  timeRanges.together($("economyYears"), [...SECTIONS.map(s => s.id), "slope"].map(id => `economy-${id}`), {all: WHOLE, usual: `${setup.read("economyYears", "5")}y`});    // economyYears: what was remembered while all charts had one range
 
   // Reads nothing until the tab is opened. The app keeps each download for some hours, so opening it again is quick.
   const isOpen = () => panel.classList.contains("open");

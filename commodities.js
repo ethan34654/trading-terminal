@@ -37,7 +37,7 @@
         <p><b>Coal and nickel are monthly.</b> No free source has a daily price for them that is still updated. They are the average of a whole month for Australian coal, the usual yardstick for Asia, and for nickel. The International Monetary Fund publishes them through FRED, a few weeks after the month ends. Their changes compare months, so "1 month" is the newest month against the one before.</p>
         <p>These are changes in price, not what an investor would have earned. Someone who holds futures has to swap each contract for a later one that costs more or less, and funds that do this can end up far away from the price itself.</p></div></section>
     <section id="comOne"><h2>One commodity up close</h2>
-      <form class="row"><label>Commodity<select id="comPick"></select></label><label>Charts show<select id="comSpan"><option value="1">1 year</option><option value="3">3 years</option><option value="5" selected>5 years</option><option value="10">10 years</option></select></label></form>
+      <form class="row"><label>Commodity<select id="comPick"></select></label><label>Both charts show<select id="comSpan"></select></label></form>
       <div id="comFacts" class="facts"></div>
       <h3 id="comPriceTitle">Price</h3><div id="comPrice" class="comChart"></div><div class="read" id="comPriceRead"></div>
       <div class="note"><p>How much it swung is the volatility over the three months before each day, as a percentage a year. Higher means wilder. The step when one contract takes over from the last counts too, which matters most for natural gas and livestock.</p>
@@ -100,7 +100,10 @@
   };
 
   // ---------------------------------------------------------------- one commodity
-  const charts = {};
+  // Each chart has its own range, and the list at the top sets both
+  const charts = {}, RANGED = {comPrice: "commodity-price", comSwing: "commodity-swing"}, WHOLE = "All years there are", redraw = () => { if (data) drawOne(); };
+  timeRanges.together($("comSpan"), Object.values(RANGED), {all: WHOLE, usual: "5y"});
+  const ranges = Object.fromEntries(Object.entries(RANGED).map(([id, key]) => [id, timeRanges.make(key, $(id), {all: WHOLE, draw: redraw})]));
   const timeOf = t => typeof t === "string" ? t : t ? `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}` : null;
   function line(id, rows, label, write, says, about) {    // about: what it shows, see graphs.lines
     const made = charts[id] ||= (() => {
@@ -109,15 +112,13 @@
       chart.subscribeCrosshairMove(e => $(`${id}Read`).textContent = made.says(made.rows.find(([d]) => d === timeOf(e.time))));
       return made;
     })();
-    const from = new Date();
-    from.setFullYear(from.getFullYear() - $("comSpan").value);
-    made.rows = rows.filter(([d]) => d >= from.toISOString().slice(0, 10));
+    made.rows = ranges[id].cut(rows);
     made.says = says;
     made.series.applyOptions({priceFormat: {type: "custom", minMove: 0.0001, formatter: write}});
     made.series.setData(made.rows.map(([time, value]) => ({time, value})));
     made.chart.timeScale().fitContent();
-    const now = made.rows, length = $("comSpan").selectedOptions[0].text;
-    graphs.add($(id), () => graphs.lines({...about, title: `${about.title}, ${length}`, source: one().monthly ? "International Monetary Fund, from FRED" : "Yahoo Finance"}, [{name: about.name, points: now}]));
+    const now = made.rows, {past} = ranges[id];
+    graphs.add($(id), () => graphs.lines({...about, title: `${about.title}${past && `, ${past}`}`, source: one().monthly ? "International Monetary Fund, from FRED" : "Yahoo Finance"}, [{name: about.name, points: now}]));
     $(`${id}Read`).textContent = says(null);
   }
 
@@ -133,7 +134,7 @@
       {title: `${c.name}: ${c.monthly ? "average price of each month" : "price"}`, name: "Price", y: `Price, ${unitOf(c)}`, kind: "price"});
     $("comDaily").hidden = c.monthly;
     $("comMonthly").hidden = !c.monthly;
-    if (c.monthly) return;
+    if (c.monthly) return ranges.comSwing.offer(null);    // the list at the top shouldn't count a chart that isn't there
     if (found) line("comSwing", found.swings, "Volatility of the chosen commodity over time", v => pct(v, 0), row => row ? `${day(row[0])}: ${pct(row[1], 0)} a year` : "Volatility over the three months before each day.",
       {title: `${c.name}: volatility`, name: "Volatility", y: "Volatility over 3 months, % a year", kind: "yield"});
     drawCurve(c, found);
@@ -213,7 +214,6 @@
     loadOne();
   }
   $("comPick").onchange = () => pick($("comPick").value);
-  $("comSpan").onchange = () => { if (data) drawOne(); };
   $("comPick").form.onsubmit = e => e.preventDefault();
 
   // ---------------------------------------------------------------- all of them

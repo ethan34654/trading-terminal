@@ -268,10 +268,11 @@ A graph of what your account was worth, in the Portfolio tab. One point is a min
 
 ### Time ranges of the line graphs
 
-Every line graph that shows change over time has a **Range** list, such as past week, past month, this year or past 5 years. A graph offers only the ranges it has numbers for.
+Every line graph that shows change over time has its own **Range** list, such as past week, past month, this year or past 5 years. A graph offers only the ranges it has numbers for.
 
 - **What is next to a graph follows it:** its totals, its table and its sentences are about the days on screen. Yearly tables and tables about today don't change.
 - **The Excel button** above the graph saves those same days, and so does the Excel report.
+- **Several graphs at once:** where a tab has a group of them, such as the four of The economy now, a list at the top sets them all. Each can then still have its own range.
 - **Your choice is remembered** for each graph. The account against the S&P 500 and your benchmarks share one range.
 
 ### Your account against the indexes

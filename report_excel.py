@@ -500,7 +500,8 @@ def economy_pages(report, page):
         """One line or column for each country that has the figure. called: how its heading goes on after the country's name."""
         at = {label: c for c, (label, _) in enumerate(table.columns)}
         series = [(place, at[f"{place} {called}"], color) for place, color in colors.items() if f"{place} {called}" in at]
-        return Chart(title, kind, table if series else content.Table("", [], []), series, number, **({"sheet": HISTORY, "dates": True} if kind == "line" else {}))
+        first = next((i for i, row in enumerate(table.rows) if any(row[c] is not None for _, c, _ in series)), 0)    # the graphs can have other ranges
+        return Chart(title, kind, table if series else content.Table("", [], []), series, number, skip=first, **({"sheet": HISTORY, "dates": True} if kind == "line" else {}))
 
     places = content.and_list(list(colors))
     page("Economy", "Economy", f"{places}, as picked on the Economy tab", [content.economy_table(report)], [lines("Inflation, past year", history, "inflation"), lines("Unemployment", history, "unemployment")], keep="inflation")

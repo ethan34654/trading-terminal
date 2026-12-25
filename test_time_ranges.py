@@ -15,7 +15,7 @@ import report
 import value_at_risk
 from cash import cash_days, cash_parts
 from performance import compare, ranged, within
-from report_excel import portfolio_pages
+from report_excel import economy_pages, portfolio_pages
 from test_report import full
 
 DAYS = [f"{d:%Y-%m-%d}" for d in pd.bdate_range("2024-06-03", "2026-03-31")]
@@ -115,7 +115,7 @@ class Report(unittest.TestCase):
             if path == "/api/portfolio":
                 return {"holdings": [], "trades": [[1]], "total": 100.0}
             return {}
-        report.collect(ask, {"benchmarks": {"period": "1y"}, "falls": {"period": "6mo"}, "rolling": {"period": "ytd"}, "days": {"period": "1mo"}, "hours": {"period": "6mo"}, "ranges": {"vix": "1mo", "economy": 2}})
+        report.collect(ask, {"benchmarks": {"period": "1y"}, "falls": {"period": "6mo"}, "rolling": {"period": "ytd"}, "days": {"period": "1mo"}, "hours": {"period": "6mo"}, "ranges": {"vix": "1mo", "jobs": "2y"}})
         for expected in (("/api/benchmarks", {"period": "1y"}), ("/api/benchmarks", {"period": "1mo"}), ("/api/drawdown", {"of": "account", "period": "6mo"}), ("/api/drawdown", {"of": "account", "period": "ytd"}),
                          ("/api/portfolio-time", {"size": "1d", "period": "1mo"}), ("/api/portfolio-time", {"size": "1h", "period": "6mo"})):
             self.assertIn(expected, asked)
@@ -128,13 +128,36 @@ class Report(unittest.TestCase):
         self.assertEqual(report.graph_name(found, "hours"), "Past month, by hour")
         self.assertEqual(report.graph_name(found, "minutes"), "Latest trading day, by minute")
 
-    def test_the_vix_and_the_economy_are_cut(self):
+    def test_the_vix_is_cut(self):
         found = full()
         found.found["market"]["volatility"]["history"] = [{"time": d, "value": 15.0} for d in DAYS]
         self.assertEqual(str(report.vix_table(found).rows[0][0]), "2025-03-31")    # a year, as the page starts
-        found.ranges = {"vix": "1mo", "economy": 1}
+        found.ranges = {"vix": "1mo"}
         self.assertEqual(str(report.vix_table(found).rows[0][0]), "2026-02-27")
-        self.assertEqual([str(row[0]) for row in report.history_table(found).rows], ["2026-01-01"])
+
+    def test_each_economy_graph_has_its_own_range(self):
+        found = full()
+        months = [f"{d:%Y-%m-%d}" for d in pd.date_range("2016-01-01", "2026-03-01", freq="MS")]
+        for key, days in {"us_cpi": months, "ca_cpi": months[:-1], "us_unemployment": months, "us_gdp_year": months[::3], "us_policy": months}.items():
+            found.found["economy"]["series"][key] = {"points": [[d, 2.0] for d in days], "source": "FRED"}
+        found.places = {"us": "US", "ca": "Canada"}
+        found.ranges = {"policy": "3y", "inflation": "1y", "jobs": "2y", "growth": "5y", "slope": "all"}
+        table = report.history_table(found)
+        begins = lambda name: str(next(row[0] for row in table.rows if row[[label for label, _ in table.columns].index(name)] is not None))
+        self.assertEqual([begins(n) for n in ("US inflation", "Canada inflation", "US unemployment", "US central bank rate")], ["2025-03-01", "2025-03-01", "2024-03-01", "2023-03-01"])
+        self.assertEqual(report.month_figures(found).rows[0][0], "Mar 2024")
+        self.assertEqual(report.growth_table(found).rows[0][0], "Q1 2021")
+        charts = {}
+        economy_pages(found, lambda part, name, about, tables, drawn=(), **more: charts.update({c.title: c for c in drawn}))
+        for title, start in (("Inflation, past year", "2025-03-01"), ("Unemployment", "2024-03-01"), ("Central bank rate", "2023-03-01")):
+            self.assertEqual(str(charts[title].table.rows[charts[title].skip][0]), start)
+
+    def test_figures_start_inside_their_range(self):
+        months = [f"{d:%Y-%m-%d}" for d in pd.date_range("2022-01-01", "2026-03-01", freq="MS")]
+        years = ["2023-10-01", "2024-10-01", "2025-10-01"]
+        self.assertEqual(ranges.first_day([months, years], "2y"), "2024-03-01")
+        self.assertEqual(ranges.first_day([years], "1y"), "")    # one point is no line, so all of them show
+        self.assertEqual([ranges.first_day(lines, p) for lines, p in (([], "1y"), ([[]], "1y"), ([months], "all"), ([months], ["1y"]), ([months], "10y"))], [""] * 5)
 
     def test_graphs_with_other_ranges_each_show_their_own_days(self):
         found = full()

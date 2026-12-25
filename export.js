@@ -85,7 +85,7 @@
       // The time ranges of the graphs. A graph without enough days for its range shows all of them, and the report does the same
       benchmarks: filled({period: timeRanges.wanted("performance")}), falls: filled({period: timeRanges.wanted("ddAccount")}), rolling: filled({period: timeRanges.wanted("rrAccount")}),
       minutes: filled({period: time["1m"]}), hours: filled({period: time["1h"]}), days: filled({period: time["1d"]}),
-      ranges: filled({vix: timeRanges.wanted("vix"), economy: number("economyYears")}),
+      ranges: filled({vix: timeRanges.wanted("vix"), ...Object.fromEntries(["policy", "inflation", "jobs", "growth", "slope"].map(graph => [graph, timeRanges.wanted(`economy-${graph}`)]))}),
     });
   }
   section.addEventListener("click", e => { if (e.target.dataset.file) save(e.target.dataset.file, e.target.dataset.file === "portfolio.xlsx" ? `?picked=${encodeURIComponent(picked())}` : ""); });

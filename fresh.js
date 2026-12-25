@@ -64,7 +64,8 @@ const {keepFresh, steady} = (() => {
     const find = ([id, path]) => path.reduce((el, i) => el?.children[i], id ? document.getElementById(id) : place);
     const all = selector => [...place.querySelectorAll(selector)];
     const same = (el, tag) => el?.tagName === tag;
-    const boxes = all("input,select,textarea").filter(b => b.type !== "file").map(b => [where(b), b.tagName, b.type, b.value, b.checked]);
+    const boxes = all("input,select,textarea").filter(b => b.type !== "file" && !("range" in b.dataset))    // time_ranges.js knows what its lists show
+      .map(b => [where(b), b.tagName, b.type, b.value, b.checked]);
     const open = all("details").map(d => [where(d), d.open]);
     const pressed = all("button[aria-pressed=true]").map(b => [where(b), b.textContent]);
     const scrolled = [place, ...all("*")].filter(el => el.scrollTop || el.scrollLeft).map(el => [where(el), el.tagName, el.scrollTop, el.scrollLeft]);
