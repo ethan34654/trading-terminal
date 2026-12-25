@@ -1,3 +1,4 @@
 trades.db
 trades-backup-*
+backups/
 __pycache__/

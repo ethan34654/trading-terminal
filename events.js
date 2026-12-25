@@ -36,6 +36,10 @@
   $("savedBox").before(section);
   $("eventKinds").innerHTML = Object.entries(KINDS).map(([key, name]) => `<label><input type="checkbox" value="${key}" checked> ${name}</label>`).join("");
 
+  setup.boxes("eventList", "eventDays");
+  setup.later("eventStock");
+  setup.group("eventKinds");
+
   let found = null, all = false;    // found: the last reply. all: whether to list more than the first ones
 
   function add(parent, tag, text = "", className = "") {
@@ -136,6 +140,7 @@
     found = null;
     all = false;
     $("eventStock").value = "";
+    setup.keep("eventStock", "");
     for (const id of ["comingBox", "pastBox", "eventsMore"]) $(id).hidden = true;
     $("eventsNote").replaceChildren();
     update();

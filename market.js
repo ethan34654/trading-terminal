@@ -195,6 +195,7 @@
     if (tile) $("mapDay").innerHTML = describe(tile.company);
   });
   $("companyMap").onpointerleave = () => { if (map) mapHint(); };
+  setup.boxes("marketSize", "mapSector", "mapPeriod");
   $("mapSector").onchange = loadMap;
   $("mapPeriod").onchange = drawMap;
   let mapWidth = 0;

@@ -62,12 +62,18 @@ const analytics = (() => {
     if (views[key].stale) update(views[key]);
   }
 
+  function choose(key, focus) {
+    setup.keep("analyticsView", key);
+    show(key, focus);
+  }
+
   async function update(v) {
     if (!v.load) return;
     const id = ++v.request;    // so an older, slower reply can't replace a newer one
     v.stale = false;
     v.message.textContent = v.body.hidden ? "Working it out from past prices…" : "Updating…";
     try {
+      await null;    // so that a view that opens at once has put back its choices first
       const r = await v.load();
       if (id !== v.request) return;
       v.message.textContent = "";
@@ -91,12 +97,14 @@ const analytics = (() => {
     box.innerHTML = `<p class="anDim">${view.about}</p>${view.controls || ""}<div class="anMsg" role="status"></div><div class="anBody" hidden>${view.html}</div>`;
     const tab = Object.assign(document.createElement("button"), {type: "button", id: `anTab-${view.key}`, role: "tab", textContent: view.name});
     tab.setAttribute("aria-controls", box.id);
-    tab.onclick = () => show(view.key);
+    tab.onclick = () => choose(view.key);
     const v = views[view.key] = {...view, box, tab, message: box.querySelector(".anMsg"), body: box.querySelector(".anBody"), request: 0, stale: true};
     $("anTabs").append(tab);
     $("anViews").append(box);
     box.hidden = true;
-    if (!open) show(view.key);
+    // The first view, or the one you had open. Only that one asks for its numbers
+    const last = setup.read("analyticsView", ""), first = Object.keys(views).length === 1;
+    if (last ? view.key === last : first) show(view.key);
     const refresh = () => { v.stale = true; if (open === view.key) update(v); };    // now, or when it is opened
     return {box, message: v.message, body: v.body, update: () => update(v), refresh};
   }
@@ -106,7 +114,7 @@ const analytics = (() => {
     const to = {ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1}[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    show(keys.at(to % keys.length), true);
+    choose(keys.at(to % keys.length), true);
   };
 
   // A chart of one or two lines over time. set(times, [{values, color}]) draws them, and read(i) gets the day pointed at, or -1.
@@ -145,6 +153,8 @@ const analytics = (() => {
   }, () => views[open].message);
   document.addEventListener("traded", changed);
   document.addEventListener("cashchanged", changed);
+
+  addEventListener("DOMContentLoaded", () => { if (!open) show(Object.keys(views)[0]); });    // if the one you had open doesn't exist anymore
 
   return {add, day, pct, signed, notes, leftOut, others, stat, method, lineChart, YOURS, MARKET};
 })();

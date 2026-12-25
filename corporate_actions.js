@@ -191,6 +191,7 @@
       if (id === latest) $("caMsg").textContent = e.message;
     }
   };
+  setup.boxes("caKind");
   $("caKind").onchange = () => { if (found) draw(); };
   $("caStocks").onchange = () => {
     clear();

@@ -114,6 +114,7 @@
       <input type="number" step="any" data-max="${m.key}" placeholder="At most" aria-label="${m.label}, at most"></div>`).join("");
     $("screenSectors").querySelector("div").innerHTML = sectors.map(s => `<label><input type="checkbox" value="${s}"> ${s}</label>`).join("");
     nameSectors();
+    fillForm(setup.read("screenRules", {sectors: [], filters: {}}));
   }
 
   const checkedSectors = () => [...$("screenSectors").querySelectorAll("input:checked")].map(b => b.value);
@@ -182,6 +183,7 @@
   async function matches(wanted) {
     const rules = readForm(), r = await api("/api/screener/run", rules);
     if (!wanted()) return;
+    setup.keep("screenRules", rules);
     ran = rules;
     drawResults(r);
   }
@@ -215,6 +217,7 @@
   $("screenClear").onclick = () => {
     if (!metrics) return;
     fillForm({sectors: [], filters: {}});
+    setup.keep("screenRules", {sectors: [], filters: {}});
     $("screenOut").hidden = true;
     $("screenMsg").textContent = "";
   };

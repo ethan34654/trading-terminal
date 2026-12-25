@@ -430,6 +430,7 @@
     hide();
     $("vsMsg").textContent = "";
   });
+  setup.boxes("vsView");
   $("vsView").onchange = drawView;
   $("vsOne").onchange = $("vsTwo").onchange = drawSmile;
 

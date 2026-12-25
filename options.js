@@ -301,7 +301,9 @@
   }
 
   $("ocForm").onsubmit = e => { e.preventDefault(); loadChain($("ocSymbol").value.trim().toUpperCase()); };
+  setup.open("options", $("ocForm"), "ocSymbol", $("ocOut"));
   $("ocExpiry").onchange = () => loadChain(chain.symbol, $("ocExpiry").value);
+  setup.boxes("ocShown");
   $("ocShown").onchange = drawChain;
   addClear($("ocForm").querySelector("button"), $("ocOut"), $("ocMsg"), () => {
     chainAsked++;

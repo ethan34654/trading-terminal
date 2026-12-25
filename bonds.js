@@ -163,7 +163,10 @@ const bonds = (() => {
       <p class="note" id="curveSource"></p>
     </div>`);
   const body = $("curveBody"), message = $("curveMsg");
-  let found = [], chosen = ["us", "ca"], request = 0;
+  let found = [], chosen = setup.read("curves", ["us", "ca"]), request = 0;
+  setup.boxes("curveThen", "curveDate", "curveYears");
+  setup.later("curveCountry");
+  $("curveDate").hidden = $("curveThen").value !== "pick";
   const main = plot($("curvePlot"), "Yield curves. The numbers are in the table below"), moves = plot($("curveMoves"), "Change of each yield");
   const lines = timeline($("curveLines"), "Yields of a few lengths over time", v => rate(v));
   const picked = () => found.filter(c => chosen.includes(c.code));
@@ -258,6 +261,7 @@ const bonds = (() => {
     const code = e.target.dataset.code;
     if (!code) return;
     chosen = chosen.includes(code) ? chosen.filter(c => c !== code) : [...chosen, code];
+    setup.keep("curves", chosen);
     draw();
     $("curvePicks").querySelector(`[data-code=${code}]`).focus();
   };
@@ -359,6 +363,8 @@ const bonds = (() => {
     graphs.add($("industryPlot"), () => ({title: `Credit spread by industry, ${$("industryPick").selectedOptions[0].textContent}`, y: "Industry", x: "Spread over government bonds, percentage points", about: [["Prices of", day(industries.day)]], chart: "bar", plot: [1],
       source: "Single bonds in iShares funds", columns: [["Industry", "text"], ["Middle spread, percentage points", "number"], ["Bonds counted", "number"]], rows: () => rows.map(r => [r.name, r.spread, r.count])}));
   }
+  setup.later("spreadLine");
+  setup.boxes("industryPick");
   $("spreadLine").onchange = drawLine;
   $("industryPick").onchange = drawIndustries;
 
@@ -488,6 +494,8 @@ const bonds = (() => {
   $("bondForm").onsubmit = e => { e.preventDefault(); trying(find()); };
   for (const name of ["bondKind", "bondGroup", "bondLength", "bondSort"]) $(name).addEventListener("change", () => trying(find()));
   $("bondKind").addEventListener("change", () => $("bondGroupBox").hidden = !["usd", "company", "high yield"].includes($("bondKind").value));
+  setup.boxes("bondKind", "bondGroup", "bondLength", "bondLeast", "bondSort");
+  $("bondGroupBox").hidden = !["usd", "company", "high yield"].includes($("bondKind").value);
   $("bondMore").onclick = () => trying(find(true));
   $("bondNone").onclick = e => {
     const {kind, clear, free} = e.target.dataset;

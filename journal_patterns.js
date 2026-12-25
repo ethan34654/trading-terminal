@@ -45,7 +45,7 @@
   const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
   const points = n => `${flat(n, 1) > 0 ? "+" : ""}${fixed(flat(n, 1), 1)}`;
   const listed = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  let shown = null, by = "reason", open = null, stale = true, inView = false, latest = 0;
+  let shown = null, by = setup.read("journalBy", "reason"), open = null, stale = true, inView = false, latest = 0;
 
   // ---------------------------------------------------------------- key figures
   function drawFacts(f) {
@@ -176,6 +176,7 @@
   }
 
   function drawGroups() {
+    if (!shown.groups.some(g => g.key === by)) by = shown.groups[0]?.key;
     $("jpBy").innerHTML = shown.groups.map(g => `<button type="button" data-by="${g.key}" aria-pressed="${g.key === by}">${g.title}</button>`).join("");
     const group = shown.groups.find(g => g.key === by), says = {early: "Too early to say", none: "No clear difference", maybe: "Could be luck"};
     const widest = Math.max(.01, ...group.rows.filter(r => r.estimate).flatMap(r => [Math.abs(r.estimate.low), Math.abs(r.estimate.high)]));
@@ -239,7 +240,7 @@
   box.addEventListener("click", e => {
     const {how, by: chosen, show} = e.target.dataset;
     if (show) openChart(show);
-    if (chosen) by = chosen, drawGroups(), $("jpBy").querySelector(`[data-by="${chosen}"]`).focus();
+    if (chosen) by = chosen, setup.keep("journalBy", by), drawGroups(), $("jpBy").querySelector(`[data-by="${chosen}"]`).focus();
     if (how) open = open === how ? null : how, drawHabits(), $("jpHabits").querySelector(`[data-how="${how}"]`).focus();
   });
 })();
