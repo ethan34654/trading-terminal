@@ -27,7 +27,6 @@ function showPortfolio(id, tab) {
       #pfPanel h3{font-size:14px;margin:18px 0 8px}
       #pfPanel .dim{color:var(--dim)}
       #pfPanel p{margin:8px 0 0;max-width:90ch}
-      #pfList td .plain{padding:4px 8px}
       #pfList td:last-child{white-space:nowrap}
       #pfList input{width:180px;padding:4px 8px}
       #pfNew label{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}

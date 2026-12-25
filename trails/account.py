@@ -122,6 +122,10 @@ def over_time(r):
         figure("Worth now", "Cash + shares held × latest price", source=prices, as_of=end, **marks),
         figure("Gain or loss", "Worth now − worth at the start − cash you added + cash you withdrew", [worth, start],
                ["The percentage links the change of every point, so cash you added or withdrew doesn't count in it either."], as_of=end, **marks),
+        figure("Past minute", "Worth now − worth then − cash you added + cash you withdrew, while the market is open", source=prices, **marks,
+               also=["Past hour", "Past day", "Past 7 days", "Past month", "Past year", "Since your first trade"], notes=["The past day starts at the close before."]),
+        figure("At the start", "The close before this range, or your money before your first trade", source=prices),
+        figure("Biggest drop", "The largest fall from a high to a later low, without cash you added or withdrew", source=prices, as_of=end),
         figure("Highest", "The highest point of the graph", source=prices, as_of=end), figure("Lowest", "The lowest point of the graph", source=prices, as_of=end),
     ]
 

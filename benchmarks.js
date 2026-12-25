@@ -20,7 +20,7 @@
       #benchUnit{margin-top:12px}
       #benchPicks{margin-top:12px}
       #benchPicks span{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
-      #benchPicks span button{background:none;color:var(--dim);padding:4px 8px}
+      #benchPicks span button{background:none;color:var(--dim);padding:2px 8px;font-size:12px;line-height:20px}
       #benchPicks form{display:flex;gap:8px}
       #benchPicks input{width:130px}
       #benchLibrary{margin-top:12px}

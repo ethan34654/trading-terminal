@@ -107,6 +107,7 @@
       }
       html += "</tr>";
     }
+    $("calGrid").dataset.name = $("calMonth").textContent;    // for its Excel file
     $("calGrid").innerHTML = html;
     const list = picked ? byDay.get(picked) || [] : wanted.filter(e => e.day >= today).slice(0, COMING);
     $("calDay").textContent = picked ? long(picked) : "Coming up";

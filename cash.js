@@ -19,7 +19,7 @@
     </style>
     <h2>Cash and dividends</h2>
     <div id="cashBody" hidden>
-      <div id="cashTop"><table id="cashSum"></table>
+      <div id="cashTop"><table id="cashSum" data-name="Where your cash comes from"></table>
         <div id="cashOver" hidden><h3>Your cash over time</h3><div id="cashChart"></div><div id="cashDay" class="read"></div></div></div>
       <h3 id="cashListTitle">Dividends, interest and cash changes</h3>
       <div class="scroll" tabindex="0" role="region" aria-labelledby="cashListTitle"><table id="cashList"></table></div>

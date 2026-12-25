@@ -33,7 +33,8 @@ class OverTime(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.candles = {"SPY": minutes([1] * 12), "AAA": minutes([9, 9, 9, 9.9, 11, 11, 11, 11.9, 12, 14, 13, 12.9]), "CAN.TO": minutes([20] * 8 + [21, 21, 21, 22])}
+        self.hours = [(pd.Timestamp(f"{day} 09:30", tz="America/New_York"), pd.Timestamp(f"{day} 09:34", tz="America/New_York")) for day in DAYS]
+        self.candles = {"AAA": minutes([9, 9, 9, 9.9, 11, 11, 11, 11.9, 12, 14, 13, 12.9]), "CAN.TO": minutes([20] * 8 + [21, 21, 21, 22])}
 
         def download(symbol, period=None, adjust=True, start=None):
             if symbol not in CLOSES:
@@ -51,7 +52,7 @@ class OverTime(unittest.TestCase):
         currencies.kept.clear()
         self.addCleanup(currencies.kept.clear)
         self.addCleanup(currencies.listed.clear)
-        for change in (patch.object(app, "DB", Path(folder.name) / "trades.db"), patch.object(app, "download", download), patch.object(candles, "short_candles", short_candles),
+        for change in (patch.object(app, "DB", Path(folder.name) / "trades.db"), patch.object(app, "download", download), patch.object(candles, "short_candles", short_candles), patch.object(candles, "market_hours", lambda interval: self.hours),
                        patch.object(currencies, "download", lambda currency, start: (DAYS, [1.25, 1.25, 1.0]))):
             change.start()
             self.addCleanup(change.stop)
@@ -80,7 +81,7 @@ class OverTime(unittest.TestCase):
         self.write(("2026-03-10 13:31:30", "AAA", "buy", 1000, 11.0))    # 9:31:30 in New York
         found = self.get("1m", "5d")
         self.assertEqual(found["base"], 100000)
-        self.assertEqual([candles.seconds(pd.Timestamp("2026-03-10 09:31", tz="America/New_York")), 100000], [found["points"][0][k] for k in ("time", "value")])
+        self.assertEqual([candles.seconds(pd.Timestamp("2026-03-10 09:32", tz="America/New_York")), 100000], [found["points"][0][k] for k in ("time", "value")])
         # Each day ends at its official close and not at the last candle
         self.assertEqual([p["value"] for p in found["points"]], [100000, 100000, 101000, 101000, 103000, 102000, 102000])
 
@@ -98,6 +99,30 @@ class OverTime(unittest.TestCase):
         self.candles["AAA"] = pd.concat([data, late * 2]), price
         self.write(("2026-03-09 15:00:00", "AAA", "buy", 1000, 10.0))
         self.assertEqual(self.get("1m", "1d")["points"][-1]["value"], 103000)
+
+    def test_minutes_that_yahoo_lacks_before_the_close(self):
+        self.hours = [(opened, closed + pd.Timedelta(minutes=6)) for opened, closed in self.hours]
+        self.write(("2026-03-09 15:00:00", "AAA", "buy", 1000, 10.0))
+        found = self.get("1m", "1d")
+        self.assertEqual([p["value"] for p in found["points"]], [102000, 104000, 103000, *[102900] * 6, 103000])    # the last price it knows, then the close
+        clock = lambda text: candles.seconds(pd.Timestamp(f"2026-03-11 {text}", tz="America/New_York"))
+        self.assertEqual(found["gap"], {"symbols": ["AAA"], "since": clock("09:34"), "until": clock("09:40")})
+        self.assertEqual(found["points"][-1]["time"], clock("09:40"))
+
+    def test_hours_end_with_the_day_and_with_now(self):
+        day = [(pd.Timestamp("2026-12-24 09:30", tz="America/New_York"), pd.Timestamp("2026-12-24 13:00", tz="America/New_York"))]
+        times = lambda now: [pd.Timestamp(t, unit="s").strftime("%H:%M") for t, *_ in portfolio_time.ticks(day, 3600, pd.Timestamp(f"2026-12-24 {now}", tz="America/New_York").timestamp())]
+        self.assertEqual(times("20:00"), ["10:30", "11:30", "12:30", "13:00"])
+        self.assertEqual(times("11:42:30"), ["10:30", "11:30", "11:42"])
+        self.assertEqual(times("09:30:20"), [])
+
+    def test_compared_with_the_minute_the_hour_and_the_day_before(self):
+        self.write(("2026-03-09 15:00:00", "AAA", "buy", 1000, 10.0))
+        self.write(("2026-03-11 13:33:10", 5000), table="cash")
+        for size, period in (("1m", "1d"), ("1m", "5d"), ("1d", "all")):    # the same, whatever the graph shows
+            found = self.get(size, period)["compared"]
+            self.assertEqual({k: round(v["gain"], 6) for k, v in found.items()}, {"minute": 0, "hour": 1000, "day": 1000, "all": 3000})
+            self.assertAlmostEqual(found["minute"]["part"], 0)
 
     def test_added_and_withdrawn_cash_is_no_gain(self):
         self.write(("2026-03-09 15:00:00", "AAA", "buy", 1000, 10.0))

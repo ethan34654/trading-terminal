@@ -122,9 +122,9 @@ function linesOverTime(box, read, series, {write, label, step, guides = [], clip
       #cn .dim,#cn small{color:var(--dim)}
       #cnPicked{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
       #cnPicked:empty{display:none}
-      #cnPicked span{border:1px solid var(--line);border-radius:4px;padding:4px 4px 4px 10px}
+      #cnPicked span{border:1px solid var(--line);border-radius:4px;padding:2px 2px 2px 10px}
       #cnPicked i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
-      #cnPicked button{background:none;color:var(--dim);padding:2px 8px}
+      #cnPicked button{background:none;color:var(--dim);padding:2px 8px;font-size:12px;line-height:20px}
       #cnMsg{min-height:20px;margin:8px 0;color:var(--act)}
       #cnBar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:12px 0}
       #cnBar label{color:var(--dim)}

@@ -57,7 +57,7 @@ A market bar, the portfolio switcher, a search box and your account total are at
 - **Trading journal:** why you made each trade, how each buy turned out, and which habits and reasons made or cost you money, once there are enough trades to tell.
 - **Transaction log:** every trade, order, dividend, split and cash change, with your cash after each one.
 - **Reports and export:** an Excel report about your portfolio, the market and the economy, with charts and tables. Lists can be saved as CSV.
-- **Excel button on every graph:** each graph says what it shows and has a small button that saves its numbers as an Excel file, for the view that is open, such as the 1-hour candles.
+- **Excel button on every graph and table:** each graph says what it shows, and each graph and table has a small button that saves its numbers as an Excel file. The file has what is on the page at that moment, such as the 1-hour candles, or a table with the countries you added and in the order you sorted it.
 - **Over time:** what your account was worth by minute, hour or day, with the gain over any range.
 - **Performance:** your account next to the same money in the S&P 500, with dividends on both sides.
 - **Benchmarks:** your return, biggest drop, volatility, Sharpe ratio, Sortino ratio and beta next to SPY, QQQ, XIU or others from a library of indices and funds.
@@ -251,6 +251,8 @@ A turning point needs five later days to confirm it, so a divergence or a new le
 A graph of what your account was worth, in the Portfolio tab. One point is a minute, an hour or a day, and you pick the range.
 
 - **Gains** count from the dashed line: the close before the range, or your money before your first trade. Cash you add or withdraw moves the line, but isn't a gain or a loss. **Gain or loss** at the top draws only the gain.
+- **Up or down compared with before:** the change since the past minute, hour, day, 7 days, month and year, and since your first trade, as far back as the account goes. They stay the same whichever graph is open.
+- **On this graph:** the highest and lowest point, the best and worst minute, hour or day, and the biggest drop. Pointing at the graph shows the change since the start and from the point before.
 - **Minutes and hours** cover US market hours. Yahoo keeps 1-minute prices for about a week. Each trade counts from the minute you made it.
 - **One price a day** is all there is for exchange rates, bonds, options and money in other currencies, so those change at the end of each day.
 - **It updates** every 3 minutes while it is on screen, every 15 at night and on weekends, and after a trade.
@@ -860,15 +862,19 @@ Both are at the bottom of the Portfolio tab, and are about the portfolio that is
 **The Excel report** asks the same functions as the page, so its numbers match it. About half of it is your portfolio, and the rest is the market and the economy. The tabs have a color for each part.
 
 - **Summary** has the main numbers, what stands out and a link to every sheet. The sentences are worked out from the figures by fixed rules.
-- **Portfolio** covers performance, allocation, funds, risk, stress tests, correlation, attribution, other mixes, a 10-year outlook, dividends and dates, your journal and valuations.
+- **Portfolio** covers performance next to your benchmarks, the value by day, hour and minute, bonds and money in other currencies, allocation, funds, risk, stress tests, correlation, attribution, other mixes, the outlook, dividends and dates, your journal, sell ideas, the tax estimate and valuations.
 - **Market** covers prices, sectors, the biggest moves, world indexes and headlines.
-- **Economy** puts the US next to Canada: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
+- **Economy** puts the countries that are in "The economy now" next to each other: inflation, interest rates, jobs and growth. It also has commodities, currencies and announcements.
+- **It has what you see on the page when you make it.** That goes for the countries you added or removed, your benchmarks, the limits and views of the suggested mix, and the settings of range of outcomes, value at risk, liquidity, attribution, corporate actions and the market's company size. A setting that can't be used is left as the page starts.
+- **The tax estimate** is only in the report when you answered its questions on the page.
 - **Behind the numbers** says how each figure is worked out, where it comes from and how old it is, and has the values that the charts use.
 - **Your lists** are your holdings, trades, dividends and the rest. Totals and the holdings' values are formulas.
 - **Valuations** cover your 12 largest holdings that trade and report in US dollars.
 - **What can't be loaded** is left out, and the report says why. The first report of a day can take a minute.
 
 **The Excel button above a graph** saves the points the graph is drawn from, in the view that is open, and works in every tab. The top of the file says what the graph shows, which company or fund it is about, what its sides count and where the numbers are from. Below that is a named Excel table with a heading above each column, and next to it the same graph as one of Excel's own. A correlation grid or another colored table comes as a table only. Files about your account name the portfolio.
+
+Every other table gets the button by itself, also one that is added to the app later (`chart_export.js` looks for tables without it). The numbers are read from the table on the page when you click, so the file has the same rows, columns and order, with what you added, removed, filtered or sorted. Of a long list that shows a part, the file has that part and says how many rows.
 
 A CSV file holds one list. The files include your trade notes, so check a file before you share it. Files are made on your computer and nothing is sent anywhere.
 
@@ -991,7 +997,7 @@ This project is for education only and is not investment advice.
 | `risk_positions.py` | How short positions, options, bonds and other currencies move, for the risk tools |
 | `practice.py`, `positions.js` | Placing those trades, settling options on their last day, buying back when cash runs low, and their sections of the page |
 | `reinvest.py`, `reinvest.js` | Dividend reinvestment: the background check, purchases and their part of the cash section |
-| `chart_export.py`, `chart_export.js` | The line and the Excel button above each graph, and the file it saves |
+| `chart_export.py`, `chart_export.js` | The line and the Excel button above each graph and table, and the file it saves |
 | `cashflow.js` | Cash flow by month or year, inside the cash section |
 | `tax.py`, `tax.js` | Tax estimate: exchange rates, tax years and its section of the page |
 | `tax_countries.py` | Each country's tax rules and rates |

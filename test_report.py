@@ -28,7 +28,7 @@ def account(*holdings, cash=500.0):
 
 
 def row(gain, **more):
-    return {"return": gain, "worst_drop": -0.1, "volatility": None, "sharpe": None, "sortino": None, "beta": None, **more}
+    return {"return": gain, "worst_drop": -0.1, "volatility": None, "sharpe": None, "sortino": None, "beta": None, "worth": 1000 * (1 + gain), "earned": 1000 * gain, **more}
 
 
 MIX = {"volatility": 0.2, "beta": 1.0, "worst_drop": -0.1, "made": 0.1, "diversification": 1.2, "stocks": 2, "sectors": {"Technology": 1.0}}
@@ -37,7 +37,7 @@ MIX = {"volatility": 0.2, "beta": 1.0, "worst_drop": -0.1, "made": 0.1, "diversi
 def full():
     """A report with every part. The numbers only have to fit together where a check looks at them."""
     found = {
-        "benchmarks": {"rows": {"account": row(0.2), "SPY": row(0.1)}, "about": {"SPY": "500 companies"}, "times": DAYS, "lines": {"account": [1, 1.1, 1.0, 1.2], "SPY": [1, 1.02, 1.05, 1.1]}, "days": 3, "min_days": 60,
+        "benchmarks": {"rows": {"account": row(0.2), "SPY": row(0.1)}, "about": {"SPY": "500 companies"}, "times": DAYS, "worth": {"account": [1000, 1100, 1000, 1200], "SPY": [1000, 1020, 1050, 1100]}, "lines": {"account": [1, 1.1, 1.0, 1.2], "SPY": [1, 1.02, 1.05, 1.1]}, "days": 3, "min_days": 60,
                        "risk_free": 0.04, "risk_free_day": DAYS[-1], "missing": ["XYZ"]},
         "risk": {"drop": {"worst": {"part": 0.1, "from": {"time": DAYS[1]}, "to": {"time": DAYS[2]}}}},
         "metrics": {"account": {"volatility": 0.2, "beta": 1.1}, "together": {"sharpe": 0.5, "sortino": 0.7}, "stocks": [{"symbol": "AAA", "beta": 1.2, "sharpe": 0.4, "sortino": None}], "left_out": {"NEW": "it is too new"}, "to": DAYS[-1]},
@@ -58,7 +58,7 @@ def full():
         "tape": {"items": [{"name": "S&P 500", "digits": 2, "price": 7000.0, "date": DAYS[-1], "yield": False, "change": 0.01}, {"name": "US 10Y", "digits": 2, "price": 4.0, "date": DAYS[-1], "yield": True, "change": -0.02}], "open": False},
         "market": {"stocks": {"rising": 5, "count": 10, "over_200": 0.5, "sectors": {"Energy": {"rising": 1, "falling": 3, "flat": 0}}, "gainers": [{"symbol": f"G{i}", "name": "Riser", "sector": "Energy", "cap": 5.0, "price": 10.0, "change": 20 - i} for i in range(20)]},
                    "rotation": {"quarter": [{"name": "Energy", "trail": [{"date": DAYS[1], "ahead": -0.1, "lately": 0.1, "group": "improving"}, {"date": DAYS[2], "ahead": 0.1, "lately": 0.1, "group": "leading"}]}]}, "sectors": [{"name": n, "fund": "X", "month": m} for n, m in (("Energy", 0.02), ("S&P 500", 0.03), ("Utilities", -0.01))], "volatility": {"vix": 15.0, "rank": 0.2, "history": [{"time": d, "value": 15.0} for d in DAYS]}},
-        "economy": {"series": {f"{place}_{k}": {"points": [["2025-01-01", 2.0], ["2026-01-01", 3.0]], "source": "FRED"} for place in report.PLACES for k in (*dict(report.RATES), *dict(report.FIGURES), "new_jobs")}, "failed": []},
+        "economy": {"series": {f"{place}_{k}": {"points": [["2025-01-01", 2.0], ["2026-01-01", 3.0]], "source": "FRED"} for place in report.PLACES for k in (*dict(report.RATES), *dict(report.FIGURES))}, "failed": []},
         "falls": {"times": DAYS, "below": {"yours": [0, 0, -0.1, 0], "market": [0, 0, 0, 0]}, "falls": [{"depth": -0.1, "from": DAYS[1], "low": DAYS[2], "back": None, "days_down": 1, "days_up": None}],
                   "rolling": [{"name": "30 days", "stats": {"yours": {"latest": 0.1, "middle": 0.1, "best": 0.2, "best_day": DAYS[2], "worst": -0.1, "worst_day": DAYS[1], "positive": 0.5}}, "beat": None}]},
         "together": {"symbols": ["AAA", "BBB"], "matrix": [[1, 0.5], [0.5, 1]], "with_others": [0.5, 0.5], "closest": [{"a": "AAA", "b": "BBB", "value": 0.5}], "from": DAYS[0], "to": DAYS[-1]},
@@ -66,7 +66,7 @@ def full():
         "moves": {"moves": {"companies": [{"symbol": "AAA", "name": "Aaa", "sector": "Technology", "return": 0.1, "gain": 10.0}], "funds": [{"symbol": "BBB", "return": 0.1, "gain": 10.0, "helped": [{"symbol": "AAA", "gain": 10.0}], "hurt": []}]}, "from": DAYS[0], "to": DAYS[-1]},
         "abroad": {"rows": [{"name": "US dollar", "value": 900.0, "part": 0.75}, {"name": "Canadian dollar", "value": 300.0, "part": 0.25, "month": 0.01, "year": 0.02, "gain": 5.0}]},
         "mixes": {"stocks": [{"symbol": "AAA", "current": 0.7}, {"symbol": "BBB", "current": 0.3}], "current": MIX, "mixes": [{**MIX, "name": "Lowest risk", "aim": "Calm", "weights": [0.4, 0.6]}, {"name": "Views", "missing": "No views"}], "limit": 0.5, "from": DAYS[0], "to": DAYS[-1]},
-        "outlook": {"runs": 100, "years": 2, "cases": {"past": {"average": 0.1, "lose": 0.2, "end": {"5": 900.0, "50": 1300.0, "95": 2000.0}, "drop": {"typical": 0.2, "bad": 0.4}, "bands": {k: list(range(25)) for k in ("5", "25", "50", "75", "95")}}}, "to": DAYS[-1]},
+        "outlook": {"runs": 100, "years": 2, "monthly": 50.0, "target": 1500.0, "cases": {"past": {"average": 0.1, "reach": 0.3, "lose": 0.2, "end": {"5": 900.0, "50": 1300.0, "95": 2000.0}, "drop": {"typical": 0.2, "bad": 0.4}, "bands": {k: list(range(25)) for k in ("5", "25", "50", "75", "95")}}}, "to": DAYS[-1]},
         "upcoming": {"dividends": {"stocks": [{"symbol": "BBB", "qty": 3, "value": 300.0, "rate": 1, "a_year": 2, "income": 6.0, "payments": [{"date": "2026-05-01", "amount": 1.0}, {"date": "2026-11-01", "amount": 1.0}]}, {"symbol": "AAA", "qty": 5, "value": 700.0, "income": 0, "payments": []}]},
                      "earnings": {"reports": [{"symbol": "AAA", "held": True, "from": "2026-05-01", "to": "2026-05-03", "confirmed": False, "eps": None, "currency": "USD"}, {"symbol": "WATCHED", "held": False}]}},
         "targets": {"AAA": 50.0, "CCC": 10.0},
@@ -76,12 +76,25 @@ def full():
         "world": {"regions": [{"name": "Asia", "indexes": [{"name": "Nikkei 225", "place": "Japan", "price": 60000.0, "date": DAYS[-1], "ytd": 0.1}]}]},
         "prices": {k: [{"name": k, "about": "Something", "price": 1.4, "date": DAYS[-1], "month": 0.01, "year": -0.1}] for k in ("currencies", "commodities")},
         "calendar": {"now": "2026-04-01T00:00:00+00:00", "events": [{"time": f"{d}T12:30:00+00:00", "country": "US", "name": "New jobs", "unit": "K", "actual": a, "previous": 10.0} for d, a in (("2026-03-30", 23.5), ("2026-03-31", None), ("2026-04-03", None))]},
+        "days": {"base": 1000.0, "points": [{"time": d, "value": v, "gain": v - 1000, "growth": v / 1000} for d, v in zip(DAYS, (1000.0, 1100.0, 1000.0, 1200.0))], "compared": {"day": {"gain": 200.0, "part": 0.2, "value": 1000.0}}, "compared_at": 1774974600},
+        **{name: {"base": 1190.0, "points": [{"time": 1774949400 + i * step, "value": 1190.0 + i * 10, "gain": i * 10.0, "growth": 1 + i / 119} for i in range(2)]} for name, step in (("hours", 3600), ("minutes", 60))},
+        "bonds": {"bonds": [{"id": "B1", "name": "Bond 5% 2030", "bought": True, "value": 1010.0, "yield": 4.5, "duration": 3.5, "maturity": "2030-05-15"}], "funds": [{"symbol": "BBB", "value": 300.0}],
+                  "all": {"value": 1310.0, "moves": [{"points": p, "part": -p * 0.035} for p in (-1, 0, 1)], "scenarios": [{"name": "All yields rise by 1 point", "change": -45.0}]}, "payments": [{"year": 2026, "coupons": 50.0, "face": 0}, {"year": 2027, "coupons": 50.0, "face": 1000.0}]},
+        "sell": {"ideas": [{"symbol": "AAA", "kind": "part", "shares": 2, "owned": 5, "proceeds": 280.0, "gain": 80.0, "weight": 0.58, "weight_after": 0.35, "score": 45, "why": ["Too much in one company"], "against": []}],
+                 "keep": [{"symbol": "BBB", "name": "Bbb", "value": 300.0, "weight": 0.25, "score": None, "reason": "A fund"}], "rules": {"max_score": 40, "trim_above": 0.2}},
+        "tax": {"currency": "USD", "years": [{"label": "2026", "gains": 10.0, "losses": 0, "taxable": 10.0, "dividends": 5.0, "interest": 0, "gains_tax": 1.5, "dividend_tax": 0.75, "income_tax": 0, "tax": 2.25}], "notes": ["A learning tool."],
+                "sales": [{"date": DAYS[1], "symbol": "AAA", "qty": 1, "proceeds": 110.0, "cost": 100.0, "gain": 10.0, "denied": 0, "year": 2026}]},
+        "harvest": {"stocks": [{"symbol": "BBB", "qty": 3, "proceeds": 300.0, "cost": 330.0, "loss": 30.0, "denied": 0, "watch_until": "2026-05-01"}], "after": {"tax": -2.25}, "saved": 4.5},
         "news": {"articles": [{"time": f"{DAYS[-1]}T10:00:00+00:00", "title": "A headline", "about": ["AAA"], "source": "Somewhere", "url": "https://example.com/a"}]},
     }
     models = [{"model": "dcf", "value": 150.0, "low": 120.0, "high": 180.0, "missing": None}, {"model": "dividends", "value": None, "missing": "It pays no dividend."}, {"model": "residual", "value": 80.0, "missing": None},
               {"model": "comparable", "value": None, "missing": None, "warnings": ["Too different"]}, {"model": "reverse", "value": None, "missing": None, "implied": 0.1, "past": 0.05}]
     valued = {"AAA": {"name": "Aaa & Co", "price": 140.0, "models": models, "market": {"targetLowPrice": 130, "targetHighPrice": None}}, "BBB": "BBB isn't a single company"}
-    return report.Report("Mine & yours", "USD", datetime(2026, 4, 1, tzinfo=timezone.utc), account(holding("AAA", 5, 100.0, 140.0), holding("BBB", 3, 110.0, 100.0), cash=200.0), found, {"Headlines": "No answer"}, valued)
+    mine = account(holding("AAA", 5, 100.0, 140.0), holding("BBB", 3, 110.0, 100.0), cash=200.0)
+    mine["bonds"] = [{"id": "B1", "name": "Bond 5% 2030", "currency": "USD", "face": 1000.0, "local_avg": 99.0, "price": 100.0, "accrued": 1.0, "value": 1010.0, "pnl": 20.0, "rate_pnl": 0, "interest": 0, "next": "2026-05-15", "next_amount": 25.0, "maturity": "2030-05-15", "price_date": DAYS[-1]}]
+    mine["currencies"] = [{"name": "Euro", "currency": "EUR", "amount": 100.0, "avg": 1.1, "rate": 1.2, "value": 120.0, "pnl": 10.0}]
+    mine["currency_value"], mine["bond_value"] = 120.0, 1010.0
+    return report.Report("Mine & yours", "USD", datetime(2026, 4, 1, tzinfo=timezone.utc), mine, found, {"Headlines": "No answer"}, valued)
 
 
 def bare():
@@ -93,7 +106,7 @@ HOLDINGS = ([("Stock", "text"), ("Shares", "number"), ("Average cost", "price"),
             [["AAA", 5, 100.0, 140.0, 500.0, 700.0, 200.0, 0.4, 700 / 1200], ["BBB", 3, 110.0, 100.0, 330.0, 300.0, -30.0, -1 / 11, 300 / 1200], ["Cash", None, None, None, None, 200.0, None, None, 200 / 1200]])
 
 
-PORTFOLIO = ["Performance", "Allocation", "Funds", "Risk", "Stress test", "Correlation", "Attribution", "Other mixes", "Outlook", "Income and dates", "Journal", "Valuation"]
+PORTFOLIO = ["Performance", "Value over time", "Bonds and cash", "Allocation", "Funds", "Risk", "Stress test", "Correlation", "Attribution", "Other mixes", "Outlook", "Income and dates", "Journal", "Sell ideas", "Tax estimate", "Valuation"]
 MARKET = ["Market", "Sectors", "Biggest moves", "World", "News"]
 ECONOMY = ["Economy", "Interest rates", "Jobs and growth", "Commodities, currencies", "Announcements"]
 
@@ -105,7 +118,7 @@ class Excel(unittest.TestCase):
 
     def test_every_part_has_a_sheet(self):
         book = self.book(full())
-        self.assertEqual(book.sheetnames, ["Summary", *PORTFOLIO, *MARKET, *ECONOMY, "Method", "Daily values", "Economy by month", "VIX by day", "Holdings"])
+        self.assertEqual(book.sheetnames, ["Summary", *PORTFOLIO, *MARKET, *ECONOMY, "Method", "Value by day", "Value by hour", "Value by minute", "Daily values", "Economy by month", "VIX by day", "Holdings"])
         plain = {"Journal", "Valuation", "News", "Announcements"}
         self.assertEqual({name for name in (*PORTFOLIO, *MARKET, *ECONOMY) if not book[name]._charts}, plain)
         self.assertEqual(len(book["Summary"]._charts), 4)
@@ -138,6 +151,41 @@ class Excel(unittest.TestCase):
         self.assertEqual([row[3] for row in report.outlook_tables(found)[0].rows], [0, 12, 24])
         self.assertEqual(report.habit_table(found).rows, [["Selling too early", "Costs you", "Your sales: +10.0% (1)"]])
         self.assertEqual(report.rotation_table(found).rows[0][:2] + report.rotation_table(found).rows[0][4:5], ["Energy", "Leading", "Improving"])
+
+    def test_the_portfolio_over_time(self):
+        found = full()
+        self.assertEqual([(row[1], row[4], row[6]) for row in report.value_table(found, "days").rows], [(1000, 0, 1000), (1100, 100, 1020), (1000, -100, 1050), (1200, 200, 1100)])
+        self.assertEqual([round(x, 4) for x in report.range_table(found).rows[-1][-3:]], [200, -100, round(-1 / 11, 4)])    # best and worst day, and the drop from the high
+        self.assertEqual([(row[0], round(row[-1], 3)) for row in report.cash_table(found).rows], [("US dollar, main cash", 0.625), ("Euro", 0.375)])
+
+    def test_the_economy_has_the_countries_that_were_picked(self):
+        found = full()
+        jp = {"cpi": ("year", [["2024-10-01", 2.7], ["2025-10-01", 3.2]]), "gdp_year": ("quarter", [["2025-10-01", 1.1]]), "unemployment": ("month", [["2026-01-01", 2.4]])}
+        found.found["countries"] = {"series": {f"jp_{k}": {"points": points, "source": "OECD", "every": every} for k, (every, points) in jp.items()}, "failed": ["the OECD"]}
+        found.places = report.chosen_places("ca,jp")
+        table = report.economy_table(found)
+        self.assertEqual([name for name, _ in table.columns], ["Figure", "Canada", "Canada, a year earlier", "Canada, for", "Japan", "Japan, a year earlier", "Japan, for"])
+        self.assertEqual([(round(row[4], 4), round(row[5], 4), row[6]) for row in table.rows if row[0] == "Inflation, past year"], [(0.032, 0.027, "2025")])
+        self.assertEqual(next(row[1:] for row in table.rows if row[0].startswith("New jobs")), [3.0, 2.0, "Jan 2026", None, None, None])
+        self.assertNotIn("Japan inflation", [name for name, _ in report.month_figures(found).columns])    # that one is for whole years
+        self.assertIn("2.4% in Japan", dict(report.economy_notes(found))["Jobs"])
+        self.assertNotIn("Bonds", dict(report.economy_notes(found)))    # the sentence is about the US
+        self.assertEqual([one.tx.strRef.f if one.tx.strRef else one.tx.v for one in self.book(found)["Economy"]._charts[1].series], ["Canada", "Japan"])
+        self.assertIn("OECD", " ".join(row[3] for row in report.method_table(found).rows))
+        self.assertIn("the OECD", " ".join(row[1] for row in report.missing_table(found).rows))
+
+    def test_places_that_cant_be_shown(self):
+        start = {"us": "US", "ca": "Canada"}
+        self.assertEqual([report.chosen_places(x) for x in (None, "", "xx,,", 5)], [start] * 4)
+        self.assertEqual(list(report.chosen_places("jp,us,jp,de,fr,it")), ["jp", "us", "de", "fr"])
+
+    def test_the_outlook_is_the_one_you_filled_in(self):
+        found = full()
+        self.assertEqual(len(report.chance_table(found).columns), 8)
+        found.picked = {"outlook": {"target": 1500}}
+        table = report.chance_table(found)
+        self.assertEqual((table.title, table.columns[3][0], table.rows[0][3]), ("After 2 years", "Chance of $1,500.00", 0.3))
+        self.assertIn("adding $50.00 each month", table.note)
 
     def test_the_same_day_months_earlier(self):
         self.assertEqual([report.ago("2026-03-31", 1), report.ago("2026-01-15", 12), report.ago("2026-01-15", 1)], ["2026-02-28", "2025-01-15", "2025-12-15"])
@@ -201,6 +249,31 @@ class Collecting(unittest.TestCase):
         found = report.collect(ask)
         self.assertEqual((list(found.found), found.missing["Attribution"], found.valued), (["news"], "Down", {"AAA": "Down"}))
 
+    def test_asks_for_what_you_picked(self):
+        asked = {}
+
+        def ask(path, **options):
+            if path == "/api/portfolio":
+                return account(holding("AAA", 5, 100.0, 90.0))
+            asked.setdefault(path, []).append(options)
+            if options.get("share") == "bad":
+                raise HTTPException(422, "Invalid")
+            return {}
+        picked = {"countries": {"codes": "us,jp"}, "tax": {"country": "CA"}, "selling": {"share": "bad"}, "outlook": {"years": 3}, "mixes": {"most": 40}, "why": {"period": "month"}, "news": {"no": 1}, "loss": "text"}
+        found = report.collect(ask, picked)
+        self.assertEqual(asked["/api/economy/countries"], [{"codes": "jp"}])
+        self.assertEqual(list(found.places.values()), ["US", "Japan"])
+        self.assertEqual((asked["/api/tax"], asked["/api/harvest"]), ([{"country": "CA"}],) * 2)
+        self.assertEqual(asked["/api/liquidity"], [{"share": "bad"}, {}])    # as the page starts, when the app can't do what was sent
+        self.assertEqual(asked["/api/montecarlo"], [{"body": {"target": 950.0, "years": 3, "monthly": 0}}])
+        self.assertEqual((asked["/api/optimize"], asked["/api/outperformance"]), ([{"body": {"most": 40}}], [{"benchmark": "SPY", "period": "month"}]))
+        self.assertEqual((asked["/api/news"], asked["/api/value-at-risk"]), ([{}], [{}]))
+        asked.clear()
+        found = report.collect(ask)
+        self.assertNotIn("/api/economy/countries", asked)
+        self.assertNotIn("/api/tax", asked)
+        self.assertIn("Tax estimate", found.missing)
+
     def test_nothing_to_report(self):
         with self.assertRaises(HTTPException) as problem:
             report.collect(lambda path, **_: {**account(), "trades": []})
@@ -209,7 +282,7 @@ class Collecting(unittest.TestCase):
     def test_every_address_exists(self):
         import app
         known = app.app.openapi()["paths"]
-        self.assertEqual([path for path, _, _ in report.ASKED.values() if path not in known], [])
+        self.assertEqual([path for path, _, _ in report.ASKED.values() if path not in known] + [path for path, _ in report.TAXED.values() if path not in known], [])
         self.assertIn("/api/valuation/{symbol}", known)
 
 

@@ -29,7 +29,7 @@ main{max-width:1720px;margin:auto;padding:0 16px 16px}
 #today:empty{display:none}
 #account small,#totalName{display:block;color:var(--dim);font-size:12px}
 #summary{display:flex;gap:20px;white-space:nowrap}
-#theme{flex:none;order:9;width:32px;height:32px;padding:6px;margin-left:-8px}
+#theme{flex:none;order:9;width:30px;height:30px;padding:5px;margin-left:-8px}
 #theme svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 :root[data-theme=light] #theme .sun,:root:not([data-theme=light]) #theme .moon{display:none}
 @media (max-width:1000px){#summary{display:none}}
@@ -169,7 +169,8 @@ form.row{align-items:end}
 form.row label:has(>:is(input:not([type=checkbox],[type=radio]),select)){display:grid;gap:4px;color:var(--dim)}
 form.row label[hidden]{display:none}
 form.row label>:is(input,select){color:var(--text)}
-td .plain{padding:2px 8px}
+/* Buttons have two sizes. The small one is for those in tables, on the line above a graph or a table, and for picked names */
+:is(td,.graphHead) .plain{padding:2px 8px;font-size:12px;line-height:18px}
 @media (max-width:640px){th,td{padding:6px 4px}}
 :where(table tr:has(>td)):hover{background:var(--hover)}    /* easier to follow a row of a wide table */
 /* Key figures look the same in every section: a box with a name, a large number and a line of explanation */
@@ -444,7 +445,7 @@ optgroup{background:var(--panel);color:var(--dim);font-weight:600}
 <div class="panel" role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio">
 <section><div class="row listHead"><h2>Holdings</h2><button type="button" id="holdingsRefresh" class="plain">Refresh</button></div>
   <div id="accountStats" class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
-  <table id="holdings"><tr><td class="loading">Loading…</td></tr></table>
+  <table id="holdings" aria-label="Holdings"><tr><td class="loading">Loading…</td></tr></table>
   <div id="holdingsCharts"><div id="pie" class="pie"></div><div id="moves"></div></div>
   <div id="currencies" hidden>
     <p><span id="abroad"></span> <button type="button" class="link" id="toCurrencies">See each currency</button></p>
