@@ -127,7 +127,7 @@ def written(text):
     if not found:
         return None
     sign, currency, digits, size, unit = found.groups()
-    value = float(digits.replace(",", "")) * TIMES[size] / (100 if unit == "%" else 1) * (-1 if sign == "-" else 1)
+    value = round(float(digits.replace(",", "")) * TIMES[size] / (100 if unit == "%" else 1), 12) * (-1 if sign == "-" else 1)
     places = 0 if size else len(digits.partition(".")[2])
     shown = "#,##0" + (f".{'0' * places}" if places else "") + {"%": "%", "×": '"×"', "": ""}[unit]
     return value, (f'"{currency}"' if currency and '"' not in currency else "") + shown
@@ -241,7 +241,7 @@ add_script(router, "chart_export.js")
 @router.post("/api/export/graph")
 def export_graph(graph: Graph):
     found = called(graph.symbols)
-    about = [("Graph", graph.title)]
+    about = [("Graph" if graph.chart else "Table", graph.title)]
     if found:
         about.append(("Company or fund" if len(found) == 1 else "Companies or funds", "; ".join(found)))
     if graph.account:

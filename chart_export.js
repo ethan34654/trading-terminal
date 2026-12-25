@@ -238,8 +238,9 @@ const graphs = (() => {
     };
     for (const [table, head] of own) if (!head.table || !table.isConnected || !head.box.isConnected) drop(table, head);
     for (const table of document.querySelectorAll("#panels table")) {
-      if (!table.offsetParent || table.closest(".tv-lightweight-charts") || table.parentElement.closest("td")) continue;
       let head = own.get(table), covered = false;
+      if (!table.offsetParent) { if (head?.offsetParent) drop(table, head); continue; }    // only the table was hidden
+      if (table.closest(".tv-lightweight-charts") || table.parentElement.closest("td")) continue;
       for (let box = table; box && !box.matches("section,.dashItem"); box = box.parentElement) if (heads.has(box) && heads.get(box) !== head) covered = true;
       if (covered || !filled(table)) { if (head) drop(table, head); continue; }
       if (!head) {
@@ -255,8 +256,8 @@ const graphs = (() => {
       shown.textContent = heading;
       label(head, title, "table");
       head.read = () => {
-        const {title, symbol} = nameOf(table), {columns, rows} = read(table, {full: true}), count = rows().length;
-        return {title: title.slice(0, 300), symbols: symbol ? [symbol] : [], account: !!table.closest(MINE), chart: "", about: [["Rows", `The ${count === 1 ? "one row" : `${count.toLocaleString("en-US")} rows`} that the page showed`]], columns, rows};
+        const {title, symbol} = nameOf(table), {columns, rows} = read(table, {full: true});
+        return {title: title.slice(0, 300), symbols: symbol ? [symbol] : [], account: !!table.closest(MINE), chart: "", about: [["What it has", "What the page showed when this file was saved"]], columns, rows};
       };
     }
   }
