@@ -6,13 +6,31 @@ fetch". The selector loop skips such a connection and goes on.
 """
 import asyncio
 import sys
+import threading
+import webbrowser
 
 import uvicorn
 
 
-def main(port=8000):
+class Server(uvicorn.Server):
+    """Calls ready once the app can answer. Loading it can take much longer than usual, such as after an update."""
+    ready = staticmethod(lambda: None)
+
+    async def startup(self, *args, **options):
+        await super().startup(*args, **options)
+        if self.started:
+            self.ready()
+
+
+def main(port=8000, show=False):
+    """show: opens the page in the browser as soon as it can load."""
     # Without a line for every request, because Windows holds up a program that writes while text in its window is selected
-    server = uvicorn.Server(uvicorn.Config("app:app", host="127.0.0.1", port=port, access_log=False))
+    server = Server(uvicorn.Config("app:app", host="127.0.0.1", port=port, access_log=False))
+    if show:
+        address = f"http://127.0.0.1:{port}"
+        print(f"Starting the app. The page opens by itself when it is ready, at {address}", flush=True)
+        # In a thread, because some browsers hold up what opened them, and the page would wait for the app
+        server.ready = threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start
     loop = asyncio.SelectorEventLoop()
     asyncio.set_event_loop(loop)
     try:
@@ -27,4 +45,5 @@ def main(port=8000):
 
 
 if __name__ == "__main__":
-    main(*map(int, sys.argv[1:2]))
+    numbers = [int(a) for a in sys.argv[1:] if a != "--open"]
+    main(*numbers[:1], show="--open" in sys.argv)
