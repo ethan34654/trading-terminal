@@ -1,4 +1,4 @@
-"""Runs the app for start.bat. The other way, python -m uvicorn app:app, works too, but on Windows it can stop answering.
+"""Runs the app for start.bat. The other way, python -m uvicorn backend.app:app, works too, but on Windows it can stop answering.
 
 There uvicorn picks an event loop that closes its listening socket for good when a single connection breaks off while it
 is being accepted, which browsers do now and then. The window then still looks fine, while the page only gets "Failed to
@@ -12,7 +12,7 @@ import uvicorn
 
 def main(port=8000):
     # Without a line for every request, because Windows holds up a program that writes while text in its window is selected
-    server = uvicorn.Server(uvicorn.Config("app:app", host="127.0.0.1", port=port, access_log=False))
+    server = uvicorn.Server(uvicorn.Config("backend.app:app", host="127.0.0.1", port=port, access_log=False))
     loop = asyncio.SelectorEventLoop()
     asyncio.set_event_loop(loop)
     try:
